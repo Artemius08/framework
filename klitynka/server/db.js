@@ -43,6 +43,10 @@ export function openDb(file) {
     CREATE INDEX IF NOT EXISTS i_attempts ON attempts(assignment_id, user_id);
     CREATE INDEX IF NOT EXISTS i_attempts_user ON attempts(user_id);
   `);
+  // Оформлення з’явилося пізніше: додаємо стовпець до вже наявних баз.
+  for (const t of ['activities', 'assignments']) {
+    if (!raw.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'look')) raw.exec(`ALTER TABLE ${t} ADD COLUMN look TEXT`);
+  }
   const cache = new Map();
   const st = (sql) => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));
   return {

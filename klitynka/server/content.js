@@ -55,7 +55,85 @@ const choices = (right, others, n, rng) => shuffle([right, ...shuffle([...new Se
 const letterOf = (p) => PICS[p][0].toUpperCase();
 const LEFT = 'Ліворуч', RIGHT = 'Праворуч';
 
+const distinct = (v, what, min, max) => {
+  const r = list(v, 'Картинки', min, max).map((p, i) => pic(p, `Картинка ${i + 1}`));
+  if (new Set(r).size !== r.length) bad(`${what}: картинки повторюються`);
+  return r;
+};
+/** Лабіринт без замкнених місць. Число клітинки: 1 — прохід праворуч, 2 — прохід униз. */
+function carve(n, rng) {
+  const cells = Array(n * n).fill(0), seen = new Set([0]), path = [0];
+  while (path.length) {
+    const at = path.at(-1), x = at % n, y = Math.floor(at / n);
+    const free = [x + 1 < n && at + 1, x > 0 && at - 1, y + 1 < n && at + n, y > 0 && at - n].filter((c) => c !== false && !seen.has(c));
+    if (!free.length) { path.pop(); continue; }
+    const to = free[Math.floor(rng() * free.length)];
+    cells[Math.min(at, to)] |= Math.abs(to - at) === 1 ? 1 : 2;
+    seen.add(to); path.push(to);
+  }
+  return cells;
+}
+const DONE = 'Пройдено';
+
 const KID_TYPES = {
+  trace: {
+    clean: (c) => ({ glyphs: list(c.glyphs, 'Літери й цифри', 1, 20).map((g) => (typeof g === 'string' && /^[А-ЩЬЮЯҐЄІЇA-Z0-9]$/u.test(g.toUpperCase()) ? g.toUpperCase() : bad('Обводити можна лише літери й цифри'))) }),
+    items: (c) => c.glyphs.map((g) => ({ prompt: `Обвести ${g}`, answer: g })),
+    view: (c) => ({ items: c.glyphs.map((g, i) => ({ i, prompt: `Обведи ${/\d/.test(g) ? 'цифру' : 'літеру'} ${g}`, glyph: g })) }),
+  },
+  sums: {
+    clean: (c) => ({ sums: list(c.sums, 'Приклади', 1, 20).map((x, i) => {
+      const w = `Приклад ${i + 1}`, r = { pic: pic(x?.pic, w), a: int(x.a, w, 1, 10), b: int(x.b, w, 1, 10), op: x.op === '-' ? '-' : '+' };
+      if (r.op === '+' && r.a + r.b > 10) bad(`${w}: сума має бути не більша за 10`);
+      if (r.op === '-' && r.b > r.a) bad(`${w}: не можна забрати більше, ніж є`);
+      return r;
+    }) }),
+    items: (c) => c.sums.map((x) => ({ prompt: `${x.pic} ${x.a} ${x.op === '-' ? '−' : '+'} ${x.b}`, answer: String(x.op === '-' ? x.a - x.b : x.a + x.b) })),
+    view: (c, rng) => ({ items: c.sums.map((x, i) => {
+      const n = x.op === '-' ? x.a - x.b : x.a + x.b;
+      return { i, prompt: x.op === '-' ? 'Скільки залишиться?' : 'Скільки разом?', scene: { sum: x },
+        options: choices(n, [-2, -1, 1, 2].map((d) => n + d).filter((v) => v >= 0 && v <= 10), 3, rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
+    }) }),
+  },
+  order: {
+    clean: (c) => ({ orders: list(c.orders, 'Завдання', 1, 20).map((x, i) => ({ q: text(x?.q, `Завдання ${i + 1}`, 150), seq: distinct(x.seq, `Завдання ${i + 1}`, 3, 5) })) }),
+    items: (c) => c.orders.map((x) => ({ prompt: x.q, answer: x.seq.join('') })),
+    view: (c, rng) => ({ items: c.orders.map((x, i) => {
+      let mixed;
+      do mixed = shuffle(x.seq, rng); while (mixed.join('') === x.seq.join(''));
+      return { i, prompt: x.q, cards: mixed };
+    }) }),
+  },
+  maze: {
+    clean: (c) => ({ mazes: list(c.mazes, 'Лабіринти', 1, 10).map((x, i) => ({ hero: pic(x?.hero, `Лабіринт ${i + 1}, герой`), goal: pic(x.goal, `Лабіринт ${i + 1}, мета`), size: int(x.size, `Лабіринт ${i + 1}, розмір`, 3, 9) })) }),
+    items: (c) => c.mazes.map((x) => ({ prompt: `Лабіринт ${x.hero} ${x.goal}`, answer: DONE })),
+    view: (c, rng) => ({ items: c.mazes.map((x, i) => ({ i, prompt: 'Проведи героя до мети', maze: { ...x, cells: carve(x.size, rng), done: DONE } })) }),
+  },
+  memory: {
+    clean: (c) => ({ memory: distinct(c.memory, 'Пари', 2, 10) }),
+    items: (c) => c.memory.map((p) => ({ prompt: `Пара ${p}`, answer: p })),
+    view: (c, rng) => ({ ask: 'Знайди однакові картинки', items: c.memory.map((p, i) => ({ i, pic: p })), cards: shuffle([...c.memory, ...c.memory], rng) }),
+  },
+  sort: {
+    clean: (c) => {
+      const baskets = list(c.baskets, 'Кошики', 2, 3).map((b, i) => ({ name: text(b?.name, `Кошик ${i + 1}, назва`, 40), pics: list(b.pics, `Кошик ${i + 1}, картинки`, 1, 8).map((p) => pic(p, `Кошик ${i + 1}`)) }));
+      unique(baskets.map((b) => b.name), 'Назви кошиків повторюються');
+      const all = baskets.flatMap((b) => b.pics);
+      if (new Set(all).size !== all.length) bad('Одна картинка лежить одразу в кількох місцях');
+      return { baskets };
+    },
+    items: (c) => c.baskets.flatMap((b) => b.pics.map((p) => ({ prompt: `${p} ${PICS[p]}`, answer: b.name }))),
+    view: (c, rng) => ({ ask: `Розклади: ${c.baskets.map((b) => b.name.toLowerCase()).join(', ')}`, baskets: c.baskets.map((b) => b.name), items: shuffle(c.baskets.flatMap((b) => b.pics).map((p, i) => ({ i, pic: p })), rng) }),
+  },
+  links: {
+    clean: (c) => {
+      const links = list(c.links, 'Пари', 2, 6).map((x, i) => ({ a: pic(x?.a, `Пара ${i + 1}`), b: pic(x.b, `Пара ${i + 1}`) }));
+      for (const k of ['a', 'b']) if (new Set(links.map((x) => x[k])).size !== links.length) bad('Картинки в стовпчику повторюються');
+      return { q: c.q ? text(c.q, 'Запитання', 150) : 'З’єднай пари', links };
+    },
+    items: (c) => c.links.map((x) => ({ prompt: `${x.a} ${PICS[x.a]}`, answer: x.b })),
+    view: (c, rng) => ({ ask: c.q, items: c.links.map((x, i) => ({ i, pic: x.a })), pool: shuffle(c.links.map((x) => x.b), rng) }),
+  },
   count: {
     clean: (c) => ({ counts: list(c.counts, 'Завдання', 1, 20).map((x, i) => ({ pic: pic(x?.pic, `Завдання ${i + 1}`), n: int(x.n, `Завдання ${i + 1}`, 1, 10) })) }),
     items: (c) => c.counts.map((x) => ({ prompt: `Скільки? ${x.pic} × ${x.n}`, answer: String(x.n) })),
@@ -226,7 +304,11 @@ const TYPES = {
 
 export const isKid = (t) => Object.hasOwn(KID_TYPES, t);
 /** Перша картинка вправи — для обкладинки. */
-export const coverPic = (type, c) => (isKid(type) ? [c.counts, c.compares, c.cards, c.rows, c.shadows, c.words].flatMap((x) => x ?? []).map((x) => x.pic ?? x.options?.[x.correct] ?? x.next ?? x)[0] : null);
+export const coverPic = (type, c) => {
+  if (!isKid(type) || type === 'trace') return null;
+  const x = Object.values(c).find(Array.isArray)[0];
+  return typeof x === 'string' ? x : x.pic ?? x.options?.[x.correct] ?? x.next ?? x.seq?.at(-1) ?? x.hero ?? x.pics?.[0] ?? x.a;
+};
 export const isType = (t) => Object.hasOwn(TYPES, t);
 export const cleanContent = (type, c) => TYPES[type].clean(c && typeof c === 'object' ? c : {});
 export const itemsOf = (type, content) => TYPES[type].items(content);

@@ -1,4 +1,4 @@
-import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, notebook } from './ui.js';
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, notebook, banner } from './ui.js';
 import { player, resultView } from './player.js';
 import { gradeLine, bars } from './charts.js';
 
@@ -10,7 +10,8 @@ function joinDialog() {
 }
 const start = (id) => async () => go(`/play/${(await post(`/my/assignments/${id}/start`)).id}`);
 
-export async function tasks() {
+let justDone = null;
+export async function tasks(user) {
   const { classes, assignments } = await get('/my');
   const now = Date.now();
   const canPlay = (a) => (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
@@ -19,7 +20,7 @@ export async function tasks() {
   const due = (a) => a.due && h('p', { class: 'small' }, h('span', { class: a.due - now < 864e5 ? 'tag warn' : 'soft' }, `Здати до ${dateTime(a.due)}`));
   const limit = (a) => a.time_limit && h('p', { class: 'small soft' }, `${a.time_limit / 60} хв на виконання`);
   return h('div', { class: 'page' },
-    head('Мої завдання', classes.length ? classes.map((c) => `${c.name} (${c.teacher})`).join(', ') : null, classes.length > 0 && btn('Приєднатися до класу', joinDialog)),
+    banner(assignments.length && assignments.every((a) => isKid(a.type)) ? 'rainbow' : 'meadow', `Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? `Чекає ${pl(todo.length, 'завдання', 'завдання', 'завдань')}` : 'Усі завдання виконано'}. ${classes.map((c) => c.name).join(', ')}` : 'Приєднайся до класу, щоб побачити завдання', classes.length > 0 && btn('Приєднатися до класу', joinDialog)),
     !classes.length ? empty('Почніть із коду класу', 'Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.', btn('Ввести код', joinDialog, 'main big'))
       : [h('h2', { class: 'part' }, 'Треба зробити'),
         todo.length ? h('div', { class: 'shelf' }, todo.map((a) => notebook(a, { note: [due(a), limit(a)], actions: btn(a.open ? 'Продовжити' : 'Почати', start(a.id), 'main wide') })))
@@ -34,13 +35,14 @@ export async function play(id, alive) {
   const a = await get(`/my/attempts/${id}`);
   const root = h('div', { class: 'page' }, link('До завдань', '/', 'back'), h('div', { class: 'head' }, h('h1', null, a.title)));
   if (a.state === 'done') {
-    root.append(resultView(a, a.again && btn('Ще спроба', start(a.assignment)), link('До завдань', '/', 'btn main')));
+    const fresh = justDone === id; justDone = null;
+    root.append(resultView({ ...a, fresh }, a.again && btn('Ще спроба', start(a.assignment)), link('До завдань', '/', 'btn main')));
     return root;
   }
   root.append(player(a, {
     left: a.left, answered: a.answered,
     check: (item, answer) => post(`/my/attempts/${id}/answer`, { item, answer }),
-    finish: async () => { await post(`/my/attempts/${id}/finish`); if (alive()) refresh(); },
+    finish: async () => { await post(`/my/attempts/${id}/finish`); justDone = id; if (alive()) refresh(); },
   }));
   return root;
 }
@@ -68,11 +70,14 @@ export function statBlocks(r, { mistakesTitle, resultHref }) {
   ];
 }
 
+const STICKERS = ['🐱', '🐶', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐙', '🦋', '🐢', '🐧', '🦉', '🐬', '🦒', '🚀', '🚂', '⛵', '🎈', '🎁'];
 export async function progress() {
   const r = await get('/my/stats');
   if (r.done && r.results.every((x) => isKid(x.type))) {
     const sum = r.results.reduce((n, x) => n + starsOf(x.grade), 0);
     return h('div', { class: 'page' }, head('Мої зірочки'), h('div', { class: 'jar' }, picture('⭐', '', ''), h('b', null, String(sum)), h('span', null, `за ${pl(r.done, 'виконане завдання', 'виконані завдання', 'виконаних завдань')}`)),
+      h('section', { class: 'sheet stickers' }, h('h2', null, 'Мої наліпки'), h('p', { class: 'soft small' }, sum >= STICKERS.length * 2 ? 'Зібрано всю колекцію!' : 'Кожні дві зірочки відкривають нову наліпку'),
+        h('ul', null, STICKERS.map((p, i) => h('li', { class: sum >= (i + 1) * 2 ? 'got' : '' }, sum >= (i + 1) * 2 ? picture(p) : h('span', { 'aria-label': 'Ще закрита' }, '?'))))),
       h('div', { class: 'sheet' }, h('ul', { class: 'list' }, r.results.map((x) => h('li', { class: 'keep' }, h('span', { class: 't' }, x.title), stars(x.grade))))));
   }
   return h('div', { class: 'page' }, head('Мій прогрес', 'Враховується найкраща спроба кожного завдання'),

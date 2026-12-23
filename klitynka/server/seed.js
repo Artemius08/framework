@@ -22,9 +22,9 @@ const kids = [['Бондар Софія', .93, 0], ['Гнатюк Марко', .
     return { id, c, skill, drift, lazy: i === 7 };
   });
 
-const acts = [...LIBRARY.filter((a) => !isKid(a.type)).map((a) => ({ ...a, school: true })), ...LIBRARY.filter((a) => isKid(a.type)).slice(0, 5)].map(({ title, subject, type, content: c, school }, i) => {
-  const content = JSON.stringify(c);
-  return { title, subject, type, content, school, id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', title, subject, type, content, teacher, now - (40 - i) * DAY) };
+const acts = [...LIBRARY.filter((a) => !isKid(a.type)).map((a) => ({ ...a, school: true })), ...LIBRARY.filter((a) => isKid(a.type)).slice(0, 5)].map(({ title, subject, type, content: c, look: l, school }, i) => {
+  const content = JSON.stringify(c), look = l ? JSON.stringify(l) : null;
+  return { title, subject, type, content, look, school, id: db.insert('INSERT INTO activities (title,subject,type,content,look,teacher_id,updated) VALUES (?,?,?,?,?,?,?)', title, subject, type, content, look, teacher, now - (40 - i) * DAY) };
 });
 
 function wrong(type, items, i, content) {
@@ -38,8 +38,8 @@ function wrong(type, items, i, content) {
 }
 for (const [n, a] of [...acts.filter((x) => x.school).entries(), ...acts.filter((x) => !x.school).map((a, i) => [i + 2, a])]) for (const c of a.school ? cls.slice(0, 2) : cls.slice(2)) {
   const created = now - (36 - n * 5.5) * DAY, due = created + 6 * DAY;
-  const asg = db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-    c, a.id, a.title, a.subject, a.type, a.content, due, 2, null, 1, created);
+  const asg = db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+    c, a.id, a.title, a.subject, a.type, a.content, due, 2, null, 1, created, a.look);
   const items = itemsOf(a.type, JSON.parse(a.content));
   for (const k of kids.filter((x) => x.c === c)) {
     if (k.id === kids[0].id && n === 6) continue;

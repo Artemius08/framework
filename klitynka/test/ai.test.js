@@ -13,9 +13,9 @@ test('кожна картинка має файл', () => {
 
 test('готові вправи: правильна відповідь завжди є серед варіантів і лише одна', () => {
   for (const a of LIBRARY.filter((x) => isKid(x.type))) {
-    assert.ok(PICS[coverPic(a.type, a.content)], a.title);
+    if (a.type !== 'trace') assert.ok(PICS[coverPic(a.type, a.content)], a.title);
     const items = itemsOf(a.type, a.content);
-    for (let seed = 1; seed < 30; seed++) for (const it of viewOf(a.type, a.content, seed).items) {
+    for (let seed = 1; seed < 30; seed++) for (const it of viewOf(a.type, a.content, seed).items.filter((x) => x.options)) {
       assert.equal(it.options.filter((o) => isCorrect(a.type, items[it.i].answer, o.v)).length, 1, a.title);
       assert.equal(new Set(it.options.map((o) => o.v)).size, it.options.length, a.title);
       assert.ok(it.options.length >= 2);
@@ -64,4 +64,24 @@ test('генератор: запит, розбір відповіді, поми�
   reply = msg('{"title":', 'max_tokens'); await assert.rejects(ask, { status: 502 });
   reply = msg('{"title":"a","subject":"b","content":{"counts":[]}}'); await assert.rejects(ask, { status: 502 });
   reply = { status: 401, body: { type: 'error', error: { type: 'authentication_error', message: 'x' } } }; await assert.rejects(ask, { status: 503, message: /Ключ/ });
+});
+
+test('нові дошкільні шаблони: межі, лабіринт і оформлення', async () => {
+  const { cleanLook, HEROES, BGS } = await import('../public/js/looks.js');
+  assert.throws(() => cleanContent('sums', { sums: [{ pic: '🍎', a: 6, b: 5, op: '+' }] }), /10/);
+  assert.throws(() => cleanContent('sums', { sums: [{ pic: '🍎', a: 1, b: 2, op: '-' }] }), /забрати/);
+  assert.throws(() => cleanContent('trace', { glyphs: ['<'] }), /літери/);
+  assert.throws(() => cleanContent('sort', { baskets: [{ name: 'А', pics: ['🍎'] }, { name: 'Б', pics: ['🍎'] }] }), /кількох/);
+  assert.deepEqual(cleanContent('trace', { glyphs: ['ї', '7'] }).glyphs, ['Ї', '7']);
+  for (let seed = 1; seed < 40; seed++) {
+    const { cells, size: n } = viewOf('maze', { mazes: [{ hero: '🐝', goal: '🌻', size: 3 + (seed % 7) }] }, seed).items[0].maze;
+    const seen = new Set([0]), queue = [0];
+    while (queue.length) { const c = queue.pop(); for (const [to, ok] of [[c + 1, cells[c] & 1], [c - 1, c % n && cells[c - 1] & 1], [c + n, cells[c] & 2], [c - n, cells[c - n] & 2]]) if (ok && !seen.has(to)) { seen.add(to); queue.push(to); } }
+    assert.equal(seen.size, n * n, 'до кожної клітинки є шлях');
+  }
+  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', fx: 'confetti' });
+  for (const [, ...pics] of Object.values(HEROES)) for (const p of pics) assert.ok(existsSync(new URL(`../public${picUrl(p)}`, import.meta.url)), p);
+  for (const b of Object.keys(BGS)) if (b !== 'zoshyt') assert.ok(existsSync(new URL(`../public/bg/${b}.svg`, import.meta.url)), b);
+  assert.deepEqual(salvage('links', { q: 'Хто?', links: [{ a: '🐰', b: '🥕' }, { a: '🐰', b: '🍌' }, { a: '🐵', b: '🍌' }] }).links.length, 2);
+  assert.deepEqual(salvage('memory', { memory: ['🐱', '✂️', '🛸'] }).memory, ['🐱', '✂']);
 });

@@ -27,6 +27,23 @@ const KIDS = [
   ['Як почувається?', 'Емоції', 'pics', C(['Покажи, хто радіє', '😀', '😢', '😡'], ['Покажи, хто сумує', '😢', '😀', '😴'], ['Покажи, хто злиться', '😡', '😀', '😴'], ['Покажи, хто злякався', '😱', '😴', '😀'], ['Покажи, хто спить', '😴', '😡', '😢'])],
   ['Одягаємося за погодою', 'Світ навколо', 'pics', C(['Що вдягнемо на руки взимку?', '🧤', '👒', '👟'], ['Що візьмемо, коли йде дощ?', '🌂', '👓', '⚽'], ['Що вдягнемо на ноги?', '🧦', '🧣', '👕'], ['Чим зігріємо шию?', '🧣', '👖', '👟'], ['Коли ліплять сніговика?', '❄', '☀', '🌷'])],
   ['Збираємо рюкзак', 'Готовність до школи', 'pics', C(['Чим пишуть?', '✏', '🥄', '🔨'], ['Чим ріжуть папір?', '✂', '🔑', '🥄'], ['У що складають книжки?', '🎒', '🛁', '🪣'], ['Що кличе на урок?', '🔔', '🎈', '🧸'], ['Чим малюють?', '🎨', '🧼', '⏰'])],
+  ['Обведи літери', 'Грамота', 'trace', { glyphs: ['І', 'Т', 'О', 'С', 'Л', 'А', 'М'] }],
+  ['Обведи цифри', 'Письмо', 'trace', { glyphs: ['1', '4', '7', '2', '3', '5'] }],
+  ['Знайди пари', 'Пам’ять', 'memory', { memory: ['🦊', '🐼', '🐸', '🦁', '🐧', '🐙'] }],
+  ['Овочі чи фрукти', 'Логіка', 'sort', { baskets: [{ name: 'Фрукти', pics: ['🍎', '🍌', '🍐', '🍊'] }, { name: 'Овочі', pics: ['🥕', '🥒', '🥔', '🥬'] }] }],
+  ['Хто що їсть', 'Світ навколо', 'links', { q: 'Хто що любить їсти?', links: [{ a: '🐰', b: '🥕' }, { a: '🐵', b: '🍌' }, { a: '🐭', b: '🧀' }, { a: '🐝', b: '🌻' }, { a: '🐶', b: '🦴' }] }],
+  ['Що спочатку?', 'Логіка', 'order', { orders: [{ q: 'Як з’являється курка?', seq: ['🥚', '🐣', '🐔'] }, { q: 'Як росте дерево?', seq: ['🌰', '🌱', '🌳'] }, { q: 'Від найменшого до найбільшого', seq: ['🐜', '🐱', '🐘'] }, { q: 'Від найповільнішого до найшвидшого', seq: ['🐌', '🚲', '🚗', '🚀'] }] }],
+  ['Додаємо', 'Лічба', 'sums', { sums: [{ pic: '🍎', a: 1, b: 1, op: '+' }, { pic: '🐤', a: 2, b: 1, op: '+' }, { pic: '🎈', a: 3, b: 2, op: '+' }, { pic: '🍓', a: 4, b: 2, op: '+' }, { pic: '⭐', a: 5, b: 3, op: '+' }] }],
+  ['Забираємо', 'Лічба', 'sums', { sums: [{ pic: '🍪', a: 3, b: 1, op: '-' }, { pic: '🍌', a: 4, b: 2, op: '-' }, { pic: '🎈', a: 5, b: 1, op: '-' }, { pic: '🍒', a: 6, b: 3, op: '-' }, { pic: '🐟', a: 7, b: 4, op: '-' }] }],
+  ['Лабіринти', 'Увага', 'maze', { mazes: [{ hero: '🐝', goal: '🌻', size: 4 }, { hero: '🐭', goal: '🧀', size: 5 }, { hero: '🚀', goal: '🌙', size: 6 }] }],
+  ['День чи ніч', 'Світ навколо', 'sort', { baskets: [{ name: 'День', pics: ['☀', '🎒', '🥣', '⚽'] }, { name: 'Ніч', pics: ['🌙', '⭐', '🛏', '🦉'] }] }],
+  ['Моє тіло', 'Світ навколо', 'pics', C(['Чим ми слухаємо?', '👂', '👃', '✋'], ['Чим ми дивимося?', '👁', '👂', '🦷'], ['Чим ми нюхаємо?', '👃', '👁', '✋'], ['Чим ми жуємо?', '🦷', '👂', '👁'], ['Чим ми тримаємо олівець?', '✋', '👃', '🦷'])],
+  ['Пари з морем', 'Пам’ять', 'memory', { memory: ['🐙', '🐬', '🐳', '🦀', '🐟', '🐢', '⚓', '⛵'] }],
 ];
+// Фон, музика, герой і святковий ефект для кожної дошкільної вправи, у тому самому порядку.
+const LOOKS = `meadow happy fox confetti|school march train stars|rainbow dream bee balloons|forest calm turtle confetti|meadow happy fox stars|autumn happy turtle confetti|rainbow happy bee balloons|rainbow dream boat confetti|
+forest calm fox stars|meadow calm bee balloons|winter dream train confetti|school march fox confetti|meadow happy bee stars|space dream rocket stars|forest dream none confetti|autumn happy train confetti|meadow happy turtle balloons|
+meadow calm bee stars|meadow happy fox balloons|autumn happy train confetti|space dream rocket stars|space dream rocket stars|school march fox confetti|sea calm none balloons`
+  .split('|').map((x) => { const [bg, music, hero, fx] = x.trim().split(' '); return { bg, music, hero, fx }; });
 
-export const LIBRARY = [...KIDS, ...SCHOOL].map(([title, subject, type, raw]) => ({ title, subject, type, content: cleanContent(type, raw) }));
+export const LIBRARY = [...KIDS, ...SCHOOL].map(([title, subject, type, raw], i) => ({ title, subject, type, look: LOOKS[i], content: cleanContent(type, raw) }));

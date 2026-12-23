@@ -1,19 +1,34 @@
-import { h, s, btn, toast, clock, pl, picture, rich, stars, starsOf, speak } from './ui.js';
+import { h, s, btn, toast, clock, pl, picture, rich, stars, starsOf, speak, hush } from './ui.js';
+import { cleanLook } from './looks.js';
+import { playMusic, stopMusic, sfx, isMuted, setMuted } from './audio.js';
+import { stageOf, track, effect, burst } from './stage.js';
+import { trace, maze, order, memory, sortBoard, linkBoard } from './kidplay.js';
 
 /**
  * Програвач вправи. check(item, answer) → {correct, answer?}; finish() викликається один раз.
  * Однаково працює для демо, перегляду вчителем і спроби учня.
  */
-export function player(view, { check, finish, left = null, answered = [], finishLabel = 'Показати результат' }) {
+export function player(view, { check, finish, left = null, answered = [], finishLabel = 'Показати результат', quiet = false }) {
+  const look = view.look ?? cleanLook(null, view.kid), loud = view.kid || look.music !== 'none';
+  const say = (t) => { if (!quiet) speak(t); };
   const total = view.items.length;
   const results = new Map(answered.map((a) => [a.item, a]));
   const cells = h('div', { class: 'cells', role: 'img' });
   const timeEl = h('span', { class: 'num' });
   const body = h('div');
-  const root = h('div', { class: `book play ${view.kid ? 'kid' : ''}` }, h('div', { class: 'pbar' }, cells, timeEl), body);
+  const way = track(look, total);
+  const mute = h('button', { type: 'button', class: 'tool', onclick: () => { setMuted(!isMuted()); if (isMuted()) hush(); drawMute(); } });
+  const drawMute = () => { mute.replaceChildren(picture(isMuted() ? '🔇' : '🔊', '', '')); mute.setAttribute('aria-label', isMuted() ? 'Увімкнути звук' : 'Вимкнути звук'); };
+  drawMute();
+  const full = document.fullscreenEnabled && h('button', { type: 'button', class: 'tool', 'aria-label': 'На весь екран', onclick: () => (document.fullscreenElement ? document.exitFullscreen() : (root.closest('.holder') ?? root).requestFullscreen().catch(() => {})) },
+    s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' })));
+  const paper = h('div', { class: `book play ${view.kid ? 'kid' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, timeEl, loud && mute, full)), way && h('div', { class: 'sr' }, cells), body);
+  const root = stageOf(look, view.kid, paper);
+  if (!quiet) playMusic(look.music);
   let over = false, current = null;
 
   const drawCells = () => {
+    way?.move(results.size);
     cells.setAttribute('aria-label', `Виконано ${results.size} із ${total}`);
     cells.replaceChildren(...view.items.map(({ i }) => {
       const r = results.get(i);
@@ -22,13 +37,15 @@ export function player(view, { check, finish, left = null, answered = [], finish
   };
   const end = async () => {
     if (over) return;
-    over = true; clearInterval(tick);
+    over = true; clearInterval(tick); stopMusic();
     try { await finish(results); } catch (e) { over = false; toast(e.message); }
   };
   const send = async (item, answer) => {
     try {
       const r = { item, given: answer, ...(await check(item, answer)) };
       results.set(item, r); drawCells();
+      if (loud && !quiet) sfx(r.correct ? 'yes' : 'no');
+      if (r.correct && look.fx !== 'none') burst(body);
       return r;
     } catch (e) {
       if (e.status === 409) { toast('Час вийшов'); end(); } else toast(e.message);
@@ -63,19 +80,24 @@ export function player(view, { check, finish, left = null, answered = [], finish
       const r = await send(next.i, value);
       if (!r) { busy = false; return; }
       paint(r);
-      if (view.kid) speak(r.correct ? 'Молодець!' : 'Майже!');
+      if (view.kid) say(r.correct ? 'Молодець!' : 'Майже!');
       const last = results.size === total;
       const b = btn(last ? finishLabel : 'Далі', last ? end : sequential, 'main big');
       fb.replaceChildren(verdict(r), b);
       b.focus({ preventScroll: true });
     };
-    const area = view.type === 'anagram' ? anagram(next, answer) : view.type === 'typing' ? typing(answer) : options(next, answer);
+    const area = view.type === 'anagram' ? anagram(next, answer) : view.type === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.cards ? order(next, answer) : options(next, answer);
     const ask = h('p', { class: 'q' }, next.prompt);
-    body.replaceChildren(...(view.kid ? [h('div', { class: 'askrow' }, h('button', { type: 'button', class: 'say', 'aria-label': 'Послухати завдання', onclick: () => speak(next.prompt, true) }, picture('🔊', '', '')), ask), scene(next.scene)].filter(Boolean) : [ask]), area, fb);
-    if (view.kid) speak(next.prompt);
+    body.replaceChildren(...(view.kid ? [askRow(next.prompt), scene(next.scene)].filter(Boolean) : [ask]), h('div', { class: 'enter' }, area), fb);
+    if (view.kid) say(next.prompt);
     if (view.type === 'typing' && root.isConnected) area.querySelector('input').focus();
   }
-  const scene = (x) => x && h('div', { class: `scene ${x.row ? 'series' : ''}` }, x.shadow ? picture(x.shadow, 'shadow', 'Тінь')
+  const askRow = (t) => h('div', { class: 'askrow' }, h('button', { type: 'button', class: 'say', 'aria-label': 'Послухати завдання', onclick: () => speak(t, true) }, picture('🔊', '', '')), h('p', { class: 'q' }, t));
+  const scene = (x) => x && (x.sum ? sumScene(x.sum) : pictureScene(x));
+  const sumScene = ({ pic, a, b, op }) => h('div', { class: 'scene sum', role: 'img', 'aria-label': `${a} ${op === '-' ? 'мінус' : 'плюс'} ${b}` }, op === '-'
+    ? h('div', null, Array.from({ length: a }, (_, k) => h('span', { class: k >= a - b ? 'gone' : '' }, picture(pic, '', ''))))
+    : [h('div', null, Array.from({ length: a }, () => picture(pic, '', ''))), h('b', null, '+'), h('div', null, Array.from({ length: b }, () => picture(pic, '', '')))]);
+  const pictureScene = (x) => h('div', { class: `scene ${x.row ? 'series' : ''}` }, x.shadow ? picture(x.shadow, 'shadow', 'Тінь')
     : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('span', { class: 'next', 'aria-label': 'Що далі?' }, '?')]);
   function options(item, answer) {
     const opts = item.options.map((o) => (typeof o === 'string' ? { v: o } : o));
@@ -182,7 +204,20 @@ export function player(view, { check, finish, left = null, answered = [], finish
     draw(null);
   }
 
-  if (['match', 'groups', 'gaps'].includes(view.type)) board(); else sequential();
+  function kidBoard(make) {
+    const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
+    const after = (r) => {
+      const all = results.size === total;
+      fb.replaceChildren(...[r && verdict(r), all && btn(finishLabel, end, 'main big')].filter(Boolean));
+      if (r && !all) say(r.correct ? 'Так!' : 'Майже!');
+      if (all) fb.lastChild.focus({ preventScroll: true });
+    };
+    drawCells();
+    body.replaceChildren(askRow(view.ask), h('div', { class: 'enter' }, make(view, { send, results, after, tap: () => { if (!quiet) sfx('tap'); } })), fb);
+    after(null); say(view.ask);
+  }
+  const kidBoards = { memory, sort: sortBoard, links: linkBoard };
+  if (kidBoards[view.type]) kidBoard(kidBoards[view.type]); else if (['match', 'groups', 'gaps'].includes(view.type)) board(); else sequential();
   return root;
 }
 
@@ -190,9 +225,18 @@ export const bigMark = (g) => h('div', { class: 'bigmark', role: 'img', 'aria-la
   s('svg', { viewBox: '0 0 170 150', 'aria-hidden': 'true' }, s('path', { pathLength: 1, d: 'M112 12C62 -6 12 26 9 76c-3 46 46 68 90 61 42-7 66-40 61-75C155 26 112 4 66 16' })));
 
 const PRAISE = ['', 'Гарний початок!', 'Дуже добре!', 'Чудово!'];
+/** r.fresh — щойно завершена спроба: святкуємо. Під час перегляду старої сторінка мовчить. */
 export function resultView(r, ...actions) {
+  const look = r.look ?? cleanLook(null, r.kid), root = stageOf(look, r.kid, sheet(r, actions));
+  if (r.fresh && r.grade >= 4) {
+    if (r.kid || look.music !== 'none') sfx('end');
+    effect(root, look.fx);
+  }
+  if (r.fresh && r.kid) speak(PRAISE[starsOf(r.grade)]);
+  return root;
+}
+function sheet(r, actions) {
   if (r.kid) {
-    speak(PRAISE[starsOf(r.grade)]);
     return h('div', { class: 'book play kid final' }, stars(r.grade, 'huge'), h('h1', null, PRAISE[starsOf(r.grade)]), h('div', { class: 'row' }, ...actions));
   }
   return h('div', { class: 'book play' },

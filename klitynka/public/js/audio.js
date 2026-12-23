@@ -1,0 +1,75 @@
+// Музику й звуки синтезує браузер, тому окремих аудіофайлів і чужих прав на музику немає.
+const KEY = 'klitynka-mute';
+let ctx, master, music, loop, playing = null;
+let muted = false;
+try { muted = localStorage.getItem(KEY) === '1'; } catch { /* сховище вимкнено */ }
+
+// Числа — півтони від «до» першої октави, null — пауза. Мелодії написані для цього сайту.
+const TRACKS = {
+  happy: { bpm: 126, wave: 'triangle', decay: 0.28, lead: [12, null, 16, 19, 16, null, 12, null, 14, null, 17, 21, 17, null, 14, null, 19, null, 16, 12, 16, 19, 24, null, 23, 19, 17, 14, 12, null, null, null], bass: [0, 7, 0, 7, 5, 9, 5, 9, 0, 7, 0, 4, 7, 5, 0, 0] },
+  calm: { bpm: 72, wave: 'sine', decay: 0.9, lead: [12, null, 19, null, 16, null, null, 14, 12, null, 9, null, 7, null, null, null, 9, null, 12, null, 14, null, 16, null, 14, null, 12, null, 12, null, null, null], bass: [0, 0, 9, 9, 5, 5, 7, 7, 5, 5, 0, 0, 7, 7, 0, 0] },
+  march: { bpm: 112, wave: 'square', decay: 0.16, lead: [7, null, 12, 12, 12, null, 14, null, 16, null, 16, 14, 12, null, 7, null, 9, null, 14, 14, 14, null, 16, null, 17, 16, 14, 11, 12, null, null, null], bass: [0, 7, 0, 7, 0, 7, 0, 7, 2, 9, 2, 9, 7, 7, 0, 0] },
+  dream: { bpm: 92, wave: 'sine', decay: 0.7, lead: [0, 7, 12, 16, 19, 16, 12, 7, 9, 12, 16, 21, 24, 21, 16, 12, 5, 9, 12, 17, 21, 17, 12, 9, 7, 11, 14, 19, 23, 19, 14, 11], bass: [0, null, null, null, 9, null, null, null, 5, null, null, null, 7, null, null, null] },
+};
+const hz = (n) => 261.63 * 2 ** (n / 12);
+
+function init() {
+  if (ctx) return true;
+  const AC = window.AudioContext;
+  if (!AC) return false;
+  ctx = new AC();
+  master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
+  music = ctx.createGain(); music.gain.value = 1; music.connect(master);
+  // Після перезавантаження сторінки браузер дозволяє звук лише після дотику.
+  const wake = () => { if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); };
+  document.addEventListener('pointerdown', wake); document.addEventListener('keydown', wake);
+  document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
+  return true;
+}
+function note(freq, at, decay, vol, wave, out) {
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = wave; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + decay + 0.05);
+  o.connect(g).connect(out); o.start(at); o.stop(at + decay + 0.1);
+}
+export function playMusic(id) {
+  stopMusic();
+  const t = TRACKS[id];
+  if (!t || !init()) return;
+  if (ctx.state === 'suspended') ctx.resume();
+  playing = id;
+  const step = 30 / t.bpm;
+  let i = 0, at = ctx.currentTime + 0.1;
+  const plan = () => {
+    // Поки контекст призупинено, час стоїть, і ноти не накопичуються.
+    while (at < ctx.currentTime + 0.4) {
+      const n = t.lead[i % t.lead.length], b = i % 2 ? null : t.bass[(i / 2) % t.bass.length];
+      if (n !== null) note(hz(n), at, t.decay, t.wave === 'square' ? 0.022 : 0.07, t.wave, music);
+      if (b !== null && b !== undefined) note(hz(b - 12), at, 0.35, 0.06, 'triangle', music);
+      at += step; i++;
+    }
+  };
+  plan(); loop = setInterval(plan, 120);
+}
+export function stopMusic() {
+  clearInterval(loop); playing = null;
+  if (!ctx) return;
+  // Уже заплановані ноти глушимо разом зі старим вузлом.
+  music.disconnect();
+  music = ctx.createGain(); music.connect(master);
+}
+export const nowPlaying = () => playing;
+export const duck = (on) => { if (ctx) music.gain.setTargetAtTime(on ? 0.25 : 1, ctx.currentTime, 0.1); };
+export const isMuted = () => muted;
+export function setMuted(v) {
+  muted = v;
+  try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* сховище вимкнено */ }
+  if (ctx) master.gain.setTargetAtTime(v ? 0 : 1, ctx.currentTime, 0.02);
+}
+const SFX = {
+  yes: [[12, 0], [16, 0.08], [19, 0.16]], no: [[7, 0], [4, 0.14]], tap: [[19, 0]], end: [[12, 0], [16, 0.12], [19, 0.24], [24, 0.38], [19, 0.5], [24, 0.62]],
+};
+export function sfx(kind) {
+  if (muted || !init()) return;
+  for (const [n, d] of SFX[kind]) note(hz(n), ctx.currentTime + d, kind === 'tap' ? 0.06 : 0.25, kind === 'no' ? 0.06 : 0.12, 'triangle', master);
+}

@@ -1,16 +1,18 @@
-import { h, link, btn, get, post, go, toast, head, notebook } from './ui.js';
+import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner } from './ui.js';
 import { player, resultView } from './player.js';
 
 /** Програвач без збереження результату: готові вправи та перегляд учителем. */
-export async function practice(path, ...extra) {
-  const v = await get(`${path}/preview`);
-  const stage = h('div');
+export async function practice(path, { quiet = false, look } = {}, ...extra) {
+  const load = async () => { const x = await get(`${path}/preview`); return look ? { ...x, look } : x; };
+  const v = await load();
+  const stage = h('div', { class: 'holder' });
   const play = (view) => stage.replaceChildren(player(view, {
+    quiet,
     check: (item, answer) => post(`${path}/check`, { item, answer }),
     finish: (res) => {
       const list = [...res.values()], score = list.filter((r) => r.correct).length, max = view.items.length;
-      stage.replaceChildren(resultView({ kid: view.kid, grade: Math.max(1, Math.round((score / max) * 12)), score, max },
-        btn('Пройти ще раз', async () => play(await get(`${path}/preview`)), extra.length ? '' : 'main'), ...extra));
+      stage.replaceChildren(resultView({ kid: view.kid, look: view.look, fresh: !quiet, grade: Math.max(1, Math.round((score / max) * 12)), score, max },
+        btn('Пройти ще раз', async () => play(await load()), extra.length ? '' : 'main'), ...extra));
     },
   }));
   play(v);
@@ -18,12 +20,31 @@ export async function practice(path, ...extra) {
 }
 const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast('Додано до ваших вправ'); go(`/activities/${r.id}/preview`); };
 
+/** Полиця з добором за напрямом розвитку. */
+export function kidShelf(items, opts, limit = Infinity) {
+  const shelf = h('div', { class: 'shelf' });
+  const chips = [['', 'Усі', '🎒'], ...Object.entries(SKILLS).map(([k, [n, icon]]) => [k, n, icon])].map(([k, n, icon]) => h('button', { type: 'button', class: 'chip', onclick: () => pick(k), 'data-k': k }, picture(icon, '', ''), n));
+  const pick = (k) => {
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.k === k)));
+    shelf.replaceChildren(...items.filter((a) => !k || skillOf(a.type) === k).slice(0, limit).map((a) => notebook(a, opts(a))));
+  };
+  pick('');
+  return h('div', null, h('div', { class: 'chipset', role: 'group', 'aria-label': 'Напрям' }, chips), shelf);
+}
+/** Вільне тренування: відкрите гостям і учням, результат не зберігається. */
+export async function training() {
+  const list = await get('/library');
+  return h('div', { class: 'page' }, banner('rainbow', 'Тренування', 'Обирай вправу й грай скільки хочеш. Результат тут не зберігається.'), h('h2', { class: 'part' }, 'Підготовка до школи'), kidShelf(list.filter((a) => a.kid), (a) => ({ href: `/try/${a.id}` })),
+    h('h2', { class: 'part' }, 'Для школи'), h('div', { class: 'shelf' }, list.filter((a) => !a.kid).map((a) => notebook(a, { href: `/try/${a.id}` }))));
+}
+
 export async function library() {
   const list = await get('/library');
-  const shelf = (items) => h('div', { class: 'shelf' }, items.map((a) => notebook(a, { href: `/library/${a.id}`, actions: [btn('Додати до моїх', add(a.id), 'main'), link('Спробувати', `/library/${a.id}`, 'btn quiet')] })));
+  const card = (a) => ({ href: `/library/${a.id}`, actions: btn('Додати до моїх', add(a.id)) });
+  const shelf = (items) => h('div', { class: 'shelf' }, items.map((a) => notebook(a, card(a))));
   return h('div', { class: 'page' }, link('До моїх вправ', '/activities', 'back'),
     head('Готові вправи', 'Додайте вправу до своїх, за потреби змініть і задайте класу'),
-    h('h2', { class: 'part' }, 'Підготовка до школи'), h('p', { class: 'soft part-note' }, 'Для дітей, які ще не читають: картинки, озвучені завдання й зірочки замість оцінок'), shelf(list.filter((a) => a.kid)),
+    h('h2', { class: 'part' }, 'Підготовка до школи'), h('p', { class: 'soft part-note' }, 'Для дітей, які ще не читають: картинки, озвучені завдання й зірочки замість оцінок'), kidShelf(list.filter((a) => a.kid), card),
     h('h2', { class: 'part' }, 'Для школи'), shelf(list.filter((a) => !a.kid)));
 }
 export async function libraryItem(id) {
@@ -31,6 +52,6 @@ export async function libraryItem(id) {
   return h('div', { class: 'page' }, link('До готових вправ', '/library', 'back'), head(title, null, btn('Додати до моїх', add(id), 'main')), stage);
 }
 export async function tryItem(id) {
-  const { title, stage } = await practice(`/library/${id}`, link('Інші вправи', '/', 'btn main'));
-  return h('div', { class: 'page' }, link('На головну', '/', 'back'), head(title), stage);
+  const { title, stage } = await practice(`/library/${id}`, {}, link('Інші вправи', '/training', 'btn main'));
+  return h('div', { class: 'page' }, link('До вправ', '/training', 'back'), head(title), stage);
 }

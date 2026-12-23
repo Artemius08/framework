@@ -1,4 +1,5 @@
 import { PICS, picUrl, isPic } from './pics.js';
+import { duck, isMuted } from './audio.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function build(el, props, kids) {
@@ -72,11 +73,24 @@ export const KID_TYPES = {
   pattern: ['Продовж ряд', 'Знайти закономірність', '🧠', '#b79cf2'],
   shadow: ['Чия тінь', 'Упізнати предмет за силуетом', '👣', '#7fd1ae'],
   letter: ['Перша літера', 'Почути перший звук у слові', '🅰', '#ff9ebb'],
+  trace: ['Обведи', 'Обвести пальцем літеру чи цифру', '🖐', '#ffb81f'],
+  sums: ['Додай і забери', 'Приклади з картинками до 10', '➕', '#ff8f6b'],
+  order: ['Що спочатку', 'Розставити картинки по порядку', '🪜', '#b79cf2'],
+  links: ['З’єднай пари', 'Провести лінію між картинками', '🔗', '#7fd1ae'],
+  sort: ['Розклади', 'Розкласти картинки по кошиках', '🗂', '#6cc4f5'],
+  memory: ['Знайди пари', 'Відкривати картки й запам’ятовувати', '🃏', '#ff9ebb'],
+  maze: ['Лабіринт', 'Провести героя до мети', '🌀', '#7fd1ae'],
 };
 const ALL = { ...TYPES, ...KID_TYPES };
 export const isKid = (t) => t in KID_TYPES;
 export const typeName = (t) => ALL[t][0];
 
+/** Напрями підготовки до школи: для добору вправ і для звіту вчителя. */
+export const SKILLS = {
+  count: ['Лічба', '🔢', ['count', 'compare', 'sums']], logic: ['Логіка', '🧩', ['pattern', 'sort', 'order']], focus: ['Увага й пам’ять', '🔍', ['shadow', 'memory', 'maze']],
+  write: ['Літери й письмо', '✏', ['letter', 'trace']], world: ['Світ навколо', '🌻', ['pics', 'links']],
+};
+export const skillOf = (type) => Object.keys(SKILLS).find((k) => SKILLS[k][2].includes(type));
 
 export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${cls}`, alt: alt ?? PICS[e] ?? '', draggable: 'false' });
 const PIC_RX = new RegExp(`(${Object.keys(PICS).sort((a, b) => b.length - a.length).join('|')})\\uFE0F?`, 'u');
@@ -88,13 +102,12 @@ export const starsOf = (g) => (g >= 10 ? 3 : g >= 6 ? 2 : 1);
 export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: 'img', 'aria-label': pl(starsOf(g), 'зірка', 'зірки', 'зірок') },
   [1, 2, 3].map((n) => picture('⭐', n > starsOf(g) ? 'off' : '', '')));
 
-/** Вправа як зошит: кольорова обкладинка з наліпкою. */
+/** Картка вправи: сцена з її фоном і героєм теми. */
 export function notebook(a, { href, note, actions } = {}) {
-  const [name, , icon, color] = ALL[a.type];
-  const cover = [h('span', { class: 'label' }, h('b', null, a.title), h('span', null, a.subject)), picture(a.pic ?? icon, 'big', '')];
-  return h('article', { class: `nb ${isKid(a.type) ? 'light' : ''}`, style: `--cov:${color}` },
-    href ? h('a', { class: 'cover', href: `#${href}` }, cover) : h('div', { class: 'cover' }, cover),
-    h('div', { class: 'under' }, h('p', { class: 'small' }, `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), note, actions && h('div', { class: 'row' }, actions)));
+  const [name, , icon, color] = ALL[a.type], bg = a.look?.bg ?? 'zoshyt';
+  const art = h(href ? 'a' : 'div', { class: `cover ${bg === 'zoshyt' ? 'cells-bg' : ''}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: bg === 'zoshyt' ? null : `background-image:url(/bg/${bg}.svg)` }, picture(a.pic ?? icon, 'big', ''));
+  return h('article', { class: 'nb', style: `--cov:${color}` }, art,
+    h('div', { class: 'under' }, h('h3', null, href ? link(a.title, href) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), note, actions && h('div', { class: 'row' }, actions)));
 }
 /** Меню «Ще» для другорядних дій. */
 export const more = (label, ...items) => {
@@ -105,9 +118,12 @@ export const more = (label, ...items) => {
 const voice = () => window.speechSynthesis?.getVoices().find((v) => v.lang.toLowerCase().startsWith('uk'));
 window.speechSynthesis?.getVoices();
 export function speak(text, asked = false) {
+  if (isMuted() && !asked) return;
   if (!voice()) { if (asked) toast('На цьому пристрої немає українського голосу. Прочитайте завдання дитині вголос'); return; }
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice(); u.lang = 'uk-UA'; u.rate = 0.9;
+  // Музика стихає, поки звучить завдання.
+  u.onstart = () => duck(true); u.onend = u.onerror = () => duck(false);
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 export const hush = () => window.speechSynthesis?.cancel();
@@ -115,6 +131,8 @@ export const hush = () => window.speechSynthesis?.cancel();
 export const field = (label, input, hint) => h('label', { class: 'f' }, label, hint && h('small', null, hint), input);
 export const mark = (g, type) => (type && isKid(type) ? stars(g) : h('span', { class: 'mark', role: 'img', 'aria-label': `Оцінка ${g}` }, String(g)));
 export const empty = (title, text, ...actions) => h('div', { class: 'empty' }, h('h2', null, title), h('p', { class: 'soft' }, text), ...actions);
+/** Банер кабінету з ілюстрацією. */
+export const banner = (bg, title, sub, ...actions) => h('section', { class: 'banner', style: `background-image:url(/bg/${bg}.svg)` }, h('div', null, h('h1', null, title), sub && h('p', null, sub), actions.length > 0 && h('div', { class: 'row' }, actions)));
 export const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), sub && h('p', { class: 'soft' }, sub)), h('div', { class: 'row' }, ...actions));
 
 export function modal(title, body, { ok = 'Зберегти', cls = 'main', onok, cancel = 'Скасувати' } = {}) {

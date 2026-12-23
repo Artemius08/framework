@@ -153,3 +153,21 @@ test('готові вправи відкриті всім, генерація л
   assert.equal(await gen(), 429);
   srv.closeAllConnections(); srv.close();
 });
+
+test('оформлення зберігається й доходить до учня; чернетку видно без збереження', async () => {
+  const t = await person('teacher'), s = await person('student');
+  const look = { bg: 'sea', music: 'calm', hero: 'boat', fx: 'balloons' };
+  const content = { sums: [{ pic: '🍎', a: 2, b: 1, op: '+' }] };
+  const id = (await t('POST', '/api/activities', { title: 'Море', subject: 'Лічба', type: 'sums', content, look })).body.id;
+  assert.deepEqual((await t('GET', `/api/activities/${id}`)).body.look, look);
+  const c = (await t('POST', '/api/classes', { name: 'Група' })).body;
+  await s('POST', '/api/join', { code: c.code });
+  const asg = (await t('POST', '/api/assignments', { activity: id, class: c.id })).body.id;
+  assert.deepEqual((await s('GET', '/api/my')).body.assignments[0].look, look);
+  const at = (await s('POST', `/api/my/assignments/${asg}/start`)).body.id;
+  assert.deepEqual((await s('GET', `/api/my/attempts/${at}`)).body.look, look);
+  assert.equal((await t('POST', '/api/draft/view', { type: 'sums', content })).body.items.length, 1);
+  assert.equal((await t('POST', '/api/draft/check', { type: 'sums', content, item: 0, answer: '3' })).body.correct, true);
+  assert.match((await t('POST', '/api/draft/view', { type: 'sums', content: {} })).body.problem, /щонайменше/);
+  assert.equal((await s('POST', '/api/draft/view', { type: 'sums', content })).status, 403);
+});

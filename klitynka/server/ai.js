@@ -24,6 +24,12 @@ const SPEC = {
   compare: [obj({ compares: arr(obj({ pic: str, a: int, b: int })) }), (n) => `${n} завдань «де більше»: pic — картинка, a і b — різні числа від 1 до 10; більше буває то ліворуч, то праворуч.`],
   pattern: [obj({ rows: arr(obj({ seq: arr(str), next: str })) }), (n) => `${n} рядів: seq — від 4 до 7 картинок з очевидною закономірністю, next — картинка, що її продовжує.`],
   shadow: [obj({ shadows: arr(str) }), (n) => `${n} різних картинок з виразним, несхожим на інші силуетом.`],
+  trace: [obj({ glyphs: arr(str) }), (n) => `${n} великих українських літер або цифр (по одному символу) для обведення, пов’язаних із темою.`],
+  sums: [obj({ sums: arr(obj({ pic: str, a: int, b: int, op: { type: 'string', enum: ['+', '-'] } })) }), (n) => `${n} прикладів у межах 10: a і b від 1 до 10; для «+» сума не більша за 10, для «-» b не більше за a.`],
+  order: [obj({ orders: arr(obj({ q: str, seq: arr(str) })) }), (n) => `${n} завдань на послідовність: q — коротке усне запитання на зразок «Що спочатку, а що потім?», seq — 3–5 різних картинок у єдино можливому правильному порядку.`],
+  memory: [obj({ memory: arr(str) }), (n) => `${Math.min(n, 10)} різних картинок за темою.`],
+  sort: [obj({ baskets: arr(obj({ name: str, pics: arr(str) })) }), (n) => `2 або 3 кошики з короткими назвами, разом приблизно ${n} різних картинок; кожна однозначно належить до одного кошика.`],
+  links: [obj({ q: str, links: arr(obj({ a: str, b: str })) }), (n) => `${Math.min(n, 6)} пар картинок зі зрозумілим зв’язком (наприклад, хто що їсть); q — коротке усне запитання. Усі картинки різні.`],
   letter: [obj({ words: arr(str) }), (n) => `${n} різних картинок, назви яких починаються з різних літер.`],
 };
 
@@ -33,18 +39,17 @@ const SYSTEM = `Ти досвідчений український методи�
 
 const problem = (status, message) => Object.assign(new Error(message), { status, public: true });
 const fixPic = (p) => String(p).replace(/\uFE0F/g, '').trim();
+const fixAll = (v) => (typeof v === 'string' ? (isPic(fixPic(v)) ? fixPic(v) : v) : Array.isArray(v) ? v.map(fixAll) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fixAll(x)])) : v);
 
 /** Прибирає окремі невдалі пункти, щоб одна помилка моделі не знищила всю вправу. */
 export function salvage(type, raw) {
-  const [key] = Object.keys(SPEC[type][0].properties);
-  const v = raw?.[key];
-  if (!Array.isArray(v)) return cleanContent(type, raw);
-  let list = v;
-  if (type === 'shadow' || type === 'letter') return cleanContent(type, { [key]: [...new Set(v.map(fixPic).filter(isPic))] });
-  if (isKid(type)) {
-    list = v.map((x) => ({ ...x, ...(x.pic && { pic: fixPic(x.pic) }), ...(x.options && { options: x.options.map(fixPic) }), ...(x.seq && { seq: x.seq.map(fixPic) }), ...(x.next && { next: fixPic(x.next) }) }));
-  }
-  if (type === 'groups') return cleanContent(type, { groups: list });
+  raw = isKid(type) ? fixAll(raw) : raw;
+  const key = Object.keys(SPEC[type][0].properties).find((k) => Array.isArray(raw?.[k]));
+  if (!key || type === 'groups') return cleanContent(type, raw);
+  const list = raw[key];
+  if (['shadow', 'letter', 'memory'].includes(type)) return cleanContent(type, { [key]: [...new Set(list.filter(isPic))] });
+  if (type === 'sort') return cleanContent(type, { baskets: list.map((b) => ({ ...b, pics: (b?.pics ?? []).filter(isPic) })) });
+  if (type === 'links') return cleanContent(type, { q: raw.q, links: list.reduce((ok, x) => (isPic(x?.a) && isPic(x.b) && !ok.some((y) => y.a === x.a || y.b === x.b) ? [...ok, x] : ok), []) });
   const min = SPEC[type][0] === pairs ? 2 : 1;
   const good = list.filter((x, i) => {
     // Пари перевіряємо разом із завідомо справним сусідом, бо шаблон вимагає щонайменше двох.

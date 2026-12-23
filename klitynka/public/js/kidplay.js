@@ -1,0 +1,253 @@
+// Дошкільні вправи, де малюють, тягнуть і з’єднують. Кожну можна пройти й дотиком, і мишею, і з клавіатури.
+import { h, s, picture, rich, toast } from './ui.js';
+import { PICS } from './pics.js';
+
+/** Перетягування для миші й пальця. Короткий дотик залишається звичайним натисканням. */
+function draggable(el, { pick, drop }) {
+  let from = null, moved = false;
+  el.addEventListener('pointerdown', (e) => { if (e.button || el.disabled) return; from = [e.clientX, e.clientY]; moved = false; el.setPointerCapture(e.pointerId); });
+  el.addEventListener('pointermove', (e) => {
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1];
+    if (!moved && Math.hypot(dx, dy) < 9) return;
+    if (!moved) { moved = true; el.classList.add('dragging'); pick(); }
+    el.style.translate = `${dx}px ${dy}px`;
+  });
+  const stop = (e) => {
+    if (!from) return;
+    from = null; el.classList.remove('dragging'); el.style.translate = '';
+    if (!moved) return;
+    el.style.pointerEvents = 'none';
+    const at = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]');
+    el.style.pointerEvents = '';
+    if (at) drop(at.dataset.drop);
+  };
+  el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+  // Після перетягування браузер ще надсилає click: він не має змінити вибір.
+  el.addEventListener('click', (e) => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);
+}
+
+// ── Обведи ──
+export function trace(item, answer) {
+  const W = 640, H = 460, R = 26;
+  const c = h('canvas', { width: W, height: H, class: 'trace', role: 'img', 'aria-label': `Контур: ${item.glyph}` }), g = c.getContext('2d');
+  let points = [], hit = 0, off = 0, all = 0, last = null, over = false;
+  const font = (w) => `${w} 380px Geologica, sans-serif`;
+  const base = () => {
+    g.clearRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = g.lineCap = 'round';
+    g.font = font(100); g.strokeStyle = '#d3e2f7'; g.lineWidth = 58; g.strokeText(item.glyph, W / 2, 365);
+    g.fillStyle = '#8aa4d0'; g.fillText(item.glyph, W / 2, 365);
+    for (const p of points) p.done = false;
+    hit = off = all = 0; last = null;
+  };
+  const measure = () => {
+    const m = h('canvas', { width: W, height: H }).getContext('2d', { willReadFrequently: true });
+    m.textAlign = 'center'; m.font = font(100); m.fillText(item.glyph, W / 2, 365);
+    const d = m.getImageData(0, 0, W, H).data;
+    points = [];
+    for (let y = 0; y < H; y += 7) for (let x = 0; x < W; x += 7) if (d[(y * W + x) * 4 + 3] > 90) points.push({ x, y, done: false });
+  };
+  document.fonts.load(font(100), item.glyph).finally(() => { measure(); base(); });
+  const pos = (e) => { const b = c.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]; };
+  const stamp = (x, y) => {
+    let near = false;
+    for (const p of points) {
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < R + 10) near = true;
+      if (d < R && !p.done) { p.done = true; hit++; }
+    }
+    all++; if (!near) off++;
+  };
+  const move = (e) => {
+    if (!last || over) return;
+    const [x, y] = pos(e), steps = Math.max(1, Math.ceil(Math.hypot(x - last[0], y - last[1]) / 8));
+    for (let k = 1; k <= steps; k++) stamp(last[0] + ((x - last[0]) * k) / steps, last[1] + ((y - last[1]) * k) / steps);
+    g.strokeStyle = '#2447d8'; g.lineWidth = 34; g.beginPath(); g.moveTo(...last); g.lineTo(x, y); g.stroke();
+    last = [x, y];
+  };
+  const finish = (value, state) => { if (over) return; over = true; last = null; answer(value, () => { box.classList.add(state); tools.remove(); }); };
+  c.addEventListener('pointerdown', (e) => { if (over || !points.length) return; c.setPointerCapture(e.pointerId); last = pos(e); move(e); });
+  c.addEventListener('pointermove', move);
+  const up = () => {
+    if (!last || over) return;
+    last = null;
+    // Замалювати все поле не допоможе: зайвих мазків має бути небагато.
+    if (off / all > 0.4 && all > 60) { toast('Веди пальцем по світлій доріжці'); base(); } else if (hit / points.length > 0.92) finish(item.glyph, 'ok');
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  const tools = h('div', { class: 'row mid' }, h('button', { type: 'button', class: 'btn', onclick: base }, 'Стерти'), h('button', { type: 'button', class: 'btn quiet', onclick: () => finish('Пропущено', 'skip') }, 'Пропустити'));
+  const box = h('div', { class: 'tracebox' }, c, tools);
+  return box;
+}
+
+// ── Лабіринт ──
+export function maze(item, answer) {
+  const { size: n, cells, hero, goal, done } = item.maze, U = 60, end = n * n - 1;
+  const walls = [];
+  for (let i = 0; i < n * n; i++) {
+    const x = (i % n) * U, y = Math.floor(i / n) * U;
+    if (!(cells[i] & 1) && i % n < n - 1) walls.push(`M${x + U} ${y}v${U}`);
+    if (!(cells[i] & 2) && i < n * (n - 1)) walls.push(`M${x} ${y + U}h${U}`);
+  }
+  const mid = (i) => [(i % n) * U + U / 2, Math.floor(i / n) * U + U / 2];
+  const img = (p, i, cls) => { const [x, y] = mid(i); return s('image', { href: picture(p).getAttribute('src'), x: -21, y: -21, width: 42, height: 42, class: cls, style: `transform:translate(${x}px,${y}px)` }); };
+  const who = img(hero, 0, 'walker'), line = s('polyline', { class: 'trail' });
+  let path = [0], over = false, held = false;
+  const at = () => path.at(-1);
+  const open = (a, b) => { const lo = Math.min(a, b), d = Math.abs(a - b); return d === 1 ? Math.floor(a / n) === Math.floor(b / n) && cells[lo] & 1 : d === n && cells[lo] & 2; };
+  const step = (to) => {
+    if (over || to < 0 || to > end || !open(at(), to)) return false;
+    if (path.at(-2) === to) path.pop(); else path.push(to);
+    const [x, y] = mid(to);
+    who.style.transform = `translate(${x}px,${y}px)`;
+    line.setAttribute('points', path.map((i) => mid(i).join()).join(' '));
+    if (to === end) { over = true; answer(done, () => svg.classList.add('ok')); }
+    return true;
+  };
+  const toward = (e) => {
+    if (!held || over) return;
+    const b = svg.getBoundingClientRect(), f = (n * U + 12) / b.width;
+    const x = Math.floor(((e.clientX - b.left) * f - 6) / U), y = Math.floor(((e.clientY - b.top) * f - 6) / U);
+    // Рухаємося прямо до пальця, доки не заважає стіна.
+    for (let k = 0; k < n; k++) {
+      const cx = at() % n, cy = Math.floor(at() / n), dx = Math.sign(x - cx), dy = Math.sign(y - cy);
+      if (!dx && !dy) break;
+      const first = Math.abs(x - cx) >= Math.abs(y - cy);
+      if (!((first && dx && step(at() + dx)) || (dy && step(at() + dy * n)) || (!first && dx && step(at() + dx)))) break;
+    }
+  };
+  const svg = s('svg', { viewBox: `-6 -6 ${n * U + 12} ${n * U + 12}`, class: 'maze', tabindex: 0, role: 'application', 'aria-label': 'Лабіринт. Рухайтеся стрілками або пальцем',
+    onpointerdown: (e) => { held = true; svg.setPointerCapture(e.pointerId); toward(e); }, onpointermove: toward, onpointerup: () => { held = false; }, onpointercancel: () => { held = false; },
+    onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: n, ArrowUp: -n }[e.key]; if (d) { e.preventDefault(); step(at() + d); } } },
+  s('rect', { x: 0, y: 0, width: n * U, height: n * U, rx: 10, class: 'ground' }), line, s('path', { d: walls.join(''), class: 'walls' }), img(goal, end, 'target'), who);
+  return h('div', { class: 'mazebox' }, svg);
+}
+
+// ── Що спочатку ──
+export function order(item, answer) {
+  const n = item.cards.length;
+  let picked = [], locked = false;
+  const slots = h('div', { class: 'seq' }), src = h('div', { class: 'seq src' });
+  const ready = h('button', { type: 'button', class: 'btn main big', onclick: () => answer(picked.join(''), (r) => {
+    locked = true; draw(); ready.remove(); src.remove();
+    slots.classList.add(r.correct ? 'y' : 'n');
+    if (!r.correct && r.answer) box.append(h('div', { class: 'seq right' }, h('b', null, 'Правильно:'), rich(r.answer)));
+  }) }, 'Готово');
+  const draw = () => {
+    slots.replaceChildren(...Array.from({ length: n }, (_, k) => (picked[k]
+      ? h('button', { type: 'button', class: 'card', disabled: locked, 'aria-label': `${k + 1}: ${PICS[picked[k]]}. Прибрати`, onclick: () => { picked.splice(k, 1); draw(); } }, picture(picked[k], '', ''))
+      : h('span', { class: 'card hole' }, String(k + 1)))));
+    src.replaceChildren(...item.cards.map((p) => h('button', { type: 'button', class: 'card', 'aria-label': PICS[p], disabled: picked.includes(p), onclick: () => { picked.push(p); draw(); } }, picture(p, '', ''))));
+    ready.disabled = picked.length < n;
+  };
+  draw();
+  const box = h('div', { class: 'orderbox' }, slots, src, ready);
+  return box;
+}
+
+// ── Знайди пари ──
+export function memory(view, { send, results, after, tap }) {
+  const found = new Set([...results.keys()].map((i) => view.items.find((x) => x.i === i).pic));
+  let open = [], busy = false;
+  const cards = view.cards.map((p, k) => h('button', { type: 'button', class: 'flip', onclick: async () => {
+    if (busy || open.includes(k) || found.has(p)) return;
+    tap(); open.push(k); draw();
+    if (open.length < 2) return;
+    busy = true;
+    if (view.cards[open[0]] === p) {
+      const r = await send(view.items.find((x) => x.pic === p).i, p);
+      if (r) { found.add(p); after(r); }
+    } else await new Promise((ok) => setTimeout(ok, 950));
+    open = []; busy = false; draw();
+  } }, h('span', { class: 'back-side' }), h('span', { class: 'face' }, picture(p, '', ''))));
+  const draw = () => cards.forEach((b, k) => {
+    const p = view.cards[k], up = open.includes(k) || found.has(p);
+    b.classList.toggle('up', up); b.classList.toggle('got', found.has(p));
+    b.setAttribute('aria-label', up ? PICS[p] : `Закрита картка ${k + 1}`);
+  });
+  draw();
+  return h('div', { class: 'memo', style: `--n:${cards.length <= 6 ? 3 : cards.length <= 16 ? 4 : 5}` }, cards);
+}
+
+// ── Розклади по кошиках ──
+export function sortBoard(view, { send, results, after }) {
+  let picked = null, busy = false;
+  const box = h('div', { class: 'sortbox' });
+  const place = async (name) => {
+    if (busy) return;
+    if (picked === null) { toast('Спершу обери картинку'); return; }
+    busy = true;
+    const r = await send(picked, name);
+    busy = false; picked = null; draw();
+    if (r) after(r);
+  };
+  const draw = () => {
+    const rest = view.items.filter((x) => !results.has(x.i));
+    box.replaceChildren(h('div', { class: 'seq src' }, rest.map((x) => {
+      const b = h('button', { type: 'button', class: 'card', 'aria-label': PICS[x.pic], 'aria-pressed': String(picked === x.i), onclick: () => { picked = picked === x.i ? null : x.i; draw(); box.querySelector('[aria-pressed=true]')?.focus(); } }, picture(x.pic, '', ''));
+      draggable(b, { pick: () => { picked = x.i; }, drop: place });
+      return b;
+    })), h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
+      h('span', { class: 'inside' }, view.items.filter((x) => { const r = results.get(x.i); return r && (r.answer ?? r.given) === name; }).map((x) => h('span', { class: results.get(x.i).correct ? '' : 'n' }, picture(x.pic)))),
+      h('b', null, name)))));
+  };
+  draw();
+  return box;
+}
+
+// ── З’єднай пари ──
+export function linkBoard(view, { send, results, after }) {
+  let picked = null, busy = false;
+  const svg = s('svg', { class: 'wires', 'aria-hidden': 'true' });
+  const join = async (b) => {
+    if (busy) return;
+    if (picked === null) { toast('Спершу обери картинку ліворуч'); return; }
+    busy = true;
+    const r = await send(picked, b);
+    busy = false; picked = null; draw();
+    if (r) after(r);
+  };
+  const left = view.items.map((x) => {
+    const b = h('button', { type: 'button', class: 'card', 'aria-label': PICS[x.pic], onclick: () => { picked = picked === x.i ? null : x.i; draw(); } }, picture(x.pic, '', ''));
+    // Лінія тягнеться за пальцем від лівої картинки.
+    b.addEventListener('pointerdown', (e) => {
+      if (b.disabled || busy) return;
+      b.setPointerCapture(e.pointerId);
+      const from = [e.clientX, e.clientY];
+      let moved = false;
+      const go = (m) => {
+        if (!moved && Math.hypot(m.clientX - from[0], m.clientY - from[1]) < 9) return;
+        moved = true; picked = x.i; const f = box.getBoundingClientRect(); wires([m.clientX - f.left, m.clientY - f.top]);
+      };
+      const stop = (m) => {
+        b.removeEventListener('pointermove', go); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop);
+        if (!moved) return;
+        b.addEventListener('click', (c) => c.stopImmediatePropagation(), { capture: true, once: true });
+        const at = m.type === 'pointerup' && document.elementFromPoint(m.clientX, m.clientY)?.closest('[data-drop]');
+        if (at && !at.disabled) join(at.dataset.drop); else { picked = null; draw(); }
+      };
+      b.addEventListener('pointermove', go); b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop);
+    });
+    return b;
+  });
+  const right = view.pool.map((p) => h('button', { type: 'button', class: 'card', 'data-drop': p, 'aria-label': PICS[p], onclick: () => join(p) }, picture(p, '', '')));
+  const spot = (el, side) => [el.offsetLeft + (side ? el.offsetWidth : 0), el.offsetTop + el.offsetHeight / 2];
+  function wires(free) {
+    const line = (a, b, cls) => s('path', { d: `M${a[0]} ${a[1]}C${(a[0] + b[0]) / 2} ${a[1]} ${(a[0] + b[0]) / 2} ${b[1]} ${b[0]} ${b[1]}`, class: cls });
+    svg.replaceChildren(...view.items.flatMap((x, k) => {
+      const r = results.get(x.i), to = r && (r.correct ? r.given : r.answer), at = to ? right[view.pool.indexOf(to)] : null;
+      return at ? [line(spot(left[k], 1), spot(at, 0), r.correct ? 'y' : 'n')] : [];
+    }), ...(free ? [line(spot(left[view.items.findIndex((x) => x.i === picked)], 1), free, 'now')] : []));
+  }
+  const draw = () => {
+    const used = new Set([...results.values()].map((r) => (r.correct ? r.given : r.answer)).filter(Boolean));
+    left.forEach((b, k) => { b.disabled = results.has(view.items[k].i); b.setAttribute('aria-pressed', String(picked === view.items[k].i)); });
+    right.forEach((b, k) => { b.disabled = used.has(view.pool[k]); });
+    box.classList.toggle('armed', picked !== null);
+    wires();
+  };
+  const box = h('div', { class: 'linkbox' }, svg, h('div', null, left), h('div', null, right));
+  new ResizeObserver(() => wires()).observe(box);
+  draw();
+  return box;
+}

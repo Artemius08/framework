@@ -4,6 +4,7 @@ import { join, extname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic } from './content.js';
+import { cleanLook } from '../public/js/looks.js';
 import { LIBRARY } from './library.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { grade, overview, classReport, assignmentReport, studentReport } from './stats.js';
@@ -15,6 +16,7 @@ const COOKIE = 'klitynka';
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const fail = (status, msg) => { throw new HttpError(status, msg); };
+const lookOf = (a) => cleanLook(typeof a.look === 'string' ? JSON.parse(a.look) : a.look, isKid(a.type));
 const missing = () => fail(404, 'Не знайдено');
 
 async function readJson(req) {
@@ -126,31 +128,32 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
   });
 
   // ── Учитель: вправи ──
+  const ADD_ACTIVITY = 'INSERT INTO activities (title,subject,type,content,look,teacher_id,updated) VALUES (?,?,?,?,?,?,?)';
   const ownActivity = (ctx, id) => db.get('SELECT * FROM activities WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? missing();
   const activityInput = (b) => {
     if (!isType(b.type)) fail(400, 'Невідомий шаблон');
-    return [cleanText(b.title, 'Назва', 120), cleanText(b.subject, 'Предмет', 60), b.type, JSON.stringify(cleanContent(b.type, b.content))];
+    return [cleanText(b.title, 'Назва', 120), cleanText(b.subject, 'Предмет', 60), b.type, JSON.stringify(cleanContent(b.type, b.content)), JSON.stringify(cleanLook(b.look, isKid(b.type)))];
   };
   on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
-    .map(({ content, teacher_id, ...a }) => ({ ...a, items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
+    .map(({ content, teacher_id, ...a }) => ({ ...a, look: lookOf(a), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
   on('teacher', 'POST', '/api/activities', (ctx) => ({
-    id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', ...activityInput(ctx.body), ctx.user.id, Date.now()),
+    id: db.insert(ADD_ACTIVITY, ...activityInput(ctx.body), ctx.user.id, Date.now()),
   }));
-  on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, content: JSON.parse(a.content) }; });
+  on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, look: lookOf(a), content: JSON.parse(a.content) }; });
   on('teacher', 'PUT', '/api/activities/:id', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, updated=? WHERE id=?', ...activityInput(ctx.body), Date.now(), a.id);
+    db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, look=?, updated=? WHERE id=?', ...activityInput(ctx.body), Date.now(), a.id);
     return { id: a.id };
   });
   on('teacher', 'DELETE', '/api/activities/:id', (ctx, id) => { db.run('DELETE FROM activities WHERE id = ?', ownActivity(ctx, id).id); return {}; });
   on('teacher', 'POST', '/api/activities/:id/copy', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    return { id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', `${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, ctx.user.id, Date.now()) };
+    return { id: db.insert(ADD_ACTIVITY, `${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, a.look, ctx.user.id, Date.now()) };
   });
   on('teacher', 'GET', '/api/activities/:id/preview', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    return { title: a.title, ...viewOf(a.type, JSON.parse(a.content), Date.now() % 1e6) };
+    return { title: a.title, look: lookOf(a), ...viewOf(a.type, JSON.parse(a.content), Date.now() % 1e6) };
   });
   on('teacher', 'POST', '/api/activities/:id/check', (ctx, id) => {
     const a = ownActivity(ctx, id);
@@ -158,17 +161,28 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
     return { correct: isCorrect(a.type, it.answer, String(ctx.body.answer ?? '')), answer: it.answer };
   });
 
+  // Живий перегляд у конструкторі: показує ще не збережену вправу.
+  const draft = (b) => (isType(b.type) ? cleanContent(b.type, b.content) : fail(400, 'Невідомий шаблон'));
+  on('teacher', 'POST', '/api/draft/view', (ctx) => {
+    // Незаповнена вправа під час набору — звичайний стан, а не помилка запиту.
+    try { return viewOf(ctx.body.type, draft(ctx.body), 7); } catch (e) { if (e instanceof BadInput) return { problem: e.message }; throw e; }
+  });
+  on('teacher', 'POST', '/api/draft/check', (ctx) => {
+    const it = itemsOf(ctx.body.type, draft(ctx.body))[ctx.body.item] ?? missing();
+    return { correct: isCorrect(ctx.body.type, it.answer, String(ctx.body.answer ?? '')), answer: it.answer };
+  });
+
   // ── Готові вправи: переглянути й пройти можна без реєстрації ──
   const fromLibrary = (id) => LIBRARY[Number(id)] ?? missing();
-  on(null, 'GET', '/api/library', () => LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, kid: isKid(a.type), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content) })));
-  on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = fromLibrary(id); return { title: a.title, ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
+  on(null, 'GET', '/api/library', () => LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, kid: isKid(a.type), look: lookOf(a), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content) })));
+  on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = fromLibrary(id); return { title: a.title, look: lookOf(a), ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
   on(null, 'POST', '/api/library/:id/check', (ctx, id) => {
     const a = fromLibrary(id), it = itemsOf(a.type, a.content)[ctx.body.item] ?? missing();
     return { correct: isCorrect(a.type, it.answer, String(ctx.body.answer ?? '')), answer: it.answer };
   });
   on('teacher', 'POST', '/api/library/:id/add', (ctx, id) => {
     const a = fromLibrary(id);
-    return { id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', a.title, a.subject, a.type, JSON.stringify(a.content), ctx.user.id, Date.now()) };
+    return { id: db.insert(ADD_ACTIVITY, a.title, a.subject, a.type, JSON.stringify(a.content), JSON.stringify(lookOf(a)), ctx.user.id, Date.now()) };
   });
 
   // ── Чернетка від ШІ. Нічого не зберігає: учитель переглядає й зберігає сам. ──
@@ -183,7 +197,7 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
   on('teacher', 'POST', '/api/ai/generate', async (ctx) => {
     if (!generator) fail(503, 'Генерацію не ввімкнено: на сервері немає ключа Claude API');
     const { type, level, count } = ctx.body;
-    if (!isType(type)) fail(400, 'Невідомий шаблон');
+    if (!isType(type) || type === 'maze') fail(400, 'Для цього шаблону генерації немає');
     if (!Object.hasOwn(LEVELS, level)) fail(400, 'Оберіть вік учнів');
     if (!Number.isInteger(count) || count < 3 || count > 15) fail(400, 'Кількість: від 3 до 15');
     const topic = cleanText(ctx.body.topic, 'Тема', 300);
@@ -213,12 +227,12 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
     const int = (v, min, max, msg) => (Number.isInteger(v) && v >= min && v <= max ? v : fail(400, msg));
     const attempts = int(b.attempts ?? 1, 0, 20, 'Кількість спроб: від 1 до 20 або без обмежень');
     const limit = b.minutes ? int(b.minutes, 1, 180, 'Час на виконання: від 1 до 180 хвилин') * 60 : null;
-    return { id: db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, dueInput(b.due), attempts, limit, b.showAnswers === false ? 0 : 1, Date.now()) };
+    return { id: db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, dueInput(b.due), attempts, limit, b.showAnswers === false ? 0 : 1, Date.now(), a.look) };
   });
   on('teacher', 'GET', '/api/assignments/:id', (ctx, id) => {
     const a = ownAssignment(ctx, id);
-    const { content, ...info } = a;
+    const { content, look, ...info } = a;
     return { ...info, ...assignmentReport(db, a) };
   });
   on('teacher', 'PATCH', '/api/assignments/:id', (ctx, id) => {
@@ -266,13 +280,13 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
     return {
       classes: db.all(`SELECT c.id, c.name, u.name teacher FROM members m JOIN classes c ON c.id = m.class_id
         JOIN users u ON u.id = c.teacher_id WHERE m.user_id = ? ORDER BY c.name`, ctx.user.id),
-      assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.due, a.max_attempts, a.time_limit, c.name class_name
+      assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.look, a.due, a.max_attempts, a.time_limit, c.name class_name
         FROM assignments a JOIN classes c ON c.id = a.class_id JOIN members m ON m.class_id = c.id AND m.user_id = ?
         ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content, ...a }) => {
         const t = mine.filter((x) => x.assignment_id === a.id);
         const done = t.filter((x) => x.finished);
         const best = done.reduce((b, x) => (!b || x.score > b.score ? x : b), null);
-        return { ...a, items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)), used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
+        return { ...a, look: lookOf(a), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)), used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
           best: best && { id: best.id, grade: grade(best.score, best.max) } };
       }),
     };
@@ -300,13 +314,13 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
     const show = !!a.show_answers;
     if (!t.finished) {
       const end = deadline(t, a);
-      return { state: 'open', title: a.title, ...viewOf(a.type, JSON.parse(a.content), t.id),
+      return { state: 'open', title: a.title, look: lookOf(a), ...viewOf(a.type, JSON.parse(a.content), t.id),
         // Залишок, а не час доби: годинник на пристрої учня може бути неточним.
         left: end && end - Date.now(),
         answered: given.map((g) => ({ item: g.item, given: g.answer, correct: !!g.correct, ...(show && { answer: items[g.item].answer }) })) };
     }
     const used = db.get('SELECT COUNT(*) n FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id).n;
-    return { state: 'done', title: a.title, kid: isKid(a.type), assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
+    return { state: 'done', title: a.title, look: lookOf(a), kid: isKid(a.type), assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
       again: (!a.due || a.due > Date.now()) && (!a.max_attempts || used < a.max_attempts), showAnswers: show,
       review: items.map((it, i) => {
         const g = given.find((x) => x.item === i);
