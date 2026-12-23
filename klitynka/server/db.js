@@ -1,0 +1,55 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+export function openDb(file) {
+  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
+  const raw = new DatabaseSync(file);
+  raw.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('teacher','student')),
+      name TEXT NOT NULL, login TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS classes (
+      id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, code TEXT NOT NULL UNIQUE, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS members (
+      class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      joined INTEGER NOT NULL, PRIMARY KEY (class_id, user_id));
+    CREATE TABLE IF NOT EXISTS activities (
+      id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL, subject TEXT NOT NULL, type TEXT NOT NULL, content TEXT NOT NULL, updated INTEGER NOT NULL);
+    -- Завдання зберігає власну копію вмісту: редагування вправи не псує вже зібрану статистику.
+    CREATE TABLE IF NOT EXISTS assignments (
+      id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      activity_id INTEGER REFERENCES activities(id) ON DELETE SET NULL,
+      title TEXT NOT NULL, subject TEXT NOT NULL, type TEXT NOT NULL, content TEXT NOT NULL,
+      due INTEGER, max_attempts INTEGER NOT NULL, time_limit INTEGER, show_answers INTEGER NOT NULL, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS attempts (
+      id INTEGER PRIMARY KEY, assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      started INTEGER NOT NULL, finished INTEGER, score INTEGER, max INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS answers (
+      attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+      item INTEGER NOT NULL, answer TEXT NOT NULL, correct INTEGER NOT NULL, PRIMARY KEY (attempt_id, item));
+    CREATE INDEX IF NOT EXISTS i_members_user ON members(user_id);
+    CREATE INDEX IF NOT EXISTS i_classes_teacher ON classes(teacher_id);
+    CREATE INDEX IF NOT EXISTS i_activities_teacher ON activities(teacher_id);
+    CREATE INDEX IF NOT EXISTS i_assignments_class ON assignments(class_id);
+    CREATE INDEX IF NOT EXISTS i_attempts ON attempts(assignment_id, user_id);
+    CREATE INDEX IF NOT EXISTS i_attempts_user ON attempts(user_id);
+  `);
+  const cache = new Map();
+  const st = (sql) => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));
+  return {
+    all: (sql, ...p) => st(sql).all(...p),
+    get: (sql, ...p) => st(sql).get(...p),
+    run: (sql, ...p) => st(sql).run(...p),
+    insert: (sql, ...p) => Number(st(sql).run(...p).lastInsertRowid),
+    close: () => raw.close(),
+  };
+}

@@ -1,0 +1,165 @@
+import { itemsOf } from './content.js';
+
+// 12-бальна шкала; найнижча оцінка — 1.
+export const grade = (score, max) => Math.max(1, Math.round((score / max) * 12));
+const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const DAY = 864e5;
+
+export function levels(grades) {
+  const out = [0, 0, 0, 0];
+  for (const g of grades) out[Math.min(3, Math.floor((g - 1) / 3))]++;
+  return out;
+}
+
+/** Найкраща спроба кожного учня в кожному завданні: Map "assignment:user" → {grade, count, ...}. */
+function bestMap(attempts) {
+  const map = new Map();
+  for (const a of attempts) {
+    const key = `${a.assignment_id}:${a.user_id}`;
+    const g = grade(a.score, a.max);
+    const cur = map.get(key);
+    if (!cur) map.set(key, { grade: g, score: a.score, max: a.max, finished: a.finished, duration: a.finished - a.started, count: 1 });
+    else {
+      cur.count++;
+      if (a.score > cur.score) Object.assign(cur, { grade: g, score: a.score, finished: a.finished, duration: a.finished - a.started });
+    }
+  }
+  return map;
+}
+
+/** Складність пунктів за першою спробою кожного учня. Пункт без відповіді вважається помилкою. */
+function itemStats(db, asg) {
+  const first = db.all(`SELECT MIN(t.id) id FROM attempts t
+    JOIN members m ON m.user_id = t.user_id AND m.class_id = ?
+    WHERE t.assignment_id = ? AND t.finished IS NOT NULL GROUP BY t.user_id`, asg.class_id, asg.id).map((r) => r.id);
+  const answers = first.flatMap((id) => db.all('SELECT * FROM answers WHERE attempt_id = ?', id));
+  return itemsOf(asg.type, JSON.parse(asg.content)).map((it, i) => {
+    const mine = answers.filter((a) => a.item === i);
+    const correct = mine.filter((a) => a.correct).length;
+    const wrong = new Map();
+    for (const a of mine) if (!a.correct) wrong.set(a.answer, (wrong.get(a.answer) ?? 0) + 1);
+    const top = [...wrong].sort((x, y) => y[1] - x[1])[0];
+    return { ...it, total: first.length, correct, skipped: first.length - mine.length, topWrong: top ? { answer: top[0], count: top[1] } : null };
+  });
+}
+
+function trouble(rows, now) {
+  const done = rows.filter((r) => r.best).sort((a, b) => a.best.finished - b.best.finished).map((r) => r.best.grade);
+  const missed = rows.filter((r) => !r.best && r.due && r.due < now && r.due > r.joined).length;
+  const avg = mean(done);
+  const reasons = [];
+  if (avg !== null && avg < 5.5) reasons.push({ kind: 'low', avg });
+  if (missed >= 2) reasons.push({ kind: 'missed', missed });
+  if (done.length >= 5) {
+    const drop = mean(done.slice(0, -3)) - mean(done.slice(-3));
+    if (drop >= 2) reasons.push({ kind: 'drop', drop });
+  }
+  return { avg, missed, done: done.length, reasons };
+}
+
+export function overview(db, teacherId, classId, days, now = Date.now()) {
+  const classes = db.all('SELECT id, name FROM classes WHERE teacher_id = ? ORDER BY name', teacherId);
+  const ids = classes.map((c) => c.id).filter((id) => !classId || id === classId);
+  const since = days ? now - days * DAY : 0;
+  const students = ids.flatMap((id) => db.all(`SELECT u.id, u.name, m.class_id, m.joined FROM members m
+    JOIN users u ON u.id = m.user_id WHERE m.class_id = ?`, id));
+  const allAsg = ids.flatMap((id) => db.all('SELECT * FROM assignments WHERE class_id = ?', id));
+  const attempts = ids.flatMap((id) => db.all(`SELECT t.* FROM attempts t JOIN assignments a ON a.id = t.assignment_id
+    JOIN members m ON m.class_id = a.class_id AND m.user_id = t.user_id
+    WHERE a.class_id = ? AND t.finished IS NOT NULL AND t.finished >= ? ORDER BY t.id`, id, since));
+  const best = bestMap(attempts);
+  const withWork = new Set(attempts.map((t) => t.assignment_id));
+  const asg = allAsg.filter((a) => a.created >= since || withWork.has(a.id) || (a.due && a.due >= since));
+
+  // Тижні рахуємо назад від сьогодні.
+  const weeks = new Map();
+  for (const b of best.values()) {
+    const w = Math.floor((now - b.finished) / (7 * DAY));
+    weeks.set(w, [...(weeks.get(w) ?? []), b.grade]);
+  }
+  const attention = students.map((s) => ({
+    id: s.id, name: s.name, class: classes.find((c) => c.id === s.class_id).name,
+    ...trouble(asg.filter((a) => a.class_id === s.class_id)
+      .map((a) => ({ due: a.due, joined: s.joined, best: best.get(`${a.id}:${s.id}`) })), now),
+  })).filter((s) => s.reasons.length).sort((a, b) => b.reasons.length - a.reasons.length || (a.avg ?? 13) - (b.avg ?? 13));
+
+  const hardest = asg.filter((a) => withWork.has(a.id))
+    .flatMap((a) => itemStats(db, a).map((it) => ({ ...it, assignment: a.id, title: a.title, class: classes.find((c) => c.id === a.class_id).name })))
+    .filter((it) => it.total >= 3 && it.correct / it.total < 0.6)
+    .sort((a, b) => a.correct / a.total - b.correct / b.total).slice(0, 5);
+
+  const grades = [...best.values()].map((b) => b.grade);
+  return {
+    classes, students: new Set(students.map((s) => s.id)).size,
+    active: allAsg.filter((a) => !a.due || a.due > now).length,
+    submitted: attempts.length, avg: mean(grades), levels: levels(grades),
+    trend: [...weeks].sort((a, b) => b[0] - a[0]).map(([w, g]) => ({ t: now - w * 7 * DAY, v: mean(g), n: g.length })),
+    attention, hardest,
+  };
+}
+
+export function classReport(db, cls, now = Date.now()) {
+  const students = db.all(`SELECT u.id, u.name, u.login, m.joined FROM members m JOIN users u ON u.id = m.user_id
+    WHERE m.class_id = ?`, cls.id).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+  const asg = db.all('SELECT id, title, type, due, created FROM assignments WHERE class_id = ? ORDER BY created, id', cls.id);
+  const best = bestMap(db.all(`SELECT t.* FROM attempts t JOIN assignments a ON a.id = t.assignment_id
+    WHERE a.class_id = ? AND t.finished IS NOT NULL ORDER BY t.id`, cls.id));
+  return {
+    id: cls.id, name: cls.name, code: cls.code, assignments: asg,
+    students: students.map((s) => {
+      const rows = asg.map((a) => ({ due: a.due, joined: s.joined, best: best.get(`${a.id}:${s.id}`) }));
+      const { avg, missed } = trouble(rows, now);
+      return { id: s.id, name: s.name, login: s.login, avg, missed, grades: rows.map((r) => r.best?.grade ?? null) };
+    }),
+  };
+}
+
+export function assignmentReport(db, asg) {
+  const students = db.all(`SELECT u.id, u.name FROM members m JOIN users u ON u.id = m.user_id
+    WHERE m.class_id = ?`, asg.class_id).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+  const attempts = db.all('SELECT * FROM attempts WHERE assignment_id = ? ORDER BY id', asg.id);
+  const best = bestMap(attempts.filter((t) => t.finished));
+  const rows = students.map((s) => ({
+    ...s, best: best.get(`${asg.id}:${s.id}`) ?? null,
+    playing: attempts.some((t) => t.user_id === s.id && !t.finished),
+  }));
+  const done = rows.filter((r) => r.best);
+  return {
+    students: rows, avg: mean(done.map((r) => r.best.grade)), levels: levels(done.map((r) => r.best.grade)),
+    duration: mean(done.map((r) => r.best.duration)), items: itemStats(db, asg),
+  };
+}
+
+/** teacherId = null — власна статистика учня за всіма класами. */
+export function studentReport(db, userId, teacherId, now = Date.now()) {
+  const asg = db.all(`SELECT a.*, c.name class_name, m.joined FROM assignments a JOIN classes c ON c.id = a.class_id
+    JOIN members m ON m.class_id = c.id AND m.user_id = ? WHERE ? IS NULL OR c.teacher_id = ?`, userId, teacherId, teacherId);
+  const byId = new Map(asg.map((a) => [a.id, a]));
+  const attempts = db.all('SELECT * FROM attempts WHERE user_id = ? AND finished IS NOT NULL ORDER BY id', userId)
+    .filter((t) => byId.has(t.assignment_id));
+  const best = bestMap(attempts);
+  const rows = asg.map((a) => ({ a, due: a.due, joined: a.joined, best: best.get(`${a.id}:${userId}`) }));
+  const done = rows.filter((r) => r.best).sort((x, y) => x.best.finished - y.best.finished);
+  const by = (key) => {
+    const m = new Map();
+    for (const r of done) m.set(r.a[key], [...(m.get(r.a[key]) ?? []), r.best.grade]);
+    return [...m].map(([k, g]) => ({ key: k, avg: mean(g), n: g.length })).sort((x, y) => y.avg - x.avg);
+  };
+  // Помилки з останньої спроби кожного завдання; відповіді учневі показуємо лише там, де це дозволив учитель.
+  const last = new Map(attempts.map((t) => [t.assignment_id, t]));
+  const mistakes = [...last.values()].sort((a, b) => b.finished - a.finished).flatMap((t) => {
+    const a = byId.get(t.assignment_id);
+    if (!teacherId && !a.show_answers) return [];
+    const given = new Map(db.all('SELECT * FROM answers WHERE attempt_id = ?', t.id).map((x) => [x.item, x]));
+    return itemsOf(a.type, JSON.parse(a.content)).map((it, i) => ({ ...it, given: given.get(i)?.answer ?? null, ok: given.get(i)?.correct, title: a.title }))
+      .filter((x) => !x.ok).map(({ ok, ...x }) => x);
+  }).slice(0, 12);
+  const { avg, missed, reasons } = trouble(rows, now);
+  return {
+    avg, missed, reasons, done: done.length, total: asg.length,
+    seconds: Math.round(attempts.reduce((s, t) => s + (t.finished - t.started), 0) / 1000),
+    trend: done.map((r) => ({ t: r.best.finished, v: r.best.grade, title: r.a.title })),
+    subjects: by('subject'), types: by('type'), mistakes,
+    results: done.map((r) => ({ id: r.a.id, title: r.a.title, class: r.a.class_name, ...r.best })).reverse(),
+  };
+}

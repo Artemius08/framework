@@ -1,0 +1,340 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { join, extname, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
+import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect } from './content.js';
+import { grade, overview, classReport, assignmentReport, studentReport } from './stats.js';
+
+const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const SESSION_MS = 30 * 864e5;
+const COOKIE = 'klitynka';
+
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+const fail = (status, msg) => { throw new HttpError(status, msg); };
+const missing = () => fail(404, 'Не знайдено');
+
+async function readJson(req) {
+  if (!/^application\/json/i.test(req.headers['content-type'] ?? '')) fail(415, 'Очікується JSON');
+  const chunks = [];
+  let size = 0;
+  for await (const c of req) {
+    if ((size += c.length) > 512 * 1024) fail(413, 'Завеликий запит');
+    chunks.push(c);
+  }
+  try {
+    const v = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+    if (v && typeof v === 'object' && !Array.isArray(v)) return v;
+  } catch { /* нижче */ }
+  fail(400, 'Некоректний JSON');
+}
+
+export function createApp(db, { trustProxy = false } = {}) {
+  const routes = [];
+  const on = (role, method, path, fn) => {
+    const rx = new RegExp(`^${path.replace(/:\w+/g, '(\\d{1,15})')}$`);
+    routes.push({ role, method, rx, fn });
+  };
+
+  // ── Обмеження підбору пароля ──
+  const fails = new Map();
+  const throttle = (key, limit) => {
+    const now = Date.now();
+    if (fails.size > 5000) for (const [k, f] of fails) if (f.until < now) fails.delete(k);
+    const f = fails.get(key);
+    if (f && f.until > now && f.n >= limit) fail(429, 'Забагато спроб. Зачекайте 10 хвилин');
+    return () => fails.set(key, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + 6e5 });
+  };
+
+  // ── Облікові записи ──
+  const publicUser = (u) => ({ id: u.id, name: u.name, login: u.login, role: u.role });
+  const secure = (req) => trustProxy && req.headers['x-forwarded-proto'] === 'https';
+  const startSession = (ctx, userId) => {
+    const token = newToken();
+    db.run('DELETE FROM sessions WHERE expires < ?', Date.now());
+    db.run('INSERT INTO sessions VALUES (?,?,?)', tokenHash(token), userId, Date.now() + SESSION_MS);
+    ctx.res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MS / 1000}${secure(ctx.req) ? '; Secure' : ''}`);
+  };
+  const password = (p) => {
+    if (typeof p !== 'string' || p.length < 6 || p.length > 100) fail(400, 'Пароль: від 6 до 100 символів');
+    return p;
+  };
+
+  on(null, 'POST', '/api/register', async (ctx) => {
+    const { role, name, login, password: p } = ctx.body;
+    if (role !== 'teacher' && role !== 'student') fail(400, 'Оберіть роль');
+    const n = cleanText(name, 'Ім’я', 80);
+    const l = String(login ?? '').trim().toLowerCase();
+    if (!/^[a-z0-9._@-]{3,60}$/.test(l)) fail(400, 'Логін: 3–60 латинських літер, цифр або знаків . _ - @');
+    const hash = await hashPassword(password(p));
+    if (db.get('SELECT 1 FROM users WHERE login = ?', l)) fail(409, 'Такий логін уже зайнятий');
+    const id = db.insert('INSERT INTO users (role,name,login,pass,created) VALUES (?,?,?,?,?)', role, n, l, hash, Date.now());
+    startSession(ctx, id);
+    return publicUser({ id, name: n, login: l, role });
+  });
+  on(null, 'POST', '/api/login', async (ctx) => {
+    const l = String(ctx.body.login ?? '').trim().toLowerCase().slice(0, 60);
+    const ip = (trustProxy && ctx.req.headers['x-forwarded-for']?.split(',').at(-1).trim()) || ctx.req.socket.remoteAddress;
+    const miss = throttle(`${ip}|${l}`, 10);
+    const u = db.get('SELECT * FROM users WHERE login = ?', l);
+    if (!(await checkPassword(String(ctx.body.password ?? '').slice(0, 100), u?.pass))) { miss(); fail(401, 'Неправильний логін або пароль'); }
+    startSession(ctx, u.id);
+    return publicUser(u);
+  });
+  on(null, 'POST', '/api/logout', (ctx) => {
+    if (ctx.token) db.run('DELETE FROM sessions WHERE token = ?', ctx.token);
+    ctx.res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
+    return {};
+  });
+  on(null, 'GET', '/api/me', (ctx) => (ctx.user ? publicUser(ctx.user) : null));
+
+  // ── Учитель: класи ──
+  const ownClass = (ctx, id) => db.get('SELECT * FROM classes WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? missing();
+  on('teacher', 'GET', '/api/classes', (ctx) => db.all(`SELECT c.id, c.name, c.code,
+    (SELECT COUNT(*) FROM members WHERE class_id = c.id) students,
+    (SELECT COUNT(*) FROM assignments WHERE class_id = c.id) assignments
+    FROM classes c WHERE teacher_id = ? ORDER BY c.name`, ctx.user.id));
+  on('teacher', 'POST', '/api/classes', (ctx) => {
+    const name = cleanText(ctx.body.name, 'Назва класу', 60);
+    let code;
+    do code = randomCode(6); while (db.get('SELECT 1 FROM classes WHERE code = ?', code));
+    return { id: db.insert('INSERT INTO classes (teacher_id,name,code,created) VALUES (?,?,?,?)', ctx.user.id, name, code, Date.now()), name, code };
+  });
+  on('teacher', 'GET', '/api/classes/:id', (ctx, id) => classReport(db, ownClass(ctx, id)));
+  on('teacher', 'PATCH', '/api/classes/:id', (ctx, id) => {
+    db.run('UPDATE classes SET name = ? WHERE id = ?', cleanText(ctx.body.name, 'Назва класу', 60), ownClass(ctx, id).id);
+    return {};
+  });
+  on('teacher', 'DELETE', '/api/classes/:id', (ctx, id) => { db.run('DELETE FROM classes WHERE id = ?', ownClass(ctx, id).id); return {}; });
+  const memberOf = (ctx, cid, uid) => db.get('SELECT * FROM members WHERE class_id = ? AND user_id = ?', ownClass(ctx, cid).id, Number(uid)) ?? missing();
+  on('teacher', 'DELETE', '/api/classes/:id/students/:uid', (ctx, cid, uid) => {
+    const m = memberOf(ctx, cid, uid);
+    db.run('DELETE FROM members WHERE class_id = ? AND user_id = ?', m.class_id, m.user_id);
+    return {};
+  });
+  // Учні реєструються без пошти, тож забутий пароль відновлює вчитель.
+  on('teacher', 'POST', '/api/classes/:id/students/:uid/password', async (ctx, cid, uid) => {
+    const m = memberOf(ctx, cid, uid);
+    const p = randomCode(8);
+    const hash = await hashPassword(p);
+    db.run('UPDATE users SET pass = ? WHERE id = ?', hash, m.user_id);
+    db.run('DELETE FROM sessions WHERE user_id = ?', m.user_id);
+    return { password: p };
+  });
+
+  // ── Учитель: вправи ──
+  const ownActivity = (ctx, id) => db.get('SELECT * FROM activities WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? missing();
+  const activityInput = (b) => {
+    if (!isType(b.type)) fail(400, 'Невідомий шаблон');
+    return [cleanText(b.title, 'Назва', 120), cleanText(b.subject, 'Предмет', 60), b.type, JSON.stringify(cleanContent(b.type, b.content))];
+  };
+  on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used
+    FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
+    .map(({ content, teacher_id, ...a }) => ({ ...a, items: itemsOf(a.type, JSON.parse(content)).length })));
+  on('teacher', 'POST', '/api/activities', (ctx) => ({
+    id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', ...activityInput(ctx.body), ctx.user.id, Date.now()),
+  }));
+  on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, content: JSON.parse(a.content) }; });
+  on('teacher', 'PUT', '/api/activities/:id', (ctx, id) => {
+    const a = ownActivity(ctx, id);
+    db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, updated=? WHERE id=?', ...activityInput(ctx.body), Date.now(), a.id);
+    return { id: a.id };
+  });
+  on('teacher', 'DELETE', '/api/activities/:id', (ctx, id) => { db.run('DELETE FROM activities WHERE id = ?', ownActivity(ctx, id).id); return {}; });
+  on('teacher', 'POST', '/api/activities/:id/copy', (ctx, id) => {
+    const a = ownActivity(ctx, id);
+    return { id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', `${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, ctx.user.id, Date.now()) };
+  });
+  on('teacher', 'GET', '/api/activities/:id/preview', (ctx, id) => {
+    const a = ownActivity(ctx, id);
+    return { title: a.title, ...viewOf(a.type, JSON.parse(a.content), Date.now() % 1e6) };
+  });
+  on('teacher', 'POST', '/api/activities/:id/check', (ctx, id) => {
+    const a = ownActivity(ctx, id);
+    const it = itemsOf(a.type, JSON.parse(a.content))[ctx.body.item] ?? missing();
+    return { correct: isCorrect(a.type, it.answer, String(ctx.body.answer ?? '')), answer: it.answer };
+  });
+
+  // ── Учитель: завдання класам ──
+  const ownAssignment = (ctx, id) => db.get(`SELECT a.*, c.name class_name FROM assignments a JOIN classes c ON c.id = a.class_id
+    WHERE a.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();
+  const dueInput = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    if (!Number.isInteger(v) || v < Date.now()) fail(400, 'Термін здачі має бути в майбутньому');
+    return v;
+  };
+  on('teacher', 'GET', '/api/assignments', (ctx) => db.all(`SELECT a.id, a.title, a.subject, a.type, a.due, a.created, c.name class_name,
+    (SELECT COUNT(*) FROM members WHERE class_id = c.id) students,
+    (SELECT COUNT(DISTINCT t.user_id) FROM attempts t JOIN members m ON m.user_id = t.user_id AND m.class_id = c.id
+      WHERE t.assignment_id = a.id AND t.finished IS NOT NULL) done
+    FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? ORDER BY a.created DESC, a.id DESC`, ctx.user.id));
+  on('teacher', 'POST', '/api/assignments', (ctx) => {
+    const b = ctx.body;
+    const a = ownActivity(ctx, b.activity);
+    const c = ownClass(ctx, b.class);
+    const int = (v, min, max, msg) => (Number.isInteger(v) && v >= min && v <= max ? v : fail(400, msg));
+    const attempts = int(b.attempts ?? 1, 0, 20, 'Кількість спроб: від 1 до 20 або без обмежень');
+    const limit = b.minutes ? int(b.minutes, 1, 180, 'Час на виконання: від 1 до 180 хвилин') * 60 : null;
+    return { id: db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, dueInput(b.due), attempts, limit, b.showAnswers === false ? 0 : 1, Date.now()) };
+  });
+  on('teacher', 'GET', '/api/assignments/:id', (ctx, id) => {
+    const a = ownAssignment(ctx, id);
+    const { content, ...info } = a;
+    return { ...info, ...assignmentReport(db, a) };
+  });
+  on('teacher', 'PATCH', '/api/assignments/:id', (ctx, id) => {
+    db.run('UPDATE assignments SET due = ? WHERE id = ?', dueInput(ctx.body.due), ownAssignment(ctx, id).id);
+    return {};
+  });
+  on('teacher', 'DELETE', '/api/assignments/:id', (ctx, id) => { db.run('DELETE FROM assignments WHERE id = ?', ownAssignment(ctx, id).id); return {}; });
+
+  // ── Учитель: аналітика ──
+  on('teacher', 'GET', '/api/overview', (ctx) => {
+    const cid = Number(ctx.query.get('class')) || null;
+    if (cid) ownClass(ctx, cid);
+    return overview(db, ctx.user.id, cid, Math.max(0, Number(ctx.query.get('days')) || 0));
+  });
+  on('teacher', 'GET', '/api/students/:id', (ctx, id) => {
+    const u = db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
+      JOIN classes c ON c.id = m.class_id WHERE u.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();
+    return { ...u, ...studentReport(db, u.id, ctx.user.id) };
+  });
+
+  // ── Спроби ──
+  const deadline = (t, a) => {
+    const ends = [a.time_limit && t.started + a.time_limit * 1000, a.due].filter(Boolean);
+    return ends.length ? Math.min(...ends) : null;
+  };
+  const finish = (attemptId, at) => db.run(`UPDATE attempts SET finished = ?,
+    score = (SELECT COUNT(*) FROM answers WHERE attempt_id = attempts.id AND correct = 1) WHERE id = ? AND finished IS NULL`, at, attemptId);
+  // Спроби, час яких минув, закриваються самі, навіть якщо учень закрив вкладку.
+  const settle = () => {
+    const now = Date.now();
+    for (const t of db.all(`SELECT t.id, t.started, a.time_limit, a.due FROM attempts t JOIN assignments a ON a.id = t.assignment_id
+      WHERE t.finished IS NULL AND (a.due < ? OR t.started + a.time_limit * 1000 < ?)`, now, now)) finish(t.id, deadline(t, t));
+  };
+
+  // ── Учень ──
+  on('student', 'POST', '/api/join', (ctx) => {
+    const miss = throttle(`join|${ctx.user.id}`, 15);
+    const c = db.get('SELECT * FROM classes WHERE code = ?', String(ctx.body.code ?? '').trim().toUpperCase());
+    if (!c) { miss(); fail(404, 'Класу з таким кодом немає. Перевірте код у вчителя'); }
+    db.run('INSERT OR IGNORE INTO members VALUES (?,?,?)', c.id, ctx.user.id, Date.now());
+    return { name: c.name };
+  });
+  on('student', 'GET', '/api/my', (ctx) => {
+    const mine = db.all('SELECT * FROM attempts WHERE user_id = ? ORDER BY id', ctx.user.id);
+    return {
+      classes: db.all(`SELECT c.id, c.name, u.name teacher FROM members m JOIN classes c ON c.id = m.class_id
+        JOIN users u ON u.id = c.teacher_id WHERE m.user_id = ? ORDER BY c.name`, ctx.user.id),
+      assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.due, a.max_attempts, a.time_limit, c.name class_name
+        FROM assignments a JOIN classes c ON c.id = a.class_id JOIN members m ON m.class_id = c.id AND m.user_id = ?
+        ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content, ...a }) => {
+        const t = mine.filter((x) => x.assignment_id === a.id);
+        const done = t.filter((x) => x.finished);
+        const best = done.reduce((b, x) => (!b || x.score > b.score ? x : b), null);
+        return { ...a, items: itemsOf(a.type, JSON.parse(content)).length, used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
+          best: best && { id: best.id, grade: grade(best.score, best.max) } };
+      }),
+    };
+  });
+  on('student', 'GET', '/api/my/stats', (ctx) => studentReport(db, ctx.user.id, null));
+  on('student', 'POST', '/api/my/assignments/:id/start', (ctx, id) => {
+    const a = db.get(`SELECT a.* FROM assignments a JOIN members m ON m.class_id = a.class_id AND m.user_id = ? WHERE a.id = ?`, ctx.user.id, Number(id)) ?? missing();
+    const prev = db.all('SELECT * FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id);
+    const open = prev.find((t) => !t.finished);
+    if (open) return { id: open.id };
+    if (a.due && a.due < Date.now()) fail(409, 'Термін здачі минув');
+    if (a.max_attempts && prev.length >= a.max_attempts) fail(409, 'Спроби закінчилися');
+    return { id: db.insert('INSERT INTO attempts (assignment_id,user_id,started,max) VALUES (?,?,?,?)', a.id, ctx.user.id, Date.now(), itemsOf(a.type, JSON.parse(a.content)).length) };
+  });
+  const ownAttempt = (ctx, id) => {
+    const t = db.get(`SELECT t.* FROM attempts t JOIN assignments a ON a.id = t.assignment_id
+      JOIN members m ON m.class_id = a.class_id AND m.user_id = t.user_id
+      WHERE t.id = ? AND t.user_id = ?`, Number(id), ctx.user.id) ?? missing();
+    const a = db.get('SELECT * FROM assignments WHERE id = ?', t.assignment_id);
+    return { t, a, items: itemsOf(a.type, JSON.parse(a.content)) };
+  };
+  on('student', 'GET', '/api/my/attempts/:id', (ctx, id) => {
+    const { t, a, items } = ownAttempt(ctx, id);
+    const given = db.all('SELECT item, answer, correct FROM answers WHERE attempt_id = ?', t.id);
+    const show = !!a.show_answers;
+    if (!t.finished) {
+      const end = deadline(t, a);
+      return { state: 'open', title: a.title, ...viewOf(a.type, JSON.parse(a.content), t.id),
+        // Залишок, а не час доби: годинник на пристрої учня може бути неточним.
+        left: end && end - Date.now(),
+        answered: given.map((g) => ({ item: g.item, given: g.answer, correct: !!g.correct, ...(show && { answer: items[g.item].answer }) })) };
+    }
+    const used = db.get('SELECT COUNT(*) n FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id).n;
+    return { state: 'done', title: a.title, assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
+      again: (!a.due || a.due > Date.now()) && (!a.max_attempts || used < a.max_attempts), showAnswers: show,
+      review: items.map((it, i) => {
+        const g = given.find((x) => x.item === i);
+        return { prompt: it.prompt, given: g?.answer ?? null, correct: !!g?.correct, ...(show && { answer: it.answer }) };
+      }) };
+  });
+  on('student', 'POST', '/api/my/attempts/:id/answer', (ctx, id) => {
+    const { t, a, items } = ownAttempt(ctx, id);
+    if (t.finished) fail(409, 'Цю спробу вже завершено');
+    const { item, answer } = ctx.body;
+    const it = (Number.isInteger(item) && items[item]) || missing();
+    if (typeof answer !== 'string' || !answer.trim() || answer.length > 400) fail(400, 'Дайте відповідь');
+    // Зараховується лише перша відповідь на пункт.
+    const old = db.get('SELECT * FROM answers WHERE attempt_id = ? AND item = ?', t.id, item);
+    const correct = old ? !!old.correct : isCorrect(a.type, it.answer, answer);
+    if (!old) db.run('INSERT INTO answers VALUES (?,?,?,?)', t.id, item, answer.trim(), correct ? 1 : 0);
+    return { correct, ...(a.show_answers && { answer: it.answer }) };
+  });
+  on('student', 'POST', '/api/my/attempts/:id/finish', (ctx, id) => { finish(ownAttempt(ctx, id).t.id, Date.now()); return {}; });
+
+  // ── HTTP ──
+  async function api(req, res, url) {
+    const token = /(?:^|;\s*)klitynka=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
+    const hash = token && tokenHash(token);
+    const user = hash && db.get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?', hash, Date.now());
+    const ctx = { req, res, user, token: hash, query: url.searchParams };
+    for (const r of routes) {
+      const m = r.method === req.method && r.rx.exec(url.pathname);
+      if (!m) continue;
+      if (r.role && !user) fail(401, 'Увійдіть, щоб продовжити');
+      if (r.role && user.role !== r.role) fail(403, 'Немає доступу');
+      if (req.method !== 'GET') ctx.body = await readJson(req);
+      if (r.role) settle();
+      return r.fn(ctx, ...m.slice(1));
+    }
+    missing();
+  }
+  async function serveStatic(res, pathname) {
+    let path;
+    try { path = normalize(join(PUBLIC, decodeURIComponent(pathname === '/' ? '/index.html' : pathname))); } catch { missing(); }
+    if (!path.startsWith(PUBLIC + sep) || !MIME[extname(path)]) missing();
+    const body = await readFile(path).catch(missing);
+    res.setHeader('Content-Type', MIME[extname(path)]);
+    res.setHeader('Cache-Control', extname(path) === '.woff2' ? 'public, max-age=31536000' : 'no-cache');
+    res.end(body);
+  }
+
+  return createServer(async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'same-origin');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    const json = (status, v) => {
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify(v));
+    };
+    try {
+      const url = new URL(req.url, 'http://x');
+      if (url.pathname.startsWith('/api/')) json(200, await api(req, res, url));
+      else if (req.method === 'GET' || req.method === 'HEAD') await serveStatic(res, url.pathname);
+      else fail(405, 'Метод не підтримується');
+    } catch (e) {
+      const status = e instanceof BadInput ? 400 : e.status ?? 500;
+      if (status === 500) console.error(e);
+      if (res.headersSent) res.end();
+      else json(status, { error: status === 500 ? 'Помилка на сервері. Спробуйте ще раз' : e.message });
+    }
+  });
+}

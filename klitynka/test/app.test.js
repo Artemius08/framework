@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openDb } from '../server/db.js';
+import { createApp } from '../server/app.js';
+import { cleanContent, itemsOf, viewOf, isCorrect } from '../server/content.js';
+import { grade, levels } from '../server/stats.js';
+
+const db = openDb(':memory:');
+const server = createApp(db);
+await new Promise((r) => server.listen(0, r));
+const base = `http://localhost:${server.address().port}`;
+test.after(() => { server.closeAllConnections(); server.close(); });
+
+function client() {
+  let cookie = '';
+  return async (method, path, body) => {
+    const r = await fetch(base + path, { method, headers: { cookie, ...(method !== 'GET' && { 'Content-Type': 'application/json' }) }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
+    const set = r.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    return { status: r.status, body: await r.json() };
+  };
+}
+let n = 0;
+async function person(role) {
+  const c = client(), login = `${role}${++n}`;
+  const r = await c('POST', '/api/register', { role, name: `Ім’я ${n}`, login, password: 'secret1' });
+  assert.equal(r.status, 200);
+  return Object.assign(c, { id: r.body.id, login });
+}
+const QUIZ = { questions: [{ q: '2+2', options: ['4', '5'], correct: 0 }, { q: '3+3', options: ['7', '6'], correct: 1 }] };
+async function setup(opts = {}) {
+  const t = await person('teacher'), s = await person('student');
+  const cls = (await t('POST', '/api/classes', { name: '5-А' })).body;
+  const act = (await t('POST', '/api/activities', { title: 'Лічба', subject: 'Математика', type: 'quiz', content: QUIZ })).body.id;
+  assert.equal((await s('POST', '/api/join', { code: cls.code.toLowerCase() })).status, 200);
+  const asg = (await t('POST', '/api/assignments', { activity: act, class: cls.id, ...opts })).body.id;
+  return { t, s, cls, act, asg };
+}
+
+test('повний шлях: створити, задати, пройти, проаналізувати', async () => {
+  const { t, s, cls, act, asg } = await setup();
+  const id = (await s('POST', `/api/my/assignments/${asg}/start`)).body.id;
+  const open = (await s('GET', `/api/my/attempts/${id}`)).body;
+  assert.equal(open.state, 'open');
+  assert.ok(!JSON.stringify(open).includes('correct"'), 'відповіді не потрапляють до учня');
+  assert.deepEqual((await s('POST', `/api/my/attempts/${id}/answer`, { item: 0, answer: '4' })).body, { correct: true, answer: '4' });
+  assert.equal((await s('POST', `/api/my/attempts/${id}/answer`, { item: 1, answer: '7' })).body.correct, false);
+  // друга відповідь на той самий пункт не зараховується
+  assert.equal((await s('POST', `/api/my/attempts/${id}/answer`, { item: 1, answer: '6' })).body.correct, false);
+  await s('POST', `/api/my/attempts/${id}/finish`);
+  const done = (await s('GET', `/api/my/attempts/${id}`)).body;
+  assert.equal(done.grade, 6); assert.equal(done.score, 1); assert.equal(done.again, false);
+  assert.equal((await s('POST', `/api/my/attempts/${id}/answer`, { item: 0, answer: '4' })).status, 409);
+  assert.equal((await s('POST', `/api/my/assignments/${asg}/start`)).status, 409);
+
+  const rep = (await t('GET', `/api/assignments/${asg}`)).body;
+  assert.equal(rep.avg, 6); assert.deepEqual(rep.levels, [0, 1, 0, 0]);
+  assert.deepEqual(rep.items[1].topWrong, { answer: '7', count: 1 });
+  assert.equal((await t('GET', '/api/overview?days=7')).body.submitted, 1);
+  assert.deepEqual((await t('GET', `/api/classes/${cls.id}`)).body.students[0].grades, [6]);
+  assert.equal((await t('GET', `/api/students/${s.id}`)).body.mistakes[0].answer, '6');
+  assert.equal((await s('GET', '/api/my/stats')).body.avg, 6);
+
+  // видалення вправи не чіпає результати
+  assert.equal((await t('DELETE', `/api/activities/${act}`)).status, 200);
+  assert.equal((await t('GET', `/api/assignments/${asg}`)).body.avg, 6);
+});
+
+test('чужі дані недоступні', async () => {
+  const { s, cls, act, asg } = await setup();
+  const id = (await s('POST', `/api/my/assignments/${asg}/start`)).body.id;
+  const t2 = await person('teacher'), s2 = await person('student'), guest = client();
+  for (const p of [`classes/${cls.id}`, `activities/${act}`, `assignments/${asg}`, `students/${s.id}`, `overview?class=${cls.id}`]) assert.equal((await t2('GET', `/api/${p}`)).status, 404, p);
+  assert.equal((await t2('POST', `/api/classes/${cls.id}/students/${s.id}/password`)).status, 404);
+  assert.equal((await t2('DELETE', `/api/assignments/${asg}`)).status, 404);
+  assert.equal((await s2('POST', `/api/my/assignments/${asg}/start`)).status, 404);
+  assert.equal((await s2('GET', `/api/my/attempts/${id}`)).status, 404);
+  assert.equal((await s('GET', `/api/activities/${act}`)).status, 403);
+  assert.equal((await guest('GET', '/api/my')).status, 401);
+});
+
+test('приховані відповіді, ліміт часу й термін', async () => {
+  const { t, s, asg } = await setup({ showAnswers: false, minutes: 1, attempts: 2 });
+  const start = async () => (await s('POST', `/api/my/assignments/${asg}/start`)).body.id;
+  const id = await start();
+  assert.equal(await start(), id, 'незавершена спроба продовжується');
+  assert.deepEqual((await s('POST', `/api/my/attempts/${id}/answer`, { item: 0, answer: '5' })).body, { correct: false });
+  db.run('UPDATE attempts SET started = started - 120000 WHERE id = ?', id);
+  assert.equal((await s('POST', `/api/my/attempts/${id}/answer`, { item: 1, answer: '6' })).status, 409);
+  const r = (await s('GET', `/api/my/attempts/${id}`)).body;
+  assert.equal(r.duration, 60000); assert.equal(r.review[1].answer, undefined);
+  assert.deepEqual((await s('GET', '/api/my/stats')).body.mistakes, []);
+  assert.equal((await t('PATCH', `/api/assignments/${asg}`, { due: Date.now() - 1000 })).status, 400);
+  db.run('UPDATE assignments SET due = ? WHERE id = ?', Date.now() - 1000, asg);
+  assert.equal((await s('POST', `/api/my/assignments/${asg}/start`)).status, 409);
+});
+
+test('учитель видає новий пароль, старий сеанс завершується', async () => {
+  const { t, s, cls } = await setup();
+  const p = (await t('POST', `/api/classes/${cls.id}/students/${s.id}/password`)).body.password;
+  assert.equal((await s('GET', '/api/my')).status, 401);
+  assert.equal((await s('POST', '/api/login', { login: s.login, password: 'secret1' })).status, 401);
+  assert.equal((await s('POST', '/api/login', { login: s.login, password: p })).status, 200);
+});
+
+test('захист: підбір пароля, тип запиту, вихід за межі теки', async () => {
+  const { login } = await person('student'), c = client();
+  let last;
+  for (let i = 0; i < 11; i++) last = await c('POST', '/api/login', { login, password: 'nope' });
+  assert.equal(last.status, 429);
+  assert.equal((await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
+  assert.equal((await fetch(`${base}/%2e%2e%2fserver%2fapp.js`)).status, 404);
+  assert.equal((await fetch(`${base}/%zz`)).status, 404);
+});
+
+test('шаблони: перевірка вмісту й відповідей', () => {
+  assert.throws(() => cleanContent('quiz', { questions: [{ q: 'a', options: ['x', 'X'], correct: 0 }] }), /повторюються/);
+  assert.throws(() => cleanContent('quiz', { questions: [{ q: 'a', options: ['x', 'y'], correct: -1 }] }), /правильний/);
+  assert.throws(() => cleanContent('gaps', { text: 'без пропусків' }), /дужки/);
+  assert.throws(() => cleanContent('anagram', { pairs: [{ a: 'ааа', b: '1' }, { a: 'дім', b: '2' }] }), /різні/);
+  assert.throws(() => cleanContent('groups', {}), /Групи/);
+  assert.ok(isCorrect('typing', 'п’ять', " П'ЯТЬ "));
+  assert.ok(isCorrect('anagram', 'Нова Пошта', 'новапошта'));
+  const gaps = cleanContent('gaps', { text: '[Київ] і [Львів]' });
+  assert.deepEqual(itemsOf('gaps', gaps).map((x) => x.answer), ['Київ', 'Львів']);
+  assert.deepEqual(viewOf('gaps', gaps, 1).parts, ['', { gap: 0 }, ' і ', { gap: 1 }, '']);
+  const pair = cleanContent('anagram', { pairs: [{ a: 'та', b: '1' }, { a: 'дім', b: '2' }] });
+  for (let i = 0; i < 50; i++) assert.equal(viewOf('anagram', pair, i).items[0].letters.join(''), 'ат');
+  assert.deepEqual([grade(0, 5), grade(5, 5), grade(1, 2)], [1, 12, 6]);
+  assert.deepEqual(levels([1, 3, 4, 6, 7, 9, 10, 12]), [2, 2, 2, 2]);
+});

@@ -1,0 +1,77 @@
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName } from './ui.js';
+import { player, resultView } from './player.js';
+import { gradeLine, bars } from './charts.js';
+
+function joinDialog() {
+  const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
+  modal('Приєднатися до класу', field('Код класу', input, 'Шість символів, які дав учитель'), {
+    ok: 'Приєднатися', onok: async () => { const c = await post('/join', { code: input.value }); toast(`Ви в класі «${c.name}»`); refresh(); },
+  });
+}
+const start = (id) => async () => go(`/play/${(await post(`/my/assignments/${id}/start`)).id}`);
+
+export async function tasks() {
+  const { classes, assignments } = await get('/my');
+  const now = Date.now();
+  const canPlay = (a) => (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
+  const todo = assignments.filter((a) => a.open || (!a.best && canPlay(a))).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
+  const rest = assignments.filter((a) => !todo.includes(a));
+  const info = (a) => h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' },
+    h('span', null, a.subject), h('span', null, typeName(a.type)), h('span', null, a.class_name), h('span', null, pl(a.items, 'пункт', 'пункти', 'пунктів')),
+    a.time_limit && h('span', null, `${a.time_limit / 60} хв на виконання`),
+    todo.includes(a) && a.due && h('span', { class: a.due - now < 864e5 ? 'tag warn' : '' }, `Здати до ${dateTime(a.due)}`)));
+  return h('div', { class: 'page' },
+    head('Мої завдання', classes.length ? classes.map((c) => `${c.name} (${c.teacher})`).join(', ') : null, classes.length > 0 && btn('Приєднатися до класу', joinDialog)),
+    !classes.length ? empty('Почніть із коду класу', 'Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.', btn('Ввести код', joinDialog, 'main big'))
+      : h('div', { class: 'stack' },
+        h('section', { class: 'sheet' }, h('h2', null, 'Треба зробити'), todo.length
+          ? h('ul', { class: 'list' }, todo.map((a) => h('li', null, info(a), btn(a.open ? 'Продовжити' : 'Почати', start(a.id), 'main'))))
+          : h('p', { class: 'soft' }, 'Усе здано. Нові завдання з’являться тут.')),
+        rest.length > 0 && h('section', { class: 'sheet' }, h('h2', null, 'Завершені'), h('ul', { class: 'list' }, rest.map((a) => h('li', null, info(a),
+          h('div', { class: 'row' }, a.best ? [canPlay(a) && btn('Ще спроба', start(a.id)), link('Розбір', `/play/${a.best.id}`, 'btn quiet'), mark(a.best.grade)]
+            : h('span', { class: 'tag bad' }, 'Не здано'))))))));
+}
+
+export async function play(id, alive) {
+  const a = await get(`/my/attempts/${id}`);
+  const root = h('div', { class: 'page' }, link('До завдань', '/', 'back'), h('div', { class: 'head' }, h('h1', null, a.title)));
+  if (a.state === 'done') {
+    root.append(resultView(a, a.again && btn('Ще спроба', start(a.assignment)), link('До завдань', '/', 'btn main')));
+    return root;
+  }
+  root.append(player(a, {
+    left: a.left, answered: a.answered,
+    check: (item, answer) => post(`/my/attempts/${id}/answer`, { item, answer }),
+    finish: async () => { await post(`/my/attempts/${id}/finish`); if (alive()) refresh(); },
+  }));
+  return root;
+}
+
+export const mistakesList = (list) => h('ul', { class: 'items' }, list.map((m) => h('li', null,
+  h('div', { style: 'font-weight:550' }, m.prompt),
+  h('div', { class: 'small' }, h('span', { class: 'err' }, m.given ? `Відповідь: ${m.given}` : 'Без відповіді'), h('span', { style: 'color:var(--ok)' }, ` Правильно: ${m.answer}`)),
+  h('div', { class: 'small soft' }, m.title))));
+
+/** Спільні блоки статистики: їх бачить і учень, і вчитель на сторінці учня. */
+export function statBlocks(r, { mistakesTitle, resultHref }) {
+  const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'soft small' }, t));
+  const avgBars = (rows, name) => bars(rows.map((x) => ({ label: name(x.key), value: x.avg, note: fmt(x.avg), title: pl(x.n, 'завдання', 'завдання', 'завдань') })), 12);
+  return [
+    h('div', { class: 'kpis' }, kpi(fmt(r.avg), 'середня оцінка'), kpi(`${r.done} з ${r.total}`, 'завдань здано'), kpi(String(r.missed), 'пропущено'),
+      kpi(r.seconds >= 3600 ? `${fmt(r.seconds / 3600)} год` : `${Math.ceil(r.seconds / 60)} хв`, 'за вправами')),
+    r.done > 0 && h('div', { class: 'two' },
+      h('section', { class: 'sheet' }, h('h2', null, 'Оцінки за завданнями'), gradeLine(r.trend, { even: true, label: 'Оцінки за завданнями в порядку здачі' })),
+      h('section', { class: 'sheet' }, h('h2', null, 'Середня за предметами'), avgBars(r.subjects, (k) => k), h('h2', { style: 'margin:28px 0 16px' }, 'Середня за видами вправ'), avgBars(r.types, typeName))),
+    r.done > 0 && h('div', { class: 'two' },
+      h('section', { class: 'sheet' }, h('h2', null, mistakesTitle), r.mistakes.length ? mistakesList(r.mistakes) : h('p', { class: 'soft' }, 'Помилок для повторення немає.')),
+      h('section', { class: 'sheet' }, h('h2', null, 'Здані завдання'), h('div', { class: 'scroll' }, h('table', null,
+        h('thead', null, h('tr', null, h('th', null, 'Завдання'), h('th', null, 'Здано'), h('th', { class: 'r' }, 'Час'), h('th', { class: 'r' }, 'Оцінка'))),
+        h('tbody', null, r.results.map((x) => h('tr', null, h('td', null, resultHref ? link(x.title, resultHref(x)) : x.title), h('td', null, day(x.finished)), h('td', { class: 'r num' }, clock(x.duration)), h('td', { class: 'r num' }, h('b', null, String(x.grade)))))))))),
+  ];
+}
+
+export async function progress() {
+  const r = await get('/my/stats');
+  return h('div', { class: 'page' }, head('Мій прогрес', 'Враховується найкраща спроба кожного завдання'),
+    r.done ? statBlocks(r, { mistakesTitle: 'Варто повторити' }) : empty('Поки немає результатів', 'Виконайте перше завдання, і тут з’являться оцінки та графік.', link('До завдань', '/', 'btn main')));
+}
