@@ -20,7 +20,7 @@ export const localNote = () => h('p', { class: 'note' }, 'Зараз сайт в
 /** Екран входу на тлі сцени: для посилання та для гри. */
 export function gate(look, title, sub, fields, submit, onsubmit) {
   const err = h('p', { class: 'err', role: 'alert' }), b = h('button', { class: 'btn main big' }, submit);
-  return h('div', { class: 'gate', style: look?.bg && look.bg !== 'zoshyt' ? bgStyle(look.bg) : 'background-image:url(/bg/meadow.svg)' }, airOf(look?.bg && look.bg !== 'zoshyt' ? look.bg : 'meadow', look?.motion),
+  return h('div', { class: 'gate', style: look?.bg && look.bg !== 'zoshyt' ? bgStyle(look.bg) : 'background-image:url(/bg/meadow.webp)' }, airOf(look?.bg && look.bg !== 'zoshyt' ? look.bg : 'meadow', look?.motion),
     h('div', { class: 'gate-card' }, h('h1', null, title), sub && h('p', { class: 'soft' }, sub), h('form', { class: 'stack', novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); b.disabled = true; err.textContent = '';
       try { await onsubmit(Object.fromEntries(new FormData(e.target))); } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }

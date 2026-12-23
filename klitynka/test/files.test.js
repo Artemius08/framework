@@ -39,7 +39,7 @@ test('завантаження, доступ, частини файлу й ви�
   const bg = await (await t.put('bg', png)).json(), music = await (await t.put('music', mp3)).json();
   assert.equal((await t.json('GET', '/api/files')).files.length, 2);
 
-  const look = { bg: `my:${bg.id}`, music: `my:${music.id}`, hero: 'none', fx: 'stars', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto' };
+  const look = { bg: `my:${bg.id}`, music: `my:${music.id}`, hero: 'none', fx: 'stars', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto', wait: '1.5', waitBad: '3.5' };
   const body = { title: 'Своє', subject: 'Лічба', type: 'count', content: { counts: [{ pic: '🍎', n: 2 }] }, look };
   assert.equal((await other('POST', '/api/activities', body)).status, 400, 'чужий файл не можна вставити');
   assert.equal((await t('POST', '/api/activities', { ...body, look: { ...look, bg: `my:${music.id}` } })).status, 400, 'музика не може бути фоном');

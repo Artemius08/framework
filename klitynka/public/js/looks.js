@@ -1,6 +1,6 @@
 // Оформлення вправи: фон, музика, герой і ефект. Спільний перелік для сервера й браузера.
 export const BGS = {
-  zoshyt: 'Зошит', meadow: 'Галявина', school: 'Шкільне подвір’я', forest: 'Ліс', sea: 'Море', space: 'Космос', winter: 'Зима', autumn: 'Осінь', rainbow: 'Веселка',
+  zoshyt: 'Шкільна парта', meadow: 'Галявина', school: 'Шкільне подвір’я', forest: 'Ліс', sea: 'Море', space: 'Космос', winter: 'Зима', autumn: 'Осінь', rainbow: 'Веселка',
 };
 export const MUSIC = { none: 'Без музики', happy: 'Весела', calm: 'Спокійна', march: 'Похідна', dream: 'Чарівна' };
 /** Герой рухається доріжкою до мети з кожною відповіддю. */
@@ -13,25 +13,32 @@ export const FX = { none: 'Без ефекту', confetti: 'Конфеті', sta
 /** Власний файл учителя записано як my:номер. */
 export const isMine = (v) => typeof v === 'string' && /^my:[a-f0-9]{32}$/.test(v);
 export const fileUrl = (v) => `/api/files/${v.slice(3)}`;
-export const bgUrl = (v) => (isMine(v) ? fileUrl(v) : `/bg/${v}.svg`);
-export const bgStyle = (v) => (v === 'zoshyt' ? null : `background-image:url(${bgUrl(v)})`);
+export const bgUrl = (v) => (isMine(v) ? fileUrl(v) : `/bg/${v}.webp`);
+export const bgStyle = (v) => `background-image:url(${bgUrl(v)})`;
+/** Мала копія для обкладинок і мініатюр. Парта на них порожня, тож замість неї колір шаблону. */
+export const thumbStyle = (v) => (isMine(v) ? bgStyle(v) : `background-image:url(/bg/${v}-s.webp)`);
+export const coverStyle = (v) => (v === 'zoshyt' ? null : thumbStyle(v));
 
 // ── Як проходить гра ──
 export const MOTION = { on: 'Рухомий', off: 'Нерухомий' };
 /** Коли відкривається наступний пункт: сам чи після кнопки «Далі». */
-export const PACE = { auto: 'Само, швидко', slow: 'Само, повільно', hand: 'Після кнопки «Далі»' };
+export const PACE = { auto: 'Само, після паузи', hand: 'Після кнопки «Далі»' };
+/** Пауза після відповіді в секундах: wait — після правильної, waitBad — після помилки. */
+export const WAIT = { min: 0.5, max: 20, step: 0.5 };
 export const TIMER = { none: 'Без таймера', 10: '10 секунд', 20: '20 секунд', 30: '30 секунд', 60: 'Хвилина' };
 export const LIVES = { none: 'Без обмежень', 3: '3 життя', 5: '5 життів' };
 export const POINTS = { off: 'Без балів', on: 'Бали й серії' };
 export const HINT = { off: 'Без підказок', on: 'З підказками' };
 
 const PLAY = { motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off' };
-export const KID_LOOK = { bg: 'meadow', music: 'happy', hero: 'fox', fx: 'confetti', ...PLAY, pace: 'auto' };
-export const SCHOOL_LOOK = { bg: 'zoshyt', music: 'none', hero: 'none', fx: 'confetti', ...PLAY, pace: 'hand' };
+export const KID_LOOK = { bg: 'meadow', music: 'happy', hero: 'fox', fx: 'confetti', ...PLAY, pace: 'auto', wait: '1.5', waitBad: '3.5' };
+export const SCHOOL_LOOK = { bg: 'zoshyt', music: 'none', hero: 'none', fx: 'confetti', ...PLAY, pace: 'hand', wait: '2', waitBad: '5' };
 const SETS = { bg: BGS, music: MUSIC, hero: HEROES, fx: FX, motion: MOTION, timer: TIMER, lives: LIVES, points: POINTS, hint: HINT, pace: PACE };
 /** Невідомі значення замінює типовими, тож старі вправи теж мають оформлення. */
 export function cleanLook(v, kid) {
   const base = kid ? KID_LOOK : SCHOOL_LOOK, from = v && typeof v === 'object' ? v : {};
   const pick = (k, set) => ((k === 'bg' || k === 'music') && isMine(from[k]) ? from[k] : typeof from[k] === 'string' && Object.hasOwn(set, from[k]) ? from[k] : base[k]);
-  return Object.fromEntries(Object.entries(SETS).map(([k, set]) => [k, pick(k, set)]));
+  // Раніше замість повзунків був вибір «швидко» або «повільно».
+  const slow = from.pace === 'slow', secs = (k) => { const n = from[k] === undefined || from[k] === null || from[k] === '' ? NaN : Number(from[k]); return String(Number.isFinite(n) ? Math.min(WAIT.max, Math.max(WAIT.min, Math.round(n / WAIT.step) * WAIT.step)) : base[k] * (slow ? 2 : 1)); };
+  return { ...Object.fromEntries(Object.entries(SETS).map(([k, set]) => [k, k === 'pace' && slow ? 'auto' : pick(k, set)])), wait: secs('wait'), waitBad: secs('waitBad') };
 }

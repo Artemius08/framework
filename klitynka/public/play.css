@@ -5,13 +5,13 @@
 .air .pic{width:1em;height:1em}
 .cross-by{left:0;animation:cross var(--t) var(--d) linear infinite}.cross-by>*{display:block;animation:bob 3.4s ease-in-out infinite alternate}.cross-by.back{animation-direction:reverse}
 /* Більшість картинок дивиться ліворуч */
-.cross-by:not(.back) .pic{scale:-1 1}
+.cross-by:not(.back) b:not(.as-is) .pic{scale:-1 1}
 @keyframes cross{from{transform:translateX(-140px)}to{transform:translateX(calc(100vw + 140px))}}@keyframes bob{to{transform:translateY(22px) rotate(4deg)}}
 .air .fall{top:0;animation:snow var(--t) var(--d) linear infinite}.air .rise{top:100%;animation:up var(--t) var(--d) linear infinite}
 .air .fall>*,.air .rise>*{display:block;animation:sway 3.2s ease-in-out infinite alternate}
 @keyframes snow{from{transform:translate(0,-60px)}to{transform:translate(var(--x),105vh)}}@keyframes up{from{transform:translate(0,60px)}to{transform:translate(var(--x),-110vh)}}@keyframes sway{from{transform:translateX(-14px) rotate(-22deg)}to{transform:translateX(14px) rotate(24deg)}}
-.flake{width:1em;height:1em;border-radius:50%;background:#fff;opacity:.92}.bubble{width:1em;height:1em;border-radius:50%;border:2px solid #ffffffc7;background:radial-gradient(circle at 32% 30%,#fff 0 14%,#ffffff2e 16%)}
-.cloud{width:2.1em;height:.62em;border-radius:1em;background:#fff;opacity:.9;position:relative}.cloud:before,.cloud:after{content:"";position:absolute;border-radius:50%;background:#fff}.cloud:before{width:.82em;height:.82em;left:.34em;bottom:.14em}.cloud:after{width:1.02em;height:1.02em;right:.36em;bottom:.1em}
+.flake{width:1em;height:1em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 40%,#c9dcf5);opacity:.92}.bubble{width:1em;height:1em;border-radius:50%;border:2px solid #ffffffc7;background:radial-gradient(circle at 32% 30%,#fff 0 14%,#ffffff2e 16%)}
+.cloud{width:2.1em;height:auto;display:block}
 .spark{width:1em;height:1em;border-radius:50%;background:#fff;box-shadow:0 0 12px 2px #fff9;animation:spark var(--t) var(--d) ease-in-out infinite alternate}@keyframes spark{from{opacity:.05;transform:scale(.4)}to{opacity:.95;transform:scale(1)}}
 .comet{top:-60px;left:70%;font-size:64px;animation:comet 13s 2s linear infinite both}@keyframes comet{0%{transform:translate(500px,-120px)}22%,100%{transform:translate(-1700px,900px)}}
 .planet{right:5%;top:9%;font-size:96px;animation:planet 60s linear infinite}@keyframes planet{50%{transform:translate(-60px,34px) rotate(26deg)}}
@@ -19,7 +19,7 @@
 /* Уся сцена на екрані: вправа по центру, решта сторінки під нею */
 .zen body{overflow:hidden}
 .zen .stage,.zen .live .stage,.zen .demo .stage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;margin:0;display:grid;overflow:auto;padding:clamp(12px,4.4vh,60px) clamp(10px,3vw,60px)}
-.zen .stage.plain{background:#dde7f8}.zen .book{min-height:340px}
+.zen .book{min-height:340px}
 .zen .stage .air{position:fixed}
 .zen .maker aside,.zen .worldview,.zen .demo{z-index:50;overflow:visible}.zen .worldview .orbs{visibility:hidden}
 .zen #toast{bottom:32px}#toast{z-index:60}

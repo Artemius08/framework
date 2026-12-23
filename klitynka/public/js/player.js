@@ -93,7 +93,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const verdict = (r, prefix = '') => (view.kid ? h('p', { class: r.correct ? 'good' : '' }, r.correct ? 'Молодець!' : r.given === 'Час вийшов' ? 'Час вийшов. Подивись на відповідь' : r.answer ? 'Майже! Подивись, яка відповідь правильна' : 'Майже! Спробуймо далі') : h('p', { class: r.correct ? 'good' : 'bad' },
     r.correct ? `${prefix}Правильно. ` : r.given === 'Час вийшов' ? `${prefix}Час вийшов. ` : `${prefix}Неправильно. `, r.answer && ['Відповідь: ', rich(r.answer)]));
 
-  /** Далі: сама за мить або після кнопки, як обрав учитель. Помилку й пояснення показуємо довше. */
+  /** Далі: сама за мить або після кнопки, як обрав учитель. Паузу після правильної відповіді й після помилки вчитель задає повзунками. */
   const onward = (fb, r, next, last) => {
     const why = r?.why && h('p', { class: 'why' }, picture('💡', 'inline', ''), rich(r.why)), out = dead() && !last;
     const go = () => { clearTimeout(auto); (last || out ? end : next)(); };
@@ -103,8 +103,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       fb.replaceChildren(...[r && verdict(r), note, why, b].filter(Boolean)); b.focus({ preventScroll: true });
       return;
     }
-    const k = look.pace === 'slow' ? 2 : 1, read = [r?.why, !r?.correct && r?.answer].filter(Boolean).join(' ').length * 60;
-    const ms = Math.min(12000, (r?.correct ? 1500 : r?.answer || out ? 3200 : 1900) * k + (r?.why ? read : view.kid ? 0 : read / 2));
+    const ms = Number(r?.correct ? look.wait : look.waitBad) * 1000;
     fb.replaceChildren(...[r && verdict(r), note, why, h('button', { type: 'button', class: 'soon', style: `--t:${ms}ms`, onclick: go, 'aria-label': 'Не чекати, далі' }, h('i'))].filter(Boolean));
     clearTimeout(auto);
     auto = setTimeout(() => { if (root.isConnected) go(); }, ms);

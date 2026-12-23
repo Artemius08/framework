@@ -1,4 +1,4 @@
-// Картинки, доступні у вправах: символ і назва, яку читають уголос. Файли лежать у /pics.
+// Об’ємні моделі, доступні у вправах: символ-ключ і назва, яку читають уголос. Файли лежать у /pics.
 export const PICS = {
   "🐱": "кіт",
   "🐶": "собака",
@@ -214,5 +214,5 @@ const NAMES = new Map();
 export const learnNames = (names) => { for (const [k, v] of Object.entries(names ?? {})) NAMES.set(k, v); };
 export const nameOf = (p) => PICS[p] ?? NAMES.get(p) ?? 'картинка';
 export const isOwn = (e) => typeof e === 'string' && /^my:[a-f0-9]{32}$/.test(e);
-export const picUrl = (e) => isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.svg`;
+export const picUrl = (e) => isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.webp`;
 export const isPic = (e) => Object.hasOwn(PICS, e);

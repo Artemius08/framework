@@ -1,4 +1,5 @@
 import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner } from './ui.js';
+import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
@@ -39,18 +40,13 @@ export function kidShelf(items, opts, limit = Infinity) {
 /** Вільне тренування: відкрите гостям і учням, результат не зберігається. */
 export async function training() {
   const list = await get('/library');
-  return h('div', { class: 'page' }, banner('Тренування', 'Обирай вправу й грай скільки хочеш. Результат тут не зберігається.'), h('h2', { class: 'part' }, 'Підготовка до школи'), kidShelf(list.filter((a) => a.kid), (a) => ({ href: `/try/${a.id}` })),
-    h('h2', { class: 'part' }, 'Для школи'), h('div', { class: 'shelf' }, list.filter((a) => !a.kid).map((a) => notebook(a, { href: `/try/${a.id}` }))));
+  return h('div', { class: 'page' }, banner('Тренування', 'Обирай вправу й грай скільки хочеш. Результат тут не зберігається.'), catalog('training', list, (a) => ({ href: `/try/${a.id}` }), { simple: true }));
 }
 
 export async function library() {
   const list = await get('/library');
-  const card = (a) => ({ href: `/library/${a.id}`, actions: btn('Додати до моїх', add(a.id)) });
-  const shelf = (items) => h('div', { class: 'shelf' }, items.map((a) => notebook(a, card(a))));
-  return h('div', { class: 'page' }, link('До моїх вправ', '/activities', 'back'),
-    head('Готові вправи', 'Додайте вправу до своїх, за потреби змініть і задайте класу'),
-    h('h2', { class: 'part' }, 'Підготовка до школи'), h('p', { class: 'soft part-note' }, 'Для дітей, які ще не читають: картинки, озвучені завдання й зірочки замість оцінок'), kidShelf(list.filter((a) => a.kid), card),
-    h('h2', { class: 'part' }, 'Для школи'), shelf(list.filter((a) => !a.kid)));
+  return h('div', { class: 'page wide' }, head('Готові вправи', 'Додайте вправу до своїх, за потреби змініть і задайте класу'),
+    catalog('library', list, (a) => ({ href: `/library/${a.id}`, actions: btn('Додати до моїх', add(a.id)) })));
 }
 export async function libraryItem(id) {
   const { title, stage } = await practice(`/library/${id}`);

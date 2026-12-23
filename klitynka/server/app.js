@@ -12,7 +12,7 @@ import { createLive, canLive } from './live.js';
 import { grade, overview, classReport, assignmentReport, studentReport } from './stats.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const SESSION_MS = 30 * 864e5;
 const COOKIE = 'klitynka';
 

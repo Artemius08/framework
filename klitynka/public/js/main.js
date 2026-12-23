@@ -24,17 +24,17 @@ const ROUTES = {
   guest: [['/', pub.landing], ['/login', () => pub.login(setUser)], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
 };
 const NAV = {
-  teacher: [['/', 'Огляд', '📊'], ['/activities', 'Вправи', '🎨'], ['/assignments', 'Завдання', '📝'], ['/classes', 'Класи', '👥']],
+  teacher: [['/', 'Огляд', '📊'], ['/library', 'Готові вправи', '📚', 'Готові'], ['/activities', 'Мої вправи', '🎨'], ['/assignments', 'Задані завдання', '📝', 'Задані'], ['/classes', 'Класи й учні', '🎓', 'Класи']],
   student: [['/', 'Завдання', '📝'], ['/training', 'Тренування', '🎲'], ['/g', 'Гра', '🎮'], ['/progress', 'Прогрес', '⭐']], guest: [['/training', 'Вправи', '🎲'], ['/g', 'Гра з класом', '🎮']],
 };
 
 function header(path) {
   const role = user?.role ?? 'guest';
-  const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : path.startsWith(p) || (p === '/activities' && path.startsWith('/library')));
+  const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : path.startsWith(p));
   for (const r of ['teacher', 'student', 'guest']) document.body.classList.toggle(r, r === role);
   top.replaceChildren(h('div', { class: 'bar' },
     h('a', { class: 'logo', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), 'Клітинка'),
-    h('nav', { 'aria-label': 'Розділи' }, NAV[role].map(([p, t, icon]) => h('a', { href: `#${p}`, 'aria-current': at(p) ? 'page' : null }, picture(icon, '', ''), t))),
+    h('nav', { 'aria-label': 'Розділи' }, NAV[role].map(([p, t, icon, short]) => h('a', { href: `#${p}`, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
     h('div', { class: 'who' }, user ? [h('span', { class: 'small' }, user.name), btn('Вийти', async () => { if (!leaving()) return; await post('/logout'); user = null; go('/'); }, 'quiet')] : link('Увійти', '/login', 'btn'))));
 }
 

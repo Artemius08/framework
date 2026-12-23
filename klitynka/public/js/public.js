@@ -1,6 +1,6 @@
 import { h, link, api, get, post, field, go, TYPES, KID_TYPES, picture } from './ui.js';
 import { practice, kidShelf } from './library.js';
-import { BGS, bgStyle } from './looks.js';
+import { BGS, bgStyle, thumbStyle } from './looks.js';
 import { airOf } from './stage.js';
 import { qr } from './qr.js';
 
@@ -10,7 +10,7 @@ const WORLDS = [['space', 'maze', 'Космос'], ['sea', 'memory', 'Море']
 export async function landing() {
   const all = await get('/library').catch(() => []);
   const spot = h('div', { class: 'demo' }), world = h('div', { class: 'worldview' }), sky = h('div');
-  const tabs = WORLDS.map(([bg, , name], i) => h('button', { type: 'button', class: 'orb', style: bgStyle(bg), title: name, 'aria-label': `Світ: ${name}`, onclick: () => open(i) }));
+  const tabs = WORLDS.map(([bg, , name], i) => h('button', { type: 'button', class: 'orb', style: thumbStyle(bg), title: name, 'aria-label': `Світ: ${name}`, onclick: () => open(i) }));
   const open = async (i) => {
     const [bg, type] = WORLDS[i], a = all.find((x) => x.type === type);
     tabs.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
@@ -39,18 +39,18 @@ export async function landing() {
       kidShelf(all.filter((a) => a.kid), (a) => ({ href: `/try/${a.id}` }), 8), h('p', { class: 'all' }, link(`Усі готові вправи (${all.length})`, '/training', 'btn big')))),
     h('section', { class: 'band make' }, h('div', { class: 'in' },
       h('div', null, h('h2', null, 'Правила гри обираєте ви'), h('p', { class: 'lead' }, 'Таймер, життя, бали за серії, підказки й пояснення помилок. Свої фото в запитаннях, свій фон і музика. Поруч завжди видно, якою вправу побачить учень.'), link('Відкрити конструктор', '/register/teacher', 'btn main big')),
-      h('div', { class: 'worlds', 'aria-hidden': 'true' }, Object.keys(BGS).filter((b) => b !== 'zoshyt').slice(0, 6).map((b, i) => h('i', { style: `background-image:url(/bg/${b}.svg)` }, picture(['🐰', '🎒', '🦊', '🐙', '🚀', '🐧'][i], '', '')))))),
+      h('div', { class: 'worlds', 'aria-hidden': 'true' }, Object.keys(BGS).filter((b) => b !== 'zoshyt').slice(0, 6).map((b, i) => h('i', { style: `background-image:url(/bg/${b}-s.webp)` }, picture(['🐰', '🎒', '🦊', '🐙', '🚀', '🐧'][i], '', '')))))),
     h('section', { class: 'band' }, h('div', { class: 'in' }, h('h2', null, `${Object.keys({ ...KID_TYPES, ...TYPES }).length} видів вправ`), h('h3', null, 'Підготовка до школи'), kinds(KID_TYPES), h('h3', null, 'Для школи'), kinds(TYPES))),
     h('section', { class: 'band cabinets' }, h('div', { class: 'in' },
       h('div', null, h('h2', null, 'Учителю видно все'), h('ul', null, ['Чернетка вправи від ШІ за однією темою', 'Класи з кодом для приєднання', 'Термін здачі, кількість спроб і ліміт часу', 'Журнал оцінок з експортом у CSV', 'Найважчі запитання та учні, яким потрібна увага'].map((x) => h('li', null, x))), link('Створити кабінет вчителя', '/register/teacher', 'btn main big')),
       h('div', null, h('h2', null, 'Учневі зрозуміло все'), h('ul', null, ['Завдання йдуть стежкою, одне за одним', 'Оцінка або зірочки одразу після виконання', 'Повторення лише тих завдань, де була помилка', 'Наліпки за зібрані зірочки', 'Реєстрація без електронної пошти'].map((x) => h('li', null, x))), link('Приєднатися до класу', '/register/student', 'btn big')))),
-    h('footer', null, 'Картинки: Twemoji, ліцензія CC BY 4.0'));
+    h('footer', null, 'Тривимірні моделі: Fluent Emoji, Microsoft, ліцензія MIT'));
 }
 
 function authForm(title, fields, submit, onsubmit, foot) {
   const err = h('p', { class: 'err', role: 'alert' });
   const b = h('button', { class: 'btn main big' }, submit);
-  return h('div', { class: 'gate', style: 'background-image:url(/bg/school.svg)' }, airOf('school'), h('div', { class: 'gate-card' }, h('h1', null, title), h('form', {
+  return h('div', { class: 'gate', style: 'background-image:url(/bg/school.webp)' }, airOf('school'), h('div', { class: 'gate-card' }, h('h1', null, title), h('form', {
     class: 'stack', novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); b.disabled = true; err.textContent = '';
       try { await onsubmit(Object.fromEntries(new FormData(e.target))); } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }

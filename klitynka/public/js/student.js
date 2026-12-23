@@ -1,6 +1,6 @@
 import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf } from './ui.js';
 import { player, resultView } from './player.js';
-import { bgStyle } from './looks.js';
+import { coverStyle } from './looks.js';
 import { gradeLine, bars } from './charts.js';
 
 function joinDialog() {
@@ -15,7 +15,7 @@ const start = (id) => async () => go(`/play/${(await post(`/my/assignments/${id}
 const trail = (list, notes) => h('ol', { class: 'trail' }, list.map((a, i) => {
   const [name, , icon, color] = kindOf(a.type), bg = a.look?.bg ?? 'zoshyt';
   return h('li', { style: `--cov:${color}` }, i < list.length - 1 && s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('path', { d: 'M0 0C0 60 100 40 100 100' })),
-    h('span', { class: `stop ${bg === 'zoshyt' ? 'cells-bg' : ''}`, style: bgStyle(bg), 'aria-hidden': 'true' }, picture(a.pic ?? icon, '', '')),
+    h('span', { class: `stop ${bg === 'zoshyt' ? 'cells-bg' : ''}`, style: coverStyle(bg), 'aria-hidden': 'true' }, picture(a.pic ?? icon, '', '')),
     h('div', { class: 'say-card' }, h('h3', null, a.title), h('p', { class: 'small soft' }, `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), notes(a), btn(a.open ? 'Продовжити' : 'Почати', start(a.id), i ? 'big' : 'main big')));
 }));
 let justDone = null;

@@ -8,8 +8,8 @@ const many = (n, fn) => Array.from({ length: n }, (_, k) => fn(k));
 
 // ── Рухомий фон: легкі картинки поверх малюнка. Рухаються лише transform та opacity, тож це не навантажує пристрій. ──
 const drop = (cls, kids, { x = [0, 100], t = [9, 18], size = [18, 34] } = {}) => { const time = rnd(...t); return h('i', { class: cls, style: `left:${rnd(...x)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s;--x:${rnd(-90, 90)}px` }, kids); };
-const across = (p, { y = [8, 60], t = [22, 40], size = [38, 60], back = false } = {}) => { const time = rnd(...t); return h('i', { class: `cross-by ${back ? 'back' : ''}`, style: `top:${rnd(...y)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('b', null, picture(p, '', ''))); };
-const cloud = () => { const time = rnd(70, 130); return h('i', { class: 'cross-by', style: `top:${rnd(2, 34)}%;font-size:${rnd(60, 130)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('u', { class: 'cloud' })); };
+const across = (p, { y = [8, 60], t = [22, 40], size = [38, 60], back = false } = {}) => { const time = rnd(...t); return h('i', { class: `cross-by ${back ? 'back' : ''}`, style: `top:${rnd(...y)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('b', { class: p === '🚀' ? 'as-is' : null }, picture(p, '', ''))); };
+const cloud = () => { const time = rnd(70, 130); return h('i', { class: 'cross-by', style: `top:${rnd(2, 34)}%;font-size:${rnd(60, 130)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('img', { class: 'cloud', src: '/bg/cloud.webp', alt: '' })); };
 const spark = (y = 100) => h('i', { class: 'spark', style: `left:${rnd(0, 100)}%;top:${rnd(0, y)}%;font-size:${rnd(4, 11)}px;--t:${rnd(1.8, 4.5)}s;--d:${-rnd(0, 4)}s` });
 const AIR = {
   meadow: () => [many(3, cloud), across('🦋', { y: [20, 70] }), across('🐝', { y: [30, 75], back: true, t: [16, 24], size: [30, 40] }), across('🦋', { y: [45, 80], back: true, size: [26, 36] })],

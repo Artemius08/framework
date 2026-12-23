@@ -1,6 +1,6 @@
 import { PICS, picUrl, isPic, isOwn, nameOf } from './pics.js';
 import { duck, isMuted } from './audio.js';
-import { bgStyle } from './looks.js';
+import { coverStyle } from './looks.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function build(el, props, kids) {
@@ -97,6 +97,17 @@ export const SKILLS = {
   count: ['Лічба', '🔢', ['count', 'compare', 'sums']], logic: ['Логіка', '🧩', ['pattern', 'sort', 'order']], focus: ['Увага й пам’ять', '🔍', ['shadow', 'memory', 'maze']],
   write: ['Літери й письмо', '✏', ['letter', 'trace']], world: ['Світ навколо', '🌻', ['pics', 'links']],
 };
+/** Шкільні шаблони за тим, що робить учень. */
+export const WAYS = {
+  ask: ['Запитання й відповіді', '❓', ['quiz', 'truefalse', 'wheel', 'flash']], join: ['З’єднати й розкласти', '🧩', ['match', 'groups', 'gaps', 'labels']], spell: ['Слова й літери', '🔤', ['anagram', 'typing', 'crossword', 'wordsearch']],
+};
+const SUBJECT_ICONS = [['матем|алгеб|геометр', '📐'], ['англ|німец|франц|польс|мова', '📖'], ['літерат|читан', '📚'], ['істор', '🏰'], ['географ|світ', '🌍'], ['біолог|природ', '🌱'], ['фізик|хімі', '🔬'], ['інформ', '⌨'], ['музи', '🎵'], ['мистец|малюв', '🎨'], ['фізкульт|спорт', '⚽']];
+/** Категорія вправи: для дошкільнят це напрям розвитку, для школи — предмет. */
+export function categoryOf(a) {
+  if (isKid(a.type)) { const k = skillOf(a.type); return { key: `kid:${k}`, name: SKILLS[k][0], icon: SKILLS[k][1], kid: true }; }
+  const name = a.subject.trim(), low = name.toLowerCase();
+  return { key: `school:${low}`, name: name[0].toUpperCase() + name.slice(1), icon: SUBJECT_ICONS.find(([rx]) => new RegExp(rx).test(low))?.[1] ?? '📚', kid: false };
+}
 export const skillOf = (type) => Object.keys(SKILLS).find((k) => SKILLS[k][2].includes(type));
 
 export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${cls}`, alt: alt ?? nameOf(e), draggable: 'false' });
@@ -112,7 +123,7 @@ export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: '
 /** Картка вправи: сцена з її фоном і героєм теми. */
 export function notebook(a, { href, note, actions } = {}) {
   const [name, , icon, color] = ALL[a.type], bg = a.look?.bg ?? 'zoshyt';
-  const art = h(href ? 'a' : 'div', { class: `cover ${bg === 'zoshyt' ? 'cells-bg' : ''}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: bgStyle(bg) }, picture(a.pic ?? icon, 'big', ''));
+  const art = h(href ? 'a' : 'div', { class: `cover ${bg === 'zoshyt' ? 'cells-bg' : ''}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: coverStyle(bg) }, picture(a.pic ?? icon, 'big', ''));
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
     h('div', { class: 'under' }, h('h3', null, href ? link(a.title, href) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), note, actions && h('div', { class: 'row' }, actions)));
 }
