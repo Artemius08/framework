@@ -11,13 +11,19 @@ const obj = (properties) => ({ type: 'object', properties, required: Object.keys
 const pairs = obj({ pairs: arr(obj({ a: str, b: str })) });
 
 // Схема вмісту і правила для кожного шаблону. count — скільки пунктів просить учитель.
+const EXTRA = ' hint — коротка підказка, що наводить на думку, але не видає відповіді; why — пояснення правильної відповіді одним реченням.';
+const quiz = [obj({ questions: arr(obj({ q: str, options: arr(str), correct: int, hint: str, why: str })) }), (n) => `${n} запитань, у кожному 4 різні варіанти й рівно один правильний; correct — його індекс від 0. Неправильні варіанти мають бути правдоподібними, типовими помилками учнів.${EXTRA}`];
 const SPEC = {
-  quiz: [obj({ questions: arr(obj({ q: str, options: arr(str), correct: int })) }), (n) => `${n} запитань, у кожному 4 різні варіанти й рівно один правильний; correct — його індекс від 0. Неправильні варіанти мають бути правдоподібними, типовими помилками учнів.`],
-  truefalse: [obj({ statements: arr(obj({ q: str, answer: { type: 'boolean' } })) }), (n) => `${n} однозначних тверджень, приблизно половина неправдиві.`],
+  quiz,
+  wheel: quiz,
+  truefalse: [obj({ statements: arr(obj({ q: str, answer: { type: 'boolean' }, hint: str, why: str })) }), (n) => `${n} однозначних тверджень, приблизно половина неправдиві.${EXTRA}`],
   match: [pairs, (n) => `${n} пар: a — слово, b — коротке пояснення, переклад або відповідник. Кожне b підходить лише до одного a.`],
   anagram: [pairs, (n) => `${n} пар: a — одне слово на 3–12 літер без пробілів, b — підказка, яка не містить самого слова.`],
   typing: [pairs, (n) => `${n} пар: a — коротка відповідь, яку учень друкує (1–2 слова, лише один можливий варіант), b — запитання або підказка без самої відповіді.`],
   groups: [obj({ groups: arr(obj({ name: str, words: arr(str) })) }), (n) => `2–4 групи, разом приблизно ${n} слів. Кожне слово належить лише до однієї групи й не повторюється.`],
+  flash: [pairs, (n) => `${n} карток: a — слово, термін або коротке запитання, b — відповідь чи пояснення до 12 слів.`],
+  crossword: [pairs, (n) => `${n} пар: a — одне слово на 3–12 літер без пробілів, b — питання для кросворда, яке не містить самого слова. Добирай слова зі спільними літерами.`],
+  wordsearch: [obj({ find: arr(str) }), (n) => `${Math.min(n, 14)} слів за темою, кожне на 3–12 літер, без пробілів і повторів.`],
   gaps: [obj({ text: str }), (n) => `Зв’язний текст, у якому рівно ${n} ключових слів узято у квадратні дужки, наприклад: Столиця України — [Київ]. Кожне слово підходить лише на своє місце.`],
   pics: [obj({ cards: arr(obj({ q: str, options: arr(str), correct: int })) }), (n) => `${n} дуже коротких усних запитань; options — 3 або 4 різні картинки, рівно одна правильна; correct — її індекс від 0.`],
   count: [obj({ counts: arr(obj({ pic: str, n: int })) }), (n) => `${n} завдань на лічбу: pic — картинка, n — кількість від 1 до 10, від легшого до складнішого.`],
@@ -48,6 +54,7 @@ export function salvage(type, raw) {
   if (!key || type === 'groups') return cleanContent(type, raw);
   const list = raw[key];
   if (['shadow', 'letter', 'memory'].includes(type)) return cleanContent(type, { [key]: [...new Set(list.filter(isPic))] });
+  if (type === 'wordsearch') return cleanContent(type, { find: list.filter((w) => { try { cleanContent(type, { find: [w, w === 'слово' ? 'інше' : 'слово'] }); return true; } catch (e) { if (e instanceof BadInput) return false; throw e; } }) });
   if (type === 'sort') return cleanContent(type, { baskets: list.map((b) => ({ ...b, pics: (b?.pics ?? []).filter(isPic) })) });
   if (type === 'links') return cleanContent(type, { q: raw.q, links: list.reduce((ok, x) => (isPic(x?.a) && isPic(x.b) && !ok.some((y) => y.a === x.a || y.b === x.b) ? [...ok, x] : ok), []) });
   const min = SPEC[type][0] === pairs ? 2 : 1;

@@ -189,7 +189,30 @@ export const PICS = {
   "🦴": "кістка",
   "🐣": "курчатко",
   "🌰": "каштан",
-  "🌱": "паросток"
+  "🌱": "паросток",
+  "🐠": "тропічна рибка",
+  "🍂": "сухе листя",
+  "🎡": "оглядове колесо",
+  "🏷": "бірка",
+  "🍃": "листочки",
+  "🥇": "золота медаль",
+  "🥈": "срібна медаль",
+  "🥉": "бронзова медаль",
+  "💡": "лампочка",
+  "🎯": "мішень",
+  "🎮": "ігровий пульт",
+  "🖨": "принтер",
+  "☄": "комета",
+  "🪐": "планета",
+  "🌸": "квітка вишні",
+  "🗺": "карта",
+  "🔠": "великі літери",
+  "🏅": "медаль"
 };
-export const picUrl = (e) => `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.svg`;
+/** Власна картинка вчителя записується як my:номер, її назву надсилає сервер разом із вправою. */
+const NAMES = new Map();
+export const learnNames = (names) => { for (const [k, v] of Object.entries(names ?? {})) NAMES.set(k, v); };
+export const nameOf = (p) => PICS[p] ?? NAMES.get(p) ?? 'картинка';
+export const isOwn = (e) => typeof e === 'string' && /^my:[a-f0-9]{32}$/.test(e);
+export const picUrl = (e) => isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.svg`;
 export const isPic = (e) => Object.hasOwn(PICS, e);

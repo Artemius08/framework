@@ -1,10 +1,84 @@
-// Сцена навколо вправи: фон, доріжка з героєм і святкові ефекти.
+// Сцена навколо вправи: рухомий фон, доріжка з героєм, святкові ефекти й повний екран.
 import { h, picture } from './ui.js';
 import { HEROES, bgStyle, isMine } from './looks.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const many = (n, fn) => Array.from({ length: n }, (_, k) => fn(k));
 
-export const stageOf = (look, kid, ...kids) => h('div', { class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, style: isMine(look.bg) ? `${bgStyle(look.bg)};background-position:center` : bgStyle(look.bg) }, kids);
+// ── Рухомий фон: легкі картинки поверх малюнка. Рухаються лише transform та opacity, тож це не навантажує пристрій. ──
+const drop = (cls, kids, { x = [0, 100], t = [9, 18], size = [18, 34] } = {}) => { const time = rnd(...t); return h('i', { class: cls, style: `left:${rnd(...x)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s;--x:${rnd(-90, 90)}px` }, kids); };
+const across = (p, { y = [8, 60], t = [22, 40], size = [38, 60], back = false } = {}) => { const time = rnd(...t); return h('i', { class: `cross-by ${back ? 'back' : ''}`, style: `top:${rnd(...y)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('b', null, picture(p, '', ''))); };
+const cloud = () => { const time = rnd(70, 130); return h('i', { class: 'cross-by', style: `top:${rnd(2, 34)}%;font-size:${rnd(60, 130)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('u', { class: 'cloud' })); };
+const spark = (y = 100) => h('i', { class: 'spark', style: `left:${rnd(0, 100)}%;top:${rnd(0, y)}%;font-size:${rnd(4, 11)}px;--t:${rnd(1.8, 4.5)}s;--d:${-rnd(0, 4)}s` });
+const AIR = {
+  meadow: () => [many(3, cloud), across('🦋', { y: [20, 70] }), across('🐝', { y: [30, 75], back: true, t: [16, 24], size: [30, 40] }), across('🦋', { y: [45, 80], back: true, size: [26, 36] })],
+  school: () => [many(4, cloud), many(3, () => drop('rise', picture('🎈', '', ''), { t: [18, 30], size: [36, 60] }))],
+  forest: () => [many(2, cloud), many(7, () => drop('fall', picture('🍃', '', ''), { t: [12, 22] })), many(12, () => spark()), across('🦋', { y: [40, 75] })],
+  sea: () => [many(16, () => drop('rise', h('u', { class: 'bubble' }), { t: [8, 18], size: [10, 30] })), across('🐟', { y: [12, 40] }), across('🐠', { y: [45, 75], back: true }), across('🐬', { y: [10, 30], back: true, t: [30, 44], size: [66, 90] }), across('🐟', { y: [60, 85], size: [26, 34] })],
+  space: () => [many(34, () => spark()), h('i', { class: 'comet' }, picture('☄', '', '')), h('i', { class: 'planet' }, picture('🪐', '', '')), across('🚀', { y: [55, 80], t: [34, 46] })],
+  winter: () => many(34, () => drop('fall', h('u', { class: 'flake' }), { t: [9, 20], size: [6, 17] })),
+  autumn: () => [many(2, cloud), many(14, (k) => drop('fall', picture(k % 3 ? '🍂' : '🍁', '', ''), { t: [10, 20] }))],
+  rainbow: () => [many(4, cloud), many(20, () => spark(80)), drop('rise', picture('🎈', '', ''), { t: [20, 30], size: [40, 60] })],
+  // Свій фон: повільні вогники, щоб не заважати малюнкові.
+  my: () => many(22, () => spark()),
+};
+/** Шар рухомого фону. null, якщо рух вимкнено або сцени немає. */
+export function airOf(bg, motion = 'on') {
+  const make = AIR[isMine(bg) ? 'my' : bg];
+  return make && motion === 'on' && !calm() ? h('div', { class: 'air', 'aria-hidden': 'true' }, make()) : null;
+}
+
+export const stageOf = (look, kid, ...kids) => {
+  const root = h('div', { class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, style: isMine(look.bg) ? `${bgStyle(look.bg)};background-position:center` : bgStyle(look.bg) }, airOf(look.bg, look.motion), kids);
+  fit(root);
+  return root;
+};
+
+/**
+ * Підганяє розмір картки під вільне місце: на дошці вона більша, на низькому ноутбуці трохи менша.
+ * Протягом вправи масштаб лише зменшується, щоб картка не «дихала» між запитаннями.
+ */
+function fit(root) {
+  let zoom = 9, was = '';
+  const apply = () => {
+    const paper = root.querySelector(':scope > .play');
+    if (!root.isConnected || !paper || !paper.offsetWidth) return;
+    const zen = document.documentElement.classList.contains('zen'), live = !!root.closest('.live,.demo');
+    const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : 0}`;
+    if (key !== was) { was = key; zoom = 9; }
+    const st = getComputedStyle(root), now = Number(paper.style.zoom) || 1;
+    const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : Math.max(innerHeight - 190, 480)) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+    if (live || w < 620) { paper.style.zoom = ''; paper.style.width = ''; return; }
+    // Планшет сторчма: вужчий аркуш, зате більші літери й кнопки.
+    const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox');
+    const base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
+    const natural = paper.getBoundingClientRect().height / now;
+    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : zen ? 0.7 : 0.8, Math.min(w / base, H / natural, zen ? 2.4 : 1.35)));
+    paper.style.zoom = String(Math.round(zoom * 100) / 100); paper.style.width = `${base}px`;
+  };
+  const watch = new ResizeObserver(() => requestAnimationFrame(apply));
+  watch.observe(root); for (const k of root.children) if (k.classList.contains('play')) watch.observe(k);
+  root.fit = apply;
+}
+
+// ── Повний екран. Працює і там, де браузер не має такого режиму (iPhone): тоді вправа просто займає все вікно. ──
+const page = document.documentElement;
+const changed = () => { for (const r of document.querySelectorAll('.stage')) r.fit?.(); };
+export function leaveZen() {
+  if (!page.classList.contains('zen')) return;
+  page.classList.remove('zen');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  changed();
+}
+export function toggleZen() {
+  if (page.classList.contains('zen')) { leaveZen(); return; }
+  page.classList.add('zen');
+  page.requestFullscreen?.().catch(() => {});
+  changed();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { page.classList.remove('zen'); } changed(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) leaveZen(); });
 
 /** Доріжка, якою герой наближається до мети. null, якщо героя не обрано. */
 export function track(look, total) {
@@ -12,7 +86,7 @@ export function track(look, total) {
   if (!hero) return null;
   const who = h('span', { class: `hero-pic ${['🚂', '🐢', '🐝'].includes(hero) ? 'flip' : ''}` }, picture(hero, '', ''));
   const line = h('i');
-  const el = h('div', { class: 'track-way', 'aria-hidden': 'true' }, line, Array.from({ length: total - 1 }, (_, k) => h('s', { style: `left:${((k + 1) / total) * 100}%` })), who, h('span', { class: 'goal' }, picture(goal, '', '')));
+  const el = h('div', { class: 'track-way', 'aria-hidden': 'true' }, line, many(total - 1, (k) => h('s', { style: `left:${((k + 1) / total) * 100}%` })), who, h('span', { class: 'goal' }, picture(goal, '', '')));
   el.move = (n) => {
     const p = `${(n / total) * 100}%`;
     if (who.style.left && who.style.left !== p) { who.classList.remove('hop'); void who.offsetWidth; who.classList.add('hop'); }
@@ -21,12 +95,10 @@ export function track(look, total) {
   return el;
 }
 
-const rnd = (a, b) => a + Math.random() * (b - a);
 const COLORS = ['#ff5d73', '#ffd84a', '#2447d8', '#38b27a', '#b79cf2', '#ff9f43'];
 export function effect(root, kind) {
   if (kind === 'none' || calm()) return;
-  const n = kind === 'confetti' ? 70 : 22;
-  const box = h('div', { class: `fx ${kind}`, 'aria-hidden': 'true' }, Array.from({ length: n }, (_, k) => {
+  const box = h('div', { class: `fx ${kind}`, 'aria-hidden': 'true' }, many(kind === 'confetti' ? 70 : 22, (k) => {
     const style = `left:${rnd(0, 100)}%;--d:${rnd(0, 1.4)}s;--t:${rnd(2.4, 4.2)}s;--x:${rnd(-90, 90)}px;--r:${rnd(-700, 700)}deg;--s:${rnd(0.7, 1.4)};--c:${COLORS[k % COLORS.length]}`;
     return kind === 'confetti' ? h('i', { style }) : h('span', { style }, picture(kind === 'stars' ? '⭐' : '🎈', '', ''));
   }));
@@ -36,7 +108,7 @@ export function effect(root, kind) {
 /** Короткий спалах зірочок після правильної відповіді. */
 export function burst(root) {
   if (calm()) return;
-  const box = h('div', { class: 'burst', 'aria-hidden': 'true' }, Array.from({ length: 10 }, (_, k) => h('span', { style: `--a:${k * 36 + rnd(-12, 12)}deg;--l:${rnd(90, 190)}px` }, picture('⭐', '', ''))));
+  const box = h('div', { class: 'burst', 'aria-hidden': 'true' }, many(10, (k) => h('span', { style: `--a:${k * 36 + rnd(-12, 12)}deg;--l:${rnd(90, 190)}px` }, picture('⭐', '', ''))));
   root.append(box);
   setTimeout(() => box.remove(), 900);
 }

@@ -1,4 +1,4 @@
-import { PICS, picUrl, isPic } from './pics.js';
+import { PICS, picUrl, isPic, isOwn, nameOf } from './pics.js';
 import { duck, isMuted } from './audio.js';
 import { bgStyle } from './looks.js';
 
@@ -66,6 +66,11 @@ export const TYPES = {
   truefalse: ['Правда чи неправда', 'Оцінити твердження', '⚖', '#a61e4d'],
   anagram: ['Анаграма', 'Скласти слово з літер за підказкою', '🔤', '#1c6b45'],
   typing: ['Впиши слово', 'Написати слово за підказкою', '⌨', '#41518a'],
+  wheel: ['Колесо запитань', 'Крутити колесо й відповідати', '🎡', '#c2410c'],
+  flash: ['Картки', 'Згадати відповідь і перевернути', '🃏', '#0f766e'],
+  crossword: ['Кросворд', 'Вписати слова за питаннями', '🔠', '#4338ca'],
+  wordsearch: ['Пошук слів', 'Знайти слова серед літер', '🔍', '#9d174d'],
+  labels: ['Підпиши малюнок', 'Поставити підписи на картинку', '🏷', '#15603a'],
 };
 export const KID_TYPES = {
   count: ['Порахуй', 'Полічити предмети до 10', '🔢', '#ffb81f'],
@@ -85,6 +90,7 @@ export const KID_TYPES = {
 const ALL = { ...TYPES, ...KID_TYPES };
 export const isKid = (t) => t in KID_TYPES;
 export const typeName = (t) => ALL[t][0];
+export const kindOf = (t) => ALL[t];
 
 /** Напрями підготовки до школи: для добору вправ і для звіту вчителя. */
 export const SKILLS = {
@@ -93,10 +99,10 @@ export const SKILLS = {
 };
 export const skillOf = (type) => Object.keys(SKILLS).find((k) => SKILLS[k][2].includes(type));
 
-export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${cls}`, alt: alt ?? PICS[e] ?? '', draggable: 'false' });
-const PIC_RX = new RegExp(`(${Object.keys(PICS).sort((a, b) => b.length - a.length).join('|')})\\uFE0F?`, 'u');
+export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${cls}`, alt: alt ?? nameOf(e), draggable: 'false' });
+const PIC_RX = new RegExp(`(my:[a-f0-9]{32}|${Object.keys(PICS).sort((a, b) => b.length - a.length).join('|')})\\uFE0F?`, 'u');
 /** Текст, у якому символи картинок замінено самими картинками. */
-export const rich = (t) => String(t).split(PIC_RX).map((x) => (isPic(x) ? picture(x, 'inline') : x)).filter(Boolean);
+export const rich = (t) => String(t).split(PIC_RX).map((x) => (isPic(x) || isOwn(x) ? picture(x, 'inline') : x)).filter(Boolean);
 
 /** Дошкільнята отримують зірочки, а не бали. */
 export const starsOf = (g) => (g >= 10 ? 3 : g >= 6 ? 2 : 1);
@@ -132,8 +138,8 @@ export const hush = () => window.speechSynthesis?.cancel();
 export const field = (label, input, hint) => h('label', { class: 'f' }, label, hint && h('small', null, hint), input);
 export const mark = (g, type) => (type && isKid(type) ? stars(g) : h('span', { class: 'mark', role: 'img', 'aria-label': `Оцінка ${g}` }, String(g)));
 export const empty = (title, text, ...actions) => h('div', { class: 'empty' }, h('h2', null, title), h('p', { class: 'soft' }, text), ...actions);
-/** Банер кабінету з ілюстрацією. */
-export const banner = (bg, title, sub, ...actions) => h('section', { class: 'banner', style: `background-image:url(/bg/${bg}.svg)` }, h('div', null, h('h1', null, title), sub && h('p', null, sub), actions.length > 0 && h('div', { class: 'row' }, actions)));
+/** Привітання на сторінках учня: лежить просто на тлі світу. */
+export const banner = (title, sub, ...actions) => h('section', { class: 'hello' }, h('div', null, h('h1', null, title), sub && h('p', null, sub), actions.length > 0 && h('div', { class: 'row' }, actions)));
 export const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), sub && h('p', { class: 'soft' }, sub)), h('div', { class: 'row' }, ...actions));
 
 export function modal(title, body, { ok = 'Зберегти', cls = 'main', onok, cancel = 'Скасувати' } = {}) {
@@ -155,6 +161,10 @@ export function modal(title, body, { ok = 'Зберегти', cls = 'main', onok
 export const ask = (title, text, ok, fn) => modal(title, h('p', null, text), { ok, cls: 'danger', onok: fn });
 
 // ── Навігація ──
+let leave = null;
+/** Що зробити, коли сторінку закриють: розірвати з’єднання, зупинити таймер. */
+export const onLeave = (fn) => { leave = fn; };
+export const runLeave = () => { const f = leave; leave = null; f?.(); };
 let guard = null;
 /** Сторінка з формою передає функцію, що каже, чи є незбережені зміни. */
 export const setGuard = (fn) => { guard = fn; };

@@ -39,7 +39,7 @@ test('завантаження, доступ, частини файлу й ви�
   const bg = await (await t.put('bg', png)).json(), music = await (await t.put('music', mp3)).json();
   assert.equal((await t.json('GET', '/api/files')).files.length, 2);
 
-  const look = { bg: `my:${bg.id}`, music: `my:${music.id}`, hero: 'none', fx: 'stars' };
+  const look = { bg: `my:${bg.id}`, music: `my:${music.id}`, hero: 'none', fx: 'stars', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto' };
   const body = { title: 'Своє', subject: 'Лічба', type: 'count', content: { counts: [{ pic: '🍎', n: 2 }] }, look };
   assert.equal((await other('POST', '/api/activities', body)).status, 400, 'чужий файл не можна вставити');
   assert.equal((await t('POST', '/api/activities', { ...body, look: { ...look, bg: `my:${music.id}` } })).status, 400, 'музика не може бути фоном');
@@ -58,7 +58,7 @@ test('завантаження, доступ, частини файлу й ви�
   assert.deepEqual(Buffer.from(await part.arrayBuffer()), mp3.subarray(10, 20));
   assert.equal((await s('GET', `/api/files/${music.id}`, null, { range: 'bytes=99999-' })).status, 416);
   for (const x of [other, stranger]) assert.equal((await x('GET', `/api/files/${bg.id}`)).status, 404);
-  assert.equal((await fetch(`${base}/api/files/${bg.id}`)).status, 401);
+  assert.equal((await fetch(`${base}/api/files/${bg.id}`)).status, 404, 'без входу файл не відкривається й не видає себе');
 
   assert.deepEqual((await s.json('GET', '/api/my')).assignments[0].look, look);
   assert.equal((await other('DELETE', `/api/files/${bg.id}`, {})).status, 404);

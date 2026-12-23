@@ -1,0 +1,71 @@
+// Вправа за посиланням: спершу ім’я, потім гра. Облікового запису не потрібно.
+import { h, link, btn, get, post, go, refresh, field, modal, toast, api, picture, pl, clock, mark, stars, isKid, head, empty, dateTime, rich } from './ui.js';
+import { player, resultView } from './player.js';
+import { airOf } from './stage.js';
+import { bgStyle } from './looks.js';
+import { qr } from './qr.js';
+
+export const nameKey = 'klitynka-name';
+const remembered = () => { try { return localStorage.getItem(nameKey) ?? ''; } catch { return ''; } };
+const remember = (v) => { try { localStorage.setItem(nameKey, v); } catch { /* приватний режим */ } };
+
+/** Адреса сайту для інших пристроїв. */
+export async function siteBase() {
+  const { base } = await get('/base');
+  return base ?? location.origin;
+}
+export const isLocal = (base) => /\/\/(localhost|127\.|\[::1\])/.test(base);
+export const localNote = () => h('p', { class: 'note' }, 'Зараз сайт видно лише на цьому комп’ютері. Щоб учні відкрили його зі своїх телефонів, запустіть сайт файлом START-KLAS (телефони мають бути в тій самій мережі Wi-Fi).');
+
+/** Екран входу на тлі сцени: для посилання та для гри. */
+export function gate(look, title, sub, fields, submit, onsubmit) {
+  const err = h('p', { class: 'err', role: 'alert' }), b = h('button', { class: 'btn main big' }, submit);
+  return h('div', { class: 'gate', style: look?.bg && look.bg !== 'zoshyt' ? bgStyle(look.bg) : 'background-image:url(/bg/meadow.svg)' }, airOf(look?.bg && look.bg !== 'zoshyt' ? look.bg : 'meadow', look?.motion),
+    h('div', { class: 'gate-card' }, h('h1', null, title), sub && h('p', { class: 'soft' }, sub), h('form', { class: 'stack', novalidate: true, onsubmit: async (e) => {
+      e.preventDefault(); b.disabled = true; err.textContent = '';
+      try { await onsubmit(Object.fromEntries(new FormData(e.target))); } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }
+    } }, fields, err, b)));
+}
+export const nameField = (max) => h('input', { name: 'name', maxlength: max, autocomplete: 'name', value: remembered() });
+
+export async function open(code) {
+  const a = await get(`/share/${code}`);
+  return gate(a.look, a.title, `${pl(a.items, 'завдання', 'завдання', 'завдань')}. Реєстрація не потрібна`, field('Прізвище та ім’я', nameField(60), 'Його побачить учитель поруч із результатом'), 'Почати',
+    async ({ name }) => { const r = await post(`/share/${code}/start`, { name }); remember(name.trim()); go(`/r/${r.token}`); });
+}
+let justDone = null;
+export async function run(key, alive) {
+  const a = await get(`/run/${key}`);
+  const root = h('div', { class: 'page' }, h('div', { class: 'head' }, h('div', null, h('h1', null, a.title), h('p', { class: 'soft' }, a.name))));
+  if (a.state === 'done') {
+    const fresh = justDone?.key === key, game = fresh ? justDone.game : null; justDone = null;
+    root.append(resultView({ ...a, fresh, game }, a.share && link('Пройти ще раз', `/s/${a.share}`, 'btn'), link('Інші вправи', '/training', 'btn main')));
+    return root;
+  }
+  root.append(player(a, {
+    answered: a.answered, check: (item, answer) => post(`/run/${key}/answer`, { item, answer }), hint: (item, options) => post(`/run/${key}/hint`, { item, options }),
+    finish: async (_, game) => { await post(`/run/${key}/finish`); justDone = { key, game }; if (alive()) refresh(); },
+  }));
+  return root;
+}
+
+// ── Для вчителя ──
+export async function shareDialog(a) {
+  const [{ share }, base] = await Promise.all([post(`/activities/${a.id}/share`, { on: true }), siteBase()]);
+  const url = `${base}/#/s/${share}`, input = h('input', { value: url, readonly: true, 'aria-label': 'Посилання', onfocus: (e) => e.target.select() });
+  const d = modal(`Посилання на «${a.title}»`, h('div', { class: 'sharebox' }, qr(url), h('div', { class: 'stack' }, h('p', null, 'Учні наводять камеру на код або відкривають посилання, пишуть ім’я і проходять вправу. Реєстрація їм не потрібна.'), input,
+    h('div', { class: 'row' }, btn('Скопіювати', async () => { input.select(); try { await navigator.clipboard.writeText(url); } catch { document.execCommand('copy'); } toast('Посилання скопійовано'); }, 'main'), h('a', { class: 'btn', href: `#/activities/${a.id}/runs`, onclick: () => d.close() }, 'Хто пройшов')),
+    isLocal(base) && localNote(),
+    btn('Закрити доступ за посиланням', async () => { await post(`/activities/${a.id}/share`, { on: false }); d.close(); toast('Посилання більше не діє'); }, 'quiet danger'))), { ok: 'Готово', cancel: null });
+  d.classList.add('wide-dialog');
+}
+export async function runs(id) {
+  const r = await get(`/activities/${id}/runs`), done = r.runs.filter((x) => x.finished);
+  const wrong = (x) => modal(x.name, x.wrong.length ? h('ul', { class: 'items' }, x.wrong.map((w) => h('li', null, h('b', null, rich(w.prompt)), h('div', { class: 'small' }, h('span', { class: 'err' }, w.given ? ['Відповідь: ', rich(w.given)] : 'Без відповіді'), h('span', { class: 'ok' }, ' Правильно: ', rich(w.answer)))))) : h('p', null, 'Усі відповіді правильні.'), { ok: 'Закрити', cancel: null });
+  return h('div', { class: 'page' }, link('До вправ', '/activities', 'back'), head(r.title, 'Хто пройшов вправу за посиланням', btn(r.share ? 'Посилання й QR-код' : 'Відкрити доступ', () => shareDialog({ id, title: r.title }), 'main')),
+    !r.runs.length ? empty('Ще ніхто не проходив', 'Надішліть посилання учням або покажіть QR-код на екрані. Результати з’являться тут самі.', btn('Показати QR-код', () => shareDialog({ id, title: r.title }), 'main big'))
+      : h('section', { class: 'sheet' }, h('p', { class: 'soft small' }, `Почали ${r.runs.length}, завершили ${done.length}. Імена учні пишуть самі.`), h('div', { class: 'scroll' }, h('table', null,
+        h('thead', null, h('tr', null, h('th', null, 'Ім’я'), h('th', null, 'Коли'), h('th', { class: 'r' }, 'Правильно'), h('th', { class: 'r' }, 'Час'), h('th', { class: 'r' }, isKid(r.type) ? 'Зірки' : 'Оцінка'), h('th', null, h('span', { class: 'sr' }, 'Дії')))),
+        h('tbody', null, r.runs.map((x) => h('tr', null, h('td', null, h('b', null, x.name)), h('td', null, dateTime(x.started)), x.finished ? [h('td', { class: 'r num' }, `${x.score} з ${x.max}`), h('td', { class: 'r num' }, clock(x.finished - x.started)), h('td', { class: 'r' }, isKid(x.type) ? stars(x.grade) : mark(x.grade, x.type))] : h('td', { colspan: 3 }, h('span', { class: 'tag' }, 'Не завершено')),
+          h('td', { class: 'r' }, h('div', { class: 'row end' }, x.finished && btn('Помилки', () => { wrong(x); }, 'quiet'), btn('Видалити', async () => { await api('DELETE', `/activities/${id}/runs/${x.token}`); refresh(); }, 'quiet danger', { 'aria-label': `Видалити результат: ${x.name}` }))))))))));
+}

@@ -36,7 +36,7 @@ function wrong(type, items, i, content) {
   const others = items.map((x) => x.answer).filter((x) => x !== items[i].answer);
   return others[Math.floor(rnd() * others.length)];
 }
-for (const [n, a] of [...acts.filter((x) => x.school).entries(), ...acts.filter((x) => !x.school).map((a, i) => [i + 2, a])]) for (const c of a.school ? cls.slice(0, 2) : cls.slice(2)) {
+for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...acts.filter((x) => !x.school).map((a, i) => [i + 2, a])]) for (const c of a.school ? cls.slice(0, 2) : cls.slice(2)) {
   const created = now - (36 - n * 5.5) * DAY, due = created + 6 * DAY;
   const asg = db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     c, a.id, a.title, a.subject, a.type, a.content, due, 2, null, 1, created, a.look);

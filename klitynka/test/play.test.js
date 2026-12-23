@@ -1,0 +1,181 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openDb } from '../server/db.js';
+import { createApp } from '../server/app.js';
+import { cleanContent, itemsOf, viewOf, hintFor } from '../server/content.js';
+import { LIBRARY } from '../server/library.js';
+
+const server = createApp(openDb(':memory:'));
+await new Promise((r) => server.listen(0, r));
+const base = `http://localhost:${server.address().port}`;
+test.after(() => { server.closeAllConnections(); server.close(); });
+
+function client() {
+  let cookie = '';
+  const call = (method, path, body) => fetch(base + path, { method, headers: { cookie, ...(method !== 'GET' && { 'Content-Type': 'application/json' }) }, body: method === 'GET' ? undefined : JSON.stringify(body ?? {}) });
+  const c = async (...a) => { const r = await call(...a), set = r.headers.get('set-cookie'); if (set) cookie = set.split(';')[0]; return { status: r.status, body: await r.json() }; };
+  c.raw = call;
+  c.put = async (kind, bytes) => (await fetch(`${base}/api/files?kind=${kind}&name=a.png`, { method: 'POST', headers: { cookie, 'Content-Type': 'application/octet-stream' }, body: bytes })).json();
+  return c;
+}
+let n = 0;
+async function person(role) { const c = client(); assert.equal((await c('POST', '/api/register', { role, name: `Ім’я ${++n}`, login: `p${role}${n}`, password: 'secret1' })).status, 200); return c; }
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
+const Q = { questions: [{ q: '2+2', options: ['4', '5', '6'], correct: 0, hint: 'Парне', why: 'Бо два і два' }, { q: '3+3', options: ['7', '6', '8'], correct: 1 }] };
+const make = async (t, over = {}) => (await t('POST', '/api/activities', { title: 'Гра', subject: 'Математика', type: 'quiz', content: Q, ...over })).body.id;
+
+/** Читає потік подій: next() чекає на стан, що підходить. */
+async function listen(c, path) {
+  const r = await c.raw('GET', path);
+  assert.equal(r.status, 200);
+  const it = r.body.pipeThrough(new TextDecoderStream())[Symbol.asyncIterator]();
+  let buf = '';
+  return { async next(ok) { for (;;) { const i = buf.indexOf('\n\n'); if (i >= 0) { const m = buf.slice(0, i); buf = buf.slice(i + 2); if (m.startsWith('data: ')) { const v = JSON.parse(m.slice(6)); if (ok(v)) return v; } continue; } const { value, done } = await it.next(); if (done) throw new Error('потік закрито'); buf += value; } }, close: () => it.return() };
+}
+
+test('усі готові вправи коректні, а учневі не видно відповідей', () => {
+  for (const a of LIBRARY) {
+    const c = cleanContent(a.type, a.content), v = viewOf(a.type, c, 5);
+    assert.ok(v.items.length, a.title);
+    assert.ok(itemsOf(a.type, c).every((x) => x.answer !== undefined), a.title);
+    for (const x of v.items) assert.ok(!('answer' in x) && !('why' in x) && !('hint' in x), a.title);
+  }
+});
+
+test('кросворд, пошук слів і підписи: сітка містить слова, помилки вчителя помічено', () => {
+  for (let seed = 0; seed < 60; seed++) {
+    const words = ['київ', 'львів', 'одеса', 'полтава'], v = viewOf('wordsearch', cleanContent('wordsearch', { find: words }), seed);
+    const size = v.size, rows = Array.from({ length: size }, (_, y) => [...v.grid.slice(y * size, y * size + size)]);
+    for (const w of words) {
+      const found = rows.some((r, y) => r.some((_, x) => [[1, 0], [0, 1], [1, 1]].some(([dx, dy]) => [...w].every((ch, k) => y + dy * k < size && rows[y + dy * k][x + dx * k] === ch))));
+      assert.ok(found, `${w} є в сітці, seed ${seed}`);
+    }
+  }
+  assert.throws(() => cleanContent('labels', { pic: '🏠', marks: [{ x: 500, y: 1, name: 'дах' }, { x: 1, y: 1, name: 'димар' }] }));
+  assert.throws(() => cleanContent('crossword', { pairs: [{ a: 'а', b: 'щось' }, { a: 'кит', b: 'щось' }, { a: 'тік', b: 'щось' }] }));
+});
+
+test('підказка вчителя або мінус неправильний варіант, але ніколи не відповідь', () => {
+  const c = cleanContent('quiz', Q);
+  assert.deepEqual(hintFor('quiz', c, 0, ['4', '5', '6']), { text: 'Парне' });
+  for (let i = 0; i < 30; i++) { const { drop } = hintFor('quiz', c, 1, ['7', '6', '8']); assert.ok([drop].flat().length && ![drop].flat().includes('6')); }
+});
+
+test('за посиланням: гість проходить без реєстрації, учитель бачить результат, доступ можна закрити', async () => {
+  const t = await person('teacher'), other = await person('teacher'), g = client(), id = await make(t);
+  assert.equal((await other('POST', `/api/activities/${id}/share`)).status, 404);
+  const { share } = (await t('POST', `/api/activities/${id}/share`)).body;
+  assert.equal((await t('POST', `/api/activities/${id}/share`)).body.share, share, 'посилання постійне');
+  assert.equal((await g('GET', `/api/share/${share}`)).body.items, 2);
+  assert.equal((await g('POST', `/api/share/${share}/start`, { name: '  ' })).status, 400);
+  const { token } = (await g('POST', `/api/share/${share}/start`, { name: 'Оля' })).body;
+  const open = await g('GET', `/api/run/${token}`);
+  assert.equal(open.body.state, 'open'); assert.ok(!JSON.stringify(open.body).includes('Бо два'));
+  const a = (await g('POST', `/api/run/${token}/answer`, { item: 0, answer: '5' })).body;
+  assert.deepEqual([a.correct, a.answer, a.why], [false, '4', 'Бо два і два']);
+  assert.equal((await g('POST', `/api/run/${token}/answer`, { item: 0, answer: '4' })).body.correct, false, 'відповідь не можна змінити');
+  await g('POST', `/api/run/${token}/answer`, { item: 1, answer: '6' });
+  await g('POST', `/api/run/${token}/finish`);
+  assert.equal((await g('POST', `/api/run/${token}/answer`, { item: 1, answer: '7' })).status, 409);
+  const done = (await g('GET', `/api/run/${token}`)).body;
+  assert.deepEqual([done.state, done.score, done.max, done.grade], ['done', 1, 2, 6]);
+  const { runs } = (await t('GET', `/api/activities/${id}/runs`)).body;
+  assert.deepEqual([runs.length, runs[0].name, runs[0].wrong.length], [1, 'Оля', 1]);
+  assert.equal((await other('GET', `/api/activities/${id}/runs`)).status, 404);
+  await t('POST', `/api/activities/${id}/share`, { on: false });
+  assert.equal((await g('GET', `/api/share/${share}`)).status, 404);
+  await t('DELETE', `/api/activities/${id}/runs/${token}`);
+  assert.equal((await g('GET', `/api/run/${token}`)).status, 404);
+});
+
+test('своя картинка: гостю видно лише в спільній вправі, використану не видалити', async () => {
+  const t = await person('teacher'), other = await person('teacher'), g = client(), { id: pic } = await t.put('pic', png);
+  const content = { questions: [{ q: 'Що це?', pic: `my:${pic}`, options: ['Кіт', 'Пес'], correct: 0 }] };
+  assert.equal((await other('POST', '/api/activities', { title: 'Чуже', subject: 'х', type: 'quiz', content })).status, 400);
+  const id = await make(t, { content }), file = async (c) => (await c.raw('GET', `/api/files/${pic}`)).status;
+  assert.deepEqual([await file(t), await file(g), await file(other)], [200, 404, 404]);
+  await t('POST', `/api/activities/${id}/share`);
+  assert.equal(await file(g), 200);
+  await t('POST', `/api/activities/${id}/share`, { on: false });
+  assert.equal(await file(g), 404);
+  assert.equal((await t('DELETE', `/api/files/${pic}`)).status, 409);
+  await t('DELETE', `/api/activities/${id}`);
+  assert.equal((await t('DELETE', `/api/files/${pic}`)).status, 200);
+});
+
+test('жива гра: код, відповіді з телефонів, бали за швидкість, п’єдестал', async () => {
+  const t = await person('teacher'), other = await person('teacher'), a = client(), b = client(), id = await make(t);
+  const bad = await make(t, { type: 'typing', content: { pairs: [{ a: 'один', b: 'one' }, { a: 'два', b: 'two' }, { a: 'три', b: 'three' }] } });
+  assert.equal((await t('POST', '/api/live', { activity: bad, seconds: 20 })).status, 400);
+  const { code } = (await t('POST', '/api/live', { activity: id, seconds: 20 })).body;
+  assert.match(code, /^\d{6}$/);
+  assert.equal((await t('POST', `/api/live/${code}/next`)).status, 409, 'без учнів не почати');
+  assert.equal((await a('POST', '/api/live/join', { code: '000000', name: 'Х' })).status, 404);
+  const ta = (await a('POST', '/api/live/join', { code: `${code.slice(0, 3)} ${code.slice(3)}`, name: 'Марко' })).body.token;
+  assert.equal((await b('POST', '/api/live/join', { code, name: 'марко' })).status, 409);
+  const tb = (await b('POST', '/api/live/join', { code, name: 'Софія' })).body.token;
+  assert.equal((await other.raw('GET', `/api/live/${code}/host`)).status, 404);
+  const host = await listen(t, `/api/live/${code}/host`), pa = await listen(a, `/api/live/play/${ta}`), pb = await listen(b, `/api/live/play/${tb}`);
+  await host.next((v) => v.players.length === 2 && v.players.every((p) => p.on));
+  assert.equal((await other('POST', `/api/live/${code}/next`)).status, 404);
+  for (const right of ['4', '6']) {
+    await t('POST', `/api/live/${code}/next`);
+    const ask = await pa.next((v) => v.phase === 'ask');
+    assert.ok(!('answer' in ask) && !('why' in ask), 'відповідь не видно до розкриття');
+    assert.equal((await a('POST', `/api/live/play/${ta}`, { answer: 'вигадка' })).status, 400);
+    await a('POST', `/api/live/play/${ta}`, { answer: right });
+    await b('POST', `/api/live/play/${tb}`, { answer: ask.question.options.find((o) => o.v !== right).v });
+    const rev = await host.next((v) => v.phase === 'reveal');
+    assert.equal(rev.answer, right); assert.equal(rev.votes[right], 1);
+    assert.equal((await a('POST', `/api/live/play/${ta}`, { answer: right })).status, 409);
+    assert.equal((await pb.next((v) => v.phase === 'reveal')).correct, false);
+  }
+  await t('POST', `/api/live/${code}/next`);
+  const end = await host.next((v) => v.phase === 'end');
+  assert.equal(end.players[0].name, 'Марко'); assert.ok(end.players[0].score > 1500 && end.players[0].score <= 2050); assert.equal(end.players[1].score, 0);
+  assert.equal((await pb.next((v) => v.phase === 'end')).place, 2);
+  await t('DELETE', `/api/live/${code}`);
+  assert.equal((await a('POST', '/api/live/join', { code, name: 'Новий' })).status, 404);
+  await Promise.allSettled([host.close(), pa.close(), pb.close()]);
+});
+
+test('повторення: лише помилки, оцінка не змінюється; підказки лише за дозволом', async () => {
+  const t = await person('teacher'), s = await person('student'), id = await make(t);
+  const c = (await t('POST', '/api/classes', { name: '5-А' })).body; await s('POST', '/api/join', { code: c.code });
+  const asg = (await t('POST', '/api/assignments', { activity: id, class: c.id })).body.id;
+  const at = (await s('POST', `/api/my/assignments/${asg}/start`)).body.id, u = `/api/my/attempts/${at}`;
+  assert.equal((await s('POST', `${u}/hint`, { item: 0 })).status, 409);
+  assert.equal((await s('GET', `${u}/repeat/preview`)).status, 404, 'до здачі повторення немає');
+  await s('POST', `${u}/answer`, { item: 0, answer: '4' }); await s('POST', `${u}/answer`, { item: 1, answer: '7' }); await s('POST', `${u}/finish`);
+  assert.deepEqual((await s('GET', `${u}/repeat/preview`)).body.items.map((x) => x.i), [1]);
+  assert.equal((await s('POST', `${u}/repeat/check`, { item: 1, answer: '6' })).body.correct, true);
+  assert.equal((await s('GET', u)).body.score, 1);
+});
+
+test('друк: аркуш учителя має відповіді, чужому й учневі закрито', async () => {
+  const t = await person('teacher'), other = await person('teacher'), s = await person('student'), id = await make(t);
+  const p = (await t('GET', `/api/activities/${id}/print`)).body;
+  assert.deepEqual(p.items.map((x) => x.answer), ['4', '6']);
+  assert.equal((await other('GET', `/api/activities/${id}/print`)).status, 404);
+  assert.equal((await s('GET', `/api/activities/${id}/print`)).status, 403);
+});
+
+test('база з попередньої версії відкривається без втрати даних', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'klitynka-')), file = join(dir, 'old.db');
+  try {
+    openDb(file);
+    const raw = new DatabaseSync(file), index = raw.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND sql LIKE '%share%'").get().name;
+    raw.exec(`DROP TABLE runs; DROP INDEX ${index}; ALTER TABLE activities DROP COLUMN share`);
+    raw.exec("PRAGMA foreign_keys = OFF; INSERT INTO activities (title, subject, type, content, teacher_id, updated) VALUES ('Стара', 'х', 'quiz', '{}', 1, 1)");
+    raw.close();
+    const db = openDb(file);
+    assert.ok(db.all('PRAGMA table_info(activities)').some((c) => c.name === 'share'));
+    assert.equal(db.get('SELECT COUNT(*) n FROM runs').n, 0);
+    assert.equal(db.get('SELECT title FROM activities').title, 'Стара');
+    openDb(file);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

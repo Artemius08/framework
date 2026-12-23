@@ -1,45 +1,56 @@
 import { h, link, api, get, post, field, go, TYPES, KID_TYPES, picture } from './ui.js';
 import { practice, kidShelf } from './library.js';
-import { BGS } from './looks.js';
+import { BGS, bgStyle } from './looks.js';
+import { airOf } from './stage.js';
+import { qr } from './qr.js';
 
-/** Три вправи, які можна пройти просто в шапці. */
-const DEMOS = [['Дошкільнята', 'sort'], ['Лабіринт', 'maze'], ['Школа', 'quiz']];
+/** Світи на головній: у кожному своя вправа, яку можна пройти одразу. */
+const WORLDS = [['space', 'maze', 'Космос'], ['sea', 'memory', 'Море'], ['forest', 'sort', 'Ліс'], ['winter', 'count', 'Зима'], ['autumn', 'quiz', 'Осінь'], ['rainbow', 'links', 'Веселка']];
 
 export async function landing() {
   const all = await get('/library').catch(() => []);
-  const spot = h('div', { class: 'demo' });
-  const tabs = DEMOS.map(([name, type], i) => h('button', { type: 'button', class: 'chip', onclick: () => open(i) }, name));
+  const spot = h('div', { class: 'demo' }), world = h('div', { class: 'worldview' }), sky = h('div');
+  const tabs = WORLDS.map(([bg, , name], i) => h('button', { type: 'button', class: 'orb', style: bgStyle(bg), title: name, 'aria-label': `Світ: ${name}`, onclick: () => open(i) }));
   const open = async (i) => {
+    const [bg, type] = WORLDS[i], a = all.find((x) => x.type === type);
     tabs.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
-    const a = all.find((x) => x.type === DEMOS[i][1]);
-    if (a) spot.replaceChildren((await practice(`/library/${a.id}`, { quiet: true, look: { bg: 'zoshyt', music: 'none', hero: a.look.hero, fx: 'confetti' } })).stage);
+    world.style.cssText = bgStyle(bg); sky.replaceChildren(airOf(bg) ?? '');
+    if (a) spot.replaceChildren((await practice(`/library/${a.id}`, { quiet: true, look: { bg: 'zoshyt', music: 'none', hero: a.look.hero, fx: 'confetti', pace: 'auto' } })).stage);
   };
   await open(0);
+  world.append(sky, h('div', { class: 'orbs', role: 'group', 'aria-label': 'Світ вправи' }, tabs), spot);
   const kinds = (set) => h('ul', { class: 'kindlist' }, Object.values(set).map(([n, d, icon, color]) => h('li', { style: `--cov:${color}` }, h('i', null, picture(icon, '', '')), h('div', null, h('b', null, n), h('span', null, d)))));
+  const paper = h('div', { class: 'mini-paper', 'aria-hidden': 'true' }, h('b', null, 'Дії з дробами'), ['1/2 + 1/4 =', '2/3 від 12 =', '1/2 : 1/4 ='].map((t) => h('span', null, t, h('i'))));
   return h('div', { class: 'landing' },
-    h('section', { class: 'hero', style: 'background-image:url(/bg/hero.svg)' }, h('div', { class: 'in' },
-      h('div', { class: 'say-it' },
-        h('h1', null, 'Вправи, у які діти хочуть гратися ще раз'),
-        h('p', { class: 'lead' }, 'Оберіть фон, музику й героя, додайте свої завдання та задайте їх класу. Результати й розбір помилок з’являться одразу.'),
-        h('div', { class: 'row' }, link('Я вчитель', '/register/teacher', 'btn main big'), link('Я учень', '/register/student', 'btn big'))),
-      all.length > 0 && h('div', null, h('div', { class: 'chipset', role: 'group', 'aria-label': 'Приклади вправ' }, tabs), spot))),
+    h('section', { class: 'hero' },
+      h('div', { class: 'pitch' }, h('h1', null, 'Вправи, у які діти хочуть гратися ще раз'),
+        h('p', { class: 'lead' }, 'Створіть завдання за кілька хвилин, оберіть для нього світ і проведіть урок: з класом на дошці, за посиланням або на папері.'),
+        h('div', { class: 'row' }, link('Створити кабінет вчителя', '/register/teacher', 'btn main big'), link('Я учень', '/register/student', 'btn big')),
+        h('p', { class: 'small soft' }, 'Маєте код гри з великого екрана? ', link('Приєднатися до гри', '/g'))),
+      world),
+    h('section', { class: 'band ways' }, h('div', { class: 'in' }, h('h2', null, 'Одна вправа, три уроки'),
+      h('div', { class: 'ways-grid' },
+        h('article', { class: 'way-live' }, h('div', null, h('h3', null, 'Гра з усім класом'), h('p', null, 'Запитання на дошці, відповіді з телефонів. Учні вводять код, змагаються на швидкість, а наприкінці на них чекає п’єдестал.')),
+          h('div', { class: 'mini-live', 'aria-hidden': 'true' }, h('p', null, 'Яка планета найближча до Сонця?'), h('ul', null, [['Меркурій', '#1c7c3c'], ['Венера', '#d6284b'], ['Марс', '#1d5fd6'], ['Земля', '#b87700']].map(([t, c]) => h('li', { style: `--tone:${c}` }, t))))),
+        h('article', { class: 'way-link' }, h('div', null, h('h3', null, 'За посиланням'), h('p', null, 'Учень наводить камеру, пише ім’я і починає. Реєстрації немає, а результат бачите ви.'), h('p', { class: 'small' }, 'Код веде до готових вправ, спробуйте.')), qr(`${location.origin}/#/training`)),
+        h('article', { class: 'way-print' }, h('div', null, h('h3', null, 'На папері'), h('p', null, 'Та сама вправа стає охайним аркушем із відповідями окремо.')), paper)))),
     all.length > 0 && h('section', { class: 'band kids' }, h('div', { class: 'in' },
-      h('h2', null, 'Готуємося до школи'), h('p', { class: 'lead' }, 'Лічба, логіка, перші літери, увага й пам’ять. Читати не треба: завдання звучать уголос, а за відповіді дитина збирає зірочки. Грати можна без реєстрації.'),
+      h('h2', null, 'Готуємося до школи'), h('p', { class: 'lead' }, 'Завдання звучать уголос, наступне відкривається саме, а за відповіді дитина збирає зірочки. Читати й натискати зайве не треба. Грати можна без реєстрації.'),
       kidShelf(all.filter((a) => a.kid), (a) => ({ href: `/try/${a.id}` }), 8), h('p', { class: 'all' }, link(`Усі готові вправи (${all.length})`, '/training', 'btn big')))),
     h('section', { class: 'band make' }, h('div', { class: 'in' },
-      h('div', null, h('h2', null, 'Одне завдання, дев’ять світів'), h('p', { class: 'lead' }, 'У конструкторі ви бачите вправу такою, якою її побачить дитина. Змініть фон, увімкніть мелодію, оберіть, хто йтиме до мети, і чим завершиться перемога.'), link('Відкрити конструктор', '/register/teacher', 'btn main big')),
+      h('div', null, h('h2', null, 'Правила гри обираєте ви'), h('p', { class: 'lead' }, 'Таймер, життя, бали за серії, підказки й пояснення помилок. Свої фото в запитаннях, свій фон і музика. Поруч завжди видно, якою вправу побачить учень.'), link('Відкрити конструктор', '/register/teacher', 'btn main big')),
       h('div', { class: 'worlds', 'aria-hidden': 'true' }, Object.keys(BGS).filter((b) => b !== 'zoshyt').slice(0, 6).map((b, i) => h('i', { style: `background-image:url(/bg/${b}.svg)` }, picture(['🐰', '🎒', '🦊', '🐙', '🚀', '🐧'][i], '', '')))))),
-    h('section', { class: 'band' }, h('div', { class: 'in' }, h('h2', null, 'Двадцять видів вправ'), h('h3', null, 'Підготовка до школи'), kinds(KID_TYPES), h('h3', null, 'Для школи'), kinds(TYPES))),
+    h('section', { class: 'band' }, h('div', { class: 'in' }, h('h2', null, `${Object.keys({ ...KID_TYPES, ...TYPES }).length} видів вправ`), h('h3', null, 'Підготовка до школи'), kinds(KID_TYPES), h('h3', null, 'Для школи'), kinds(TYPES))),
     h('section', { class: 'band cabinets' }, h('div', { class: 'in' },
-      h('div', { class: 'sheet' }, h('h2', null, 'Кабінет вчителя'), h('ul', null, ['Чернетка вправи від ШІ за однією темою', 'Класи з кодом для приєднання', 'Термін здачі, кількість спроб і ліміт часу', 'Журнал оцінок з експортом у CSV', 'Найважчі запитання та учні, яким потрібна увага'].map((x) => h('li', null, x))), link('Створити кабінет вчителя', '/register/teacher', 'btn main')),
-      h('div', { class: 'sheet' }, h('h2', null, 'Кабінет учня'), h('ul', null, ['Усі завдання з термінами в одному місці', 'Оцінка або зірочки одразу після виконання', 'Наліпки за зібрані зірочки', 'Помилки, які варто повторити', 'Реєстрація без електронної пошти'].map((x) => h('li', null, x))), link('Приєднатися до класу', '/register/student', 'btn main')))),
+      h('div', null, h('h2', null, 'Учителю видно все'), h('ul', null, ['Чернетка вправи від ШІ за однією темою', 'Класи з кодом для приєднання', 'Термін здачі, кількість спроб і ліміт часу', 'Журнал оцінок з експортом у CSV', 'Найважчі запитання та учні, яким потрібна увага'].map((x) => h('li', null, x))), link('Створити кабінет вчителя', '/register/teacher', 'btn main big')),
+      h('div', null, h('h2', null, 'Учневі зрозуміло все'), h('ul', null, ['Завдання йдуть стежкою, одне за одним', 'Оцінка або зірочки одразу після виконання', 'Повторення лише тих завдань, де була помилка', 'Наліпки за зібрані зірочки', 'Реєстрація без електронної пошти'].map((x) => h('li', null, x))), link('Приєднатися до класу', '/register/student', 'btn big')))),
     h('footer', null, 'Картинки: Twemoji, ліцензія CC BY 4.0'));
 }
 
 function authForm(title, fields, submit, onsubmit, foot) {
   const err = h('p', { class: 'err', role: 'alert' });
   const b = h('button', { class: 'btn main big' }, submit);
-  return h('div', { class: 'auth', style: 'background-image:url(/bg/school.svg)' }, h('div', { class: 'sheet' }, h('h1', null, title), h('form', {
+  return h('div', { class: 'gate', style: 'background-image:url(/bg/school.svg)' }, airOf('school'), h('div', { class: 'gate-card' }, h('h1', null, title), h('form', {
     class: 'stack', novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); b.disabled = true; err.textContent = '';
       try { await onsubmit(Object.fromEntries(new FormData(e.target))); } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }

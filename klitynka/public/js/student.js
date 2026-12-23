@@ -1,5 +1,6 @@
-import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, notebook, banner } from './ui.js';
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf } from './ui.js';
 import { player, resultView } from './player.js';
+import { bgStyle } from './looks.js';
 import { gradeLine, bars } from './charts.js';
 
 function joinDialog() {
@@ -10,6 +11,13 @@ function joinDialog() {
 }
 const start = (id) => async () => go(`/play/${(await post(`/my/assignments/${id}/start`)).id}`);
 
+/** Завдання як стежка: від одного до наступного. */
+const trail = (list, notes) => h('ol', { class: 'trail' }, list.map((a, i) => {
+  const [name, , icon, color] = kindOf(a.type), bg = a.look?.bg ?? 'zoshyt';
+  return h('li', { style: `--cov:${color}` }, i < list.length - 1 && s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('path', { d: 'M0 0C0 60 100 40 100 100' })),
+    h('span', { class: `stop ${bg === 'zoshyt' ? 'cells-bg' : ''}`, style: bgStyle(bg), 'aria-hidden': 'true' }, picture(a.pic ?? icon, '', '')),
+    h('div', { class: 'say-card' }, h('h3', null, a.title), h('p', { class: 'small soft' }, `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), notes(a), btn(a.open ? 'Продовжити' : 'Почати', start(a.id), i ? 'big' : 'main big')));
+}));
 let justDone = null;
 export async function tasks(user) {
   const { classes, assignments } = await get('/my');
@@ -20,10 +28,10 @@ export async function tasks(user) {
   const due = (a) => a.due && h('p', { class: 'small' }, h('span', { class: a.due - now < 864e5 ? 'tag warn' : 'soft' }, `Здати до ${dateTime(a.due)}`));
   const limit = (a) => a.time_limit && h('p', { class: 'small soft' }, `${a.time_limit / 60} хв на виконання`);
   return h('div', { class: 'page' },
-    banner(assignments.length && assignments.every((a) => isKid(a.type)) ? 'rainbow' : 'meadow', `Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? `Чекає ${pl(todo.length, 'завдання', 'завдання', 'завдань')}` : 'Усі завдання виконано'}. ${classes.map((c) => c.name).join(', ')}` : 'Приєднайся до класу, щоб побачити завдання', classes.length > 0 && btn('Приєднатися до класу', joinDialog)),
+    banner(`Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? `Чекає ${pl(todo.length, 'завдання', 'завдання', 'завдань')}` : 'Усі завдання виконано'}. ${classes.map((c) => c.name).join(', ')}` : 'Приєднайся до класу, щоб побачити завдання', classes.length > 0 && btn('Приєднатися до класу', joinDialog)),
     !classes.length ? empty('Почніть із коду класу', 'Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.', btn('Ввести код', joinDialog, 'main big'))
-      : [h('h2', { class: 'part' }, 'Треба зробити'),
-        todo.length ? h('div', { class: 'shelf' }, todo.map((a) => notebook(a, { note: [due(a), limit(a)], actions: btn(a.open ? 'Продовжити' : 'Почати', start(a.id), 'main wide') })))
+      : [h('h2', { class: 'sr' }, 'Треба зробити'),
+        todo.length ? trail(todo, (a) => [due(a), limit(a)])
           : h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, 'Усе здано.'), ' Нові завдання з’являться тут.')),
         rest.length > 0 && [h('h2', { class: 'part' }, 'Завершені'), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, rest.map((a) => h('li', null,
           h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type)))),
@@ -35,14 +43,15 @@ export async function play(id, alive) {
   const a = await get(`/my/attempts/${id}`);
   const root = h('div', { class: 'page' }, link('До завдань', '/', 'back'), h('div', { class: 'head' }, h('h1', null, a.title)));
   if (a.state === 'done') {
-    const fresh = justDone === id; justDone = null;
-    root.append(resultView({ ...a, fresh }, a.again && btn('Ще спроба', start(a.assignment)), link('До завдань', '/', 'btn main')));
+    const fresh = justDone?.id === id, game = fresh ? justDone.game : null; justDone = null;
+    root.append(resultView({ ...a, fresh, game }, a.canRepeat && link('Повторити помилки', `/repeat/${id}`, 'btn'), a.again && btn('Ще спроба', start(a.assignment)), link('До завдань', '/', 'btn main')));
     return root;
   }
   root.append(player(a, {
     left: a.left, answered: a.answered,
     check: (item, answer) => post(`/my/attempts/${id}/answer`, { item, answer }),
-    finish: async () => { await post(`/my/attempts/${id}/finish`); justDone = id; if (alive()) refresh(); },
+    hint: (item, options) => post(`/my/attempts/${id}/hint`, { item, options }),
+    finish: async (_, game) => { await post(`/my/attempts/${id}/finish`); justDone = { id, game }; if (alive()) refresh(); },
   }));
   return root;
 }

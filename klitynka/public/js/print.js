@@ -1,0 +1,51 @@
+// Аркуш для друку. У вікні друку браузера можна зберегти його і як PDF.
+import { h, s, link, btn, get, picture, rich, isKid } from './ui.js';
+import { learnNames } from './pics.js';
+
+const line = (cls = '') => h('i', { class: `p-line ${cls}` });
+const ABC = 'АБВГДЕ';
+const opt = (o, k) => h('li', null, h('b', null, `${ABC[k]}) `), o.pics ? o.pics.map((p) => picture(p, '', '')) : o.pic ? picture(o.pic) : rich(o.text ?? o.v ?? o));
+const scene = (x) => x && h('div', { class: 'p-scene' }, x.shadow ? picture(x.shadow, 'shadow', 'Тінь') : x.sum ? [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, x.sum.op === '-' ? `− ${x.sum.b}` : '+'), x.sum.op === '+' && Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', '')), h('b', null, '='), h('i', { class: 'p-box' })] : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('i', { class: 'p-box' })]);
+function mazeSvg({ size: n, cells, hero, goal }) {
+  const U = 60, walls = [];
+  for (let i = 0; i < n * n; i++) { const x = (i % n) * U, y = Math.floor(i / n) * U; if (!(cells[i] & 1) && i % n < n - 1) walls.push(`M${x + U} ${y}v${U}`); if (!(cells[i] & 2) && i < n * (n - 1)) walls.push(`M${x} ${y + U}h${U}`); }
+  const img = (p, c) => s('image', { href: picture(p).getAttribute('src'), x: c * U + 9, y: c * U + 9, width: 42, height: 42 });
+  return s('svg', { viewBox: `-6 -6 ${n * U + 12} ${n * U + 12}`, class: 'p-maze' }, s('rect', { width: n * U, height: n * U, fill: '#fff', stroke: '#000', 'stroke-width': 6 }), s('path', { d: walls.join(''), stroke: '#000', 'stroke-width': 6, 'stroke-linecap': 'round', fill: 'none' }), img(hero, 0), img(goal, n - 1));
+}
+const cards = (list) => h('ul', { class: 'p-cards' }, list.map((x) => h('li', null, x)));
+const two = (a, b) => h('div', { class: 'p-two' }, h('ol', null, a.map((x) => h('li', null, x))), h('ul', null, b.map((x) => h('li', null, x))));
+
+function body(v) {
+  const seq = (fn) => h('ol', { class: 'p-list' }, v.items.map((x) => h('li', null, fn(x))));
+  switch (v.type) {
+    case 'match': return [h('p', { class: 'p-task' }, 'З’єднай лініями слово та пояснення.'), two(v.items.map((x) => x.prompt), v.pool)];
+    case 'groups': return [h('p', { class: 'p-task' }, 'Випиши слова у відповідні групи.'), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, x.prompt))), h('div', { class: 'p-groups' }, v.groups.map((g) => h('div', null, h('h3', null, g))))];
+    case 'gaps': return [h('p', { class: 'p-task' }, 'Встав пропущені слова.'), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, x))), h('p', { class: 'p-gaps' }, v.parts.map((p) => (typeof p === 'string' ? p : line())))];
+    case 'anagram': return [h('p', { class: 'p-task' }, 'Склади слово з літер.'), seq((x) => [h('div', null, x.prompt), h('div', { class: 'p-letters' }, x.letters.map((c) => h('span', null, c.toUpperCase()))), h('div', { class: 'p-letters' }, x.letters.map(() => h('span', { class: 'void' })))])];
+    case 'typing': return [h('p', { class: 'p-task' }, 'Впиши слово.'), seq((x) => [x.prompt, line('wide')])];
+    case 'flash': return [h('p', { class: 'p-task' }, 'Розріж по лініях і склади картки навпіл.'), h('div', { class: 'p-flash' }, v.items.map((x) => h('div', null, h('b', null, rich(x.prompt)), h('span', null, rich(x.back)))))];
+    case 'crossword': {
+      const on = new Map();
+      for (const x of v.items) for (let k = 0; k < x.len; k++) { const id = `${x.y + (x.down ? k : 0) + 1}/${x.x + (x.down ? 0 : k) + 1}`; on.set(id, on.get(id) || (k ? 0 : x.n)); }
+      const clues = (down) => h('div', null, h('h3', null, down ? 'Вниз' : 'Праворуч'), v.items.filter((x) => x.down === down).sort((a, b) => a.n - b.n).map((x) => h('p', null, h('b', null, `${x.n}. `), x.prompt)));
+      return [h('div', { class: 'p-cross', style: `--w:${v.w}` }, [...on].map(([id, n]) => h('i', { style: `grid-area:${id}` }, n || ''))), h('div', { class: 'p-two' }, clues(false), clues(true))];
+    }
+    case 'wordsearch': return [h('p', { class: 'p-task' }, 'Знайди слова: вони йдуть праворуч, вниз і навскіс.'), h('div', { class: 'p-search', style: `--n:${v.size}` }, [...v.grid].map((c) => h('span', null, c.toUpperCase()))), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, x.prompt)))];
+    case 'labels': return [h('p', { class: 'p-task' }, 'Підпиши позначки на малюнку.'), h('div', { class: 'p-pic' }, picture(v.pic), v.items.map((x, k) => h('b', { style: `left:${x.x}%;top:${x.y}%` }, String(k + 1)))), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, x))), h('ol', { class: 'p-names' }, v.items.map(() => h('li', null, line())))];
+    case 'trace': return [h('p', { class: 'p-task' }, 'Обведи олівцем.'), h('div', { class: 'p-trace' }, v.items.map((x) => s('svg', { viewBox: '0 0 460 120' }, [60, 175, 290, 405].map((cx, k) => s('text', { x: cx, y: 100, 'text-anchor': 'middle', class: k ? 'dash' : 'full' }, x.glyph)))))];
+    case 'maze': return [h('p', { class: 'p-task' }, 'Проведи героя до мети.'), h('div', { class: 'p-mazes' }, v.items.map((x) => mazeSvg(x.maze)))];
+    case 'memory': return [h('p', { class: 'p-task' }, 'Розріж картки, поклади малюнком донизу й шукай пари.'), cards(v.cards.map((p) => picture(p)))];
+    case 'sort': return [h('p', { class: 'p-task' }, v.ask ?? 'Розклади по кошиках: проведи лінії.'), h('p', { class: 'p-pics' }, v.items.map((x) => picture(x.pic))), h('div', { class: 'p-groups' }, v.baskets.map((g) => h('div', null, h('h3', null, g))))];
+    case 'links': return [h('p', { class: 'p-task' }, v.ask), two(v.items.map((x) => picture(x.pic)), v.pool.map((p) => picture(p)))];
+    case 'order': return [h('p', { class: 'p-task' }, 'Постав номери по порядку.'), seq((x) => [x.prompt, h('div', { class: 'p-order' }, x.cards.map((p) => h('span', null, picture(p), h('i', { class: 'p-box' }))))])];
+    default: return seq((x) => [h('div', { class: 'p-q' }, rich(x.prompt)), x.pic && h('div', { class: 'p-pic' }, picture(x.pic)), scene(x.scene), !x.scene?.sum && h('ol', { class: `p-opts ${x.options.some((o) => (o.text ?? o.v ?? o).length > 26) ? 'long' : ''}` }, x.options.map(opt))]);
+  }
+}
+export async function sheetPage(id) {
+  const r = await get(`/activities/${id}/print`);
+  learnNames(r.view.names);
+  const key = h('section', { class: 'paper answers' }, h('h2', null, `Відповіді: ${r.title}`), h('ol', null, r.items.map((x) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(r.view.type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, rich(x.answer)), x.why && h('span', { class: 'soft' }, `. ${x.why}`)))));
+  const box = h('input', { type: 'checkbox', checked: r.view.type !== 'maze', onchange: () => { key.hidden = !box.checked; } }); key.hidden = !box.checked;
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link('До вправи', `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, 'Друк вправи'), h('p', { class: 'soft' }, 'Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»')), h('div', { class: 'row' }, h('label', { class: 'check' }, box, 'Окремий аркуш із відповідями'), btn('Друкувати', () => { window.print(); }, 'main')))),
+    h('section', { class: `paper ${isKid(r.view.type) ? 'p-kid' : ''}` }, h('div', { class: 'p-top' }, h('span', null, 'Ім’я ', line()), h('span', null, 'Дата ', line('short'))), h('h2', null, r.title), body(r.view)), key);
+}

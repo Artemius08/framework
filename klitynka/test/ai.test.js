@@ -79,7 +79,8 @@ test('нові дошкільні шаблони: межі, лабіринт і 
     while (queue.length) { const c = queue.pop(); for (const [to, ok] of [[c + 1, cells[c] & 1], [c - 1, c % n && cells[c - 1] & 1], [c + n, cells[c] & 2], [c - n, cells[c - n] & 2]]) if (ok && !seen.has(to)) { seen.add(to); queue.push(to); } }
     assert.equal(seen.size, n * n, 'до кожної клітинки є шлях');
   }
-  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', fx: 'confetti' });
+  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', fx: 'confetti', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto' });
+  assert.deepEqual([cleanLook({}, false).pace, cleanLook({ timer: 20, pace: 'auto' }, false).timer], ['hand', 'none']);
   for (const [, ...pics] of Object.values(HEROES)) for (const p of pics) assert.ok(existsSync(new URL(`../public${picUrl(p)}`, import.meta.url)), p);
   for (const b of Object.keys(BGS)) if (b !== 'zoshyt') assert.ok(existsSync(new URL(`../public/bg/${b}.svg`, import.meta.url)), b);
   assert.deepEqual(salvage('links', { q: 'Хто?', links: [{ a: '🐰', b: '🥕' }, { a: '🐰', b: '🍌' }, { a: '🐵', b: '🍌' }] }).links.length, 2);

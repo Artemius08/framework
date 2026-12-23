@@ -1,31 +1,37 @@
-import { h, link, btn, get, post, leaving, unsaved, go, empty, refresh, hush, picture } from './ui.js';
+import { h, link, btn, get, post, leaving, unsaved, go, empty, refresh, hush, picture, runLeave } from './ui.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
 import * as T from './teacher.js';
 import * as S from './student.js';
 import * as L from './library.js';
+import * as G from './live.js';
+import * as H from './share.js';
+import { sheetPage } from './print.js';
+import { leaveZen, airOf } from './stage.js';
 
-const main = document.getElementById('main'), top = document.getElementById('top');
+const sky = document.getElementById('sky'), main = document.getElementById('main'), top = document.getElementById('top');
 let user = null, turn = 0, shown = location.hash;
 const setUser = (u) => { user = u; };
 
+// Відкриті всім: вправа за посиланням і гра з класом. Гість не повинен мати облікового запису.
+const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/training', L.training], ['/try/(\\d+)', ([id]) => L.tryItem(id)]];
 const ROUTES = {
   teacher: [['/', (_, q) => T.overview(q, user)], ['/activities', T.activities], ['/activities/new', () => T.editor(null)], ['/activities/(\\d+)/edit', ([id]) => T.editor(id)],
-    ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)],
+    ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/activities/(\\d+)/print', ([id]) => sheetPage(id)], ['/activities/(\\d+)/runs', ([id]) => H.runs(id)], ['/live/(\\d{6})', ([c]) => G.host(c)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)],
     ['/library', L.library], ['/library/(\\d+)', ([id]) => L.libraryItem(id)],
     ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
-  student: [['/', () => S.tasks(user)], ['/training', L.training], ['/try/(\\d+)', ([id]) => L.tryItem(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress]],
-  guest: [['/', pub.landing], ['/training', L.training], ['/try/(\\d+)', ([id]) => L.tryItem(id)], ['/login', () => pub.login(setUser)], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
+  student: [['/', () => S.tasks(user)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress]],
+  guest: [['/', pub.landing], ['/login', () => pub.login(setUser)], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
 };
 const NAV = {
   teacher: [['/', 'Огляд', '📊'], ['/activities', 'Вправи', '🎨'], ['/assignments', 'Завдання', '📝'], ['/classes', 'Класи', '👥']],
-  student: [['/', 'Завдання', '📝'], ['/training', 'Тренування', '🎲'], ['/progress', 'Прогрес', '⭐']], guest: [['/training', 'Вправи', '🎲']],
+  student: [['/', 'Завдання', '📝'], ['/training', 'Тренування', '🎲'], ['/g', 'Гра', '🎮'], ['/progress', 'Прогрес', '⭐']], guest: [['/training', 'Вправи', '🎲'], ['/g', 'Гра з класом', '🎮']],
 };
 
 function header(path) {
   const role = user?.role ?? 'guest';
-  const at = (p) => (p === '/' ? path === '/' || path.startsWith('/play') : p === '/training' ? /^\/(training|try)/.test(path) : path.startsWith(p) || (p === '/activities' && path.startsWith('/library')));
-  document.body.className = role;
+  const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : path.startsWith(p) || (p === '/activities' && path.startsWith('/library')));
+  for (const r of ['teacher', 'student', 'guest']) document.body.classList.toggle(r, r === role);
   top.replaceChildren(h('div', { class: 'bar' },
     h('a', { class: 'logo', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), 'Клітинка'),
     h('nav', { 'aria-label': 'Розділи' }, NAV[role].map(([p, t, icon]) => h('a', { href: `#${p}`, 'aria-current': at(p) ? 'page' : null }, picture(icon, '', ''), t))),
@@ -37,12 +43,12 @@ async function render() {
   const [path, query] = (location.hash.slice(1) || '/').split('?');
   shown = location.hash;
   header(path);
-  hush(); stopMusic();
+  hush(); stopMusic(); runLeave();
   document.querySelectorAll('dialog').forEach((d) => d.close());
   let view;
   try {
     let hit;
-    for (const [p, fn] of ROUTES[user?.role ?? 'guest']) { const m = new RegExp(`^${p}$`).exec(path); if (m) hit = () => fn(m.slice(1), new URLSearchParams(query), alive); }
+    for (const [p, fn] of [...OPEN, ...ROUTES[user?.role ?? 'guest']]) { const m = new RegExp(`^${p}$`).exec(path); if (m) hit = () => fn(m.slice(1), new URLSearchParams(query), alive); }
     if (!hit && !user) { go('/login'); return; }
     view = hit ? await hit() : h('div', { class: 'page' }, empty('Такої сторінки немає', 'Перевірте адресу або поверніться на головну.', link('На головну', '/', 'btn main')));
   } catch (e) {
@@ -52,6 +58,12 @@ async function render() {
   }
   if (!alive()) return;
   main.replaceChildren(view);
+  if (!view.querySelector('.stage')) leaveZen();
+  // Світ за сторінками учня й добіркою вправ. Під час вправи його немає: там своя сцена.
+  const world = (user?.role === 'student' || /^\/training/.test(path)) && user?.role !== 'teacher' && !view.querySelector('.stage,.gate') && !view.matches('.live-pad');
+  document.body.classList.toggle('world', world);
+  if (!world) sky.replaceChildren(); else if (!sky.firstChild) sky.append(airOf('meadow') ?? '');
+  document.body.classList.toggle('bare', view.matches('.live-host,.live-pad'));
   const title = view.querySelector('h1')?.textContent;
   document.title = user && title ? `${title} – Клітинка` : 'Клітинка: інтерактивні завдання для уроків';
   window.scrollTo(0, 0);

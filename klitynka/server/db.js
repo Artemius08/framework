@@ -39,6 +39,12 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS files (
       id TEXT PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL, data BLOB NOT NULL);
+    -- Проходження за посиланням, без облікового запису. Вміст скопійовано: правки вправи не зачіпають тих, хто вже почав.
+    CREATE TABLE IF NOT EXISTS runs (
+      token TEXT PRIMARY KEY, activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL, content TEXT NOT NULL, look TEXT NOT NULL,
+      answers TEXT NOT NULL, started INTEGER NOT NULL, finished INTEGER, score INTEGER, max INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS i_runs ON runs(activity_id);
     CREATE INDEX IF NOT EXISTS i_files_teacher ON files(teacher_id);
     CREATE INDEX IF NOT EXISTS i_members_user ON members(user_id);
     CREATE INDEX IF NOT EXISTS i_classes_teacher ON classes(teacher_id);
@@ -47,10 +53,11 @@ export function openDb(file) {
     CREATE INDEX IF NOT EXISTS i_attempts ON attempts(assignment_id, user_id);
     CREATE INDEX IF NOT EXISTS i_attempts_user ON attempts(user_id);
   `);
-  // Оформлення з’явилося пізніше: додаємо стовпець до вже наявних баз.
-  for (const t of ['activities', 'assignments']) {
-    if (!raw.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'look')) raw.exec(`ALTER TABLE ${t} ADD COLUMN look TEXT`);
+  // Ці стовпці з’явилися пізніше: додаємо їх до вже наявних баз.
+  for (const [t, name] of [['activities', 'look'], ['assignments', 'look'], ['activities', 'share']]) {
+    if (!raw.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === name)) raw.exec(`ALTER TABLE ${t} ADD COLUMN ${name} TEXT`);
   }
+  raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share)');
   const cache = new Map();
   const st = (sql) => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));
   return {

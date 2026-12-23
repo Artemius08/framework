@@ -1,10 +1,10 @@
 // Надсилання власного фону чи музики.
 import { ApiError } from './ui.js';
 
-/** Зменшує фото до 1920 px. Перемальовування заодно прибирає приховані дані, зокрема місце зйомки. */
-async function shrink(file) {
+/** Зменшує фото. Перемальовування заодно прибирає приховані дані, зокрема місце зйомки. */
+async function shrink(file, side) {
   const img = await createImageBitmap(file).catch(() => { throw new Error('Не вдалося відкрити зображення. Збережіть його як JPG або PNG'); });
-  const k = Math.min(1, 1920 / Math.max(img.width, img.height));
+  const k = Math.min(1, side / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
   const g = c.getContext('2d');
@@ -24,8 +24,8 @@ const playable = (file) => new Promise((ok, no) => {
 
 export async function upload(kind, file, limit, progress) {
   if (kind === 'music' && file.size > limit) throw new Error(`Файл завеликий: ${Math.ceil(file.size / 1048576)} МБ. Найбільше ${limit / 1048576} МБ`);
-  const body = kind === 'bg' ? await shrink(file) : (await playable(file), file);
-  const name = file.name.replace(/\.[^.]*$/, '').trim().slice(0, 60) || (kind === 'bg' ? 'Мій фон' : 'Моя музика');
+  const body = kind !== 'music' ? await shrink(file, kind === 'pic' ? 1200 : 1920) : (await playable(file), file);
+  const name = file.name.replace(/\.[^.]*$/, '').trim().slice(0, 60) || ({ bg: 'Мій фон', pic: 'Моя картинка' }[kind] ?? 'Моя музика');
   // XMLHttpRequest, бо fetch не показує хід надсилання.
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest();

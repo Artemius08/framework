@@ -1,17 +1,17 @@
 // Дошкільні вправи, де малюють, тягнуть і з’єднують. Кожну можна пройти й дотиком, і мишею, і з клавіатури.
 import { h, s, picture, rich, toast } from './ui.js';
-import { PICS } from './pics.js';
+import { nameOf } from './pics.js';
 
 /** Перетягування для миші й пальця. Короткий дотик залишається звичайним натисканням. */
 function draggable(el, { pick, drop }) {
-  let from = null, moved = false;
-  el.addEventListener('pointerdown', (e) => { if (e.button || el.disabled) return; from = [e.clientX, e.clientY]; moved = false; el.setPointerCapture(e.pointerId); });
+  let from = null, moved = false, z = 1;
+  el.addEventListener('pointerdown', (e) => { if (e.button || el.disabled) return; z = el.getBoundingClientRect().width / el.offsetWidth || 1; from = [e.clientX, e.clientY]; moved = false; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', (e) => {
     if (!from) return;
     const dx = e.clientX - from[0], dy = e.clientY - from[1];
     if (!moved && Math.hypot(dx, dy) < 9) return;
     if (!moved) { moved = true; el.classList.add('dragging'); pick(); }
-    el.style.translate = `${dx}px ${dy}px`;
+    el.style.translate = `${dx / z}px ${dy / z}px`;
   });
   const stop = (e) => {
     if (!from) return;
@@ -135,9 +135,9 @@ export function order(item, answer) {
   }) }, 'Готово');
   const draw = () => {
     slots.replaceChildren(...Array.from({ length: n }, (_, k) => (picked[k]
-      ? h('button', { type: 'button', class: 'card', disabled: locked, 'aria-label': `${k + 1}: ${PICS[picked[k]]}. Прибрати`, onclick: () => { picked.splice(k, 1); draw(); } }, picture(picked[k], '', ''))
+      ? h('button', { type: 'button', class: 'card', disabled: locked, 'aria-label': `${k + 1}: ${nameOf(picked[k])}. Прибрати`, onclick: () => { picked.splice(k, 1); draw(); } }, picture(picked[k], '', ''))
       : h('span', { class: 'card hole' }, String(k + 1)))));
-    src.replaceChildren(...item.cards.map((p) => h('button', { type: 'button', class: 'card', 'aria-label': PICS[p], disabled: picked.includes(p), onclick: () => { picked.push(p); draw(); } }, picture(p, '', ''))));
+    src.replaceChildren(...item.cards.map((p) => h('button', { type: 'button', class: 'card', 'aria-label': nameOf(p), disabled: picked.includes(p), onclick: () => { picked.push(p); draw(); } }, picture(p, '', ''))));
     ready.disabled = picked.length < n;
   };
   draw();
@@ -163,7 +163,7 @@ export function memory(view, { send, results, after, tap }) {
   const draw = () => cards.forEach((b, k) => {
     const p = view.cards[k], up = open.includes(k) || found.has(p);
     b.classList.toggle('up', up); b.classList.toggle('got', found.has(p));
-    b.setAttribute('aria-label', up ? PICS[p] : `Закрита картка ${k + 1}`);
+    b.setAttribute('aria-label', up ? nameOf(p) : `Закрита картка ${k + 1}`);
   });
   draw();
   return h('div', { class: 'memo', style: `--n:${cards.length <= 6 ? 3 : cards.length <= 16 ? 4 : 5}` }, cards);
@@ -184,7 +184,7 @@ export function sortBoard(view, { send, results, after }) {
   const draw = () => {
     const rest = view.items.filter((x) => !results.has(x.i));
     box.replaceChildren(h('div', { class: 'seq src' }, rest.map((x) => {
-      const b = h('button', { type: 'button', class: 'card', 'aria-label': PICS[x.pic], 'aria-pressed': String(picked === x.i), onclick: () => { picked = picked === x.i ? null : x.i; draw(); box.querySelector('[aria-pressed=true]')?.focus(); } }, picture(x.pic, '', ''));
+      const b = h('button', { type: 'button', class: 'card', 'aria-label': nameOf(x.pic), 'aria-pressed': String(picked === x.i), onclick: () => { picked = picked === x.i ? null : x.i; draw(); box.querySelector('[aria-pressed=true]')?.focus(); } }, picture(x.pic, '', ''));
       draggable(b, { pick: () => { picked = x.i; }, drop: place });
       return b;
     })), h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
@@ -208,7 +208,7 @@ export function linkBoard(view, { send, results, after }) {
     if (r) after(r);
   };
   const left = view.items.map((x) => {
-    const b = h('button', { type: 'button', class: 'card', 'aria-label': PICS[x.pic], onclick: () => { picked = picked === x.i ? null : x.i; draw(); } }, picture(x.pic, '', ''));
+    const b = h('button', { type: 'button', class: 'card', 'aria-label': nameOf(x.pic), onclick: () => { picked = picked === x.i ? null : x.i; draw(); } }, picture(x.pic, '', ''));
     // Лінія тягнеться за пальцем від лівої картинки.
     b.addEventListener('pointerdown', (e) => {
       if (b.disabled || busy) return;
@@ -217,7 +217,7 @@ export function linkBoard(view, { send, results, after }) {
       let moved = false;
       const go = (m) => {
         if (!moved && Math.hypot(m.clientX - from[0], m.clientY - from[1]) < 9) return;
-        moved = true; picked = x.i; const f = box.getBoundingClientRect(); wires([m.clientX - f.left, m.clientY - f.top]);
+        moved = true; picked = x.i; const f = box.getBoundingClientRect(), z = f.width / box.offsetWidth || 1; wires([(m.clientX - f.left) / z, (m.clientY - f.top) / z]);
       };
       const stop = (m) => {
         b.removeEventListener('pointermove', go); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop);
@@ -230,7 +230,7 @@ export function linkBoard(view, { send, results, after }) {
     });
     return b;
   });
-  const right = view.pool.map((p) => h('button', { type: 'button', class: 'card', 'data-drop': p, 'aria-label': PICS[p], onclick: () => join(p) }, picture(p, '', '')));
+  const right = view.pool.map((p) => h('button', { type: 'button', class: 'card', 'data-drop': p, 'aria-label': nameOf(p), onclick: () => join(p) }, picture(p, '', '')));
   const spot = (el, side) => [el.offsetLeft + (side ? el.offsetWidth : 0), el.offsetTop + el.offsetHeight / 2];
   function wires(free) {
     const line = (a, b, cls) => s('path', { d: `M${a[0]} ${a[1]}C${(a[0] + b[0]) / 2} ${a[1]} ${(a[0] + b[0]) / 2} ${b[1]} ${b[0]} ${b[1]}`, class: cls });
