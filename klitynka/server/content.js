@@ -1,4 +1,6 @@
 // Формати вправ: перевірка введеного вчителем, розбиття на пункти, вигляд для учня без відповідей.
+import { PICS, isPic } from '../public/js/pics.js';
+
 export class BadInput extends Error {}
 const bad = (m) => { throw new BadInput(m); };
 
@@ -44,9 +46,83 @@ const cleanPairs = (c) => {
   unique(pairs.map((p) => p.a), 'Слова в парах повторюються');
   return { pairs };
 };
+// ── Дошкільні шаблони: лише картинки, числа й літери. Запитання читає вголос браузер. ──
+const pic = (v, what) => (isPic(v) ? v : bad(`${what}: оберіть картинку`));
+const int = (v, what, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : bad(`${what}: число від ${min} до ${max}`));
+const picOpt = (p) => ({ v: p, pic: p });
+/** Правильний варіант і кілька інших без повторів, у випадковому порядку. */
+const choices = (right, others, n, rng) => shuffle([right, ...shuffle([...new Set(others)].filter((x) => x !== right), rng).slice(0, n - 1)], rng);
+const letterOf = (p) => PICS[p][0].toUpperCase();
+const LEFT = 'Ліворуч', RIGHT = 'Праворуч';
+
+const KID_TYPES = {
+  count: {
+    clean: (c) => ({ counts: list(c.counts, 'Завдання', 1, 20).map((x, i) => ({ pic: pic(x?.pic, `Завдання ${i + 1}`), n: int(x.n, `Завдання ${i + 1}`, 1, 10) })) }),
+    items: (c) => c.counts.map((x) => ({ prompt: `Скільки? ${x.pic} × ${x.n}`, answer: String(x.n) })),
+    view: (c, rng) => ({ items: c.counts.map((x, i) => {
+      const near = [-2, -1, 1, 2].map((d) => x.n + d).filter((v) => v >= 1 && v <= 10);
+      return { i, prompt: 'Скільки тут предметів?', scene: { pics: Array(x.n).fill(x.pic) },
+        options: choices(x.n, near, 3, rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
+    }) }),
+  },
+  compare: {
+    clean: (c) => ({ compares: list(c.compares, 'Завдання', 1, 20).map((x, i) => {
+      const w = `Завдання ${i + 1}`, r = { pic: pic(x?.pic, w), a: int(x.a, w, 1, 10), b: int(x.b, w, 1, 10) };
+      if (r.a === r.b) bad(`${w}: кількість має бути різною`);
+      return r;
+    }) }),
+    items: (c) => c.compares.map((x) => ({ prompt: `Де більше? ${x.pic} ${x.a} і ${x.b}`, answer: x.a > x.b ? LEFT : RIGHT })),
+    view: (c) => ({ items: c.compares.map((x, i) => ({ i, prompt: 'Де більше?', options: [{ v: LEFT, pics: Array(x.a).fill(x.pic) }, { v: RIGHT, pics: Array(x.b).fill(x.pic) }] })) }),
+  },
+  pics: {
+    clean: (c) => ({ cards: list(c.cards, 'Запитання', 1, 30).map((x, i) => {
+      const w = `Запитання ${i + 1}`, options = list(x?.options, `${w}, картинки`, 2, 6).map((o) => pic(o, w));
+      if (new Set(options).size !== options.length) bad(`${w}: картинки повторюються`);
+      if (!Number.isInteger(x.correct) || !options[x.correct]) bad(`${w}: позначте правильну картинку`);
+      return { q: text(x.q, w, 150), options, correct: x.correct };
+    }) }),
+    items: (c) => c.cards.map((x) => ({ prompt: x.q, answer: x.options[x.correct] })),
+    view: (c, rng) => ({ items: c.cards.map((x, i) => ({ i, prompt: x.q, options: shuffle(x.options, rng).map(picOpt) })) }),
+  },
+  pattern: {
+    clean: (c) => ({ rows: list(c.rows, 'Ряди', 1, 20).map((x, i) => {
+      const w = `Ряд ${i + 1}`, seq = list(x?.seq, `${w}, картинки`, 3, 8).map((p) => pic(p, w));
+      if (new Set(seq).size < 2) bad(`${w}: потрібні щонайменше дві різні картинки`);
+      return { seq, next: pic(x.next, `${w}, продовження`) };
+    }) }),
+    items: (c) => c.rows.map((x) => ({ prompt: `${x.seq.join('')} ?`, answer: x.next })),
+    view: (c, rng) => ({ items: c.rows.map((x, i) => {
+      const spare = Object.keys(PICS).filter((p) => !x.seq.includes(p) && p !== x.next);
+      const near = [...new Set(x.seq)].filter((p) => p !== x.next);
+      const others = near.length > 1 ? near : [...near, spare[Math.floor(rng() * spare.length)]];
+      return { i, prompt: 'Що буде далі?', scene: { row: x.seq }, options: choices(x.next, others, 3, rng).map(picOpt) };
+    }) }),
+  },
+  shadow: {
+    clean: (c) => {
+      const shadows = list(c.shadows, 'Картинки', 3, 20).map((p, i) => pic(p, `Картинка ${i + 1}`));
+      if (new Set(shadows).size !== shadows.length) bad('Картинки повторюються');
+      return { shadows };
+    },
+    items: (c) => c.shadows.map((p) => ({ prompt: `Чия тінь? (${PICS[p]})`, answer: p })),
+    view: (c, rng) => ({ items: c.shadows.map((p, i) => ({ i, prompt: 'Чия це тінь?', scene: { shadow: p }, options: choices(p, c.shadows, 3, rng).map(picOpt) })) }),
+  },
+  letter: {
+    clean: (c) => {
+      const words = list(c.words, 'Картинки', 1, 20).map((p, i) => pic(p, `Картинка ${i + 1}`));
+      if (new Set(words).size !== words.length) bad('Картинки повторюються');
+      return { words };
+    },
+    items: (c) => c.words.map((p) => ({ prompt: `${p} ${PICS[p]}`, answer: letterOf(p) })),
+    view: (c, rng) => ({ items: c.words.map((p, i) => ({ i, prompt: `З якої літери починається слово «${PICS[p]}»?`, scene: { pics: [p] },
+      options: choices(letterOf(p), [...'АБВГДКЛМНОПРСТ'], 3, rng).map((v) => ({ v, text: v })) })) }),
+  },
+};
+
 const GAP = /\[([^[\]]+)\]/g;
 
 const TYPES = {
+  ...KID_TYPES,
   quiz: {
     clean: (c) => ({
       questions: list(c.questions, 'Запитання', 1, 60).map((x, i) => {
@@ -148,10 +224,13 @@ const TYPES = {
   },
 };
 
+export const isKid = (t) => Object.hasOwn(KID_TYPES, t);
+/** Перша картинка вправи — для обкладинки. */
+export const coverPic = (type, c) => (isKid(type) ? [c.counts, c.compares, c.cards, c.rows, c.shadows, c.words].flatMap((x) => x ?? []).map((x) => x.pic ?? x.options?.[x.correct] ?? x.next ?? x)[0] : null);
 export const isType = (t) => Object.hasOwn(TYPES, t);
 export const cleanContent = (type, c) => TYPES[type].clean(c && typeof c === 'object' ? c : {});
 export const itemsOf = (type, content) => TYPES[type].items(content);
-export const viewOf = (type, content, seed) => ({ type, ...TYPES[type].view(content, seeded(seed)) });
+export const viewOf = (type, content, seed) => ({ type, kid: isKid(type), ...TYPES[type].view(content, seeded(seed)) });
 export const isCorrect = (type, expected, given) =>
   (TYPES[type].same ?? ((a, b) => norm(a) === norm(b)))(expected, given);
 export const cleanText = text;

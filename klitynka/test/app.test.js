@@ -129,3 +129,27 @@ test('шаблони: перевірка вмісту й відповідей', 
   assert.deepEqual([grade(0, 5), grade(5, 5), grade(1, 2)], [1, 12, 6]);
   assert.deepEqual(levels([1, 3, 4, 6, 7, 9, 10, 12]), [2, 2, 2, 2]);
 });
+
+test('готові вправи відкриті всім, генерація лише вчителям і з лімітом', async () => {
+  const guest = client(), t = await person('teacher'), s = await person('student');
+  const lib = (await guest('GET', '/api/library')).body;
+  assert.ok(lib.filter((a) => a.kid).length >= 12);
+  const view = (await guest('GET', '/api/library/0/preview')).body;
+  assert.equal(typeof (await guest('POST', '/api/library/0/check', { item: 0, answer: view.items[0].options?.[0]?.v ?? 'x' })).body.correct, 'boolean');
+  assert.equal((await guest('POST', '/api/library/0/add')).status, 401);
+  const id = (await t('POST', '/api/library/0/add')).body.id;
+  assert.equal((await t('GET', `/api/activities/${id}`)).body.title, lib[0].title);
+  assert.equal((await s('POST', '/api/ai/generate', {})).status, 403);
+
+  const srv = createApp(db, { generator: async () => ({ title: 'x', subject: 'y', content: {} }) });
+  await new Promise((r) => srv.listen(0, r));
+  const { login } = t;
+  const at = `http://localhost:${srv.address().port}`;
+  const cookie = (await fetch(`${at}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, password: 'secret1' }) })).headers.get('set-cookie').split(';')[0];
+  const gen = (b) => fetch(`${at}/api/ai/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ type: 'quiz', topic: 'Дроби', level: 'middle', count: 5, ...b }) }).then((r) => r.status);
+  assert.equal(await gen({ topic: ' ' }), 400);
+  assert.equal(await gen({ level: 'toString' }), 400);
+  for (let i = 0; i < 20; i++) assert.equal(await gen(), 200);
+  assert.equal(await gen(), 429);
+  srv.closeAllConnections(); srv.close();
+});

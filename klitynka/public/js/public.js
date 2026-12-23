@@ -1,4 +1,4 @@
-import { h, link, api, post, field, go, TYPES } from './ui.js';
+import { h, link, api, get, post, field, go, TYPES, picture, notebook } from './ui.js';
 import { player, resultView } from './player.js';
 
 const DEMO = {
@@ -7,7 +7,8 @@ const DEMO = {
 };
 const KEY = ['річка', 'біжить', 'зелений', 'швидко'];
 
-export function landing() {
+export async function landing() {
+  const kids = (await get('/library').catch(() => [])).filter((a) => a.kid);
   const stage = h('div');
   const play = () => stage.replaceChildren(player(DEMO, {
     check: async (i, a) => ({ correct: KEY[i] === a, answer: KEY[i] }),
@@ -25,17 +26,22 @@ export function landing() {
         h('p', { class: 'lead' }, 'Введіть слова чи запитання, задайте вправу класу й отримайте оцінки за 12-бальною шкалою разом із розбором помилок.'),
         h('div', { class: 'row' }, link('Я вчитель', '/register/teacher', 'btn main big'), link('Я учень', '/register/student', 'btn big'))),
       stage),
-    h('section', { class: 'kinds' }, h('div', null, h('h2', null, 'Сім видів вправ'),
-      h('dl', null, Object.values(TYPES).map(([n, d]) => h('div', null, h('dt', null, n), h('dd', null, d)))))),
+    kids.length > 0 && h('section', { class: 'kids' }, h('div', null,
+      h('div', { class: 'kids-head' }, h('div', null, h('h2', null, 'Готуємося до школи'), h('p', null, 'Лічба, логіка, перші літери й увага. Читати не треба: завдання звучать уголос, а за відповіді дитина збирає зірочки.')), h('div', { class: 'parade', 'aria-hidden': 'true' }, ['🦊', '🐰', '🐻'].map((p) => picture(p, '', '')))),
+      h('div', { class: 'shelf' }, kids.map((a) => notebook(a, { href: `/try/${a.id}` }))))),
+    h('section', { class: 'kinds' }, h('div', null, h('h2', null, 'Для школи: сім видів вправ'),
+      h('dl', null, Object.values(TYPES).map(([n, d, icon]) => h('div', null, picture(icon, '', ''), h('div', null, h('dt', null, n), h('dd', null, d))))))),
+    h('section', { class: 'ai-band' }, h('div', null, picture('🪄', '', ''), h('div', null, h('h2', null, 'Вправа з однієї теми'), h('p', null, 'Напишіть тему, оберіть вік і кількість пунктів. ШІ складе чернетку, а ви перевірите її та задасте класу.')), link('Створити кабінет вчителя', '/register/teacher', 'btn'))),
     h('section', { class: 'sides' },
       h('div', null, h('h2', null, 'Кабінет вчителя'), h('ul', null, [
-        'Редактор вправ із вставленням готового списку', 'Класи з кодом для приєднання', 'Термін здачі, кількість спроб і ліміт часу',
+        'Готові вправи, власний редактор і чернетки від ШІ', 'Класи з кодом для приєднання', 'Термін здачі, кількість спроб і ліміт часу',
         'Журнал оцінок з експортом у CSV', 'Найважчі запитання та учні, яким потрібна увага'].map((t) => h('li', null, t))),
       link('Створити кабінет вчителя', '/register/teacher', 'btn main')),
       h('div', null, h('h2', null, 'Кабінет учня'), h('ul', null, [
         'Усі завдання з термінами в одному місці', 'Оцінка одразу після виконання', 'Графік власних результатів',
         'Помилки, які варто повторити', 'Реєстрація без електронної пошти'].map((t) => h('li', null, t))),
-      link('Приєднатися до класу', '/register/student', 'btn main'))));
+      link('Приєднатися до класу', '/register/student', 'btn main'))),
+    h('footer', null, 'Картинки: Twemoji, ліцензія CC BY 4.0'));
 }
 
 function authForm(title, fields, submit, onsubmit, foot) {

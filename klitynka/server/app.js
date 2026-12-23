@@ -3,7 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { join, extname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
-import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect } from './content.js';
+import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic } from './content.js';
+import { LIBRARY } from './library.js';
+import { createGenerator, LEVELS } from './ai.js';
 import { grade, overview, classReport, assignmentReport, studentReport } from './stats.js';
 
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
@@ -30,7 +32,7 @@ async function readJson(req) {
   fail(400, 'Некоректний JSON');
 }
 
-export function createApp(db, { trustProxy = false } = {}) {
+export function createApp(db, { trustProxy = false, generator = createGenerator() } = {}) {
   const routes = [];
   const on = (role, method, path, fn) => {
     const rx = new RegExp(`^${path.replace(/:\w+/g, '(\\d{1,15})')}$`);
@@ -131,7 +133,7 @@ export function createApp(db, { trustProxy = false } = {}) {
   };
   on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
-    .map(({ content, teacher_id, ...a }) => ({ ...a, items: itemsOf(a.type, JSON.parse(content)).length })));
+    .map(({ content, teacher_id, ...a }) => ({ ...a, items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
   on('teacher', 'POST', '/api/activities', (ctx) => ({
     id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', ...activityInput(ctx.body), ctx.user.id, Date.now()),
   }));
@@ -154,6 +156,41 @@ export function createApp(db, { trustProxy = false } = {}) {
     const a = ownActivity(ctx, id);
     const it = itemsOf(a.type, JSON.parse(a.content))[ctx.body.item] ?? missing();
     return { correct: isCorrect(a.type, it.answer, String(ctx.body.answer ?? '')), answer: it.answer };
+  });
+
+  // ── Готові вправи: переглянути й пройти можна без реєстрації ──
+  const fromLibrary = (id) => LIBRARY[Number(id)] ?? missing();
+  on(null, 'GET', '/api/library', () => LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, kid: isKid(a.type), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content) })));
+  on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = fromLibrary(id); return { title: a.title, ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
+  on(null, 'POST', '/api/library/:id/check', (ctx, id) => {
+    const a = fromLibrary(id), it = itemsOf(a.type, a.content)[ctx.body.item] ?? missing();
+    return { correct: isCorrect(a.type, it.answer, String(ctx.body.answer ?? '')), answer: it.answer };
+  });
+  on('teacher', 'POST', '/api/library/:id/add', (ctx, id) => {
+    const a = fromLibrary(id);
+    return { id: db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', a.title, a.subject, a.type, JSON.stringify(a.content), ctx.user.id, Date.now()) };
+  });
+
+  // ── Чернетка від ШІ. Нічого не зберігає: учитель переглядає й зберігає сам. ──
+  // Реєстрація відкрита, а запити платні, тому є межа і на вчителя, і на весь сайт.
+  const aiUse = new Map();
+  const aiLimit = (key, max, ms, msg) => {
+    const recent = (aiUse.get(key) ?? []).filter((t) => t > Date.now() - ms);
+    if (recent.length >= max) fail(429, msg);
+    return () => aiUse.set(key, [...recent, Date.now()]);
+  };
+  on('teacher', 'GET', '/api/ai', () => ({ enabled: !!generator }));
+  on('teacher', 'POST', '/api/ai/generate', async (ctx) => {
+    if (!generator) fail(503, 'Генерацію не ввімкнено: на сервері немає ключа Claude API');
+    const { type, level, count } = ctx.body;
+    if (!isType(type)) fail(400, 'Невідомий шаблон');
+    if (!Object.hasOwn(LEVELS, level)) fail(400, 'Оберіть вік учнів');
+    if (!Number.isInteger(count) || count < 3 || count > 15) fail(400, 'Кількість: від 3 до 15');
+    const topic = cleanText(ctx.body.topic, 'Тема', 300);
+    const marks = [aiLimit(ctx.user.id, 20, 36e5, 'Ліміт: 20 генерацій на годину. Спробуйте пізніше'),
+      aiLimit('all', Number(process.env.AI_DAILY_LIMIT) || 200, 864e5, 'Денний ліміт генерацій сайту вичерпано. Спробуйте завтра')];
+    marks.forEach((m) => m());
+    return generator({ type, topic, level, count });
   });
 
   // ── Учитель: завдання класам ──
@@ -235,7 +272,7 @@ export function createApp(db, { trustProxy = false } = {}) {
         const t = mine.filter((x) => x.assignment_id === a.id);
         const done = t.filter((x) => x.finished);
         const best = done.reduce((b, x) => (!b || x.score > b.score ? x : b), null);
-        return { ...a, items: itemsOf(a.type, JSON.parse(content)).length, used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
+        return { ...a, items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)), used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
           best: best && { id: best.id, grade: grade(best.score, best.max) } };
       }),
     };
@@ -269,7 +306,7 @@ export function createApp(db, { trustProxy = false } = {}) {
         answered: given.map((g) => ({ item: g.item, given: g.answer, correct: !!g.correct, ...(show && { answer: items[g.item].answer }) })) };
     }
     const used = db.get('SELECT COUNT(*) n FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id).n;
-    return { state: 'done', title: a.title, assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
+    return { state: 'done', title: a.title, kid: isKid(a.type), assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
       again: (!a.due || a.due > Date.now()) && (!a.max_attempts || used < a.max_attempts), showAnswers: show,
       review: items.map((it, i) => {
         const g = given.find((x) => x.item === i);
@@ -331,7 +368,7 @@ export function createApp(db, { trustProxy = false } = {}) {
       else if (req.method === 'GET' || req.method === 'HEAD') await serveStatic(res, url.pathname);
       else fail(405, 'Метод не підтримується');
     } catch (e) {
-      const status = e instanceof BadInput ? 400 : e.status ?? 500;
+      const status = e instanceof BadInput ? 400 : e instanceof HttpError || e.public ? e.status : 500;
       if (status === 500) console.error(e);
       if (res.headersSent) res.end();
       else json(status, { error: status === 500 ? 'Помилка на сервері. Спробуйте ще раз' : e.message });

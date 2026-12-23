@@ -1,4 +1,4 @@
-import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName } from './ui.js';
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, notebook } from './ui.js';
 import { player, resultView } from './player.js';
 import { gradeLine, bars } from './charts.js';
 
@@ -16,20 +16,18 @@ export async function tasks() {
   const canPlay = (a) => (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
   const todo = assignments.filter((a) => a.open || (!a.best && canPlay(a))).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
   const rest = assignments.filter((a) => !todo.includes(a));
-  const info = (a) => h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' },
-    h('span', null, a.subject), h('span', null, typeName(a.type)), h('span', null, a.class_name), h('span', null, pl(a.items, 'пункт', 'пункти', 'пунктів')),
-    a.time_limit && h('span', null, `${a.time_limit / 60} хв на виконання`),
-    todo.includes(a) && a.due && h('span', { class: a.due - now < 864e5 ? 'tag warn' : '' }, `Здати до ${dateTime(a.due)}`)));
+  const due = (a) => a.due && h('p', { class: 'small' }, h('span', { class: a.due - now < 864e5 ? 'tag warn' : 'soft' }, `Здати до ${dateTime(a.due)}`));
+  const limit = (a) => a.time_limit && h('p', { class: 'small soft' }, `${a.time_limit / 60} хв на виконання`);
   return h('div', { class: 'page' },
     head('Мої завдання', classes.length ? classes.map((c) => `${c.name} (${c.teacher})`).join(', ') : null, classes.length > 0 && btn('Приєднатися до класу', joinDialog)),
     !classes.length ? empty('Почніть із коду класу', 'Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.', btn('Ввести код', joinDialog, 'main big'))
-      : h('div', { class: 'stack' },
-        h('section', { class: 'sheet' }, h('h2', null, 'Треба зробити'), todo.length
-          ? h('ul', { class: 'list' }, todo.map((a) => h('li', null, info(a), btn(a.open ? 'Продовжити' : 'Почати', start(a.id), 'main'))))
-          : h('p', { class: 'soft' }, 'Усе здано. Нові завдання з’являться тут.')),
-        rest.length > 0 && h('section', { class: 'sheet' }, h('h2', null, 'Завершені'), h('ul', { class: 'list' }, rest.map((a) => h('li', null, info(a),
-          h('div', { class: 'row' }, a.best ? [canPlay(a) && btn('Ще спроба', start(a.id)), link('Розбір', `/play/${a.best.id}`, 'btn quiet'), mark(a.best.grade)]
-            : h('span', { class: 'tag bad' }, 'Не здано'))))))));
+      : [h('h2', { class: 'part' }, 'Треба зробити'),
+        todo.length ? h('div', { class: 'shelf' }, todo.map((a) => notebook(a, { note: [due(a), limit(a)], actions: btn(a.open ? 'Продовжити' : 'Почати', start(a.id), 'main wide') })))
+          : h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, 'Усе здано.'), ' Нові завдання з’являться тут.')),
+        rest.length > 0 && [h('h2', { class: 'part' }, 'Завершені'), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, rest.map((a) => h('li', null,
+          h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type)))),
+          h('div', { class: 'row' }, a.best ? [canPlay(a) && btn('Ще спроба', start(a.id)), link(isKid(a.type) ? 'Зірочки' : 'Розбір', `/play/${a.best.id}`, 'btn quiet'), mark(a.best.grade, a.type)]
+            : h('span', { class: 'tag bad' }, 'Не здано'))))))]]);
 }
 
 export async function play(id, alive) {
@@ -48,13 +46,13 @@ export async function play(id, alive) {
 }
 
 export const mistakesList = (list) => h('ul', { class: 'items' }, list.map((m) => h('li', null,
-  h('div', { style: 'font-weight:550' }, m.prompt),
-  h('div', { class: 'small' }, h('span', { class: 'err' }, m.given ? `Відповідь: ${m.given}` : 'Без відповіді'), h('span', { style: 'color:var(--ok)' }, ` Правильно: ${m.answer}`)),
+  h('div', { style: 'font-weight:550' }, rich(m.prompt)),
+  h('div', { class: 'small' }, h('span', { class: 'err' }, m.given ? ['Відповідь: ', rich(m.given)] : 'Без відповіді'), h('span', { style: 'color:var(--ok)' }, ' Правильно: ', rich(m.answer))),
   h('div', { class: 'small soft' }, m.title))));
 
 /** Спільні блоки статистики: їх бачить і учень, і вчитель на сторінці учня. */
 export function statBlocks(r, { mistakesTitle, resultHref }) {
-  const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'soft small' }, t));
+  const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
   const avgBars = (rows, name) => bars(rows.map((x) => ({ label: name(x.key), value: x.avg, note: fmt(x.avg), title: pl(x.n, 'завдання', 'завдання', 'завдань') })), 12);
   return [
     h('div', { class: 'kpis' }, kpi(fmt(r.avg), 'середня оцінка'), kpi(`${r.done} з ${r.total}`, 'завдань здано'), kpi(String(r.missed), 'пропущено'),
@@ -66,12 +64,17 @@ export function statBlocks(r, { mistakesTitle, resultHref }) {
       h('section', { class: 'sheet' }, h('h2', null, mistakesTitle), r.mistakes.length ? mistakesList(r.mistakes) : h('p', { class: 'soft' }, 'Помилок для повторення немає.')),
       h('section', { class: 'sheet' }, h('h2', null, 'Здані завдання'), h('div', { class: 'scroll' }, h('table', null,
         h('thead', null, h('tr', null, h('th', null, 'Завдання'), h('th', null, 'Здано'), h('th', { class: 'r' }, 'Час'), h('th', { class: 'r' }, 'Оцінка'))),
-        h('tbody', null, r.results.map((x) => h('tr', null, h('td', null, resultHref ? link(x.title, resultHref(x)) : x.title), h('td', null, day(x.finished)), h('td', { class: 'r num' }, clock(x.duration)), h('td', { class: 'r num' }, h('b', null, String(x.grade)))))))))),
+        h('tbody', null, r.results.map((x) => h('tr', null, h('td', null, resultHref ? link(x.title, resultHref(x)) : x.title), h('td', null, day(x.finished)), h('td', { class: 'r num' }, clock(x.duration)), h('td', { class: 'r num' }, isKid(x.type) ? stars(x.grade) : h('b', null, String(x.grade)))))))))),
   ];
 }
 
 export async function progress() {
   const r = await get('/my/stats');
+  if (r.done && r.results.every((x) => isKid(x.type))) {
+    const sum = r.results.reduce((n, x) => n + starsOf(x.grade), 0);
+    return h('div', { class: 'page' }, head('Мої зірочки'), h('div', { class: 'jar' }, picture('⭐', '', ''), h('b', null, String(sum)), h('span', null, `за ${pl(r.done, 'виконане завдання', 'виконані завдання', 'виконаних завдань')}`)),
+      h('div', { class: 'sheet' }, h('ul', { class: 'list' }, r.results.map((x) => h('li', { class: 'keep' }, h('span', { class: 't' }, x.title), stars(x.grade))))));
+  }
   return h('div', { class: 'page' }, head('Мій прогрес', 'Враховується найкраща спроба кожного завдання'),
     r.done ? statBlocks(r, { mistakesTitle: 'Варто повторити' }) : empty('Поки немає результатів', 'Виконайте перше завдання, і тут з’являться оцінки та графік.', link('До завдань', '/', 'btn main')));
 }

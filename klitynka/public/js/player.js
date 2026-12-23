@@ -1,4 +1,4 @@
-import { h, s, btn, toast, clock, pl } from './ui.js';
+import { h, s, btn, toast, clock, pl, picture, rich, stars, starsOf, speak } from './ui.js';
 
 /**
  * Програвач вправи. check(item, answer) → {correct, answer?}; finish() викликається один раз.
@@ -10,14 +10,14 @@ export function player(view, { check, finish, left = null, answered = [], finish
   const cells = h('div', { class: 'cells', role: 'img' });
   const timeEl = h('span', { class: 'num' });
   const body = h('div');
-  const root = h('div', { class: 'book play' }, h('div', { class: 'pbar' }, cells, timeEl), body);
+  const root = h('div', { class: `book play ${view.kid ? 'kid' : ''}` }, h('div', { class: 'pbar' }, cells, timeEl), body);
   let over = false, current = null;
 
   const drawCells = () => {
     cells.setAttribute('aria-label', `Виконано ${results.size} із ${total}`);
     cells.replaceChildren(...view.items.map(({ i }) => {
       const r = results.get(i);
-      return h('i', { class: `${r ? (r.correct ? 'y' : 'n') : ''} ${i === current ? 'now' : ''}` }, r ? (r.correct ? '✓' : '✗') : '');
+      return h('i', { class: `${r ? (r.correct ? 'y' : 'n') : ''} ${i === current ? 'now' : ''}` }, r ? (r.correct ? '✓' : view.kid ? '' : '✗') : '');
     }));
   };
   const end = async () => {
@@ -35,8 +35,8 @@ export function player(view, { check, finish, left = null, answered = [], finish
       return null;
     }
   };
-  const verdict = (r, prefix = '') => h('p', { class: r.correct ? 'good' : 'bad' },
-    r.correct ? `${prefix}Правильно` : r.answer ? `${prefix}Неправильно. Відповідь: ${r.answer}` : `${prefix}Неправильно`);
+  const verdict = (r, prefix = '') => (view.kid ? h('p', { class: r.correct ? 'good' : '' }, r.correct ? 'Молодець!' : r.answer ? 'Майже! Подивись, яка відповідь правильна' : 'Майже! Спробуймо далі') : h('p', { class: r.correct ? 'good' : 'bad' },
+    r.correct ? `${prefix}Правильно` : r.answer ? `${prefix}Неправильно. Відповідь: ${r.answer}` : `${prefix}Неправильно`));
 
   let tick;
   if (left !== null) {
@@ -63,23 +63,30 @@ export function player(view, { check, finish, left = null, answered = [], finish
       const r = await send(next.i, value);
       if (!r) { busy = false; return; }
       paint(r);
+      if (view.kid) speak(r.correct ? 'Молодець!' : 'Майже!');
       const last = results.size === total;
       const b = btn(last ? finishLabel : 'Далі', last ? end : sequential, 'main big');
       fb.replaceChildren(verdict(r), b);
       b.focus({ preventScroll: true });
     };
     const area = view.type === 'anagram' ? anagram(next, answer) : view.type === 'typing' ? typing(answer) : options(next, answer);
-    body.replaceChildren(h('p', { class: 'q' }, next.prompt), area, fb);
+    const ask = h('p', { class: 'q' }, next.prompt);
+    body.replaceChildren(...(view.kid ? [h('div', { class: 'askrow' }, h('button', { type: 'button', class: 'say', 'aria-label': 'Послухати завдання', onclick: () => speak(next.prompt, true) }, picture('🔊', '', '')), ask), scene(next.scene)].filter(Boolean) : [ask]), area, fb);
+    if (view.kid) speak(next.prompt);
     if (view.type === 'typing' && root.isConnected) area.querySelector('input').focus();
   }
+  const scene = (x) => x && h('div', { class: `scene ${x.row ? 'series' : ''}` }, x.shadow ? picture(x.shadow, 'shadow', 'Тінь')
+    : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('span', { class: 'next', 'aria-label': 'Що далі?' }, '?')]);
   function options(item, answer) {
-    const buttons = item.options.map((o, n) => h('button', { class: 'opt', type: 'button', onclick: () => answer(o, (r) => {
+    const opts = item.options.map((o) => (typeof o === 'string' ? { v: o } : o));
+    const buttons = opts.map((o, n) => h('button', { class: `opt ${o.pics ? 'many' : ''}`, type: 'button', 'aria-label': o.pics ? o.v : null, onclick: () => answer(o.v, (r) => {
       buttons.forEach((b, k) => {
         b.disabled = true;
-        const state = item.options[k] === o ? (r.correct ? 'y' : 'n') : item.options[k] === r.answer ? 'y' : '';
-        if (state) { b.classList.add(state); b.firstChild.textContent = state === 'y' ? '✓' : '✗'; }
+        const state = opts[k].v === o.v ? (r.correct ? 'y' : 'n') : opts[k].v === r.answer ? 'y' : '';
+        if (state) b.classList.add(state);
+        if (state && !view.kid) b.firstChild.textContent = state === 'y' ? '✓' : '✗';
       });
-    }) }, h('kbd', null, String(n + 1)), h('span', null, o)));
+    }) }, !view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : o.pic ? picture(o.pic) : h('span', null, o.text ?? o.v)));
     return h('div', { class: 'opts' }, buttons);
   }
   root.tabIndex = -1;
@@ -182,7 +189,12 @@ export function player(view, { check, finish, left = null, answered = [], finish
 export const bigMark = (g) => h('div', { class: 'bigmark', role: 'img', 'aria-label': `Оцінка ${g} з 12` }, String(g),
   s('svg', { viewBox: '0 0 170 150', 'aria-hidden': 'true' }, s('path', { pathLength: 1, d: 'M112 12C62 -6 12 26 9 76c-3 46 46 68 90 61 42-7 66-40 61-75C155 26 112 4 66 16' })));
 
+const PRAISE = ['', 'Гарний початок!', 'Дуже добре!', 'Чудово!'];
 export function resultView(r, ...actions) {
+  if (r.kid) {
+    speak(PRAISE[starsOf(r.grade)]);
+    return h('div', { class: 'book play kid final' }, stars(r.grade, 'huge'), h('h1', null, PRAISE[starsOf(r.grade)]), h('div', { class: 'row' }, ...actions));
+  }
   return h('div', { class: 'book play' },
     h('div', { class: 'res' }, bigMark(r.grade), h('div', { class: 'txt' },
       h('h1', null, r.grade >= 10 ? 'Чудова робота' : r.grade >= 7 ? 'Гарний результат' : r.grade >= 4 ? 'Є над чим попрацювати' : 'Варто повторити тему'),
@@ -190,6 +202,6 @@ export function resultView(r, ...actions) {
       h('div', { class: 'row' }, ...actions))),
     r.review && h('ol', { class: 'review' }, r.review.map((x) => h('li', null,
       h('b', { class: x.correct ? '' : 'err', style: x.correct ? 'color:var(--ok)' : '', 'aria-label': x.correct ? 'Правильно' : 'Неправильно' }, x.correct ? '✓' : '✗'),
-      h('div', null, h('div', { style: 'font-weight:550' }, x.prompt),
+      h('div', null, h('div', { style: 'font-weight:550' }, rich(x.prompt)),
         h('div', { class: 'small soft' }, x.given === null ? 'Без відповіді' : `Ваша відповідь: ${x.given}`, !x.correct && x.answer ? `. Правильно: ${x.answer}` : ''))))));
 }

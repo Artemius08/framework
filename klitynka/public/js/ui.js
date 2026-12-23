@@ -1,3 +1,5 @@
+import { PICS, picUrl, isPic } from './pics.js';
+
 const NS = 'http://www.w3.org/2000/svg';
 function build(el, props, kids) {
   for (const [k, v] of Object.entries(props ?? {})) {
@@ -53,19 +55,65 @@ export const day = (t) => new Date(t).toLocaleDateString('uk', { day: 'numeric',
 export const dateTime = (t) => new Date(t).toLocaleString('uk', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 export const clock = (ms) => { const x = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
 
+/** Назва, опис, картинка й колір обкладинки зошита. */
 export const TYPES = {
-  quiz: ['Вікторина', 'Запитання з варіантами відповіді'],
-  match: ['Знайди пару', 'З’єднати слово з поясненням'],
-  groups: ['Групування', 'Розкласти слова за групами'],
-  gaps: ['Пропущені слова', 'Вставити слова в текст'],
-  truefalse: ['Правда чи неправда', 'Оцінити твердження'],
-  anagram: ['Анаграма', 'Скласти слово з літер за підказкою'],
-  typing: ['Впиши слово', 'Написати слово за підказкою'],
+  quiz: ['Вікторина', 'Запитання з варіантами відповіді', '🏆', '#2447d8'],
+  match: ['Знайди пару', 'З’єднати слово з поясненням', '🧩', '#7440c9'],
+  groups: ['Групування', 'Розкласти слова за групами', '🧺', '#0b7285'],
+  gaps: ['Пропущені слова', 'Вставити слова в текст', '✏', '#b3401a'],
+  truefalse: ['Правда чи неправда', 'Оцінити твердження', '⚖', '#a61e4d'],
+  anagram: ['Анаграма', 'Скласти слово з літер за підказкою', '🔤', '#1c6b45'],
+  typing: ['Впиши слово', 'Написати слово за підказкою', '⌨', '#41518a'],
 };
-export const typeName = (t) => TYPES[t][0];
+export const KID_TYPES = {
+  count: ['Порахуй', 'Полічити предмети до 10', '🔢', '#ffb81f'],
+  compare: ['Де більше', 'Порівняти дві групи предметів', '🧮', '#ff8f6b'],
+  pics: ['Вибери картинку', 'Послухати запитання й показати', '🔍', '#6cc4f5'],
+  pattern: ['Продовж ряд', 'Знайти закономірність', '🧠', '#b79cf2'],
+  shadow: ['Чия тінь', 'Упізнати предмет за силуетом', '👣', '#7fd1ae'],
+  letter: ['Перша літера', 'Почути перший звук у слові', '🅰', '#ff9ebb'],
+};
+const ALL = { ...TYPES, ...KID_TYPES };
+export const isKid = (t) => t in KID_TYPES;
+export const typeName = (t) => ALL[t][0];
+
+
+export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${cls}`, alt: alt ?? PICS[e] ?? '', draggable: 'false' });
+const PIC_RX = new RegExp(`(${Object.keys(PICS).sort((a, b) => b.length - a.length).join('|')})\\uFE0F?`, 'u');
+/** Текст, у якому символи картинок замінено самими картинками. */
+export const rich = (t) => String(t).split(PIC_RX).map((x) => (isPic(x) ? picture(x, 'inline') : x)).filter(Boolean);
+
+/** Дошкільнята отримують зірочки, а не бали. */
+export const starsOf = (g) => (g >= 10 ? 3 : g >= 6 ? 2 : 1);
+export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: 'img', 'aria-label': pl(starsOf(g), 'зірка', 'зірки', 'зірок') },
+  [1, 2, 3].map((n) => picture('⭐', n > starsOf(g) ? 'off' : '', '')));
+
+/** Вправа як зошит: кольорова обкладинка з наліпкою. */
+export function notebook(a, { href, note, actions } = {}) {
+  const [name, , icon, color] = ALL[a.type];
+  const cover = [h('span', { class: 'label' }, h('b', null, a.title), h('span', null, a.subject)), picture(a.pic ?? icon, 'big', '')];
+  return h('article', { class: `nb ${isKid(a.type) ? 'light' : ''}`, style: `--cov:${color}` },
+    href ? h('a', { class: 'cover', href: `#${href}` }, cover) : h('div', { class: 'cover' }, cover),
+    h('div', { class: 'under' }, h('p', { class: 'small' }, `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), note, actions && h('div', { class: 'row' }, actions)));
+}
+/** Меню «Ще» для другорядних дій. */
+export const more = (label, ...items) => {
+  const d = h('details', { class: 'more', onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; } }, h('summary', { class: 'btn quiet', 'aria-label': label }, 'Ще'), h('div', { class: 'pop' }, items));
+  return d;
+};
+
+const voice = () => window.speechSynthesis?.getVoices().find((v) => v.lang.toLowerCase().startsWith('uk'));
+window.speechSynthesis?.getVoices();
+export function speak(text, asked = false) {
+  if (!voice()) { if (asked) toast('На цьому пристрої немає українського голосу. Прочитайте завдання дитині вголос'); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  u.voice = voice(); u.lang = 'uk-UA'; u.rate = 0.9;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+export const hush = () => window.speechSynthesis?.cancel();
 
 export const field = (label, input, hint) => h('label', { class: 'f' }, label, hint && h('small', null, hint), input);
-export const mark = (g) => h('span', { class: 'mark', role: 'img', 'aria-label': `Оцінка ${g}` }, String(g));
+export const mark = (g, type) => (type && isKid(type) ? stars(g) : h('span', { class: 'mark', role: 'img', 'aria-label': `Оцінка ${g}` }, String(g)));
 export const empty = (title, text, ...actions) => h('div', { class: 'empty' }, h('h2', null, title), h('p', { class: 'soft' }, text), ...actions);
 export const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), sub && h('p', { class: 'soft' }, sub)), h('div', { class: 'row' }, ...actions));
 

@@ -160,6 +160,6 @@ export function studentReport(db, userId, teacherId, now = Date.now()) {
     seconds: Math.round(attempts.reduce((s, t) => s + (t.finished - t.started), 0) / 1000),
     trend: done.map((r) => ({ t: r.best.finished, v: r.best.grade, title: r.a.title })),
     subjects: by('subject'), types: by('type'), mistakes,
-    results: done.map((r) => ({ id: r.a.id, title: r.a.title, class: r.a.class_name, ...r.best })).reverse(),
+    results: done.map((r) => ({ id: r.a.id, title: r.a.title, type: r.a.type, class: r.a.class_name, ...r.best })).reverse(),
   };
 }
