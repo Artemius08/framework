@@ -1,5 +1,6 @@
 import { PICS, picUrl, isPic } from './pics.js';
 import { duck, isMuted } from './audio.js';
+import { bgStyle } from './looks.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function build(el, props, kids) {
@@ -105,7 +106,7 @@ export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: '
 /** Картка вправи: сцена з її фоном і героєм теми. */
 export function notebook(a, { href, note, actions } = {}) {
   const [name, , icon, color] = ALL[a.type], bg = a.look?.bg ?? 'zoshyt';
-  const art = h(href ? 'a' : 'div', { class: `cover ${bg === 'zoshyt' ? 'cells-bg' : ''}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: bg === 'zoshyt' ? null : `background-image:url(/bg/${bg}.svg)` }, picture(a.pic ?? icon, 'big', ''));
+  const art = h(href ? 'a' : 'div', { class: `cover ${bg === 'zoshyt' ? 'cells-bg' : ''}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: bgStyle(bg) }, picture(a.pic ?? icon, 'big', ''));
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
     h('div', { class: 'under' }, h('h3', null, href ? link(a.title, href) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), note, actions && h('div', { class: 'row' }, actions)));
 }

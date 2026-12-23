@@ -1,6 +1,8 @@
 // Музику й звуки синтезує браузер, тому окремих аудіофайлів і чужих прав на музику немає.
+import { isMine, fileUrl } from './looks.js';
+
 const KEY = 'klitynka-mute';
-let ctx, master, music, loop, playing = null;
+let ctx, master, music, loop, song = null, playing = null;
 let muted = false;
 try { muted = localStorage.getItem(KEY) === '1'; } catch { /* сховище вимкнено */ }
 
@@ -21,9 +23,9 @@ function init() {
   master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
   music = ctx.createGain(); music.gain.value = 1; music.connect(master);
   // Після перезавантаження сторінки браузер дозволяє звук лише після дотику.
-  const wake = () => { if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); };
+  const wake = () => { if (document.hidden) return; if (ctx.state === 'suspended') ctx.resume(); if (song?.paused) song.play().catch(() => {}); };
   document.addEventListener('pointerdown', wake); document.addEventListener('keydown', wake);
-  document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ctx.suspend(); song?.pause(); } else wake(); });
   return true;
 }
 function note(freq, at, decay, vol, wave, out) {
@@ -34,6 +36,17 @@ function note(freq, at, decay, vol, wave, out) {
 }
 export function playMusic(id) {
   stopMusic();
+  if (isMine(id)) {
+    if (!init()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    playing = id;
+    song = new Audio(fileUrl(id));
+    song.loop = true; song.volume = 0.5;
+    // Через спільний вузол діють і кнопка звуку, і стишення під час озвучення.
+    ctx.createMediaElementSource(song).connect(music);
+    song.play().catch(() => {}); // без дотику браузер не дозволить; почнеться після першого натискання
+    return;
+  }
   const t = TRACKS[id];
   if (!t || !init()) return;
   if (ctx.state === 'suspended') ctx.resume();
@@ -53,6 +66,7 @@ export function playMusic(id) {
 }
 export function stopMusic() {
   clearInterval(loop); playing = null;
+  if (song) { song.pause(); song.removeAttribute('src'); song.load(); song = null; }
   if (!ctx) return;
   // Уже заплановані ноти глушимо разом зі старим вузлом.
   music.disconnect();

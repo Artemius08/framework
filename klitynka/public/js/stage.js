@@ -1,10 +1,10 @@
 // Сцена навколо вправи: фон, доріжка з героєм і святкові ефекти.
 import { h, picture } from './ui.js';
-import { HEROES } from './looks.js';
+import { HEROES, bgStyle, isMine } from './looks.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-export const stageOf = (look, kid, ...kids) => h('div', { class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, style: look.bg === 'zoshyt' ? null : `background-image:url(/bg/${look.bg}.svg)` }, kids);
+export const stageOf = (look, kid, ...kids) => h('div', { class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, style: isMine(look.bg) ? `${bgStyle(look.bg)};background-position:center` : bgStyle(look.bg) }, kids);
 
 /** Доріжка, якою герой наближається до мети. null, якщо героя не обрано. */
 export function track(look, total) {

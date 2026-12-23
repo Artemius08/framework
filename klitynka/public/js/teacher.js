@@ -1,6 +1,7 @@
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, banner, SKILLS, skillOf, starsOf } from './ui.js';
 import { player } from './player.js';
-import { BGS, MUSIC, HEROES, FX, cleanLook } from './looks.js';
+import { BGS, MUSIC, HEROES, FX, cleanLook, isMine, bgStyle } from './looks.js';
+import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
 import { practice } from './library.js';
@@ -106,7 +107,7 @@ function pickPicture(onpick) {
   const d = modal('Оберіть картинку', h('div', { class: 'stack' }, search, grid), { ok: 'Закрити', cls: 'quiet', cancel: null });
 }
 export async function editor(id) {
-  const [{ enabled: aiOn }, samples] = await Promise.all([get('/ai'), get('/library')]);
+  const [{ enabled: aiOn }, samples, store] = await Promise.all([get('/ai'), get('/library'), get('/files')]);
   const a = id ? await get(`/activities/${id}`) : { title: '', subject: '', type: 'quiz', content: {} };
   // Пари спільні для трьох шаблонів, тож при зміні шаблону введене не губиться.
   const c = { questions: [blank.quiz()], statements: [blank.statement()], pairs: [blank.pair(), blank.pair(), blank.pair()], groups: [blank.group(), blank.group()], text: '',
@@ -276,11 +277,37 @@ export async function editor(id) {
       if (nowPlaying() === m) stopMusic(); else { if (isMuted()) setMuted(false); playMusic(m); }
       drawLook();
     } }, nowPlaying() === m ? 'Зупинити' : 'Послухати');
+    const own = (kind) => Object.fromEntries(store.files.filter((f) => f.kind === kind).map((f) => [`my:${f.id}`, f.name]));
+    const remove = (v, name) => h('button', { type: 'button', class: 'cross', 'aria-label': `Видалити: ${name}`, onclick: (e) => {
+      e.preventDefault();
+      ask('Видалити файл?', `«${name}» зникне з ваших файлів. Вправи й завдання, де його використано, отримають звичайне оформлення.`, 'Видалити', async () => {
+        await api('DELETE', `/files/${v.slice(3)}`);
+        store.files = store.files.filter((f) => f.id !== v.slice(3));
+        if (nowPlaying() === v) stopMusic();
+        const base = cleanLook(null, isKid(type));
+        for (const k of ['bg', 'music']) if (look[k] === v) look = { ...look, [k]: base[k] };
+        drawLook(); show();
+      });
+    } }, '×');
+    const adder = (kind, label, hint) => {
+      const status = h('span', { class: 'small', role: 'status' }), input = h('input', { type: 'file', class: 'sr', accept: kind === 'bg' ? 'image/jpeg,image/png,image/webp' : 'audio/*,.mp3,.m4a,.ogg,.wav', onchange: async () => {
+        const file = input.files[0];
+        if (!file) return;
+        status.className = 'small'; status.textContent = 'Завантажую…';
+        try {
+          const f = await upload(kind, file, store.limits[kind], (p) => { status.textContent = `Завантажую… ${p}%`; });
+          store.files.unshift(f); stopMusic(); setLook({ [kind]: `my:${f.id}` }); toast(kind === 'bg' ? 'Фон додано' : 'Музику додано');
+        } catch (e) { status.className = 'small err'; status.textContent = e.message; input.value = ''; }
+      } });
+      return h('div', { class: 'row adder' }, h('label', { class: 'btn' }, input, label), h('span', { class: 'small soft' }, hint), status);
+    };
     const group = (name, k, set, cls, body) => h('fieldset', { class: cls }, h('legend', null, name), h('div', null, Object.entries(set).map(([v, x]) => h('label', { class: 'pickone' },
       h('input', { type: 'radio', name: k, class: 'sr', checked: look[k] === v, onchange: () => { if (k === 'music') stopMusic(); setLook({ [k]: v }, k === 'music'); if (k === 'fx') effect(preview, v); } }), body(v, x)))));
     lookBox.replaceChildren(...[h('h2', null, 'Готові теми'), h('div', { class: 'row' }, THEMES.map(([n, v]) => h('button', { type: 'button', class: 'btn', onclick: () => { stopMusic(); setLook(v); } }, n))),
-      group('Фон', 'bg', BGS, 'bgs', (v, n) => [h('i', { class: v === 'zoshyt' ? 'cells-bg' : '', style: v === 'zoshyt' ? null : `background-image:url(/bg/${v}.svg)` }), h('span', null, n)]),
-      group('Музика', 'music', MUSIC, 'chips', (v, n) => n), look.music !== 'none' && h('div', { class: 'row listen' }, listen(look.music), h('span', { class: 'small soft' }, 'Учень може вимкнути звук кнопкою у вправі')),
+      group('Фон', 'bg', { ...BGS, ...own('bg') }, 'bgs', (v, n) => [h('i', { class: v === 'zoshyt' ? 'cells-bg' : '', style: bgStyle(v) }), h('span', null, n), isMine(v) && remove(v, n)]),
+      adder('bg', 'Завантажити свій фон', 'JPG, PNG або WebP. Найкраще горизонтальне зображення'),
+      group('Музика', 'music', { ...MUSIC, ...own('music') }, 'chips', (v, n) => [h('span', null, n), isMine(v) && remove(v, n)]),
+      adder('music', 'Завантажити свою музику', 'MP3, M4A, OGG або WAV до 15 МБ. Грає по колу'), look.music !== 'none' && h('div', { class: 'row listen' }, listen(look.music), h('span', { class: 'small soft' }, 'Учень може вимкнути звук кнопкою у вправі')),
       group('Хто проходить шлях', 'hero', HEROES, 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : null, n]),
       group('Святковий ефект наприкінці', 'fx', FX, 'chips', (v, n) => n)].filter(Boolean));
   }

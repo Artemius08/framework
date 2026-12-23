@@ -4,7 +4,8 @@ import { join, extname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic } from './content.js';
-import { cleanLook } from '../public/js/looks.js';
+import { cleanLook, isMine } from '../public/js/looks.js';
+import { LIMITS, sniff, range, newFileId } from './files.js';
 import { LIBRARY } from './library.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { grade, overview, classReport, assignmentReport, studentReport } from './stats.js';
@@ -19,16 +20,20 @@ const fail = (status, msg) => { throw new HttpError(status, msg); };
 const lookOf = (a) => cleanLook(typeof a.look === 'string' ? JSON.parse(a.look) : a.look, isKid(a.type));
 const missing = () => fail(404, 'Не знайдено');
 
-async function readJson(req) {
-  if (!/^application\/json/i.test(req.headers['content-type'] ?? '')) fail(415, 'Очікується JSON');
+async function readBody(req, max) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
-    if ((size += c.length) > 512 * 1024) fail(413, 'Завеликий запит');
+    if ((size += c.length) > max) fail(413, 'Файл або запит завеликий');
     chunks.push(c);
   }
+  return Buffer.concat(chunks);
+}
+async function readJson(req) {
+  if (!/^application\/json/i.test(req.headers['content-type'] ?? '')) fail(415, 'Очікується JSON');
+  const body = await readBody(req, 512 * 1024);
   try {
-    const v = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+    const v = JSON.parse(body.toString() || '{}');
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
   } catch { /* нижче */ }
   fail(400, 'Некоректний JSON');
@@ -36,9 +41,9 @@ async function readJson(req) {
 
 export function createApp(db, { trustProxy = false, generator = createGenerator() } = {}) {
   const routes = [];
-  const on = (role, method, path, fn) => {
-    const rx = new RegExp(`^${path.replace(/:\w+/g, '(\\d{1,15})')}$`);
-    routes.push({ role, method, rx, fn });
+  const on = (role, method, path, fn, { raw = false } = {}) => {
+    const rx = new RegExp(`^${path.replace(':file', '([a-f0-9]{32})').replace(/:\w+/g, '(\\d{1,15})')}$`);
+    routes.push({ role, method, rx, fn, raw });
   };
 
   // ── Обмеження підбору пароля ──
@@ -130,20 +135,25 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
   // ── Учитель: вправи ──
   const ADD_ACTIVITY = 'INSERT INTO activities (title,subject,type,content,look,teacher_id,updated) VALUES (?,?,?,?,?,?,?)';
   const ownActivity = (ctx, id) => db.get('SELECT * FROM activities WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? missing();
-  const activityInput = (b) => {
+  const activityInput = (ctx) => {
+    const b = ctx.body;
     if (!isType(b.type)) fail(400, 'Невідомий шаблон');
+    for (const kind of ['bg', 'music']) {
+      const v = b.look?.[kind];
+      if (isMine(v) && !db.get('SELECT 1 FROM files WHERE id = ? AND teacher_id = ? AND kind = ?', v.slice(3), ctx.user.id, kind)) fail(400, kind === 'bg' ? 'Цього фону вже немає. Оберіть інший' : 'Цієї мелодії вже немає. Оберіть іншу');
+    }
     return [cleanText(b.title, 'Назва', 120), cleanText(b.subject, 'Предмет', 60), b.type, JSON.stringify(cleanContent(b.type, b.content)), JSON.stringify(cleanLook(b.look, isKid(b.type)))];
   };
   on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
     .map(({ content, teacher_id, ...a }) => ({ ...a, look: lookOf(a), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
   on('teacher', 'POST', '/api/activities', (ctx) => ({
-    id: db.insert(ADD_ACTIVITY, ...activityInput(ctx.body), ctx.user.id, Date.now()),
+    id: db.insert(ADD_ACTIVITY, ...activityInput(ctx), ctx.user.id, Date.now()),
   }));
   on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, look: lookOf(a), content: JSON.parse(a.content) }; });
   on('teacher', 'PUT', '/api/activities/:id', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, look=?, updated=? WHERE id=?', ...activityInput(ctx.body), Date.now(), a.id);
+    db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, look=?, updated=? WHERE id=?', ...activityInput(ctx), Date.now(), a.id);
     return { id: a.id };
   });
   on('teacher', 'DELETE', '/api/activities/:id', (ctx, id) => { db.run('DELETE FROM activities WHERE id = ?', ownActivity(ctx, id).id); return {}; });
@@ -159,6 +169,43 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
     const a = ownActivity(ctx, id);
     const it = itemsOf(a.type, JSON.parse(a.content))[ctx.body.item] ?? missing();
     return { correct: isCorrect(a.type, it.answer, String(ctx.body.answer ?? '')), answer: it.answer };
+  });
+
+  // ── Власні фони й музика ──
+  on('teacher', 'GET', '/api/files', (ctx) => ({ limits: LIMITS, files: db.all('SELECT id, kind, name, size FROM files WHERE teacher_id = ? ORDER BY created DESC, rowid DESC', ctx.user.id) }));
+  // Тип application/octet-stream чужий сайт не може надіслати без дозволу браузера, тож підробити завантаження не вийде.
+  on('teacher', 'POST', '/api/files', async (ctx) => {
+    const kind = ctx.query.get('kind');
+    if (kind !== 'bg' && kind !== 'music') fail(400, 'Невідомий вид файлу');
+    if (ctx.req.headers['content-type'] !== 'application/octet-stream') fail(415, 'Очікується файл');
+    const name = cleanText(ctx.query.get('name'), 'Назва файлу', 80);
+    const data = await readBody(ctx.req, LIMITS[kind]);
+    const mime = sniff(kind, data) ?? fail(400, kind === 'bg' ? 'Підходять лише зображення JPG, PNG або WebP' : 'Підходять лише аудіо MP3, M4A, OGG або WAV');
+    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files WHERE teacher_id = ?', ctx.user.id).n + data.length > LIMITS.teacher) fail(413, 'Місце для файлів закінчилося (150 МБ). Видаліть непотрібні');
+    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > (Number(process.env.FILES_LIMIT_MB) || 5000) * 1048576) fail(507, 'На сайті закінчилося місце для файлів. Зверніться до адміністратора');
+    const id = newFileId();
+    db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', id, ctx.user.id, kind, name, mime, data.length, Date.now(), data);
+    return { id, kind, name, size: data.length };
+  }, { raw: true });
+  on('any', 'GET', '/api/files/:file', (ctx, id) => {
+    // Файл бачать його власник та учні класів цього вчителя.
+    const f = db.get(`SELECT id, mime, size FROM files WHERE id = ? AND (teacher_id = ?
+      OR EXISTS (SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ? AND c.teacher_id = files.teacher_id))`, id, ctx.user.id, ctx.user.id) ?? missing();
+    const r = range(ctx.req.headers.range, f.size);
+    if (!r) { ctx.res.writeHead(416, { 'Content-Range': `bytes */${f.size}` }).end(); return; }
+    ctx.res.writeHead(r.part ? 206 : 200, { 'Content-Type': f.mime, 'Content-Length': r.to - r.from + 1, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=31536000, immutable',
+      ...(r.part && { 'Content-Range': `bytes ${r.from}-${r.to}/${f.size}` }) });
+    ctx.res.end(db.get('SELECT substr(data, ?, ?) d FROM files WHERE id = ?', r.from + 1, r.to - r.from + 1, f.id).d);
+  });
+  on('teacher', 'DELETE', '/api/files/:file', (ctx, id) => {
+    const f = db.get('SELECT id, kind FROM files WHERE id = ? AND teacher_id = ?', id, ctx.user.id) ?? missing();
+    // Вправи й завдання з цим файлом повертаються до типового оформлення.
+    for (const [table, rows] of [['activities', db.all('SELECT id, type, look FROM activities WHERE teacher_id = ? AND look LIKE ?', ctx.user.id, `%${f.id}%`)],
+      ['assignments', db.all('SELECT a.id, a.type, a.look FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND a.look LIKE ?', ctx.user.id, `%${f.id}%`)]]) {
+      for (const x of rows) db.run(`UPDATE ${table} SET look = ? WHERE id = ?`, JSON.stringify(cleanLook({ ...JSON.parse(x.look), [f.kind]: null }, isKid(x.type))), x.id);
+    }
+    db.run('DELETE FROM files WHERE id = ?', f.id);
+    return {};
   });
 
   // Живий перегляд у конструкторі: показує ще не збережену вправу.
@@ -351,8 +398,8 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
       const m = r.method === req.method && r.rx.exec(url.pathname);
       if (!m) continue;
       if (r.role && !user) fail(401, 'Увійдіть, щоб продовжити');
-      if (r.role && user.role !== r.role) fail(403, 'Немає доступу');
-      if (req.method !== 'GET') ctx.body = await readJson(req);
+      if (r.role && r.role !== 'any' && user.role !== r.role) fail(403, 'Немає доступу');
+      if (req.method !== 'GET' && !r.raw) ctx.body = await readJson(req);
       if (r.role) settle();
       return r.fn(ctx, ...m.slice(1));
     }
@@ -371,14 +418,17 @@ export function createApp(db, { trustProxy = false, generator = createGenerator(
   return createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     const json = (status, v) => {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify(v));
     };
     try {
       const url = new URL(req.url, 'http://x');
-      if (url.pathname.startsWith('/api/')) json(200, await api(req, res, url));
+      if (url.pathname.startsWith('/api/')) {
+        const v = await api(req, res, url);
+        if (!res.headersSent) json(200, v);
+      }
       else if (req.method === 'GET' || req.method === 'HEAD') await serveStatic(res, url.pathname);
       else fail(405, 'Метод не підтримується');
     } catch (e) {

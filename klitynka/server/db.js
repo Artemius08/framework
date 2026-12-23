@@ -36,6 +36,10 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS answers (
       attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
       item INTEGER NOT NULL, answer TEXT NOT NULL, correct INTEGER NOT NULL, PRIMARY KEY (attempt_id, item));
+    CREATE TABLE IF NOT EXISTS files (
+      id TEXT PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, created INTEGER NOT NULL, data BLOB NOT NULL);
+    CREATE INDEX IF NOT EXISTS i_files_teacher ON files(teacher_id);
     CREATE INDEX IF NOT EXISTS i_members_user ON members(user_id);
     CREATE INDEX IF NOT EXISTS i_classes_teacher ON classes(teacher_id);
     CREATE INDEX IF NOT EXISTS i_activities_teacher ON activities(teacher_id);

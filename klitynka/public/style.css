@@ -316,6 +316,11 @@ details summary{cursor:pointer;color:var(--pen);font-size:.9rem;margin-top:12px}
 .chips .pickone:has(:checked),.heroes .pickone:has(:checked){border-color:var(--pen);background:var(--pen-tint)}
 .heroes>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.heroes .pickone{display:flex;gap:10px;align-items:center;font-size:.93rem;line-height:1.3}.heroes i{display:flex;font-size:28px;flex:none}
 .listen{margin-top:12px}
+.adder{margin-top:12px}.adder label{position:relative}.adder label:has(:focus-visible){outline:3px solid var(--pen);outline-offset:2px}
+.pickone{position:relative}.bgs .pickone>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.chips .pickone{display:inline-flex;align-items:center;gap:10px;max-width:100%}.chips .pickone>span{overflow-wrap:anywhere}
+.cross{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);background:#fff;color:var(--red);font-size:1.2rem;line-height:1;cursor:pointer;flex:none;padding:0}.cross:hover{border-color:var(--red)}
+.bgs .cross{position:absolute;top:8px;right:8px}.chips .cross{margin:-4px -8px -4px 0}
 .kline select.n{width:70px}
 @media(max-width:1180px){.maker{grid-template-columns:minmax(0,1fr)}.maker aside{position:static;max-height:none}}
 
