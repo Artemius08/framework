@@ -1,5 +1,5 @@
 // Запасні копії для роботи без інтернету. Спершу завжди мережа, копія лише тоді, коли її немає.
-const SHELL = 'klitynka-1', DATA = 'klitynka-data';
+const SHELL = 'klitynka-2', DATA = 'klitynka-data';
 const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'import', 'world/kit', 'world/world', 'world/themes', 'world/hero'];
 const FILES = ['/', '/style.css', '/play.css', '/print.css', '/icon.svg', '/fonts/geologica-cyrillic.woff2', '/vendor/three-188.js', ...JS.map((n) => `/js/${n}.js`)];
 /** Що з даних потрібно, аби доробити відкриту вправу. */

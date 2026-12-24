@@ -40,13 +40,15 @@ export const stageOf = (look, kid, ...kids) => {
  * Протягом вправи масштаб лише зменшується, щоб картка не «дихала» між запитаннями.
  */
 function fit(root) {
-  let zoom = 9, was = '';
+  let zoom = 9, was = '', since = 0;
   const apply = () => {
     const paper = root.querySelector(':scope > .play');
     if (!root.isConnected || !paper || !paper.offsetWidth) return;
     const zen = document.documentElement.classList.contains('zen'), live = !!root.closest('.live,.demo');
     const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : 0}`;
-    if (key !== was) { was = key; zoom = 9; }
+    if (key !== was) { was = key; zoom = 9; since = performance.now(); }
+    // Перші миті картинки ще вантажаться, тож розмір можна й збільшити.
+    if (performance.now() - since < 1500) zoom = 9;
     const st = getComputedStyle(root), now = Number(paper.style.zoom) || 1;
     const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : Math.max(innerHeight - (root.classList.contains('w3-soon') ? 226 : 190), 480)) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
     if (live || w < 620) { paper.style.zoom = ''; paper.style.width = ''; return; }
@@ -54,7 +56,7 @@ function fit(root) {
     const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox');
     const base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
     const natural = paper.getBoundingClientRect().height / now;
-    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : zen ? 0.7 : 0.8, Math.min(w / base, H / natural, zen ? 2.4 : 1.35)));
+    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : zen ? 0.7 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.2)));
     paper.style.zoom = String(Math.round(zoom * 100) / 100); paper.style.width = `${base}px`;
   };
   const watch = new ResizeObserver(() => requestAnimationFrame(apply));

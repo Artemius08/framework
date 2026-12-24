@@ -61,8 +61,10 @@ export function player(view, { check, finish, hint = null, left = null, answered
   };
   const dead = () => game.lives === 0;
 
-  const paper = h('div', { class: `book play ${view.kid ? 'kid' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored && purse, timeEl, loud && mute, full)), way && h('div', { class: 'sr' }, cells), body);
-  const root = stageOf(look, view.kid, paper);
+  // Лічильник і кнопки стоять угорі екрана, окремо від завдання.
+  const hud = h('div', { class: `hud airy ${view.kid ? 'kid' : ''} ${total > 12 ? 'many' : ''} ${total > 7 || scored || perItem || game.lives !== null || left !== null ? 'busy' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored && purse, timeEl, loud && mute, full)));
+  const paper = h('div', { class: `book play airy t-${view.type} ${view.kid ? 'kid' : ''}` }, way && h('div', { class: 'sr' }, cells), body);
+  const root = stageOf(look, view.kid, hud, paper);
   if (!quiet) playMusic(look.music);
   let plot = null;
   const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3'); plot = null; place.hidden = true; if (look.game === 'none') return; plot = strip(look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); body.before(plot.el); };
@@ -75,6 +77,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
 
   const drawCells = () => {
     way?.move(results.size);
+    cells.dataset.n = `${results.size} з ${total}`;
     cells.setAttribute('aria-label', `Виконано ${results.size} із ${total}`);
     cells.replaceChildren(...view.items.map(({ i }) => {
       const r = results.get(i);
@@ -339,9 +342,9 @@ export function resultView(r, ...actions) {
 const gameLine = (r) => r.game && h('p', { class: 'gameline' }, h('b', null, pl(r.game.points, 'бал', 'бали', 'балів')), r.game.best > 1 && [picture('🔥', 'inline', ''), `найдовша серія ${r.game.best}`]);
 function sheet(r, actions) {
   if (r.kid) {
-    return h('div', { class: 'book play kid final' }, stars(r.grade, 'huge'), h('h1', null, PRAISE[starsOf(r.grade)]), r.prize, gameLine(r), h('div', { class: 'row' }, ...actions));
+    return h('div', { class: 'book play airy kid final' }, stars(r.grade, 'huge'), h('h1', null, PRAISE[starsOf(r.grade)]), r.prize, gameLine(r), h('div', { class: 'row' }, ...actions));
   }
-  return h('div', { class: 'book play' },
+  return h('div', { class: 'book play airy sheeted' },
     h('div', { class: 'res' }, bigMark(r.grade), h('div', { class: 'txt' },
       h('h1', null, r.grade >= 10 ? 'Чудова робота' : r.grade >= 7 ? 'Гарний результат' : r.grade >= 4 ? 'Є над чим попрацювати' : 'Варто повторити тему'),
       h('p', { class: 'soft' }, `${pl(r.score, 'правильна відповідь', 'правильні відповіді', 'правильних відповідей')} з ${r.max}${r.duration ? `, час ${clock(r.duration)}` : ''}`), r.prize, gameLine(r),
