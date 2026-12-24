@@ -68,7 +68,7 @@ const kids = (library) => {
 
 const teacher = () => {
   const names = [$('Марко Бойко'), $('Соломія Гнатюк'), $('Данило Кравець'), $('Злата Ткач'), $('Остап Мельник')], G = [[9, 10, 8, 11, 10], [11, 12, 11, 12, 12], [7, 6, 5, 4, 3], [8, 9, 11, 10, 11], [10, 8, 9, 7, 9]];
-  const book = h('figure', { class: 'm-book' }, h('div', { class: 'scroll' }, h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, $('Журнал 5-А')), [$('Дроби'), $('Відсотки'), $('Кути'), $('Площа'), $('Рівняння')].map((t) => h('th', { scope: 'col' }, t)))),
+  const book = h('figure', { class: 'm-book' }, h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': $('Приклад журналу') }, h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, $('Журнал 5-А')), [$('Дроби'), $('Відсотки'), $('Кути'), $('Площа'), $('Рівняння')].map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', null, names.map((n, i) => h('tr', { class: i === 2 ? 'low' : '' }, h('th', { scope: 'row' }, n), G[i].map((g) => h('td', null, h('span', { style: shade(g) }, gradeText(g))))))))),
   h('div', { class: 'm-note' }, picture('💡', '', ''), h('p', null, h('b', null, $('Данило Кравець: помітне зниження оцінок')), $('Найважче запитання класу: «Скільки буде 25 % від 80?». Правильно відповіли 9 з 24.'))), h('figcaption', null, $('Приклад журналу')));
   return h('section', { class: 'h-teach' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Учителю видно, кому потрібна допомога')), h('p', { class: 'lead' }, $('Вправи перевіряються самі: оцінки з’являються одразу після виконання, а сайт помічає, де клас помиляється.')),

@@ -129,7 +129,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'GET', '/api/classes', (ctx) => db.all(`SELECT c.id, c.name, c.code,
     (SELECT COUNT(*) FROM members WHERE class_id = c.id) students,
     (SELECT COUNT(*) FROM assignments WHERE class_id = c.id) assignments
-    FROM classes c WHERE teacher_id = ? ORDER BY c.name`, ctx.user.id));
+    FROM classes c WHERE teacher_id = ? ORDER BY c.name`, ctx.user.id).map((c) => ({ ...c, faces: db.all('SELECT u.hero, u.owned FROM members m JOIN users u ON u.id = m.user_id WHERE m.class_id = ? ORDER BY u.name LIMIT 7', c.id).map((u) => purse(u).hero) })));
   on('teacher', 'POST', '/api/classes', (ctx) => {
     const name = cleanText(ctx.body.name, $('Назва класу'), 60);
     room(ctx, 'classes');

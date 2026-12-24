@@ -15,7 +15,7 @@ body:has(.landing) .bar{position:relative;z-index:5}
 .h-pitch .lead{margin:26px 0 32px;max-width:36ch}
 .h-code{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:34px;font-weight:600}
 .h-code input{width:128px!important;font-weight:750;font-size:1.15rem;letter-spacing:.06em;text-align:center;border-radius:12px}.h-code input::placeholder{color:#7587ad;opacity:1}
-.board{position:absolute;z-index:1;right:max(-5vw,calc((100vw - 1660px)/2));top:50%;translate:0 -52%;width:clamp(620px,66vw,1180px);aspect-ratio:6/5}
+.board{position:absolute;z-index:1;right:max(-5vw,calc((100vw - 1660px)/2));top:50%;translate:0 -52%;width:clamp(620px,66vw,1180px);aspect-ratio:6/5;-webkit-mask:linear-gradient(#000 82%,#0000 97%);mask:linear-gradient(#000 82%,#0000 97%)}
 .board>img,.board>canvas{position:absolute;inset:0;width:100%!important;height:100%!important;transition:opacity .6s}
 .board>canvas{opacity:0;touch-action:pan-y}.board.live>canvas{opacity:1}.board.live>img{opacity:0;transition-delay:.35s}
 .b-tag{position:absolute;translate:-50% -100%;background:var(--ink);color:#fff;font-weight:650;border-radius:10px;padding:6px 14px;pointer-events:none;white-space:nowrap}
@@ -107,3 +107,4 @@ body:has(.landing) .bar{position:relative;z-index:5}
 .demo .pbar>.cells{flex-wrap:nowrap}
 /* Полиця без порожніх місць у рядку */
 .h-kids .shelf{container-type:normal}@media(min-width:1010px) and (max-width:1290px){.h-kids .shelf>:nth-child(n+9){display:none}}@media(min-width:760px) and (max-width:1009px){.h-kids .shelf>:nth-child(n+10){display:none}}
+@media(max-width:480px){.h-code>span{flex-basis:100%}.h-code input{flex:1}}

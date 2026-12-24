@@ -23,9 +23,21 @@ const save = async (png, file, scale, quality) => {
   }, [png, scale, quality]);
   writeFileSync(at(file), Buffer.from(url.split(',')[1], 'base64'));
 };
+// Верхня або нижня третина сцени, що до середини поступово прозорішає.
+const strip = async (png, low, file) => {
+  const url = await page.evaluate(async ([src, low]) => {
+    const im = new Image(); im.src = src; await im.decode();
+    const c = document.createElement('canvas'), H = c.height = Math.round(im.height * 0.34); c.width = im.width;
+    const x = c.getContext('2d'); x.drawImage(im, 0, low ? H - im.height : 0);
+    const g = x.createLinearGradient(0, low ? 0 : H, 0, low ? H : 0); g.addColorStop(0, '#0000'); g.addColorStop(0.24, '#000'); x.globalCompositeOperation = 'destination-in'; x.fillStyle = g; x.fillRect(0, 0, c.width, H);
+    return c.toDataURL('image/webp', 0.88);
+  }, [png, low]);
+  writeFileSync(at(`../public/bg/${file}.webp`), Buffer.from(url.split(',')[1], 'base64'));
+};
 for (const name of asked.length ? asked : [...scenes, ...models]) {
   const scene = scenes.includes(name);
   const png = await page.evaluate(([n, s]) => window.draw(n, 1, s), [name, scene ? 40 : 64]);
+  if (name === 'zoshyt-v') { await strip(png, 0, 'zoshyt-top'); await strip(png, 1, 'zoshyt-bottom'); console.log(name); continue; }
   await save(png, scene || name === 'cloud' ? `../public/bg/${name}.webp` : `../public/pics/${name}.webp`, 1, 0.88);
   if (scene) await save(png, `../public/bg/${name}-s.webp`, 560 / 2560, 0.86);
   console.log(name);

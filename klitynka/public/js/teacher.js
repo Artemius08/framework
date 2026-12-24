@@ -8,6 +8,7 @@ import { effect } from './stage.js';
 import { practice } from './library.js';
 import { scale, gapView } from './scale.js';
 import { PICS, PICS_EN, nameOf, learnNames, picsSpeak, isPic, isOwn } from './pics.js';
+import { heroPic } from './game.js';
 import { shareDialog } from './share.js';
 import { liveDialog } from './live.js';
 import { gradeLine, levelBars, shade, bars } from './charts.js';
@@ -476,9 +477,10 @@ export async function editor(id) {
 export async function classes() {
   const list = await get('/classes');
   const create = () => { const n = h('input', { maxlength: 60, placeholder: $('7-Б') }); modal($('Новий клас'), field($('Назва'), n), { ok: $('Створити клас'), onok: async () => { const r = await post('/classes', { name: n.value }); go(`/classes/${r.id}`); } }); };
-  return h('div', { class: 'page' }, head($('Класи'), null, btn($('Створити клас'), create, 'main')), list.length ? h('div', { class: 'sheet' }, h('ul', { class: 'list' }, list.map((c) => h('li', null,
-    h('div', null, link(c.name, `/classes/${c.id}`, 't'), h('div', { class: 'meta' }, h('span', null, pl(c.students, $('учень'), $('учні'), $('учнів'))), h('span', null, pl(c.assignments, $('завдання'), $('завдання'), $('завдань'))))),
-    h('div', { class: 'row' }, h('span', { class: 'soft small' }, $('Код')), h('span', { class: 'code' }, c.code))))))
+  return h('div', { class: 'page' }, head($('Класи'), null, btn($('Створити клас'), create, 'main')), list.length ? h('ul', { class: 'classes' }, list.map((c) => h('li', null,
+    h('div', { class: 'class-photo', 'aria-hidden': 'true' }, c.faces.map((x) => heroPic(x)), c.students > c.faces.length && h('b', { class: 'num' }, `+${c.students - c.faces.length}`)),
+    h('h2', null, link(c.name, `/classes/${c.id}`)), h('div', { class: 'meta' }, h('span', null, pl(c.students, $('учень'), $('учні'), $('учнів'))), h('span', null, pl(c.assignments, $('завдання'), $('завдання'), $('завдань')))),
+    h('div', { class: 'row' }, h('span', { class: 'soft small' }, $('Код')), h('span', { class: 'code' }, c.code)))))
     : empty($('Створіть перший клас'), $('Кожен клас отримує код. Учні вводять його у своєму кабінеті й одразу бачать ваші завдання.'), btn($('Створити клас'), create, 'main big')));
 }
 function csv(r) {
@@ -516,7 +518,7 @@ export async function classPage(id) {
 const status = (a) => (a.due && a.due < Date.now() ? h('span', { class: 'tag' }, $`Завершено ${day(a.due)}`) : h('span', { class: 'tag good' }, a.due ? $`Триває до ${dateTime(a.due)}` : $('Без терміну')));
 export async function assignments() {
   const list = await get('/assignments');
-  return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), link($('Задати вправу'), '/activities', 'btn main')), list.length ? h('div', { class: 'sheet' }, h('ul', { class: 'list' }, list.map((a) => h('li', null,
+  return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), link($('Задати вправу'), '/activities', 'btn main')), list.length ? h('div', { class: 'sheet' }, h('ul', { class: 'list pictured' }, list.map((a) => h('li', null, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
     h('div', null, link(a.title, `/assignments/${a.id}`, 't'), h('div', { class: 'meta' }, h('span', null, a.class_name), h('span', null, typeName(a.type)), h('span', null, $`Задано ${day(a.created)}`), status(a))),
     h('div', { style: 'min-width:130px' }, h('span', { class: 'small num' }, $`Здали ${a.done} з ${a.students}`), h('div', { class: 'meter', style: 'margin-top:4px' }, h('i', { style: `width:${a.students ? (a.done / a.students) * 100 : 0}%` })))))))
     : empty($('Ще нічого не задано'), $('Відкрийте вправу й натисніть «Задати класу».'), link($('До вправ'), '/activities', 'btn main big')));

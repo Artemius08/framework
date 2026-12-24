@@ -167,7 +167,7 @@ td.r,th.r{text-align:right}
 .bars{display:grid;gap:14px}
 .bars .b{display:grid;grid-template-columns:minmax(110px,38%) 1fr auto;gap:12px;align-items:center}
 .bars .track{height:16px;border-left:1px solid #8fa5c8}
-.bars .fill{height:100%;background:var(--pen);border-radius:0 4px 4px 0;transform-origin:0 50%;animation:grow .7s calc(var(--i,0)*70ms) cubic-bezier(.2,.8,.2,1) backwards}@keyframes grow{from{transform:scaleX(0)}}
+.bars .fill{height:100%;background:var(--pen);border-radius:0 4px 4px 0;transform-origin:0 50%;animation:grow-x .7s calc(var(--i,0)*70ms) cubic-bezier(.2,.8,.2,1) backwards}@keyframes grow-x{from{transform:scaleX(0)}}
 .bars .b:hover .fill{background:var(--pen-dark)}
 .chart{position:relative}.wash{fill:#2447d81a}.wash.draw{animation:fade-in .6s .5s backwards}polyline.draw{stroke-dasharray:1;animation:draw .9s cubic-bezier(.4,0,.2,1) backwards}@keyframes draw{from{stroke-dashoffset:1}}@keyframes fade-in{from{opacity:0}}
 .ongoing{margin:0 0 34px}.ongoing ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;padding:0;margin:0}.ongoing>a{display:inline-block;margin-top:12px;font-weight:600}
@@ -495,3 +495,13 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 }
 @media(min-width:1000px) and (max-width:1240px){.student .bar{gap:10px;padding-left:14px}.student .bar .logo{font-size:0;gap:0}.student .bar nav a{padding:9px 11px;gap:7px}}
 .kpis.six{grid-template-columns:repeat(6,1fr)}@media(max-width:1180px){.kpis.six{grid-template-columns:repeat(3,1fr)}}@media(max-width:600px){.kpis.six{grid-template-columns:repeat(2,1fr)}}
+
+/* Клас як спільна світлина: герої дітей стоять на галявині */
+.classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;list-style:none;padding:0;margin:0}
+.classes li{position:relative;background:#fff;border:1px solid var(--line);border-radius:20px;padding:0 20px 20px;display:grid;gap:8px;align-content:start;overflow:hidden;transition:border-color .2s}.classes li:hover{border-color:#a9bbd8}
+.classes h2{font-size:1.45rem;letter-spacing:-.02em}.classes h2 a{color:var(--ink);text-decoration:none}.classes h2 a:after{content:"";position:absolute;inset:0;z-index:1}.classes h2 a:focus-visible{outline:none}.classes li:has(a:focus-visible){outline:3px solid var(--pen);outline-offset:3px}.classes .code{position:relative;z-index:2}
+.class-photo{margin:0 -20px 8px;height:138px;display:flex;justify-content:center;align-items:flex-end;padding:0 14px 6px;background:radial-gradient(120% 60px at 50% 100%,#6cc04a 98%,#0000),linear-gradient(#bfe6ff,#e8f7ff)}
+.class-photo .h-pic{width:104px;flex:0 1 104px;margin:0 -28px;transition:transform .3s calc(var(--k,0)*40ms) cubic-bezier(.3,1.7,.5,1)}.class-photo .h-pic:nth-child(even){translate:0 -16px;z-index:0}.class-photo .h-pic:nth-child(odd){z-index:1}.classes li:hover .h-pic{transform:translateY(-7px)}.class-photo .h-pic:nth-child(2){--k:1}.class-photo .h-pic:nth-child(3){--k:2}.class-photo .h-pic:nth-child(4){--k:3}.class-photo .h-pic:nth-child(5){--k:4}.class-photo .h-pic:nth-child(n+6){--k:5}
+.class-photo b{align-self:flex-start;margin:12px 0 0 10px;background:#fff;border-radius:999px;padding:3px 10px;font-size:.95rem}
+.list.pictured>li{grid-template-columns:112px minmax(0,1fr) 190px;padding:8px 0}.list.pictured .cell{width:112px}
+@media(max-width:640px){.list.pictured>li{grid-template-columns:84px minmax(0,1fr);gap:4px 10px}.list.pictured .cell{width:84px;grid-row:1/3}}
