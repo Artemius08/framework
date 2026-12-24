@@ -505,3 +505,8 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 .class-photo b{align-self:flex-start;margin:12px 0 0 10px;background:#fff;border-radius:999px;padding:3px 10px;font-size:.95rem}
 .list.pictured>li{grid-template-columns:112px minmax(0,1fr) 190px;padding:8px 0}.list.pictured .cell{width:112px}
 @media(max-width:640px){.list.pictured>li{grid-template-columns:84px minmax(0,1fr);gap:4px 10px}.list.pictured .cell{width:84px;grid-row:1/3}}
+/* Парта в огляді: небо спокійного блакитного кольору, а не сірувата суміш */
+.run.w-zoshyt{--sky:linear-gradient(#cfe4ff,#eaf3ff)}
+.class-photo .h-pic{min-width:0;margin:0 clamp(-28px,-1.9vw,-22px)}
+@container (max-width:330px){.class-photo .h-pic{flex-basis:88px;width:88px;margin:0 -25px}}
+.classes li{container-type:inline-size}
