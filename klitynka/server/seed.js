@@ -56,6 +56,16 @@ for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...
     db.run('UPDATE attempts SET score = ? WHERE id = ?', score, t);
   }
 }
+// Папки та вправи, якими поділилася інша вчителька.
+for (const [name, fits] of [['Українська та англійська', /мова/i], ['Дошкільнята', null]]) {
+  const f = db.insert('INSERT INTO folders (teacher_id,name,created) VALUES (?,?,?)', teacher, name, now);
+  for (const x of acts) if (fits ? x.school && fits.test(x.subject) : !x.school) db.run('UPDATE activities SET folder = ? WHERE id = ?', f, x.id);
+}
+const colleague = user('teacher', 'Демо Колега', 'teacher2');
+[['Дні тижня англійською', 'Англійська мова', 'match', { pairs: [['Monday', 'понеділок'], ['Tuesday', 'вівторок'], ['Wednesday', 'середа'], ['Thursday', 'четвер'], ['Friday', 'п’ятниця']].map(([a, b]) => ({ a, b })) }, 'meadow'],
+  ['Одиниці довжини', 'Математика', 'quiz', { questions: [['Скільки сантиметрів у метрі?', '100', '10', '1000'], ['Скільки метрів у кілометрі?', '1000', '100', '10'], ['Скільки міліметрів у сантиметрі?', '10', '100', '1']].map(([q, ...options]) => ({ q, options, correct: 0 })) }, 'space'],
+  ['Живе чи неживе', 'Я досліджую світ', 'groups', { groups: [{ name: 'Жива природа', words: ['дуб', 'їжак', 'гриб'] }, { name: 'Нежива природа', words: ['камінь', 'вітер', 'сонце'] }] }, 'forest']]
+  .forEach(([title, subject, type, c, bg], i) => db.run('INSERT INTO activities (title,subject,type,content,look,teacher_id,updated,published,taken) VALUES (?,?,?,?,?,?,?,?,?)', title, subject, type, JSON.stringify(c), JSON.stringify({ bg }), colleague, now, now - i * DAY, 5 - i));
 db.payPast();
 db.close();
-console.log('Демодані додано. Логіни: teacher, student1 … student12 (7 клас), student13 … student16 (дошкільнята). Пароль для всіх: demo123');
+console.log('Демодані додано. Логіни: teacher, teacher2, student1 … student12 (7 клас), student13 … student16 (дошкільнята). Пароль для всіх: demo123');

@@ -207,3 +207,13 @@ button.l-opt{cursor:pointer;box-shadow:0 6px 0 #0003}button.l-opt:active{transla
 .kid.airy .opts:has(>:nth-child(3):last-child):not(:has(.many)){grid-template-columns:repeat(3,minmax(0,168px))}
 .stage>.final.final{width:fit-content!important}.airy .btn:disabled{opacity:1;background:#8a9ac4;border-color:#8a9ac4;color:#fff}
 @media(max-width:520px){.bar:has(.me) .logo{font-size:0}}
+
+/* Папки, список класу, спільна бібліотека, робота над помилками */
+.folders{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:24px;align-items:center}.folders .chip b{font-weight:600;color:var(--soft);font-size:.9rem}.folders .chip[aria-pressed=true] b{color:#fff}.folders .chip{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.in-folder{display:flex;align-items:center;gap:6px;font-weight:600}.in-folder .pic{width:18px;height:18px}
+.pick-list{display:grid;gap:2px;max-height:min(46vh,380px);overflow:auto;border:1.5px solid var(--line);border-radius:12px;padding:8px 12px}.pick-list .check{padding:7px 0;align-items:flex-start}.pick-list [hidden]{display:none}
+.lib-tabs{margin-bottom:22px}.lib-tabs a{border-radius:10px;padding:9px 18px;min-height:42px;font-weight:650;color:var(--ink);text-decoration:none}.lib-tabs a:hover{background:#ffffff80}.lib-tabs [aria-current]{background:#fff!important;box-shadow:0 1px 3px #14204a2e}
+.fixes{margin:28px 0;justify-content:flex-start}.fixes h2{font-size:1.25rem}.fixes>div{flex:1;min-width:0}.world .fixes h2{background:none;padding:0;box-shadow:none}
+.kpis.three{margin-top:20px;grid-template-columns:repeat(3,1fr)}.mist-note{margin-top:12px;background:#fff;border-radius:12px;padding:8px 14px;width:fit-content}
+.airy .from{width:fit-content;margin:0 auto 8px;background:#14204ad9;color:#fff;border-radius:999px;padding:3px 14px;font-size:.88rem;font-weight:600}
+@media(max-width:640px){.fixes{flex-wrap:wrap}.fixes .btn{width:100%}}

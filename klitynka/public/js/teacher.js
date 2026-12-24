@@ -5,7 +5,6 @@ import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
 import { practice } from './library.js';
-import { catalog } from './catalog.js';
 import { PICS, nameOf, learnNames, isPic, isOwn } from './pics.js';
 import { shareDialog } from './share.js';
 import { liveDialog } from './live.js';
@@ -13,6 +12,9 @@ import { gradeLine, levelBars, shade, bars } from './charts.js';
 import { IMPORTS, parseList, readFile } from './import.js';
 import { canTeams } from './teams.js';
 import { statBlocks, mistakesList } from './student.js';
+import { withFolders, moveDialog, openFolder } from './folders.js';
+import { publishDialog, publishTag } from './shared.js';
+import { rosterDialog, cardsDialog } from './classlist.js';
 
 const LEVELS = { easy: 'Легший', hard: 'Складніший' };
 const pct = (it) => (it.total ? Math.round((it.correct / it.total) * 100) : 0);
@@ -78,15 +80,16 @@ async function assignDialog(a) {
   });
 }
 export async function activities() {
-  const list = await get('/activities');
+  const [list, folders] = await Promise.all([get('/activities'), get('/folders')]);
   const card = (a) => ({
-    href: `/activities/${a.id}/preview`, note: (a.used > 0 || a.levels.length > 0) && h('p', { class: 'small soft' }, [a.used > 0 && `Задано: ${a.used}`, a.levels.length > 0 && `Рівнів: ${a.levels.length + 1}`].filter(Boolean).join('. ')),
+    href: `/activities/${a.id}/preview`, note: [(a.used > 0 || a.levels.length > 0) && h('p', { class: 'small soft' }, [a.used > 0 && `Задано: ${a.used}`, a.levels.length > 0 && `Рівнів: ${a.levels.length + 1}`].filter(Boolean).join('. ')), publishTag(a)],
     actions: [btn('Задати класу', () => assignDialog(a), 'main'), more(`Інші дії: ${a.title}`, a.live && btn('Гра з класом', () => { liveDialog(a); }, 'quiet'), canTeams(a.type) && link('Командна гра на дошці', `/activities/${a.id}/teams`, 'btn quiet'), btn('Посилання й QR-код', () => shareDialog(a), 'quiet'), link('Хто пройшов', `/activities/${a.id}/runs`, 'btn quiet'), link('Друкувати', `/activities/${a.id}/print`, 'btn quiet'), link('Переглянути', `/activities/${a.id}/preview`, 'btn quiet'), link('Редагувати', `/activities/${a.id}/edit`, 'btn quiet'),
+      btn('Перемістити в папку', () => moveDialog(a, folders), 'quiet'), btn(a.published ? 'Прибрати зі спільної' : 'Поділитися з учителями', () => publishDialog(a), 'quiet'),
       btn('Копіювати', async () => { await post(`/activities/${a.id}/copy`); toast('Копію створено'); refresh(); }, 'quiet'),
       btn('Видалити', () => ask('Видалити вправу?', `«${a.title}» зникне зі списку. Уже задані завдання та їхні результати залишаться.`, 'Видалити', async () => { await api('DELETE', `/activities/${a.id}`); refresh(); }), 'quiet danger'))],
   });
   return h('div', { class: 'page wide' }, head('Мої вправи', null, link('Створити вправу', '/activities/new', 'btn main')),
-    list.length ? catalog('mine', list, card)
+    list.length ? withFolders(list, folders, card)
       : empty('Тут будуть ваші вправи', 'Візьміть готову або створіть свою: вручну чи за допомогою ШІ.', h('div', { class: 'row' }, link('Обрати готову', '/library', 'btn main big'), link('Створити вправу', '/activities/new', 'btn big'))));
 }
 export async function preview(id) {
@@ -291,7 +294,7 @@ export async function editor(id) {
   const save = (then) => async () => {
     err.textContent = '';
     try {
-      const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
+      const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, ...(!id && { folder: openFolder() }), content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
       dirty = false; toast('Вправу збережено'); go(then(r.id));
     } catch (e) { err.textContent = e.message; if (step !== 1) openStep(1); const l = /^Легший/.test(e.message) ? 'easy' : /^Складніший/.test(e.message) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
   };
@@ -477,6 +480,7 @@ export async function classPage(id) {
   const r = await get(`/classes/${id}`);
   const manage = (s) => {
     const d = modal(s.name, h('div', { class: 'stack' }, h('p', { class: 'soft' }, `Логін: ${s.login}`),
+      s.own && btn('Виправити ім’я', () => { d.close(); const n = h('input', { value: s.name, maxlength: 80 }); modal('Ім’я учня', field('Прізвище та ім’я', n, 'Логін залишиться той самий'), { onok: async () => { await api('PATCH', `/classes/${id}/students/${s.id}`, { name: n.value }); refresh(); } }); }),
       btn('Видати новий пароль', async () => {
         const p = await post(`/classes/${id}/students/${s.id}/password`);
         d.close(); modal('Новий пароль', h('div', { class: 'stack' }, h('p', null, `Передайте його учневі (${s.name}). Старий пароль більше не діє, і вдруге цей не показуватиметься.`), h('p', null, h('span', { class: 'code' }, p.password))), { ok: 'Готово', cancel: null });
@@ -486,9 +490,9 @@ export async function classPage(id) {
   const rename = () => { const n = h('input', { value: r.name, maxlength: 60 }); modal('Перейменувати клас', field('Назва', n), { onok: async () => { await api('PATCH', `/classes/${id}`, { name: n.value }); refresh(); } }); };
   return h('div', { class: 'page' }, link('До класів', '/classes', 'back'),
     head(r.name, h('span', null, 'Код для учнів ', h('span', { class: 'code' }, r.code)),
-      r.students.length > 0 && r.assignments.length > 0 && btn('Завантажити CSV', () => csv(r)), btn('Перейменувати', rename, 'quiet'),
+      btn('Додати учнів', () => rosterDialog(r, r.students), 'main'), r.students.length > 0 && btn('Картки для входу', () => cardsDialog(r, r.students)), r.students.length > 0 && r.assignments.length > 0 && btn('Завантажити CSV', () => csv(r), 'quiet'), btn('Перейменувати', rename, 'quiet'),
       btn('Видалити клас', () => ask('Видалити клас?', `Разом із класом «${r.name}» назавжди зникнуть його завдання та всі результати.`, 'Видалити клас', async () => { await api('DELETE', `/classes/${id}`); go('/classes'); }), 'quiet danger')),
-    !r.students.length ? empty('У класі ще немає учнів', `Попросіть учнів зареєструватися, натиснути «Приєднатися до класу» і ввести код ${r.code}.`)
+    !r.students.length ? empty('У класі ще немає учнів', `Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn('Додати учнів списком', () => rosterDialog(r, r.students), 'main big'))
       : h('section', { class: 'sheet' }, h('h2', null, 'Журнал'), h('p', { class: 'soft small' }, 'Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.'), h('div', { class: 'scroll' }, h('table', { class: 'grid' },
         h('thead', null, h('tr', null, h('th', null, 'Учень'), r.assignments.map((a) => h('th', { class: 'a' }, h('a', { href: `#/assignments/${a.id}`, title: a.title }, a.title))), h('th', { class: 'r' }, 'Середня'), h('th', null, h('span', { class: 'sr' }, 'Дії')))),
         h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`)), s.grades.map((g, i) => h('td', { class: 'g num' }, g ? isKid(r.assignments[i].type) ? stars(g) : h('span', { style: shade(g) }, String(g))
@@ -534,7 +538,7 @@ export async function assignmentPage(id) {
 export async function studentPage(id) {
   const r = await get(`/students/${id}`);
   return h('div', { class: 'page' }, h('a', { class: 'back', href: '#', onclick: (e) => { e.preventDefault(); history.back(); } }, 'Назад'),
-    head(r.name, r.reasons.length ? h('span', { class: 'row' }, r.reasons.map(reason)) : 'Результати у ваших класах', link('Звіт для батьків', `/students/${id}/month`, 'btn')),
+    head(r.name, r.reasons.length ? h('span', { class: 'row' }, r.reasons.map(reason)) : 'Результати у ваших класах', r.drill.left + r.drill.fixed > 0 && h('span', { class: 'small soft' }, `Робота над помилками: виправлено ${r.drill.fixed}, залишилося ${r.drill.left}`), link('Звіт для батьків', `/students/${id}/month`, 'btn')),
     r.done && r.results.every((x) => isKid(x.type)) ? readiness(r) : r.total ? statBlocks(r, { mistakesTitle: 'Останні помилки', resultHref: (x) => `/assignments/${x.id}` }) : empty('Завдань ще не було', 'Задайте вправу класу, у якому навчається учень.', link('До вправ', '/activities', 'btn main')));
 }
 

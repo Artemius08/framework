@@ -4,6 +4,7 @@ import { coverStyle } from './looks.js';
 import { gradeLine, bars } from './charts.js';
 import { sendAnswer, sendFinish, withQueue } from './offline.js';
 import { coins } from './hero.js';
+import { mistakesCard } from './mistakes.js';
 
 function joinDialog() {
   const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
@@ -23,7 +24,7 @@ const trail = (list, notes) => h('ol', { class: 'trail' }, list.map((a, i) => {
 export const savedNote = () => h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, 'Роботу збережено на цьому пристрої.'), ' Щойно з’явиться інтернет, вона надішлеться сама, і ти побачиш результат. Не виходь зі свого кабінету.'));
 let justDone = null;
 export async function tasks(user) {
-  const { classes, assignments } = await get('/my');
+  const [{ classes, assignments }, wrong] = await Promise.all([get('/my'), get('/my/mistakes').catch(() => null)]);
   const now = Date.now();
   const canPlay = (a) => (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
   const todo = assignments.filter((a) => a.open || (!a.best && canPlay(a))).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
@@ -36,6 +37,7 @@ export async function tasks(user) {
       : [h('h2', { class: 'sr' }, 'Треба зробити'),
         todo.length ? trail(todo, (a) => [due(a), limit(a)])
           : h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, 'Усе здано.'), ' Нові завдання з’являться тут.')),
+        wrong && mistakesCard(wrong),
         rest.length > 0 && [h('h2', { class: 'part' }, 'Завершені'), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, rest.map((a) => h('li', null,
           h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type)))),
           h('div', { class: 'row' }, a.best ? [canPlay(a) && btn('Ще спроба', start(a.id)), link(isKid(a.type) ? 'Зірочки' : 'Розбір', `/play/${a.best.id}`, 'btn quiet'), mark(a.best.grade, a.type)]
@@ -86,7 +88,7 @@ export function statBlocks(r, { mistakesTitle, resultHref }) {
 
 const STICKERS = ['🐱', '🐶', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐙', '🦋', '🐢', '🐧', '🦉', '🐬', '🦒', '🚀', '🚂', '⛵', '🎈', '🎁'];
 export async function progress() {
-  const r = await get('/my/stats');
+  const [r, wrong] = await Promise.all([get('/my/stats'), get('/my/mistakes')]);
   if (r.done && r.results.every((x) => isKid(x.type))) {
     const sum = r.results.reduce((n, x) => n + starsOf(x.grade), 0);
     return h('div', { class: 'page' }, head('Мої зірочки'), h('div', { class: 'jar' }, picture('⭐', '', ''), h('b', null, String(sum)), h('span', null, `за ${pl(r.done, 'виконане завдання', 'виконані завдання', 'виконаних завдань')}`)),
@@ -94,6 +96,6 @@ export async function progress() {
         h('ul', null, STICKERS.map((p, i) => h('li', { class: sum >= (i + 1) * 2 ? 'got' : '' }, sum >= (i + 1) * 2 ? picture(p) : h('span', { 'aria-label': 'Ще закрита' }, '?'))))),
       h('div', { class: 'sheet' }, h('ul', { class: 'list' }, r.results.map((x) => h('li', { class: 'keep' }, h('span', { class: 't' }, x.title), stars(x.grade))))));
   }
-  return h('div', { class: 'page' }, head('Мій прогрес', 'Враховується найкраща спроба кожного завдання'),
+  return h('div', { class: 'page' }, head('Мій прогрес', 'Враховується найкраща спроба кожного завдання'), mistakesCard(wrong),
     r.done ? statBlocks(r, { mistakesTitle: 'Варто повторити' }) : empty('Поки немає результатів', 'Виконайте перше завдання, і тут з’являться оцінки та графік.', link('До завдань', '/', 'btn main')));
 }

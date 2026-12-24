@@ -156,6 +156,8 @@ export function player(view, { check, finish, hint = null, left = null, answered
       return;
     }
     const next = chosen ?? left[0];
+    // У роботі над помилками кожен пункт має власний вид.
+    const kind = next.kind ?? view.type;
     current = next.i; drawCells();
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
     let busy = false;
@@ -167,16 +169,16 @@ export function player(view, { check, finish, hint = null, left = null, answered
       paint(r); help?.remove();
       if (view.kid && !r.saved) say(r.correct ? 'Молодець!' : 'Майже!');
       const last = results.size === total;
-      if (view.type === 'flash') { if (last || dead()) end(); else sequential(); return; }
+      if (kind === 'flash') { if (last || dead()) end(); else sequential(); return; }
       onward(fb, r, () => sequential(), last);
     };
-    const area = view.type === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : view.type === 'anagram' ? anagram(next, answer) : view.type === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.cards ? order(next, answer) : options(next, answer);
-    const help = view.type === 'flash' || next.glyph || next.maze ? null : hintBtn(() => next, next.options?.map((o) => o.v ?? o), area.drop);
-    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), scene(next.scene)] : [view.type !== 'flash' && h('p', { class: 'q' }, rich(next.prompt))]), next.pic && h('div', { class: 'qpic' }, picture(next.pic)), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
+    const area = kind === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : kind === 'anagram' ? anagram(next, answer) : kind === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.cards ? order(next, answer) : options(next, answer);
+    const help = kind === 'flash' || next.glyph || next.maze ? null : hintBtn(() => next, next.options?.map((o) => o.v ?? o), area.drop);
+    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind !== 'flash' && h('p', { class: 'q' }, rich(next.prompt))]), next.pic && h('div', { class: 'qpic' }, picture(next.pic)), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
     if (view.kid) say(next.prompt);
     // Коли час вийшов, пункт зараховується як помилка.
-    if (!['flash'].includes(view.type) && !next.glyph && !next.maze) startClock(() => answer('Час вийшов', area.lock ?? (() => { area.inert = true; })));
-    if (view.type === 'typing' && root.isConnected) area.querySelector('input').focus();
+    if (!['flash'].includes(kind) && !next.glyph && !next.maze) startClock(() => answer('Час вийшов', area.lock ?? (() => { area.inert = true; })));
+    if (kind === 'typing' && root.isConnected) area.querySelector('input').focus();
   }
   const askRow = (t) => h('div', { class: 'askrow' }, h('button', { type: 'button', class: 'say', 'aria-label': 'Послухати завдання', onclick: () => speak(t, true) }, picture('🔊', '', '')), h('p', { class: 'q' }, t));
   const scene = (x) => x && (x.sum ? sumScene(x.sum) : pictureScene(x));

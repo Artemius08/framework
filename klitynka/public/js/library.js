@@ -2,6 +2,7 @@ import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, pi
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './teams.js';
+import { libraryTabs } from './shared.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
 const SOLID = ['gaps', 'memory', 'crossword', 'wordsearch', 'labels'];
@@ -23,7 +24,7 @@ export async function practice(path, { quiet = false, look, host } = {}, ...extr
     },
   }));
   play(v);
-  return { title: v.title, type: v.type, stage };
+  return { title: v.title, type: v.type, author: v.author, mine: v.mine, stage };
 }
 const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast('Додано до ваших вправ'); go(`/activities/${r.id}/preview`); };
 
@@ -46,7 +47,7 @@ export async function training() {
 
 export async function library() {
   const list = await get('/library');
-  return h('div', { class: 'page wide' }, head('Готові вправи', 'Додайте вправу до своїх, за потреби змініть і задайте класу'),
+  return h('div', { class: 'page wide' }, head('Готові вправи', 'Додайте вправу до своїх, за потреби змініть і задайте класу'), libraryTabs('/library'),
     catalog('library', list, (a) => ({ href: `/library/${a.id}`, actions: btn('Додати до моїх', add(a.id)) })));
 }
 export async function libraryItem(id) {

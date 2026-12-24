@@ -334,8 +334,10 @@ const TYPES = {
       const from = c.text.slice(Math.max(0, m.index - 40), m.index).replace(/[[\]]/g, '');
       const end = m.index + m[0].length;
       const to = c.text.slice(end, end + 40).replace(/[[\]]/g, '');
+      // Уривок починається й закінчується цілим словом.
+      const head = m.index > 40 && /\S/.test(c.text[m.index - 41]) ? from.replace(/^\S+\s+/, '') : from, tail = end + 40 < c.text.length && /\S/.test(c.text[end + 40]) ? to.replace(/\s+\S+$/, '') : to;
       return {
-        prompt: `${m.index > 40 ? '…' : ''}${from}____${to}${end + 40 < c.text.length ? '…' : ''}`.replace(/\s+/g, ' '),
+        prompt: `${m.index > 40 ? '…' : ''}${head}____${tail}${end + 40 < c.text.length ? '…' : ''}`.replace(/\s+/g, ' '),
         answer: m[1].trim(),
       };
     }),

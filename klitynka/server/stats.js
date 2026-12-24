@@ -109,7 +109,7 @@ export function overview(db, teacherId, classId, days, now = Date.now()) {
 }
 
 export function classReport(db, cls, now = Date.now()) {
-  const students = db.all(`SELECT u.id, u.name, u.login, m.joined FROM members m JOIN users u ON u.id = m.user_id
+  const students = db.all(`SELECT u.id, u.name, u.login, u.made_by, m.joined FROM members m JOIN users u ON u.id = m.user_id
     WHERE m.class_id = ?`, cls.id).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   const asg = db.all('SELECT id, title, type, due, created FROM assignments WHERE class_id = ? ORDER BY created, id', cls.id);
   const best = bestMap(db.all(`SELECT t.* FROM attempts t JOIN assignments a ON a.id = t.assignment_id
@@ -119,7 +119,7 @@ export function classReport(db, cls, now = Date.now()) {
     students: students.map((s) => {
       const rows = asg.map((a) => ({ due: a.due, joined: s.joined, best: best.get(`${a.id}:${s.id}`) }));
       const { avg, missed } = trouble(rows, now);
-      return { id: s.id, name: s.name, login: s.login, avg, missed, grades: rows.map((r) => r.best?.grade ?? null) };
+      return { id: s.id, name: s.name, login: s.login, own: s.made_by === cls.teacher_id, avg, missed, grades: rows.map((r) => r.best?.grade ?? null) };
     }),
   };
 }

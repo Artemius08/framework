@@ -52,6 +52,18 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS parents (
       token TEXT PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created INTEGER NOT NULL, UNIQUE (teacher_id, user_id));
+    CREATE TABLE IF NOT EXISTS folders (
+      id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, created INTEGER NOT NULL);
+    -- Робота над помилками: скільки разів поспіль учень відповів правильно після помилки і коли востаннє.
+    CREATE TABLE IF NOT EXISTS drills (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      item INTEGER NOT NULL, streak INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, assignment_id, item));
+    CREATE TABLE IF NOT EXISTS reports (
+      activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, reason TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (activity_id, user_id));
+    CREATE INDEX IF NOT EXISTS i_folders ON folders(teacher_id);
     CREATE INDEX IF NOT EXISTS i_runs ON runs(activity_id);
     CREATE INDEX IF NOT EXISTS i_files_teacher ON files(teacher_id);
     CREATE INDEX IF NOT EXISTS i_members_user ON members(user_id);
@@ -68,8 +80,14 @@ export function openDb(file) {
   };
   for (const [t, name] of [['activities', 'look'], ['assignments', 'look'], ['activities', 'share'], ['activities', 'variants'], ['assignments', 'variants'], ['assignments', 'levels'], ['attempts', 'level'], ['users', 'hero'], ['users', 'owned']]) add(t, name);
   add('attempts', 'coins', 'INTEGER');
+  add('activities', 'folder', 'INTEGER REFERENCES folders(id) ON DELETE SET NULL');
+  // published — коли вправу відкрито іншим учителям, taken — скільки разів її додали до своїх.
+  add('activities', 'published', 'INTEGER');
+  add('activities', 'taken', 'INTEGER NOT NULL DEFAULT 0');
+  // Хто створив обліковий запис учня списком: цей учитель може виправити ім’я.
+  add('users', 'made_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
   if (add('users', 'coins', 'INTEGER NOT NULL DEFAULT 0')) payPast(raw);
-  raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share)');
+  raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share); CREATE INDEX IF NOT EXISTS i_published ON activities(published) WHERE published IS NOT NULL');
   const cache = new Map();
   const st = (sql) => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));
   return {
@@ -77,6 +95,8 @@ export function openDb(file) {
     get: (sql, ...p) => st(sql).get(...p),
     run: (sql, ...p) => st(sql).run(...p),
     insert: (sql, ...p) => Number(st(sql).run(...p).lastInsertRowid),
+    /** Усе або нічого: якщо fn впаде, зміни скасовуються. fn має бути без очікувань. */
+    whole: (fn) => { raw.exec('BEGIN'); try { const r = fn(); raw.exec('COMMIT'); return r; } catch (e) { raw.exec('ROLLBACK'); throw e; } },
     payPast: () => payPast(raw),
     close: () => raw.close(),
   };

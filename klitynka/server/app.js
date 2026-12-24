@@ -13,6 +13,8 @@ import { LIMITS, sniff, range, newFileId } from './files.js';
 import { LIBRARY } from './library.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
+import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
+import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
 import { grade, overview, classReport, assignmentReport, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
 
 const gzipAsync = promisify(gzip);
@@ -142,6 +144,42 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return { password: p };
   });
 
+  // ── Список класу: учитель вставляє прізвища, сайт створює облікові записи й один раз показує паролі ──
+  // Маленькі літери: на телефоні їх набирати найпростіше.
+  const easyPassword = () => randomCode(6).toLowerCase();
+  on('teacher', 'POST', '/api/classes/:id/students', async (ctx, id) => {
+    const c = ownClass(ctx, id), names = parseNames(Array.isArray(ctx.body.names) ? ctx.body.names.slice(0, ROSTER.once + 1).join('\n') : '');
+    if (!names.length) fail(400, 'Впишіть хоча б одного учня');
+    if (names.length > ROSTER.once) fail(400, `За один раз можна додати не більше ${ROSTER.once} учнів`);
+    const long = names.find((n) => n.length > ROSTER.name); if (long) fail(400, `Задовге ім’я: «${long.slice(0, 40)}…»`);
+    const room = () => { if (db.get('SELECT COUNT(*) n FROM members WHERE class_id = ?', c.id).n + names.length > ROSTER.total) fail(409, `У класі може бути не більше ${ROSTER.total} учнів`); };
+    room();
+    const made = []; for (const name of names) { const password = easyPassword(); made.push({ name, password, hash: await hashPassword(password) }); }
+    return { cards: db.whole(() => { room(); return made.map(({ name, password, hash }) => {
+      const base = loginBase(name); let login = base;
+      for (let k = 2; db.get('SELECT 1 FROM users WHERE login = ?', login); k++) login = `${base}${k}`;
+      const uid = db.insert("INSERT INTO users (role,name,login,pass,created,made_by) VALUES ('student',?,?,?,?,?)", name, login, hash, Date.now(), ctx.user.id);
+      db.run('INSERT INTO members VALUES (?,?,?)', ownClass(ctx, c.id).id, uid, Date.now());
+      return { id: uid, name, login, password };
+    }); }) };
+  });
+  /** Нові картки для вже наявних учнів. Старі паролі сайт не зберігає, тож видає нові. */
+  on('teacher', 'POST', '/api/classes/:id/cards', async (ctx, id) => {
+    const c = ownClass(ctx, id), ids = Array.isArray(ctx.body.students) ? [...new Set(ctx.body.students.map(Number))] : [];
+    if (!ids.length || ids.length > ROSTER.total) fail(400, 'Оберіть учнів');
+    const cards = []; for (const uid of ids) {
+      const u = db.get('SELECT u.id, u.name, u.login FROM users u JOIN members m ON m.user_id = u.id WHERE m.class_id = ? AND u.id = ?', c.id, uid) ?? missing(), password = easyPassword();
+      cards.push({ ...u, password, hash: await hashPassword(password) });
+    }
+    db.whole(() => { for (const u of cards) { db.run('UPDATE users SET pass = ? WHERE id = ?', u.hash, u.id); db.run('DELETE FROM sessions WHERE user_id = ?', u.id); } });
+    return { cards: cards.map(({ hash, ...u }) => u).sort((a, b) => a.name.localeCompare(b.name, 'uk')) };
+  });
+  on('teacher', 'PATCH', '/api/classes/:id/students/:uid', (ctx, cid, uid) => {
+    const m = memberOf(ctx, cid, uid), name = cleanText(ctx.body.name, 'Ім’я', ROSTER.name);
+    if (!db.run('UPDATE users SET name = ? WHERE id = ? AND made_by = ?', name, m.user_id, ctx.user.id).changes) fail(403, 'Цей учень зареєструвався сам, тож ім’я змінити не можна');
+    return {};
+  });
+
   // ── Учитель: вправи ──
   const ADD_ACTIVITY = 'INSERT INTO activities (title,subject,type,content,look,variants,teacher_id,updated) VALUES (?,?,?,?,?,?,?,?)';
   const ownActivity = (ctx, id) => db.get('SELECT * FROM activities WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? missing();
@@ -175,12 +213,38 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     }
     return [cleanText(b.title, 'Назва', 120), cleanText(b.subject, 'Предмет', 60), b.type, JSON.stringify(withNames(cleanContent(b.type, b.content), ctx.user.id)), JSON.stringify(cleanLook(b.look, isKid(b.type))), variantsInput(b, ctx.user.id)];
   };
-  on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used
+  on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used, (SELECT COUNT(*) FROM reports WHERE activity_id = a.id) reports
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
-    .map(({ content, teacher_id, variants, ...a }) => ({ ...a, levels: variants ? Object.keys(JSON.parse(variants)) : [], look: lookOf(a), live: canLive(a.type, JSON.parse(content)), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
-  on('teacher', 'POST', '/api/activities', (ctx) => ({
-    id: db.insert(ADD_ACTIVITY, ...activityInput(ctx), ctx.user.id, Date.now()),
-  }));
+    .map(({ content, teacher_id, variants, reports, ...a }) => ({ ...a, hidden: reports >= MAX_REPORTS, levels: variants ? Object.keys(JSON.parse(variants)) : [], look: lookOf(a), live: canLive(a.type, JSON.parse(content)), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
+  const ownFolder = (ctx, id) => db.get('SELECT * FROM folders WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? fail(404, 'Такої папки вже немає');
+  const folderInput = (ctx, v) => (v === null || v === undefined || v === '' ? null : ownFolder(ctx, v).id);
+  const toFolder = (id, folder) => { if (folder) db.run('UPDATE activities SET folder = ? WHERE id = ?', folder, id); return { id }; };
+  on('teacher', 'POST', '/api/activities', (ctx) => {
+    const folder = folderInput(ctx, ctx.body.folder);
+    return toFolder(db.insert(ADD_ACTIVITY, ...activityInput(ctx), ctx.user.id, Date.now()), folder);
+  });
+
+  // ── Папки ──
+  const folderName = (ctx, except = 0) => {
+    const name = cleanText(ctx.body.name, 'Назва папки', 60);
+    if (db.all('SELECT id, name FROM folders WHERE teacher_id = ?', ctx.user.id).some((f) => f.id !== except && f.name.toLowerCase() === name.toLowerCase())) fail(409, 'Папка з такою назвою вже є');
+    return name;
+  };
+  on('teacher', 'GET', '/api/folders', (ctx) => db.all('SELECT id, name FROM folders WHERE teacher_id = ?', ctx.user.id).sort((a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true })));
+  on('teacher', 'POST', '/api/folders', (ctx) => {
+    if (db.get('SELECT COUNT(*) n FROM folders WHERE teacher_id = ?', ctx.user.id).n >= 100) fail(409, 'Можна створити не більше 100 папок');
+    const name = folderName(ctx);
+    return { id: db.insert('INSERT INTO folders (teacher_id,name,created) VALUES (?,?,?)', ctx.user.id, name, Date.now()), name };
+  });
+  on('teacher', 'PATCH', '/api/folders/:id', (ctx, id) => { const f = ownFolder(ctx, id); db.run('UPDATE folders SET name = ? WHERE id = ?', folderName(ctx, f.id), f.id); return {}; });
+  // Вправи з видаленої папки лишаються, просто без папки.
+  on('teacher', 'DELETE', '/api/folders/:id', (ctx, id) => { db.run('DELETE FROM folders WHERE id = ?', ownFolder(ctx, id).id); return {}; });
+  on('teacher', 'POST', '/api/activities/move', (ctx) => {
+    const folder = folderInput(ctx, ctx.body.folder), ids = Array.isArray(ctx.body.ids) ? ctx.body.ids : [];
+    if (!ids.length || ids.length > 2000) fail(400, 'Оберіть вправи');
+    db.whole(() => { for (const id of ids) db.run('UPDATE activities SET folder = ? WHERE id = ?', folder, ownActivity(ctx, id).id); });
+    return {};
+  });
   on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, look: lookOf(a), content: JSON.parse(a.content), variants: a.variants ? JSON.parse(a.variants) : {} }; });
   on('teacher', 'PUT', '/api/activities/:id', (ctx, id) => {
     const a = ownActivity(ctx, id);
@@ -190,7 +254,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'DELETE', '/api/activities/:id', (ctx, id) => { db.run('DELETE FROM activities WHERE id = ?', ownActivity(ctx, id).id); return {}; });
   on('teacher', 'POST', '/api/activities/:id/copy', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    return { id: db.insert(ADD_ACTIVITY, `${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, a.look, a.variants, ctx.user.id, Date.now()) };
+    return toFolder(db.insert(ADD_ACTIVITY, `${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, a.look, a.variants, ctx.user.id, Date.now()), a.folder);
   });
   on('teacher', 'GET', '/api/activities/:id/preview', (ctx, id) => {
     const a = ownActivity(ctx, id);
@@ -207,7 +271,53 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return { title: a.title, subject: a.subject, view: viewOf(a.type, content, a.id), items: itemsOf(a.type, content) };
   });
 
+  // ── Спільна бібліотека вчителів ──
+  // Після скарг трьох різних учителів вправа зникає з бібліотеки, доки її не перегляне власник сайту.
+  const MAX_REPORTS = 3, VISIBLE = `(SELECT COUNT(*) FROM reports WHERE activity_id = a.id) < ${MAX_REPORTS}`;
+  const common = (ctx, id) => db.get(`SELECT a.*, u.name author FROM activities a JOIN users u ON u.id = a.teacher_id
+    WHERE a.id = ? AND a.published IS NOT NULL AND (a.teacher_id = ? OR ${VISIBLE})`, Number(id), ctx.user.id) ?? fail(404, 'Автор прибрав цю вправу зі спільної бібліотеки');
+  on('teacher', 'POST', '/api/activities/:id/publish', (ctx, id) => {
+    const a = ownActivity(ctx, id);
+    if (ctx.body.on === false) { db.run('UPDATE activities SET published = NULL WHERE id = ?', a.id); return {}; }
+    if (a.published) return {};
+    if (LIBRARY.some((x) => x.type === a.type && JSON.stringify(x.content) === a.content)) fail(409, 'Ця вправа вже є в готових. Поділитися можна власною або зміненою');
+    if (db.get('SELECT 1 FROM activities WHERE published IS NOT NULL AND teacher_id <> ? AND type = ? AND content = ?', ctx.user.id, a.type, a.content)) fail(409, 'Така сама вправа вже є у спільній бібліотеці');
+    db.run('UPDATE activities SET published = ? WHERE id = ?', Date.now(), a.id);
+    return {};
+  });
+  on('teacher', 'GET', '/api/shared', (ctx) => db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.look, a.variants, a.taken, a.teacher_id, u.name author FROM activities a JOIN users u ON u.id = a.teacher_id
+    WHERE a.published IS NOT NULL AND ${VISIBLE} AND NOT EXISTS (SELECT 1 FROM reports WHERE activity_id = a.id AND user_id = ?) ORDER BY a.taken DESC, a.published DESC LIMIT 1000`, ctx.user.id)
+    .map(({ content, variants, teacher_id, ...a }) => { const c = JSON.parse(content); return { ...a, mine: teacher_id === ctx.user.id, levels: variants ? Object.keys(JSON.parse(variants)).length : 0, look: lookOf(a), items: itemsOf(a.type, c).length, pic: coverPic(a.type, c) }; }));
+  on('teacher', 'GET', '/api/shared/:id/preview', (ctx, id) => { const a = common(ctx, id); return { title: a.title, author: a.author, mine: a.teacher_id === ctx.user.id, look: lookOf(a), ...viewOf(a.type, JSON.parse(a.content), Date.now() % 1e6) }; });
+  on('teacher', 'POST', '/api/shared/:id/check', (ctx, id) => { const a = common(ctx, id); return judged(a.type, JSON.parse(a.content), ctx.body); });
+  on('teacher', 'POST', '/api/shared/:id/hint', (ctx, id) => { const a = common(ctx, id); return hinted(a.type, JSON.parse(a.content), ctx.body); });
+  /** Копія належить тому, хто її взяв: разом із нею копіюються картинки, фон і музика, тож автор може видалити свої. */
+  on('teacher', 'POST', '/api/shared/:id/add', (ctx, id) => db.whole(() => {
+    const a = common(ctx, id), me = ctx.user.id, mine = a.teacher_id === me, texts = [a.content, a.look, a.variants];
+    const swap = new Map(); let size = db.get('SELECT COALESCE(SUM(size), 0) n FROM files WHERE teacher_id = ?', me).n, all = db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n;
+    if (!mine) for (const fid of new Set(texts.join(' ').match(/(?<=my:)[a-f0-9]{32}/g) ?? [])) {
+      const f = db.get('SELECT * FROM files WHERE id = ? AND teacher_id = ?', fid, a.teacher_id); if (!f) continue;
+      const same = db.get('SELECT id FROM files WHERE teacher_id = ? AND kind = ? AND size = ? AND data = ?', me, f.kind, f.size, f.data);
+      if (same) { swap.set(fid, same.id); continue; }
+      size += f.size; all += f.size;
+      if (size > LIMITS.teacher) fail(413, 'Для картинок і музики цієї вправи бракує місця (150 МБ). Видаліть непотрібні файли');
+      if (all > filesLimit()) fail(507, 'На сайті закінчилося місце для файлів. Зверніться до адміністратора');
+      const nid = newFileId(); swap.set(fid, nid);
+      db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', nid, me, f.kind, f.name, f.mime, f.size, Date.now(), f.data);
+    }
+    const own = texts.map((t) => t && t.replace(/(?<=my:)[a-f0-9]{32}/g, (x) => swap.get(x) ?? x));
+    if (!mine) db.run('UPDATE activities SET taken = taken + 1 WHERE id = ?', a.id);
+    return { id: db.insert(ADD_ACTIVITY, a.title, a.subject, a.type, ...own, me, Date.now()) };
+  }));
+  on('teacher', 'POST', '/api/shared/:id/report', (ctx, id) => {
+    const a = common(ctx, id);
+    if (a.teacher_id === ctx.user.id) fail(409, 'Це ваша вправа');
+    db.run('INSERT OR REPLACE INTO reports VALUES (?,?,?,?)', a.id, ctx.user.id, cleanText(ctx.body.reason, 'Причина', 300), Date.now());
+    return {};
+  });
+
   // ── Власні фони й музика ──
+  const filesLimit = () => (Number(process.env.FILES_LIMIT_MB) || 5000) * 1048576;
   on('teacher', 'GET', '/api/files', (ctx) => ({ limits: LIMITS, files: db.all('SELECT id, kind, name, size FROM files WHERE teacher_id = ? ORDER BY created DESC, rowid DESC', ctx.user.id) }));
   // Тип application/octet-stream чужий сайт не може надіслати без дозволу браузера, тож підробити завантаження не вийде.
   on('teacher', 'POST', '/api/files', async (ctx) => {
@@ -218,14 +328,14 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const data = await readBody(ctx.req, LIMITS[kind]);
     const mime = sniff(kind, data) ?? fail(400, kind !== 'music' ? 'Підходять лише зображення JPG, PNG або WebP' : 'Підходять лише аудіо MP3, M4A, OGG або WAV');
     if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files WHERE teacher_id = ?', ctx.user.id).n + data.length > LIMITS.teacher) fail(413, 'Місце для файлів закінчилося (150 МБ). Видаліть непотрібні');
-    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > (Number(process.env.FILES_LIMIT_MB) || 5000) * 1048576) fail(507, 'На сайті закінчилося місце для файлів. Зверніться до адміністратора');
+    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > filesLimit()) fail(507, 'На сайті закінчилося місце для файлів. Зверніться до адміністратора');
     const id = newFileId();
     db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', id, ctx.user.id, kind, name, mime, data.length, Date.now(), data);
     return { id, kind, name, size: data.length };
   }, { raw: true });
   on(null, 'GET', '/api/files/:file', (ctx, id) => {
-    // Файл бачать його власник та учні класів цього вчителя, а гості — лише якщо він потрібен для відкритої за посиланням вправи або гри, що триває.
-    const me = ctx.user?.id ?? null, open = live.uses(id) || db.get(`SELECT 1 FROM files f JOIN activities a ON a.teacher_id = f.teacher_id AND a.share IS NOT NULL AND (a.content LIKE ? OR a.look LIKE ?) WHERE f.id = ?`, `%${id}%`, `%${id}%`, id);
+    // Файл бачать його власник та учні класів цього вчителя, гості — лише якщо він потрібен для відкритої за посиланням вправи або гри, що триває, а інші вчителі — якщо він є у вправі зі спільної бібліотеки.
+    const me = ctx.user?.id ?? null, open = live.uses(id) || db.get(`SELECT 1 FROM files f JOIN activities a ON a.teacher_id = f.teacher_id AND (a.share IS NOT NULL OR (? = 1 AND a.published IS NOT NULL AND ${VISIBLE})) AND (a.content LIKE ? OR a.look LIKE ?) WHERE f.id = ?`, ctx.user?.role === 'teacher' ? 1 : 0, `%${id}%`, `%${id}%`, id);
     const f = open ? db.get('SELECT id, mime, size FROM files WHERE id = ?', id) : db.get(`SELECT id, mime, size FROM files WHERE id = ? AND (teacher_id = ?
       OR EXISTS (SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ? AND c.teacher_id = files.teacher_id))`, id, me, me) ?? missing();
     const r = range(ctx.req.headers.range, f.size);
@@ -423,7 +533,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   const ownStudent = (ctx, id) => db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
       JOIN classes c ON c.id = m.class_id WHERE u.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();
-  on('teacher', 'GET', '/api/students/:id', (ctx, id) => { const u = ownStudent(ctx, id); return { ...u, ...studentReport(db, u.id, ctx.user.id) }; });
+  on('teacher', 'GET', '/api/students/:id', (ctx, id) => { const u = ownStudent(ctx, id); const { now, later, fixed } = summary(mistakesOf(db, u.id, ctx.user.id)); return { ...u, ...studentReport(db, u.id, ctx.user.id), drill: { left: now + later, fixed } }; });
 
   // ── Звіт для батьків ──
   const monthOf = (userId, teacherId) => {
@@ -552,6 +662,22 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('student', 'POST', '/api/my/attempts/:id/repeat/check', (ctx, id) => { const { a, content } = review(ctx, id); return judged(a.type, content, ctx.body); });
   on('student', 'POST', '/api/my/attempts/:id/repeat/hint', (ctx, id) => { const { a, content } = review(ctx, id); return hinted(a.type, content, ctx.body); });
   on('student', 'POST', '/api/my/attempts/:id/finish', (ctx, id) => { finish(ownAttempt(ctx, id).t.id, Date.now()); return {}; });
+
+  // ── Робота над помилками з усіх вправ. На оцінки не впливає ──
+  on('student', 'GET', '/api/my/mistakes', (ctx) => summary(mistakesOf(db, ctx.user.id)));
+  on('student', 'GET', '/api/my/mistakes/preview', (ctx) => {
+    const due = mistakesOf(db, ctx.user.id).filter((x) => x.state === 'now'), kid = due.filter((x) => x.kid).length * 2 > due.length;
+    // Дошкільні й шкільні завдання виглядають по-різному, тож за один раз беремо один вид.
+    const list = mixed(due.filter((x) => x.kid === kid)); if (!list.length) fail(404, 'Помилок для повторення зараз немає');
+    const seed = Date.now() % 1e6;
+    return { type: 'mixed', kid, look: cleanLook(null, kid), names: Object.assign({}, ...list.map((x) => x.content.names)), items: list.map((x, n) => ({ ...drillItem(x.type, x.content, x.item, seed + n), i: x.key, from: x.title })) };
+  });
+  on('student', 'POST', '/api/my/mistakes/check', (ctx) => {
+    const x = mistakesOf(db, ctx.user.id).find((m) => m.key === ctx.body.item) ?? missing(), given = answerOf(ctx.body), correct = isCorrect(x.type, x.answer, given);
+    // Правильна відповідь зараховується, лише коли настав час: повторити двічі поспіль за хвилину — не те саме, що пам’ятати.
+    if (!correct || x.state === 'now') db.run('INSERT OR REPLACE INTO drills VALUES (?,?,?,?,?)', ctx.user.id, x.assignment, x.item, correct ? Math.min(ENOUGH, x.streak + 1) : 0, Date.now());
+    return { correct, answer: x.answer, why: x.why };
+  });
 
   // ── Свій герой: монети лише за виконані завдання, справжніх грошей тут немає ──
   on('student', 'POST', '/api/my/hero', (ctx) => {

@@ -57,11 +57,12 @@ function authForm(title, fields, submit, onsubmit, foot) {
     },
   }, fields, err, b, foot)));
 }
-export const login = (setUser) => authForm('Вхід', [
-  field('Логін', h('input', { name: 'login', autocomplete: 'username', autocapitalize: 'none' })),
-  field('Пароль', h('input', { name: 'password', type: 'password', autocomplete: 'current-password' })),
+/** Картка учня відкриває вхід уже заповненим. Пароль одразу прибираємо з адреси, щоб він не лишився в історії. */
+export const login = (setUser, q) => { const l = q?.get('l') ?? '', p = q?.get('p') ?? ''; if (p) history.replaceState(null, '', '#/login'); return authForm('Вхід', [
+  field('Логін', h('input', { name: 'login', value: l, autocomplete: 'username', autocapitalize: 'none' })),
+  field('Пароль', h('input', { name: 'password', value: p, type: 'password', autocomplete: 'current-password' })),
 ], 'Увійти', async (d) => { setUser(await post('/login', d)); go('/'); },
-h('p', { class: 'small' }, 'Ще немає кабінету? ', link('Зареєструватися', '/register/student'), h('br'), h('span', { class: 'soft' }, 'Учень забув пароль? Новий може видати вчитель на сторінці класу.')));
+h('p', { class: 'small' }, 'Ще немає кабінету? ', link('Зареєструватися', '/register/student'), h('br'), h('span', { class: 'soft' }, 'Учень забув пароль? Новий може видати вчитель на сторінці класу.'))); };
 
 export const register = (setUser, role) => authForm('Новий кабінет', [
   h('fieldset', { class: 'roles' }, h('legend', { class: 'sr' }, 'Роль'), [['teacher', 'Я вчитель'], ['student', 'Я учень']].map(([v, t]) =>
