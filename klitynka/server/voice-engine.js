@@ -15,14 +15,16 @@ export function prepare(text, lang) {
   return `<${lang}>${/[.!?;:,'")\]}…]$/.test(t) ? t : `${t}.`}</${lang}>`;
 }
 /** Прибирає тишу по краях і вирівнює гучність, щоб фрази звучали однаково. */
-export function polish(wav, rate, { loud = 0.1, peak = 0.95 } = {}) {
+export function polish(wav, rate, { loud = 0.15 } = {}) {
   let top = 0; for (const v of wav) top = Math.max(top, Math.abs(v));
   const edge = top * 0.02; let a = 0, b = wav.length - 1;
   while (a < b && Math.abs(wav[a]) < edge) a++; while (b > a && Math.abs(wav[b]) < edge) b--;
   const pad = Math.round(rate * 0.06), cut = wav.slice(Math.max(0, a - pad), Math.min(wav.length, b + pad * 2));
   let sum = 0, n = 0; for (const v of cut) if (Math.abs(v) > edge) { sum += v * v; n++; }
-  const gain = Math.min(peak / (top || 1), loud / Math.sqrt(sum / (n || 1) || 1)), fade = Math.min(pad, cut.length >> 1);
-  return cut.map((v, i) => v * gain * Math.min(1, i / fade, (cut.length - 1 - i) / fade));
+  const gain = loud / Math.sqrt(sum / (n || 1) || 1), fade = Math.min(pad, cut.length >> 1);
+  // Поодинокі гучні піки м’яко притискаємо, щоб звук не хрипів.
+  const soft = (v) => { const m = Math.abs(v); return m > 0.8 ? Math.sign(v) * (0.8 + 0.17 * Math.tanh((m - 0.8) / 0.17)) : v; };
+  return cut.map((v, i) => soft(v * gain) * Math.min(1, i / fade, (cut.length - 1 - i) / fade));
 }
 
 export async function createEngine(dir, threads = 2) {

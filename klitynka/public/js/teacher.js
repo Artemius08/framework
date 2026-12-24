@@ -476,7 +476,7 @@ export async function classes() {
 }
 function csv(r) {
   const cell = (v) => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = `'${x}`; return `"${x.replace(/"/g, '""')}"`; };
-  const rows = [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g ? gradeText(g) : '')), gradeText(s.avg, true).replace('–', '')])];
+  const rows = [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g === null ? '' : gradeText(g))), gradeText(s.avg, true).replace('–', '')])];
   const url = URL.createObjectURL(new Blob([`\ufeff${rows.map((x) => x.map(cell).join(';')).join('\r\n')}`], { type: 'text/csv' }));
   h('a', { href: url, download: $`Журнал ${r.name}.csv` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -501,7 +501,7 @@ export async function classPage(id) {
     !r.students.length ? empty($('У класі ще немає учнів'), $`Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn($('Додати учнів списком'), () => rosterDialog(r, r.students), 'main big'))
       : h('section', { class: 'sheet' }, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.')), h('div', { class: 'scroll' }, h('table', { class: 'grid' },
         h('thead', null, h('tr', null, h('th', null, $('Учень')), r.assignments.map((a) => h('th', { class: 'a' }, h('a', { href: `#/assignments/${a.id}`, title: a.title }, a.title))), h('th', { class: 'r' }, $('Середня')), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
-        h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`)), s.grades.map((g, i) => h('td', { class: 'g num' }, g ? isKid(r.assignments[i].type) ? stars(g) : h('span', { style: shade(g) }, gradeText(g))
+        h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`)), s.grades.map((g, i) => h('td', { class: 'g num' }, g !== null ? isKid(r.assignments[i].type) ? stars(g) : h('span', { style: shade(g) }, gradeText(g))
           : h('span', { class: 'soft', title: r.assignments[i].due && r.assignments[i].due < Date.now() ? $('Не здано') : $('Ще не здано') }, '–'))), h('td', { class: 'r num' }, h('b', null, gradeText(s.avg, true))), h('td', { class: 'r' }, btn($('Керувати'), () => manage(s), 'quiet', { 'aria-label': $`Керувати: ${s.name}` })))))))));
 }
 

@@ -42,7 +42,7 @@ export async function site() {
   const limits = h('input', { type: 'checkbox', checked: r.limits, onchange: async () => { try { await api('PATCH', '/owner/settings', { limits: limits.checked }); toast(limits.checked ? $('Обмеження ввімкнено') : $('Обмеження вимкнено')); } catch (e) { limits.checked = !limits.checked; toast(e.message); } } });
   const v = r.voice;
   return h('div', { class: 'page' }, head($('Сайт'), $('Цю сторінку бачить лише власник')),
-    h('div', { class: 'kpis' }, kpi(String(r.teachers), $('учителів'), r.fresh > 0 && $`нових за тиждень: ${r.fresh}`), kpi(String(r.students), $('учнів')), kpi(String(r.active), $('учителів із роботами за тиждень')), kpi(String(r.works), $('робіт здано за тиждень')), kpi(String(r.shared), $('вправ у спільній бібліотеці')), kpi(mb(r.files), $('займають файли'))),
+    h('div', { class: 'kpis six' }, kpi(String(r.teachers), $('учителів'), r.fresh > 0 && $`нових за тиждень: ${r.fresh}`), kpi(String(r.students), $('учнів')), kpi(String(r.active), $('учителів із роботами за тиждень')), kpi(String(r.works), $('робіт здано за тиждень')), kpi(String(r.shared), $('вправ у спільній бібліотеці')), kpi(mb(r.files), $('займають файли'))),
     h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Скарги')), r.reports.length ? h('ul', { class: 'list' }, r.reports.map(reportCard)) : h('p', { class: 'soft' }, $('Скарг немає.'))),
     h('div', { style: 'margin-bottom:20px' }, who.box),
     h('div', { class: 'two' },

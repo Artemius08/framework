@@ -1270,7 +1270,7 @@ export default {
   "Тренування": "Practice",
   "Три кроки до першого результату": "Three steps to your first result",
   "Триває до {0}": "Open until {0}",
-  "Тривимірні моделі: Fluent Emoji, Microsoft, ліцензія MIT": "3D models: Fluent Emoji by Microsoft, MIT licence",
+  "Тривимірні моделі: Fluent Emoji, Microsoft, ліцензія MIT. Голос створено штучним інтелектом: Supertonic 3, ліцензія OpenRAIL-M": "3D models: Fluent Emoji by Microsoft, MIT licence. The voice is made with AI: Supertonic 3, OpenRAIL-M licence",
   "Тут будуть ваші вправи": "Your exercises will be here",
   "Тут збираються завдання, де були помилки": "Tasks where you made mistakes are collected here",
   "Тут ще немає вправ": "There are no exercises here yet",

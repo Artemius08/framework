@@ -8,10 +8,13 @@ import { LINES, moodOf, cleanLine, lineId } from '../public/js/lines.js';
 /** Назви літер: саму літеру синтезатор читає як звук або зовсім пропускає. */
 const NAMES = { Б: 'бе', В: 'ве', Г: 'ге', Ґ: 'ґе', Д: 'де', Ж: 'же', З: 'зе', Й: 'йот', К: 'ка', Л: 'ел', М: 'ем', Н: 'ен', П: 'пе', Р: 'ер', С: 'ес', Т: 'те', Ф: 'еф', Х: 'ха', Ц: 'це', Ч: 'че', Ш: 'ша', Щ: 'ща' };
 const DIGITS = { uk: 'нуль один два три чотири п’ять шість сім вісім дев’ять'.split(' '), en: 'zero one two three four five six seven eight nine'.split(' ') };
+/** Слова, які синтез читає неправильно, і написання, за якого вони звучать правильно. */
+const SAY = { bear: 'bare', pear: 'pair', lion: 'lyon' };
 export function forVoice(lang, text) {
   let t = cleanLine(text).replace(/^(Обведи цифру|Trace the number) (\d)$/, (_, w, d) => `${w} ${DIGITS[lang][d]}`);
   if (lang === 'uk') t = t.replace(/^Обведи літеру Ь$/, 'Обведи м’який знак').replace(/^Обведи літеру (\p{Lu})$/u, (_, c) => `Обведи літеру ${NAMES[c] ?? c.toLowerCase()}`);
   t = t.replace(/(\d)\s*[×·]\s*(\d)/g, lang === 'uk' ? '$1 помножити на $2' : '$1 times $2').replace(/(\d)\s*\+\s*(\d)/g, lang === 'uk' ? '$1 плюс $2' : '$1 plus $2').replace(/(\d)\s*[−-]\s*(\d)/g, lang === 'uk' ? '$1 мінус $2' : '$1 minus $2').replace(/_{2,}/g, '…').replace(/[«»“”]/g, '"');
+  if (lang === 'en') t = t.replace(/"(\w+)"/g, (q, w) => (Object.hasOwn(SAY, w) ? `"${SAY[w]}"` : q));
   return /[.!?…]"?$/.test(t) ? t : `${t}.`;
 }
 /** Завдання, які дитина почує в цій вправі. */
