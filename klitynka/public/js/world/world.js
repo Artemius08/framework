@@ -264,7 +264,7 @@ export class World {
     const boss = this.boss = makeBoss(this.bg), h = this.hero; this.hp = this.total; boss.rotation.y = -0.5; this.scene.add(boss);
     const plain = (c) => new T.MeshBasicMaterial({ color: c, fog: false, depthTest: false }), back = new T.Mesh(new T.PlaneGeometry(1.9, 0.26), plain('#1b2140')), bar = new T.Mesh(new T.PlaneGeometry(1.78, 0.15).translate(0.89, 0, 0), plain('#ff4d63')), hud = group(back, at(bar, -0.89, 0, 0.01)); back.renderOrder = 8; bar.renderOrder = 9; this.scene.add(hud);
     const ball = mesh(weld(put(star(0.34, 0.24), '#ffd84a')), MAT.shiny), bub = mesh(put(sph(16, 12), '#c9f3ff'), new T.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.75, roughness: 0.15 }), false); ball.visible = bub.visible = false; this.scene.add(ball, bub);
-    this.layout = () => { const x = Math.min(5.4, this.W * 0.57); this.bx = x; this.hx = -x; boss.position.set(x, 0, -0.7); if (h) { h.position.set(-x, 0, 0.2); if (!this.riding) h.rotation.y = this.turn = 0.75; } hud.position.set(x, 2.62, -0.6); };
+    this.layout = () => { const x = Math.min(5.4, this.W * 0.57); this.bx = x; this.hx = -x; boss.position.set(x, 0, -0.7); if (h) { h.position.set(-x, 0, 0.2); if (!this.riding) h.rotation.y = this.turn = 0.75; } hud.position.set(x, 0.02, 0.9); };
     let size = 1; const setHp = () => { bar.scale.x = Math.max(0.001, this.hp / this.total); bar.material.color.set(this.hp / this.total > 0.5 ? '#ff4d63' : this.hp / this.total > 0.25 ? '#ffb52e' : '#6fd36a'); };
     this.step = (dt) => { boss.tick(dt); boss.scale.setScalar(lerp(boss.scale.x, size, 0.08)); };
     this.skip = (ok) => { if (ok) { this.hp--; setHp(); size = 0.72 + 0.28 * (this.hp / this.total); } };

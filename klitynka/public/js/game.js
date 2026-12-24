@@ -96,6 +96,8 @@ export function strip(look, total) {
   const hero = h('span', { class: 's-hero' }, heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'));
   const again = (e, cls) => { e.classList.remove('jump', 'trip', 'win', 'shake', 'laugh'); void e.offsetWidth; e.classList.add(cls); };
   const fly = (k, cls = '') => { const s = h('i', { class: `s-fly ${cls}` }, picture(k, '', '')); el.append(s); setTimeout(() => s.remove(), 900); };
+  // Смужка землі під героєм має колір самого світу.
+  const soil = { space: '#8a5fd0', winter: '#eef6ff', autumn: '#d99a3c', sea: '#f0d58f', rainbow: '#e8a9d8' }[look.bg]; if (soil) el.style.setProperty('--soil', soil);
   const scene = isMine(look.bg) || look.bg === 'zoshyt' ? 'meadow' : look.bg, build = { space: 'rocket', school: 'town', autumn: 'town' }[scene] ?? 'castle';
   let n = 0, right = 0, draw = () => {}, react = () => {}, end = () => {};
   if (game === 'quest') {

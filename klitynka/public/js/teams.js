@@ -57,7 +57,7 @@ export async function teams(path, back) {
       const q = view.items[n], first = n % team.length, tried = [], options = view.type === 'groups' ? view.groups.map((v) => ({ v })) : q.options?.map((o) => (typeof o === 'string' ? { v: o } : o));
       turn = first; drawRace();
       const say = h('p', { class: 't-turn', role: 'status' }), foot = h('div', { class: 'l-bar' }), clockBox = h('div');
-      const turnText = () => { say.style.setProperty('--tone', COLORS[turn]); say.replaceChildren(heroPic({ kind: team[turn].kind, wear: [] }), h('span', null, tried.length ? 'Шанс для команди ' : 'Відповідає ', h('b', null, team[turn].name))); };
+      const turnText = () => { say.style.setProperty('--tone', COLORS[turn]); say.replaceChildren(heroPic({ kind: team[turn].kind, wear: [] }), h('span', null, tried.length ? 'Шанс для команди ' : 'Відповідає команда ', h('b', null, team[turn].name))); };
       const next = () => btn(n + 1 >= total ? 'Підсумки' : 'Наступне запитання', () => step(n + 1), 'main big');
       const startClock = () => {
         stopTimers(); clockBox.replaceChildren(); if (!seconds) return;
@@ -69,7 +69,7 @@ export async function teams(path, back) {
       const end = async (ok) => {
         over = true; stopTimers(); clockBox.replaceChildren(); const t = await reveal();
         buttons?.forEach((b, k) => { b.disabled = true; b.classList.toggle('right', options[k].v === t.answer); }); grid?.classList.add('shown');
-        say.replaceChildren(h('span', null, ok ? [h('b', null, team[turn].name), ` отримує ${tried.length ? POINTS / 2 : POINTS} балів`] : 'Цього разу без балів'));
+        say.replaceChildren(h('span', null, ok ? [h('b', null, team[turn].name), `: +${tried.length ? POINTS / 2 : POINTS} балів`] : 'Цього разу без балів'));
         const why = h('p', { class: 'l-why' }, !options && [h('b', null, rich(t.answer)), t.why && '. '], options && !ok && ['Правильно: ', h('b', null, rich(t.answer)), t.why && '. '], t.why && rich(t.why));
         foot.replaceChildren(...[(why.childNodes.length > 0) && why, next()].filter(Boolean)); foot.querySelector('.btn').focus({ preventScroll: true });
       };
@@ -87,7 +87,7 @@ export async function teams(path, back) {
         const b = e.currentTarget;
         try { const r = await post(`${path}/check`, { item: q.i, answer: o.v }); if (!r.correct) { b.disabled = true; b.classList.add('miss'); } await judge(r.correct); } catch (x) { toast(x.message); } finally { busy = false; }
       } }, shape(k % SHAPES.length), optionBody(o)));
-      const grid = buttons && h('div', { class: `l-opts ${view.kid ? 'kidopts' : ''}` }, buttons);
+      const grid = buttons && h('div', { class: `l-opts ${buttons.length === 3 ? 'three' : ''}` }, buttons);
       const spoken = () => {
         const ans = h('p', { class: 'l-why', hidden: true });
         foot.replaceChildren(ans, btn('Показати відповідь', async (e) => { const b = e.currentTarget, t = await reveal(); stopTimers(); clockBox.replaceChildren(); ans.hidden = false; ans.replaceChildren(h('b', null, rich(t.answer))); b.remove(); }), btn('Правильно', () => judge(true), 'main big'), btn('Неправильно', () => judge(false), 'big'));

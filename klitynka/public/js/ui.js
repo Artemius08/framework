@@ -113,6 +113,8 @@ export const skillOf = (type) => Object.keys(SKILLS).find((k) => SKILLS[k][2].in
 export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${cls}`, alt: alt ?? nameOf(e), draggable: 'false' });
 const PIC_RX = new RegExp(`(my:[a-f0-9]{32}|${Object.keys(PICS).sort((a, b) => b.length - a.length).join('|')})\\uFE0F?`, 'u');
 /** Текст, у якому символи картинок замінено самими картинками. */
+/** Адреси всіх картинок, що трапляються в тексті або даних. */
+export const picsIn = (t) => [...new Set(String(t).match(new RegExp(PIC_RX.source, 'gu')) ?? [])].map((x) => x.replace('\uFE0F', '')).filter((x) => isPic(x) || isOwn(x)).map(picUrl);
 export const rich = (t) => String(t).split(PIC_RX).map((x) => (isPic(x) || isOwn(x) ? picture(x, 'inline') : x)).filter(Boolean);
 
 /** Дошкільнята отримують зірочки, а не бали. */

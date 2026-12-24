@@ -28,8 +28,8 @@ function sheet(r) {
         h('section', null, h('h2', null, 'Завдань за тиждень'), h('ul', { class: 'p-weeks' }, r.weeks.map((w) => h('li', null, h('b', { class: 'num' }, String(w.n)), h('i', { style: `height:${(w.n / max) * 84}px` }), h('span', null, w.w === 0 ? 'цей' : w.w === 1 ? 'минулий' : `${w.w} тому`)))))),
       h('section', null, h('h2', null, 'Виконані завдання'), h('table', null, h('thead', null, h('tr', null, h('th', null, 'Завдання'), h('th', null, 'Предмет'), h('th', null, 'Здано'), h('th', { class: 'r' }, 'Правильно'), h('th', { class: 'r' }, r.kid ? 'Зірочки' : 'Оцінка'))),
         h('tbody', null, r.works.slice(0, 14).map((w) => h('tr', null, h('td', null, w.title), h('td', null, w.subject), h('td', null, day(w.finished)), h('td', { class: 'r num' }, `${w.score} з ${w.max}`), h('td', { class: 'r' }, mark(w.grade, w.type)))))), n > 14 && h('p', { class: 'small' }, `і ще ${pl(n - 14, 'завдання', 'завдання', 'завдань')}`))],
-    h('section', { class: 'p-advice' }, h('h2', null, 'Як допомогти'), h('ul', null, advice(r).map((t) => h('li', null, t)))),
-    h('footer', null, `Показано найкращу спробу кожного завдання за 30 днів. Звіт сформовано ${day(Date.now())}.`));
+    h('section', { class: 'p-advice' }, h('h2', null, 'Як допомогти'), h('ul', null, advice(r).map((t) => h('li', null, t.replace(/\.\.$/, '.'))))),
+    h('footer', null, `Показано найкращу спробу кожного завдання за 30 днів. Звіт сформовано ${day(Date.now())}`));
 }
 export async function month(id) {
   const r = await get(`/students/${id}/month`);

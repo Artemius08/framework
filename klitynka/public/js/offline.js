@@ -1,5 +1,5 @@
 // Робота без інтернету: відкриту вправу можна доробити, а відповіді надійдуть учителю, щойно з’явиться зв’язок.
-import { post, toast, ApiError, pl } from './ui.js';
+import { post, toast, ApiError, pl, picsIn } from './ui.js';
 
 const KEY = 'klitynka-queue';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) ?? []; } catch { return []; } };
@@ -20,6 +20,8 @@ export async function sendFinish(path) {
 }
 /** Додає до спроби те, що ще не надіслано. */
 export const withQueue = (path, a) => {
+  // Картинки наступних завдань беремо одразу, щоб вони були й тоді, коли зв’язок зникне.
+  if (a.state === 'open' && navigator.serviceWorker?.controller) for (const u of picsIn(`${JSON.stringify(a)}🎈`)) fetch(u).catch(() => {});
   const q = queued(path); if (!q.length || a.state !== 'open') return a;
   const have = new Set(a.answered.map((x) => x.item));
   return { ...a, answered: [...a.answered, ...q.filter((x) => !x.finish && !have.has(x.item)).map((x) => ({ item: x.item, given: x.answer, correct: null, saved: true }))], waiting: q.some((x) => x.finish) };
