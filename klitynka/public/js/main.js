@@ -1,4 +1,8 @@
-import { h, link, btn, get, post, leaving, unsaved, go, empty, refresh, hush, picture, runLeave } from './ui.js';
+import { $, lang, setLang, LANGS } from './i18n.js';
+import { setScale } from './scale.js';
+import { picsSpeak } from './pics.js';
+import { h, s, link, btn, get, post, leaving, unsaved, go, empty, refresh, picture, runLeave } from './ui.js';
+import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
 import * as T from './teacher.js';
@@ -15,37 +19,42 @@ import { heroPic, setMine } from './game.js';
 import { cardsPage } from './classlist.js';
 import { sharedLibrary, sharedItem } from './shared.js';
 import { mistakes } from './mistakes.js';
+import { account, forgot, reset } from './account.js';
+import { site } from './site.js';
 import { startOffline, flush, forget } from './offline.js';
 
 const sky = document.getElementById('sky'), main = document.getElementById('main'), top = document.getElementById('top');
 let user = null, turn = 0, shown = location.hash;
-const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); };
+/** Мову зберігає кабінет: на будь-якому пристрої людина бачить свою. */
+const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
 
 // Відкриті всім: вправа за посиланням і гра з класом. Гість не повинен мати облікового запису.
-const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parentPage(k)], ['/training', L.training], ['/try/(\\d+)', ([id]) => L.tryItem(id)]];
+const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parentPage(k)], ['/training', L.training], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id)]];
 /** Картку відкрили там, де вже хтось увійшов: на спільному планшеті це звична річ. */
-const already = () => h('div', { class: 'page' }, empty(`Зараз відкрито кабінет: ${user.name}`, 'Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.', h('div', { class: 'row' }, btn('Вийти й увійти за карткою', async () => { await post('/logout'); setUser(null); refresh(); }, 'main'), link('Залишитися', '/', 'btn'))));
+const already = () => h('div', { class: 'page' }, empty($`Зараз відкрито кабінет: ${user.name}`, $('Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.'), h('div', { class: 'row' }, btn($('Вийти й увійти за карткою'), async () => { await post('/logout'); setUser(null); refresh(); }, 'main'), link($('Залишитися'), '/', 'btn'))));
 const ROUTES = {
-  teacher: [['/', (_, q) => T.overview(q, user)], ['/activities', T.activities], ['/activities/new', () => T.editor(null)], ['/activities/(\\d+)/edit', ([id]) => T.editor(id)],
+  teacher: [['/', (_, q) => T.overview(q, user)], ['/account', () => account(setUser)], ['/site', site], ['/activities', T.activities], ['/activities/new', () => T.editor(null)], ['/activities/(\\d+)/edit', ([id]) => T.editor(id)],
     ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/activities/(\\d+)/print', ([id]) => sheetPage(id)], ['/activities/(\\d+)/runs', ([id]) => H.runs(id)], ['/activities/(\\d+)/teams', ([id]) => teams(`/activities/${id}`, `/activities/${id}/preview`)], ['/library/(\\d+)/teams', ([id]) => teams(`/library/${id}`, `/library/${id}`)], ['/students/(\\d+)/month', ([id]) => month(id)], ['/live/(\\d{6})', ([c]) => G.host(c)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)],
     ['/library', L.library], ['/library/(\\d+)', ([id]) => L.libraryItem(id)], ['/library/shared', sharedLibrary], ['/library/shared/(\\d+)', ([id]) => sharedItem(id)],
     ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/classes/(\\d+)/cards', ([id]) => cardsPage(id)], ['/login', () => already()], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
-  student: [['/', () => S.tasks(user)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress], ['/mistakes', mistakes], ['/login', () => already()], ['/hero', () => heroPage(user, () => header('/hero'))]],
-  guest: [['/', pub.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
+  student: [['/', () => S.tasks(user)], ['/account', () => account(setUser)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress], ['/mistakes', mistakes], ['/login', () => already()], ['/hero', () => heroPage(user, () => header('/hero'))]],
+  guest: [['/', pub.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
 };
 const NAV = {
-  teacher: [['/', 'Огляд', '📊'], ['/library', 'Готові вправи', '📚', 'Готові'], ['/activities', 'Мої вправи', '🎨'], ['/assignments', 'Задані завдання', '📝', 'Задані'], ['/classes', 'Класи й учні', '🎓', 'Класи']],
-  student: [['/', 'Завдання', '📝'], ['/training', 'Тренування', '🎲'], ['/g', 'Гра', '🎮'], ['/progress', 'Прогрес', '⭐'], ['/hero', 'Мій герой', '🎁', 'Герой']], guest: [['/training', 'Вправи', '🎲'], ['/g', 'Гра з класом', '🎮']],
+  teacher: [['/', $('Огляд'), '📊'], ['/library', $('Готові вправи'), '📚', $('Готові')], ['/activities', $('Мої вправи'), '🎨', $('Мої')], ['/assignments', $('Задані завдання'), '📝', $('Задані')], ['/classes', $('Класи й учні'), '🎓', $('Класи')]],
+  student: [['/', $('Завдання'), '📝'], ['/training', $('Тренування'), '🎲'], ['/g', $('Гра'), '🎮'], ['/progress', $('Прогрес'), '⭐'], ['/hero', $('Мій герой'), '🎁', $('Герой')]], guest: [['/training', $('Вправи'), '🎲'], ['/g', $('Гра з класом'), '🎮']],
 };
 
+const tune = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M4 7h9m5 0h2M4 17h2m5 0h9' }), s('circle', { cx: 15.5, cy: 7, r: 2.5 }), s('circle', { cx: 8.5, cy: 17, r: 2.5 }));
+const otherLang = () => { const to = lang() === 'uk' ? 'en' : 'uk'; return h('button', { type: 'button', class: 'btn quiet lang', lang: to, 'aria-label': LANGS[to], onclick: () => { if (leaving()) setLang(to); } }, to === 'en' ? 'EN' : 'УКР'); };
 function header(path) {
-  const role = user?.role ?? 'guest';
+  const role = user?.role ?? 'guest', nav = user?.owner ? [...NAV.teacher, ['/site', $('Сайт'), '🏠']] : NAV[role];
   const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat|mistakes)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : path.startsWith(p));
   for (const r of ['teacher', 'student', 'guest']) document.body.classList.toggle(r, r === role);
   top.replaceChildren(h('div', { class: 'bar' },
-    h('a', { class: 'logo', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), 'Клітинка'),
-    h('nav', { 'aria-label': 'Розділи' }, NAV[role].map(([p, t, icon, short]) => h('a', { href: `#${p}`, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
-    h('div', { class: 'who' }, user ? [user.hero ? h('a', { class: 'me', href: '#/hero', 'aria-label': `${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : h('span', { class: 'small' }, user.name), btn('Вийти', async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')] : link('Увійти', '/login', 'btn'))));
+    h('a', { class: 'logo', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
+    h('nav', { 'aria-label': $('Розділи') }, nav.map(([p, t, icon, short]) => h('a', { href: `#${p}`, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
+    h('div', { class: 'who' }, user ? [user.hero ? h('a', { class: 'me', href: '#/hero', 'aria-label': $`${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '#/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
 }
 
 async function render() {
@@ -53,17 +62,18 @@ async function render() {
   const [path, query] = (location.hash.slice(1) || '/').split('?');
   shown = location.hash;
   header(path);
-  hush(); stopMusic(); runLeave();
+  hush(); stopMusic(); runLeave(); picsSpeak(null);
+  setScale(user?.scale ?? (lang() === 'uk' ? '12' : '100'));
   document.querySelectorAll('dialog').forEach((d) => d.close());
   let view;
   try {
     let hit;
     for (const [p, fn] of [...OPEN, ...ROUTES[user?.role ?? 'guest']]) { const m = new RegExp(`^${p}$`).exec(path); if (m) hit = () => fn(m.slice(1), new URLSearchParams(query), alive); }
     if (!hit && !user) { go('/login'); return; }
-    view = hit ? await hit() : h('div', { class: 'page' }, empty('Такої сторінки немає', 'Перевірте адресу або поверніться на головну.', link('На головну', '/', 'btn main')));
+    view = hit ? await hit() : h('div', { class: 'page' }, empty($('Такої сторінки немає'), $('Перевірте адресу або поверніться на головну.'), link($('На головну'), '/', 'btn main')));
   } catch (e) {
     if (e.status === 401 && user) { setUser(null); go('/login'); return; }
-    view = h('div', { class: 'page' }, empty('Не вдалося відкрити сторінку', e.message, btn('Спробувати ще раз', refresh, 'main')));
+    view = h('div', { class: 'page' }, empty($('Не вдалося відкрити сторінку'), e.message, btn($('Спробувати ще раз'), refresh, 'main')));
     if (!e.status && e.status !== 0) console.error(e);
   }
   if (!alive()) return;
@@ -75,7 +85,7 @@ async function render() {
   if (!world) sky.replaceChildren(); else if (!sky.firstChild) sky.append(airOf('meadow') ?? '');
   document.body.classList.toggle('bare', view.matches('.live-host,.live-pad'));
   const title = view.querySelector('h1')?.textContent;
-  document.title = user && title ? `${title} – Клітинка` : 'Клітинка: інтерактивні завдання для уроків';
+  document.title = user && title ? $`${title} – Клітинка` : $('Клітинка: інтерактивні завдання для уроків');
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
 }
@@ -86,6 +96,8 @@ window.addEventListener('hashchange', () => {
   render();
 });
 window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
+document.querySelector('.skip').textContent = $('До вмісту');
+document.querySelector('meta[name=description]').content = $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.');
 startOffline(refresh);
 get('/me').then(setUser).catch(() => {}).then(() => flush()).catch(() => {}).finally(render);
 /** Після здачі роботи монет стає більше: оновлюємо гаманець у шапці. */

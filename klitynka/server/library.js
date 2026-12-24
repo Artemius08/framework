@@ -1,6 +1,7 @@
 // Готові вправи. Порядок важливий лише для посилань /try/N.
 import { cleanContent } from './content.js';
 import { MORE } from './library-more.js';
+import { english } from './library-en.js';
 
 const P = (...rows) => ({ pairs: rows.map(([a, b]) => ({ a, b })) });
 const Q = (...rows) => ({ questions: rows.map(([q, ...options]) => ({ q, options, correct: 0 })) });
@@ -59,4 +60,7 @@ meadow calm bee stars|meadow happy fox balloons|autumn happy train confetti|spac
   .split('|').map((x, i) => { const [bg, music, hero, fx] = x.trim().split(' '); return { bg, music, hero, fx, game: PLOTS[i % 4] }; });
 const SCHOOL_LOOKS = { 'Дії з дробами': { hint: 'on', bg: 'space', game: 'boss' }, 'Козацька доба': { timer: '30', lives: '3', points: 'on', pace: 'auto', bg: 'meadow', game: 'race' }, 'Колесо знань': { bg: 'space', fx: 'stars', points: 'on' }, 'Будова рослини': { hint: 'on' }, 'Irregular verbs': { bg: 'autumn' }, 'Частини дому': { bg: 'meadow' } };
 
-export const LIBRARY = [...KIDS, ...SCHOOL, ...MORE].map(([title, subject, type, raw, own], i) => ({ title, subject, type, look: own ?? LOOKS[i] ?? SCHOOL_LOOKS[title], content: cleanContent(type, raw) }));
+const UK = [...KIDS, ...SCHOOL, ...MORE].map(([title, subject, type, raw, own], i) => ({ title, subject, type, raw, look: own ?? LOOKS[i] ?? SCHOOL_LOOKS[title] }));
+const made = (lang) => ({ title, subject, type, raw, look }) => { const content = cleanContent(type, raw); return { title, subject, type, look, lang, content: lang === 'uk' ? content : { ...content, lang } }; };
+// Англійські йдуть після українських, щоб давні посилання /try/N не змінилися.
+export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en'))];

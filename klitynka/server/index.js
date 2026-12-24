@@ -1,7 +1,10 @@
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { openDb } from './db.js';
 import { createApp } from './app.js';
+import { createBackups } from './backup.js';
+import { createVoice } from './voice.js';
 
 export const DB_FILE = process.env.DB_FILE || fileURLToPath(new URL('../data/klitynka.db', import.meta.url));
 const port = Number(process.env.PORT) || 3000;
@@ -13,5 +16,8 @@ export const lanBase = (p) => {
 };
 // Адресу мережі показуємо лише тоді, коли сайт справді відкрито для неї. PUBLIC_URL — адреса на хостингу.
 const base = process.env.PUBLIC_URL?.replace(/\/$/, '') || (process.env.HOST === '0.0.0.0' ? lanBase(port) : null);
-createApp(openDb(DB_FILE), { trustProxy: process.env.TRUST_PROXY === '1', base })
+const db = openDb(DB_FILE), data = dirname(DB_FILE);
+const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups')), voice = createVoice(join(data, 'voice'));
+backups.daily(); voice.catchUp(db);
+createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice })
   .listen(port, process.env.HOST || undefined, () => console.log(`Клітинка працює: http://localhost:${port}`));

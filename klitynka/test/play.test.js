@@ -61,7 +61,7 @@ test('кросворд, пошук слів і підписи: сітка міс
 
 test('підказка вчителя або мінус неправильний варіант, але ніколи не відповідь', () => {
   const c = cleanContent('quiz', Q);
-  assert.deepEqual(hintFor('quiz', c, 0, ['4', '5', '6']), { text: 'Парне' });
+  assert.deepEqual(hintFor('quiz', c, 0, ['4', '5', '6']), { text: 'Парне', own: true });
   for (let i = 0; i < 30; i++) { const { drop } = hintFor('quiz', c, 1, ['7', '6', '8']); assert.ok([drop].flat().length && ![drop].flat().includes('6')); }
 });
 

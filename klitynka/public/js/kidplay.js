@@ -1,4 +1,5 @@
 // Дошкільні вправи, де малюють, тягнуть і з’єднують. Кожну можна пройти й дотиком, і мишею, і з клавіатури.
+import { $ } from './i18n.js';
 import { h, s, picture, rich, toast } from './ui.js';
 import { nameOf } from './pics.js';
 
@@ -30,7 +31,7 @@ function draggable(el, { pick, drop }) {
 // ── Обведи ──
 export function trace(item, answer) {
   const W = 640, H = 460, R = 26;
-  const c = h('canvas', { width: W, height: H, class: 'trace', role: 'img', 'aria-label': `Контур: ${item.glyph}` }), g = c.getContext('2d');
+  const c = h('canvas', { width: W, height: H, class: 'trace', role: 'img', 'aria-label': $`Контур: ${item.glyph}` }), g = c.getContext('2d');
   let points = [], hit = 0, off = 0, all = 0, last = null, over = false;
   const font = (w) => `${w} 380px Geologica, sans-serif`;
   const base = () => {
@@ -72,10 +73,10 @@ export function trace(item, answer) {
     if (!last || over) return;
     last = null;
     // Замалювати все поле не допоможе: зайвих мазків має бути небагато.
-    if (off / all > 0.4 && all > 60) { toast('Веди пальцем по світлій доріжці'); base(); } else if (hit / points.length > 0.92) finish(item.glyph, 'ok');
+    if (off / all > 0.4 && all > 60) { toast($('Веди пальцем по світлій доріжці')); base(); } else if (hit / points.length > 0.92) finish(item.glyph, 'ok');
   };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-  const tools = h('div', { class: 'row mid' }, h('button', { type: 'button', class: 'btn', onclick: base }, 'Стерти'), h('button', { type: 'button', class: 'btn quiet', onclick: () => finish('Пропущено', 'skip') }, 'Пропустити'));
+  const tools = h('div', { class: 'row mid' }, h('button', { type: 'button', class: 'btn', onclick: base }, $('Стерти')), h('button', { type: 'button', class: 'btn quiet', onclick: () => finish($('Пропущено'), 'skip') }, $('Пропустити')));
   const box = h('div', { class: 'tracebox' }, c, tools);
   return box;
 }
@@ -116,7 +117,7 @@ export function maze(item, answer) {
       if (!((first && dx && step(at() + dx)) || (dy && step(at() + dy * n)) || (!first && dx && step(at() + dx)))) break;
     }
   };
-  const svg = s('svg', { viewBox: `-6 -6 ${n * U + 12} ${n * U + 12}`, class: 'maze', tabindex: 0, role: 'application', 'aria-label': 'Лабіринт. Рухайтеся стрілками або пальцем',
+  const svg = s('svg', { viewBox: `-6 -6 ${n * U + 12} ${n * U + 12}`, class: 'maze', tabindex: 0, role: 'application', 'aria-label': $('Лабіринт. Рухайтеся стрілками або пальцем'),
     onpointerdown: (e) => { held = true; svg.setPointerCapture(e.pointerId); toward(e); }, onpointermove: toward, onpointerup: () => { held = false; }, onpointercancel: () => { held = false; },
     onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: n, ArrowUp: -n }[e.key]; if (d) { e.preventDefault(); step(at() + d); } } },
   s('rect', { x: 0, y: 0, width: n * U, height: n * U, rx: 10, class: 'ground' }), line, s('path', { d: walls.join(''), class: 'walls' }), img(goal, end, 'target'), who);
@@ -131,11 +132,11 @@ export function order(item, answer) {
   const ready = h('button', { type: 'button', class: 'btn main big', onclick: () => answer(picked.join(''), (r) => {
     locked = true; draw(); ready.remove(); src.remove();
     slots.classList.add(r.correct ? 'y' : 'n');
-    if (!r.correct && r.answer) box.append(h('div', { class: 'seq right' }, h('b', null, 'Правильно:'), rich(r.answer)));
-  }) }, 'Готово');
+    if (!r.correct && r.answer) box.append(h('div', { class: 'seq right' }, h('b', null, $('Правильно:')), rich(r.answer)));
+  }) }, $('Готово'));
   const draw = () => {
     slots.replaceChildren(...Array.from({ length: n }, (_, k) => (picked[k]
-      ? h('button', { type: 'button', class: 'card', disabled: locked, 'aria-label': `${k + 1}: ${nameOf(picked[k])}. Прибрати`, onclick: () => { picked.splice(k, 1); draw(); } }, picture(picked[k], '', ''))
+      ? h('button', { type: 'button', class: 'card', disabled: locked, 'aria-label': $`${k + 1}: ${nameOf(picked[k])}. Прибрати`, onclick: () => { picked.splice(k, 1); draw(); } }, picture(picked[k], '', ''))
       : h('span', { class: 'card hole' }, String(k + 1)))));
     src.replaceChildren(...item.cards.map((p) => h('button', { type: 'button', class: 'card', 'aria-label': nameOf(p), disabled: picked.includes(p), onclick: () => { picked.push(p); draw(); } }, picture(p, '', ''))));
     ready.disabled = picked.length < n;
@@ -163,7 +164,7 @@ export function memory(view, { send, results, after, tap }) {
   const draw = () => cards.forEach((b, k) => {
     const p = view.cards[k], up = open.includes(k) || found.has(p);
     b.classList.toggle('up', up); b.classList.toggle('got', found.has(p));
-    b.setAttribute('aria-label', up ? nameOf(p) : `Закрита картка ${k + 1}`);
+    b.setAttribute('aria-label', up ? nameOf(p) : $`Закрита картка ${k + 1}`);
   });
   draw();
   return h('div', { class: 'memo', style: `--n:${cards.length <= 6 ? 3 : cards.length <= 16 ? 4 : 5}` }, cards);
@@ -175,7 +176,7 @@ export function sortBoard(view, { send, results, after }) {
   const box = h('div', { class: 'sortbox' });
   const place = async (name) => {
     if (busy) return;
-    if (picked === null) { toast('Спершу обери картинку'); return; }
+    if (picked === null) { toast($('Спершу обери картинку')); return; }
     busy = true;
     const r = await send(picked, name);
     busy = false; picked = null; draw();
@@ -201,7 +202,7 @@ export function linkBoard(view, { send, results, after }) {
   const svg = s('svg', { class: 'wires', 'aria-hidden': 'true' });
   const join = async (b) => {
     if (busy) return;
-    if (picked === null) { toast('Спершу обери картинку ліворуч'); return; }
+    if (picked === null) { toast($('Спершу обери картинку ліворуч')); return; }
     busy = true;
     const r = await send(picked, b);
     busy = false; picked = null; draw();

@@ -1,19 +1,21 @@
 // Формати вправ: перевірка введеного вчителем, розбиття на пункти, вигляд для учня без відповідей.
-import { PICS, isPic, isOwn } from '../public/js/pics.js';
+import { $, lang } from '../public/js/i18n.js';
+import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
+import { inLang } from './lang.js';
 import { crossword, wordsearch } from './grids.js';
 
 export class BadInput extends Error {}
 const bad = (m) => { throw new BadInput(m); };
 
 const text = (v, what, max = 300) => {
-  if (typeof v !== 'string' || !v.trim()) bad(`${what}: заповніть поле`);
+  if (typeof v !== 'string' || !v.trim()) bad($`${what}: заповніть поле`);
   v = v.trim().replace(/\s+/g, ' ');
-  if (v.length > max) bad(`${what}: не більше ${max} символів`);
+  if (v.length > max) bad($`${what}: не більше ${max} символів`);
   return v;
 };
 const list = (v, what, min, max) => {
-  if (!Array.isArray(v) || v.length < min) bad(`${what}: потрібно щонайменше ${min}`);
-  if (v.length > max) bad(`${what}: не більше ${max}`);
+  if (!Array.isArray(v) || v.length < min) bad($`${what}: потрібно щонайменше ${min}`);
+  if (v.length > max) bad($`${what}: не більше ${max}`);
   return v;
 };
 export const norm = (s) => String(s).normalize('NFC').toLowerCase()
@@ -41,26 +43,28 @@ export function seeded(seed) {
 }
 
 const cleanPairs = (c) => {
-  const pairs = list(c.pairs, 'Пари', 2, 40).map((p, i) => ({
-    a: text(p?.a, `Рядок ${i + 1}, слово`, 120), b: text(p?.b, `Рядок ${i + 1}, пояснення`),
+  const pairs = list(c.pairs, $('Пари'), 2, 40).map((p, i) => ({
+    a: text(p?.a, $`Рядок ${i + 1}, слово`, 120), b: text(p?.b, $`Рядок ${i + 1}, пояснення`),
   }));
-  unique(pairs.map((p) => p.a), 'Слова в парах повторюються');
+  unique(pairs.map((p) => p.a), $('Слова в парах повторюються'));
   return { pairs };
 };
 // ── Дошкільні шаблони: лише картинки, числа й літери. Запитання читає вголос браузер. ──
 /** Стандартна картинка або власна (my:номер); чи належить вона вчителю, перевіряє app.js. */
-const pic = (v, what) => (isPic(v) || isOwn(v) ? v : bad(`${what}: оберіть картинку`));
-const int = (v, what, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : bad(`${what}: число від ${min} до ${max}`));
+const pic = (v, what) => (isPic(v) || isOwn(v) ? v : bad($`${what}: оберіть картинку`));
+const int = (v, what, min, max) => (Number.isInteger(v) && v >= min && v <= max ? v : bad($`${what}: число від ${min} до ${max}`));
 const picOpt = (p) => ({ v: p, pic: p });
 /** Правильний варіант і кілька інших без повторів, у випадковому порядку. */
 const choices = (right, others, n, rng) => shuffle([right, ...shuffle([...new Set(others)].filter((x) => x !== right), rng).slice(0, n - 1)], rng);
-const called = (c, p) => PICS[p] ?? c.names?.[p] ?? 'картинка';
+const called = (c, p) => picName(p) ?? c.names?.[p] ?? $('картинка');
+const ABC = { uk: 'АБВГДКЛМНОПРСТ', en: 'ABCDEFGHLMNOPRST' };
 const letterOf = (c, p) => ([...called(c, p)].find((x) => /\p{L}/u.test(x)) ?? '?').toUpperCase();
-const LEFT = 'Ліворуч', RIGHT = 'Праворуч';
+// Відповіді зберігаються мовою вправи, тож беремо їх під час звернення, а не раз назавжди.
+const LEFT = () => $('Ліворуч'), RIGHT = () => $('Праворуч');
 
 const distinct = (v, what, min, max) => {
-  const r = list(v, 'Картинки', min, max).map((p, i) => pic(p, `Картинка ${i + 1}`));
-  if (new Set(r).size !== r.length) bad(`${what}: картинки повторюються`);
+  const r = list(v, $('Картинки'), min, max).map((p, i) => pic(p, $`Картинка ${i + 1}`));
+  if (new Set(r).size !== r.length) bad($`${what}: картинки повторюються`);
   return r;
 };
 /** Лабіринт без замкнених місць. Число клітинки: 1 — прохід праворуч, 2 — прохід униз. */
@@ -76,30 +80,30 @@ function carve(n, rng) {
   }
   return cells;
 }
-const DONE = 'Пройдено';
+const DONE = () => $('Пройдено');
 
-const KID_TYPES = {
+export const KID_TYPES = {
   trace: {
-    clean: (c) => ({ glyphs: list(c.glyphs, 'Літери й цифри', 1, 20).map((g) => (typeof g === 'string' && /^[А-ЩЬЮЯҐЄІЇA-Z0-9]$/u.test(g.toUpperCase()) ? g.toUpperCase() : bad('Обводити можна лише літери й цифри'))) }),
-    items: (c) => c.glyphs.map((g) => ({ prompt: `Обвести ${g}`, answer: g })),
-    view: (c) => ({ items: c.glyphs.map((g, i) => ({ i, prompt: `Обведи ${/\d/.test(g) ? 'цифру' : 'літеру'} ${g}`, glyph: g })) }),
+    clean: (c) => ({ glyphs: list(c.glyphs, $('Літери й цифри'), 1, 20).map((g) => (typeof g === 'string' && /^[А-ЩЬЮЯҐЄІЇA-Z0-9]$/u.test(g.toUpperCase()) ? g.toUpperCase() : bad($('Обводити можна лише літери й цифри')))) }),
+    items: (c) => c.glyphs.map((g) => ({ prompt: $`Обвести ${g}`, answer: g })),
+    view: (c) => ({ items: c.glyphs.map((g, i) => ({ i, prompt: $`Обведи ${/\d/.test(g) ? $('цифру') : $('літеру')} ${g}`, glyph: g })) }),
   },
   sums: {
-    clean: (c) => ({ sums: list(c.sums, 'Приклади', 1, 20).map((x, i) => {
-      const w = `Приклад ${i + 1}`, r = { pic: pic(x?.pic, w), a: int(x.a, w, 1, 10), b: int(x.b, w, 1, 10), op: x.op === '-' ? '-' : '+' };
-      if (r.op === '+' && r.a + r.b > 10) bad(`${w}: сума має бути не більша за 10`);
-      if (r.op === '-' && r.b > r.a) bad(`${w}: не можна забрати більше, ніж є`);
+    clean: (c) => ({ sums: list(c.sums, $('Приклади'), 1, 20).map((x, i) => {
+      const w = $`Приклад ${i + 1}`, r = { pic: pic(x?.pic, w), a: int(x.a, w, 1, 10), b: int(x.b, w, 1, 10), op: x.op === '-' ? '-' : '+' };
+      if (r.op === '+' && r.a + r.b > 10) bad($`${w}: сума має бути не більша за 10`);
+      if (r.op === '-' && r.b > r.a) bad($`${w}: не можна забрати більше, ніж є`);
       return r;
     }) }),
     items: (c) => c.sums.map((x) => ({ prompt: `${x.pic} ${x.a} ${x.op === '-' ? '−' : '+'} ${x.b}`, answer: String(x.op === '-' ? x.a - x.b : x.a + x.b) })),
     view: (c, rng) => ({ items: c.sums.map((x, i) => {
       const n = x.op === '-' ? x.a - x.b : x.a + x.b;
-      return { i, prompt: x.op === '-' ? 'Скільки залишиться?' : 'Скільки разом?', scene: { sum: x },
+      return { i, prompt: x.op === '-' ? $('Скільки залишиться?') : $('Скільки разом?'), scene: { sum: x },
         options: choices(n, [-2, -1, 1, 2].map((d) => n + d).filter((v) => v >= 0 && v <= 10), 3, rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
     }) }),
   },
   order: {
-    clean: (c) => ({ orders: list(c.orders, 'Завдання', 1, 20).map((x, i) => ({ q: text(x?.q, `Завдання ${i + 1}`, 150), seq: distinct(x.seq, `Завдання ${i + 1}`, 3, 5) })) }),
+    clean: (c) => ({ orders: list(c.orders, $('Завдання'), 1, 20).map((x, i) => ({ q: text(x?.q, $`Завдання ${i + 1}`, 150), seq: distinct(x.seq, $`Завдання ${i + 1}`, 3, 5) })) }),
     items: (c) => c.orders.map((x) => ({ prompt: x.q, answer: x.seq.join('') })),
     view: (c, rng) => ({ items: c.orders.map((x, i) => {
       let mixed;
@@ -108,107 +112,107 @@ const KID_TYPES = {
     }) }),
   },
   maze: {
-    clean: (c) => ({ mazes: list(c.mazes, 'Лабіринти', 1, 10).map((x, i) => ({ hero: pic(x?.hero, `Лабіринт ${i + 1}, герой`), goal: pic(x.goal, `Лабіринт ${i + 1}, мета`), size: int(x.size, `Лабіринт ${i + 1}, розмір`, 3, 9) })) }),
-    items: (c) => c.mazes.map((x) => ({ prompt: `Лабіринт ${x.hero} ${x.goal}`, answer: DONE })),
-    view: (c, rng) => ({ items: c.mazes.map((x, i) => ({ i, prompt: 'Проведи героя до мети', maze: { ...x, cells: carve(x.size, rng), done: DONE } })) }),
+    clean: (c) => ({ mazes: list(c.mazes, $('Лабіринти'), 1, 10).map((x, i) => ({ hero: pic(x?.hero, $`Лабіринт ${i + 1}, герой`), goal: pic(x.goal, $`Лабіринт ${i + 1}, мета`), size: int(x.size, $`Лабіринт ${i + 1}, розмір`, 3, 9) })) }),
+    items: (c) => c.mazes.map((x) => ({ prompt: $`Лабіринт ${x.hero} ${x.goal}`, answer: DONE() })),
+    view: (c, rng) => ({ items: c.mazes.map((x, i) => ({ i, prompt: $('Проведи героя до мети'), maze: { ...x, cells: carve(x.size, rng), done: DONE() } })) }),
   },
   memory: {
-    clean: (c) => ({ memory: distinct(c.memory, 'Пари', 2, 10) }),
-    items: (c) => c.memory.map((p) => ({ prompt: `Пара ${p}`, answer: p })),
-    view: (c, rng) => ({ ask: 'Знайди однакові картинки', items: c.memory.map((p, i) => ({ i, pic: p })), cards: shuffle([...c.memory, ...c.memory], rng) }),
+    clean: (c) => ({ memory: distinct(c.memory, $('Пари'), 2, 10) }),
+    items: (c) => c.memory.map((p) => ({ prompt: $`Пара ${p}`, answer: p })),
+    view: (c, rng) => ({ ask: $('Знайди однакові картинки'), items: c.memory.map((p, i) => ({ i, pic: p })), cards: shuffle([...c.memory, ...c.memory], rng) }),
   },
   sort: {
     clean: (c) => {
-      const baskets = list(c.baskets, 'Кошики', 2, 3).map((b, i) => ({ name: text(b?.name, `Кошик ${i + 1}, назва`, 40), pics: list(b.pics, `Кошик ${i + 1}, картинки`, 1, 8).map((p) => pic(p, `Кошик ${i + 1}`)) }));
-      unique(baskets.map((b) => b.name), 'Назви кошиків повторюються');
+      const baskets = list(c.baskets, $('Кошики'), 2, 3).map((b, i) => ({ name: text(b?.name, $`Кошик ${i + 1}, назва`, 40), pics: list(b.pics, $`Кошик ${i + 1}, картинки`, 1, 8).map((p) => pic(p, $`Кошик ${i + 1}`)) }));
+      unique(baskets.map((b) => b.name), $('Назви кошиків повторюються'));
       const all = baskets.flatMap((b) => b.pics);
-      if (new Set(all).size !== all.length) bad('Одна картинка лежить одразу в кількох місцях');
+      if (new Set(all).size !== all.length) bad($('Одна картинка лежить одразу в кількох місцях'));
       return { baskets };
     },
     items: (c) => c.baskets.flatMap((b) => b.pics.map((p) => ({ prompt: `${p} ${called(c, p)}`, answer: b.name }))),
-    view: (c, rng) => ({ ask: `Розклади: ${c.baskets.map((b) => b.name.toLowerCase()).join(', ')}`, baskets: c.baskets.map((b) => b.name), items: shuffle(c.baskets.flatMap((b) => b.pics).map((p, i) => ({ i, pic: p })), rng) }),
+    view: (c, rng) => ({ ask: $`Розклади: ${c.baskets.map((b) => b.name.toLowerCase()).join(', ')}`, baskets: c.baskets.map((b) => b.name), items: shuffle(c.baskets.flatMap((b) => b.pics).map((p, i) => ({ i, pic: p })), rng) }),
   },
   links: {
     clean: (c) => {
-      const links = list(c.links, 'Пари', 2, 6).map((x, i) => ({ a: pic(x?.a, `Пара ${i + 1}`), b: pic(x.b, `Пара ${i + 1}`) }));
-      for (const k of ['a', 'b']) if (new Set(links.map((x) => x[k])).size !== links.length) bad('Картинки в стовпчику повторюються');
-      return { q: c.q ? text(c.q, 'Запитання', 150) : 'З’єднай пари', links };
+      const links = list(c.links, $('Пари'), 2, 6).map((x, i) => ({ a: pic(x?.a, $`Пара ${i + 1}`), b: pic(x.b, $`Пара ${i + 1}`) }));
+      for (const k of ['a', 'b']) if (new Set(links.map((x) => x[k])).size !== links.length) bad($('Картинки в стовпчику повторюються'));
+      return { q: c.q ? text(c.q, $('Запитання'), 150) : '', links };
     },
     items: (c) => c.links.map((x) => ({ prompt: `${x.a} ${called(c, x.a)}`, answer: x.b })),
-    view: (c, rng) => ({ ask: c.q, items: c.links.map((x, i) => ({ i, pic: x.a })), pool: shuffle(c.links.map((x) => x.b), rng) }),
+    view: (c, rng) => ({ ask: c.q || $('З’єднай пари'), items: c.links.map((x, i) => ({ i, pic: x.a })), pool: shuffle(c.links.map((x) => x.b), rng) }),
   },
   count: {
-    clean: (c) => ({ counts: list(c.counts, 'Завдання', 1, 20).map((x, i) => ({ pic: pic(x?.pic, `Завдання ${i + 1}`), n: int(x.n, `Завдання ${i + 1}`, 1, 10) })) }),
-    items: (c) => c.counts.map((x) => ({ prompt: `Скільки? ${x.pic} × ${x.n}`, answer: String(x.n) })),
+    clean: (c) => ({ counts: list(c.counts, $('Завдання'), 1, 20).map((x, i) => ({ pic: pic(x?.pic, $`Завдання ${i + 1}`), n: int(x.n, $`Завдання ${i + 1}`, 1, 10) })) }),
+    items: (c) => c.counts.map((x) => ({ prompt: $`Скільки? ${x.pic} × ${x.n}`, answer: String(x.n) })),
     view: (c, rng) => ({ items: c.counts.map((x, i) => {
       const near = [-2, -1, 1, 2].map((d) => x.n + d).filter((v) => v >= 1 && v <= 10);
-      return { i, prompt: 'Скільки тут предметів?', scene: { pics: Array(x.n).fill(x.pic) },
+      return { i, prompt: $('Скільки тут предметів?'), scene: { pics: Array(x.n).fill(x.pic) },
         options: choices(x.n, near, 3, rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
     }) }),
   },
   compare: {
-    clean: (c) => ({ compares: list(c.compares, 'Завдання', 1, 20).map((x, i) => {
-      const w = `Завдання ${i + 1}`, r = { pic: pic(x?.pic, w), a: int(x.a, w, 1, 10), b: int(x.b, w, 1, 10) };
-      if (r.a === r.b) bad(`${w}: кількість має бути різною`);
+    clean: (c) => ({ compares: list(c.compares, $('Завдання'), 1, 20).map((x, i) => {
+      const w = $`Завдання ${i + 1}`, r = { pic: pic(x?.pic, w), a: int(x.a, w, 1, 10), b: int(x.b, w, 1, 10) };
+      if (r.a === r.b) bad($`${w}: кількість має бути різною`);
       return r;
     }) }),
-    items: (c) => c.compares.map((x) => ({ prompt: `Де більше? ${x.pic} ${x.a} і ${x.b}`, answer: x.a > x.b ? LEFT : RIGHT })),
-    view: (c) => ({ items: c.compares.map((x, i) => ({ i, prompt: 'Де більше?', options: [{ v: LEFT, pics: Array(x.a).fill(x.pic) }, { v: RIGHT, pics: Array(x.b).fill(x.pic) }] })) }),
+    items: (c) => c.compares.map((x) => ({ prompt: $`Де більше? ${x.pic} ${x.a} і ${x.b}`, answer: x.a > x.b ? LEFT() : RIGHT() })),
+    view: (c) => ({ items: c.compares.map((x, i) => ({ i, prompt: $('Де більше?'), options: [{ v: LEFT(), pics: Array(x.a).fill(x.pic) }, { v: RIGHT(), pics: Array(x.b).fill(x.pic) }] })) }),
   },
   pics: {
-    clean: (c) => ({ cards: list(c.cards, 'Запитання', 1, 30).map((x, i) => {
-      const w = `Запитання ${i + 1}`, options = list(x?.options, `${w}, картинки`, 2, 6).map((o) => pic(o, w));
-      if (new Set(options).size !== options.length) bad(`${w}: картинки повторюються`);
-      if (!Number.isInteger(x.correct) || !options[x.correct]) bad(`${w}: позначте правильну картинку`);
+    clean: (c) => ({ cards: list(c.cards, $('Запитання'), 1, 30).map((x, i) => {
+      const w = $`Запитання ${i + 1}`, options = list(x?.options, $`${w}, картинки`, 2, 6).map((o) => pic(o, w));
+      if (new Set(options).size !== options.length) bad($`${w}: картинки повторюються`);
+      if (!Number.isInteger(x.correct) || !options[x.correct]) bad($`${w}: позначте правильну картинку`);
       return { q: text(x.q, w, 150), options, correct: x.correct };
     }) }),
     items: (c) => c.cards.map((x) => ({ prompt: x.q, answer: x.options[x.correct] })),
     view: (c, rng) => ({ items: c.cards.map((x, i) => ({ i, prompt: x.q, options: shuffle(x.options, rng).map(picOpt) })) }),
   },
   pattern: {
-    clean: (c) => ({ rows: list(c.rows, 'Ряди', 1, 20).map((x, i) => {
-      const w = `Ряд ${i + 1}`, seq = list(x?.seq, `${w}, картинки`, 3, 8).map((p) => pic(p, w));
-      if (new Set(seq).size < 2) bad(`${w}: потрібні щонайменше дві різні картинки`);
-      return { seq, next: pic(x.next, `${w}, продовження`) };
+    clean: (c) => ({ rows: list(c.rows, $('Ряди'), 1, 20).map((x, i) => {
+      const w = $`Ряд ${i + 1}`, seq = list(x?.seq, $`${w}, картинки`, 3, 8).map((p) => pic(p, w));
+      if (new Set(seq).size < 2) bad($`${w}: потрібні щонайменше дві різні картинки`);
+      return { seq, next: pic(x.next, $`${w}, продовження`) };
     }) }),
     items: (c) => c.rows.map((x) => ({ prompt: `${x.seq.join('')} ?`, answer: x.next })),
     view: (c, rng) => ({ items: c.rows.map((x, i) => {
       const spare = Object.keys(PICS).filter((p) => !x.seq.includes(p) && p !== x.next);
       const near = [...new Set(x.seq)].filter((p) => p !== x.next);
       const others = near.length > 1 ? near : [...near, spare[Math.floor(rng() * spare.length)]];
-      return { i, prompt: 'Що буде далі?', scene: { row: x.seq }, options: choices(x.next, others, 3, rng).map(picOpt) };
+      return { i, prompt: $('Що буде далі?'), scene: { row: x.seq }, options: choices(x.next, others, 3, rng).map(picOpt) };
     }) }),
   },
   shadow: {
     clean: (c) => {
-      const shadows = list(c.shadows, 'Картинки', 3, 20).map((p, i) => pic(p, `Картинка ${i + 1}`));
-      if (new Set(shadows).size !== shadows.length) bad('Картинки повторюються');
+      const shadows = list(c.shadows, $('Картинки'), 3, 20).map((p, i) => pic(p, $`Картинка ${i + 1}`));
+      if (new Set(shadows).size !== shadows.length) bad($('Картинки повторюються'));
       return { shadows };
     },
-    items: (c) => c.shadows.map((p) => ({ prompt: `Чия тінь? (${called(c, p)})`, answer: p })),
-    view: (c, rng) => ({ items: c.shadows.map((p, i) => ({ i, prompt: 'Чия це тінь?', scene: { shadow: p }, options: choices(p, c.shadows, 3, rng).map(picOpt) })) }),
+    items: (c) => c.shadows.map((p) => ({ prompt: $`Чия тінь? (${called(c, p)})`, answer: p })),
+    view: (c, rng) => ({ items: c.shadows.map((p, i) => ({ i, prompt: $('Чия це тінь?'), scene: { shadow: p }, options: choices(p, c.shadows, 3, rng).map(picOpt) })) }),
   },
   letter: {
     clean: (c) => {
-      const words = list(c.words, 'Картинки', 1, 20).map((p, i) => pic(p, `Картинка ${i + 1}`));
-      if (new Set(words).size !== words.length) bad('Картинки повторюються');
+      const words = list(c.words, $('Картинки'), 1, 20).map((p, i) => pic(p, $`Картинка ${i + 1}`));
+      if (new Set(words).size !== words.length) bad($('Картинки повторюються'));
       return { words };
     },
     items: (c) => c.words.map((p) => ({ prompt: `${p} ${called(c, p)}`, answer: letterOf(c, p) })),
-    view: (c, rng) => ({ items: c.words.map((p, i) => ({ i, prompt: `З якої літери починається слово «${called(c, p)}»?`, scene: { pics: [p] },
-      options: choices(letterOf(c, p), [...'АБВГДКЛМНОПРСТ'], 3, rng).map((v) => ({ v, text: v })) })) }),
+    view: (c, rng) => ({ items: c.words.map((p, i) => ({ i, prompt: $`З якої літери починається слово «${called(c, p)}»?`, scene: { pics: [p] },
+      options: choices(letterOf(c, p), [...ABC[lang()]], 3, rng).map((v) => ({ v, text: v })) })) }),
   },
 };
 
 /** Необов’язкові поля запитання: картинка, підказка й пояснення. */
-const extras = (x, what) => ({ ...(x.pic && { pic: pic(x.pic, what) }), ...(x.hint?.trim?.() && { hint: text(x.hint, `${what}, підказка`, 300) }), ...(x.why?.trim?.() && { why: text(x.why, `${what}, пояснення`, 600) }) });
+const extras = (x, what) => ({ ...(x.pic && { pic: pic(x.pic, what) }), ...(x.hint?.trim?.() && { hint: text(x.hint, $`${what}, підказка`, 300) }), ...(x.why?.trim?.() && { why: text(x.why, $`${what}, пояснення`, 600) }) });
 const quiz = {
   clean: (c) => ({
-    questions: list(c.questions, 'Запитання', 1, 60).map((x, i) => {
-      const w = `Запитання ${i + 1}`;
-      const options = list(x?.options, `${w}, варіанти`, 2, 6).map((o) => text(o, `${w}, варіант`, 200));
-      unique(options, `${w}: варіанти повторюються`);
-      if (!Number.isInteger(x.correct) || !options[x.correct]) bad(`${w}: позначте правильний варіант`);
+    questions: list(c.questions, $('Запитання'), 1, 60).map((x, i) => {
+      const w = $`Запитання ${i + 1}`;
+      const options = list(x?.options, $`${w}, варіанти`, 2, 6).map((o) => text(o, $`${w}, варіант`, 200));
+      unique(options, $`${w}: варіанти повторюються`);
+      if (!Number.isInteger(x.correct) || !options[x.correct]) bad($`${w}: позначте правильний варіант`);
       return { q: text(x.q, w), options, correct: x.correct, ...extras(x, w) };
     }),
   }),
@@ -232,9 +236,9 @@ const TYPES = {
   crossword: {
     clean: (c) => {
       const r = cleanPairs(c);
-      if (r.pairs.length > 20) bad('Кросворд: не більше 20 слів');
-      r.pairs.forEach((p, i) => { const n = cells(p.a).length; if (n < 2 || n > 14) bad(`Рядок ${i + 1}: слово для кросворда має бути від 2 до 14 літер`); });
-      unique(r.pairs.map((p) => cells(p.a)), 'Слова в кросворді повторюються');
+      if (r.pairs.length > 20) bad($('Кросворд: не більше 20 слів'));
+      r.pairs.forEach((p, i) => { const n = cells(p.a).length; if (n < 2 || n > 14) bad($`Рядок ${i + 1}: слово для кросворда має бути від 2 до 14 літер`); });
+      unique(r.pairs.map((p) => cells(p.a)), $('Слова в кросворді повторюються'));
       return r;
     },
     items: (c) => c.pairs.map((p) => ({ prompt: p.b, answer: p.a })),
@@ -243,8 +247,8 @@ const TYPES = {
   },
   wordsearch: {
     clean: (c) => {
-      const find = list(c.find, 'Слова', 2, 14).map((w, i) => { const t = text(w, `Слово ${i + 1}`, 40), n = cells(t).length; if (n < 3 || n > 12) bad(`«${t}»: слово має бути від 3 до 12 літер`); return t; });
-      unique(find.map(cells), 'Слова повторюються');
+      const find = list(c.find, $('Слова'), 2, 14).map((w, i) => { const t = text(w, $`Слово ${i + 1}`, 40), n = cells(t).length; if (n < 3 || n > 12) bad($`«${t}»: слово має бути від 3 до 12 літер`); return t; });
+      unique(find.map(cells), $('Слова повторюються'));
       return { find };
     },
     items: (c) => c.find.map((w) => ({ prompt: w, answer: w })),
@@ -253,24 +257,24 @@ const TYPES = {
   },
   labels: {
     clean: (c) => {
-      const marks = list(c.marks, 'Позначки на малюнку', 2, 12).map((m, i) => {
-        const at = (v) => (Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : bad(`Позначка ${i + 1}: поставте її на малюнок`));
-        return { x: at(m?.x), y: at(m?.y), name: text(m.name, `Позначка ${i + 1}, підпис`, 60) };
+      const marks = list(c.marks, $('Позначки на малюнку'), 2, 12).map((m, i) => {
+        const at = (v) => (Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : bad($`Позначка ${i + 1}: поставте її на малюнок`));
+        return { x: at(m?.x), y: at(m?.y), name: text(m.name, $`Позначка ${i + 1}, підпис`, 60) };
       });
-      unique(marks.map((m) => m.name), 'Підписи повторюються');
-      return { pic: pic(c.pic, 'Малюнок'), marks };
+      unique(marks.map((m) => m.name), $('Підписи повторюються'));
+      return { pic: pic(c.pic, $('Малюнок')), marks };
     },
-    items: (c) => c.marks.map((m, i) => ({ prompt: `Позначка ${i + 1}`, answer: m.name })),
-    view: (c, rng) => ({ pic: c.pic, items: c.marks.map((m, i) => ({ i, prompt: `Позначка ${i + 1}`, x: m.x, y: m.y })), pool: shuffle(c.marks.map((m) => m.name), rng) }),
+    items: (c) => c.marks.map((m, i) => ({ prompt: $`Позначка ${i + 1}`, answer: m.name })),
+    view: (c, rng) => ({ pic: c.pic, items: c.marks.map((m, i) => ({ i, prompt: $`Позначка ${i + 1}`, x: m.x, y: m.y })), pool: shuffle(c.marks.map((m) => m.name), rng) }),
   },
   truefalse: {
     clean: (c) => ({
-      statements: list(c.statements, 'Твердження', 1, 60).map((x, i) => ({
-        q: text(x?.q, `Твердження ${i + 1}`), answer: x.answer === true, ...extras(x, `Твердження ${i + 1}`),
+      statements: list(c.statements, $('Твердження'), 1, 60).map((x, i) => ({
+        q: text(x?.q, $`Твердження ${i + 1}`), answer: x.answer === true, ...extras(x, $`Твердження ${i + 1}`),
       })),
     }),
-    items: (c) => c.statements.map((x) => ({ prompt: x.q, answer: x.answer ? 'Правда' : 'Неправда', hint: x.hint, why: x.why })),
-    view: (c) => ({ items: c.statements.map((x, i) => ({ i, prompt: x.q, pic: x.pic, options: ['Правда', 'Неправда'] })) }),
+    items: (c) => c.statements.map((x) => ({ prompt: x.q, answer: x.answer ? $('Правда') : $('Неправда'), hint: x.hint, why: x.why })),
+    view: (c) => ({ items: c.statements.map((x, i) => ({ i, prompt: x.q, pic: x.pic, options: [$('Правда'), $('Неправда')] })) }),
   },
   match: {
     clean: cleanPairs,
@@ -283,8 +287,8 @@ const TYPES = {
     clean: (c) => {
       const r = cleanPairs(c);
       r.pairs.forEach((p, i) => {
-        if (new Set(letters(p.a)).size < 2) bad(`Рядок ${i + 1}: у слові мають бути різні літери`);
-        if (letters(p.a).length > 24) bad(`Рядок ${i + 1}: для анаграми слово має бути до 24 літер`);
+        if (new Set(letters(p.a)).size < 2) bad($`Рядок ${i + 1}: у слові мають бути різні літери`);
+        if (letters(p.a).length > 24) bad($`Рядок ${i + 1}: для анаграми слово має бути до 24 літер`);
       });
       return r;
     },
@@ -306,12 +310,12 @@ const TYPES = {
   },
   groups: {
     clean: (c) => {
-      const groups = list(c.groups, 'Групи', 2, 6).map((g, i) => ({
-        name: text(g?.name, `Група ${i + 1}, назва`, 60),
-        words: list(g.words, `Група ${i + 1}, слова`, 1, 20).map((w) => text(w, `Група ${i + 1}, слово`, 80)),
+      const groups = list(c.groups, $('Групи'), 2, 6).map((g, i) => ({
+        name: text(g?.name, $`Група ${i + 1}, назва`, 60),
+        words: list(g.words, $`Група ${i + 1}, слова`, 1, 20).map((w) => text(w, $`Група ${i + 1}, слово`, 80)),
       }));
-      unique(groups.map((g) => g.name), 'Назви груп повторюються');
-      unique(groups.flatMap((g) => g.words), 'Одне слово є одразу в кількох місцях');
+      unique(groups.map((g) => g.name), $('Назви груп повторюються'));
+      unique(groups.flatMap((g) => g.words), $('Одне слово є одразу в кількох місцях'));
       return { groups };
     },
     items: (c) => c.groups.flatMap((g) => g.words.map((w) => ({ prompt: w, answer: g.name }))),
@@ -322,12 +326,12 @@ const TYPES = {
   },
   gaps: {
     clean: (c) => {
-      if (typeof c.text !== 'string' || !c.text.trim()) bad('Введіть текст');
+      if (typeof c.text !== 'string' || !c.text.trim()) bad($('Введіть текст'));
       const t = c.text.trim();
-      if (t.length > 5000) bad('Текст: не більше 5000 символів');
+      if (t.length > 5000) bad($('Текст: не більше 5000 символів'));
       const words = [...t.matchAll(GAP)].map((m) => m[1].trim());
-      if (!words.length || words.some((w) => !w)) bad('Візьміть хоча б одне слово у квадратні дужки: [слово]');
-      if (words.length > 40) bad('Не більше 40 пропусків');
+      if (!words.length || words.some((w) => !w)) bad($('Візьміть хоча б одне слово у квадратні дужки: [слово]'));
+      if (words.length > 40) bad($('Не більше 40 пропусків'));
       return { text: t };
     },
     items: (c) => [...c.text.matchAll(GAP)].map((m) => {
@@ -363,8 +367,9 @@ export const coverPic = (type, c) => {
 };
 export const isType = (t) => Object.hasOwn(TYPES, t);
 export const cleanContent = (type, c) => TYPES[type].clean(c && typeof c === 'object' ? c : {});
-export const itemsOf = (type, content) => TYPES[type].items(content);
-export const viewOf = (type, content, seed) => ({ type, kid: isKid(type), names: content.names, ...TYPES[type].view(content, seeded(seed)) });
+// Слова, які додає сам сайт («Скільки тут предметів?»), мають бути мовою вправи, а не мовою того, хто її відкрив.
+export const itemsOf = (type, content) => inLang(content.lang, () => TYPES[type].items(content));
+export const viewOf = (type, content, seed) => inLang(content.lang, () => ({ type, kid: isKid(type), names: content.names, lang: content.lang ?? 'uk', ...TYPES[type].view(content, seeded(seed)) }));
 export const isCorrect = (type, expected, given) =>
   (TYPES[type].same ?? ((a, b) => norm(a) === norm(b)))(expected, given);
 export const cleanText = text;
@@ -377,13 +382,13 @@ export function judge(type, content, item, given, show = true) {
 /** Підказка: текст учителя, інакше прибрати частину хибних варіантів або відкрити першу літеру. */
 export function hintFor(type, content, item, options) {
   const it = itemsOf(type, content)[item];
-  if (it.hint) return { text: it.hint };
+  if (it.hint) return { text: it.hint, own: true };
   if (Array.isArray(options) && options.length > 2) {
     const wrong = options.filter((o) => typeof o === 'string' && !isCorrect(type, it.answer, o));
     return { drop: wrong.slice(0, Math.max(1, Math.floor(options.length / 2))) };
   }
-  if (['anagram', 'typing', 'crossword'].includes(type)) return { text: `Перша літера: ${[...it.answer][0].toUpperCase()}` };
-  return { text: 'Прочитай завдання ще раз і не поспішай' };
+  if (['anagram', 'typing', 'crossword'].includes(type)) return { text: $`Перша літера: ${[...it.answer][0].toUpperCase()}` };
+  return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Та сама вправа, але лише з пунктами, де були помилки. null, якщо так повторити не можна. */
 export function onlyItems(view, keep) {

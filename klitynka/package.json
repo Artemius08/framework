@@ -1,6 +1,6 @@
 {
   "name": "klitynka",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "Інтерактивні завдання для уроків: кабінет вчителя, кабінет учня, статистика",
   "type": "module",
@@ -10,9 +10,12 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "seed": "node --disable-warning=ExperimentalWarning server/seed.js",
-    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec test/*.test.js"
+    "test": "node --disable-warning=ExperimentalWarning --test --test-reporter=spec test/*.test.js",
+    "owner": "node --disable-warning=ExperimentalWarning server/owner-cli.js",
+    "voice": "node --disable-warning=ExperimentalWarning server/voice-setup.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0"
+    "@anthropic-ai/sdk": "^1.25.0",
+    "nodemailer": "^11.1.0"
   }
 }

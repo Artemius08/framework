@@ -1,5 +1,6 @@
+import { $, lang, locale } from './i18n.js';
+import { gradeView } from './scale.js';
 import { PICS, picUrl, isPic, isOwn, nameOf } from './pics.js';
-import { duck, isMuted } from './audio.js';
 import { coverStyle } from './looks.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -22,10 +23,10 @@ export class ApiError extends Error { constructor(status, m) { super(m); this.st
 export async function api(method, path, body) {
   let r;
   try {
-    r = await fetch(`/api${path}`, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
-  } catch { throw new ApiError(0, 'Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз'); }
+    r = await fetch(`/api${path}`, method === 'GET' ? { headers: { 'X-Lang': lang() } } : { method, headers: { 'Content-Type': 'application/json', 'X-Lang': lang() }, body: JSON.stringify(body ?? {}) });
+  } catch { throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')); }
   const v = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, v?.error ?? 'Щось пішло не так. Спробуйте ще раз');
+  if (!r.ok) throw new ApiError(r.status, v?.error ?? $('Щось пішло не так. Спробуйте ще раз'));
   return v;
 }
 export const get = (p) => api('GET', p);
@@ -49,43 +50,44 @@ export const btn = (label, fn, cls = '', props = {}) => h('button', {
 export const link = (label, href, cls = '') => h('a', { class: cls, href: `#${href}` }, label);
 
 export const pl = (n, one, few, many) => {
+  if (lang() === 'en') return `${n} ${n === 1 ? one : many}`;
   const a = n % 10, b = n % 100;
   return `${n} ${a === 1 && b !== 11 ? one : a >= 2 && a <= 4 && (b < 12 || b > 14) ? few : many}`;
 };
-export const fmt = (n) => (n === null || n === undefined ? '–' : (Math.round(n * 10) / 10).toLocaleString('uk'));
-export const day = (t) => new Date(t).toLocaleDateString('uk', { day: 'numeric', month: 'short' });
-export const dateTime = (t) => new Date(t).toLocaleString('uk', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+export const fmt = (n) => (n === null || n === undefined ? '–' : (Math.round(n * 10) / 10).toLocaleString(locale()));
+export const day = (t) => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
+export const dateTime = (t) => new Date(t).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 export const clock = (ms) => { const x = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
 
 /** Назва, опис, картинка й колір обкладинки зошита. */
 export const TYPES = {
-  quiz: ['Вікторина', 'Запитання з варіантами відповіді', '🏆', '#2447d8'],
-  match: ['Знайди пару', 'З’єднати слово з поясненням', '🧩', '#7440c9'],
-  groups: ['Групування', 'Розкласти слова за групами', '🧺', '#0b7285'],
-  gaps: ['Пропущені слова', 'Вставити слова в текст', '✏', '#b3401a'],
-  truefalse: ['Правда чи неправда', 'Оцінити твердження', '⚖', '#a61e4d'],
-  anagram: ['Анаграма', 'Скласти слово з літер за підказкою', '🔤', '#1c6b45'],
-  typing: ['Впиши слово', 'Написати слово за підказкою', '⌨', '#41518a'],
-  wheel: ['Колесо запитань', 'Крутити колесо й відповідати', '🎡', '#c2410c'],
-  flash: ['Картки', 'Згадати відповідь і перевернути', '🃏', '#0f766e'],
-  crossword: ['Кросворд', 'Вписати слова за питаннями', '🔠', '#4338ca'],
-  wordsearch: ['Пошук слів', 'Знайти слова серед літер', '🔍', '#9d174d'],
-  labels: ['Підпиши малюнок', 'Поставити підписи на картинку', '🏷', '#15603a'],
+  quiz: [$('Вікторина'), $('Запитання з варіантами відповіді'), '🏆', '#2447d8'],
+  match: [$('Знайди пару'), $('З’єднати слово з поясненням'), '🧩', '#7440c9'],
+  groups: [$('Групування'), $('Розкласти слова за групами'), '🧺', '#0b7285'],
+  gaps: [$('Пропущені слова'), $('Вставити слова в текст'), '✏', '#b3401a'],
+  truefalse: [$('Правда чи неправда'), $('Оцінити твердження'), '⚖', '#a61e4d'],
+  anagram: [$('Анаграма'), $('Скласти слово з літер за підказкою'), '🔤', '#1c6b45'],
+  typing: [$('Впиши слово'), $('Написати слово за підказкою'), '⌨', '#41518a'],
+  wheel: [$('Колесо запитань'), $('Крутити колесо й відповідати'), '🎡', '#c2410c'],
+  flash: [$('Картки'), $('Згадати відповідь і перевернути'), '🃏', '#0f766e'],
+  crossword: [$('Кросворд'), $('Вписати слова за питаннями'), '🔠', '#4338ca'],
+  wordsearch: [$('Пошук слів'), $('Знайти слова серед літер'), '🔍', '#9d174d'],
+  labels: [$('Підпиши малюнок'), $('Поставити підписи на картинку'), '🏷', '#15603a'],
 };
 export const KID_TYPES = {
-  count: ['Порахуй', 'Полічити предмети до 10', '🔢', '#ffb81f'],
-  compare: ['Де більше', 'Порівняти дві групи предметів', '🧮', '#ff8f6b'],
-  pics: ['Вибери картинку', 'Послухати запитання й показати', '🔍', '#6cc4f5'],
-  pattern: ['Продовж ряд', 'Знайти закономірність', '🧠', '#b79cf2'],
-  shadow: ['Чия тінь', 'Упізнати предмет за силуетом', '👣', '#7fd1ae'],
-  letter: ['Перша літера', 'Почути перший звук у слові', '🅰', '#ff9ebb'],
-  trace: ['Обведи', 'Обвести пальцем літеру чи цифру', '🖐', '#ffb81f'],
-  sums: ['Додай і забери', 'Приклади з картинками до 10', '➕', '#ff8f6b'],
-  order: ['Що спочатку', 'Розставити картинки по порядку', '🪜', '#b79cf2'],
-  links: ['З’єднай пари', 'Провести лінію між картинками', '🔗', '#7fd1ae'],
-  sort: ['Розклади', 'Розкласти картинки по кошиках', '🗂', '#6cc4f5'],
-  memory: ['Знайди пари', 'Відкривати картки й запам’ятовувати', '🃏', '#ff9ebb'],
-  maze: ['Лабіринт', 'Провести героя до мети', '🌀', '#7fd1ae'],
+  count: [$('Порахуй'), $('Полічити предмети до 10'), '🔢', '#ffb81f'],
+  compare: [$('Де більше'), $('Порівняти дві групи предметів'), '🧮', '#ff8f6b'],
+  pics: [$('Вибери картинку'), $('Послухати запитання й показати'), '🔍', '#6cc4f5'],
+  pattern: [$('Продовж ряд'), $('Знайти закономірність'), '🧠', '#b79cf2'],
+  shadow: [$('Чия тінь'), $('Упізнати предмет за силуетом'), '👣', '#7fd1ae'],
+  letter: [$('Перша літера'), $('Почути перший звук у слові'), '🅰', '#ff9ebb'],
+  trace: [$('Обведи'), $('Обвести пальцем літеру чи цифру'), '🖐', '#ffb81f'],
+  sums: [$('Додай і забери'), $('Приклади з картинками до 10'), '➕', '#ff8f6b'],
+  order: [$('Що спочатку'), $('Розставити картинки по порядку'), '🪜', '#b79cf2'],
+  links: [$('З’єднай пари'), $('Провести лінію між картинками'), '🔗', '#7fd1ae'],
+  sort: [$('Розклади'), $('Розкласти картинки по кошиках'), '🗂', '#6cc4f5'],
+  memory: [$('Знайди пари'), $('Відкривати картки й запам’ятовувати'), '🃏', '#ff9ebb'],
+  maze: [$('Лабіринт'), $('Провести героя до мети'), '🌀', '#7fd1ae'],
 };
 const ALL = { ...TYPES, ...KID_TYPES };
 export const isKid = (t) => t in KID_TYPES;
@@ -94,14 +96,14 @@ export const kindOf = (t) => ALL[t];
 
 /** Напрями підготовки до школи: для добору вправ і для звіту вчителя. */
 export const SKILLS = {
-  count: ['Лічба', '🔢', ['count', 'compare', 'sums']], logic: ['Логіка', '🧩', ['pattern', 'sort', 'order']], focus: ['Увага й пам’ять', '🔍', ['shadow', 'memory', 'maze']],
-  write: ['Літери й письмо', '✏', ['letter', 'trace']], world: ['Світ навколо', '🌻', ['pics', 'links']],
+  count: [$('Лічба'), '🔢', ['count', 'compare', 'sums']], logic: [$('Логіка'), '🧩', ['pattern', 'sort', 'order']], focus: [$('Увага й пам’ять'), '🔍', ['shadow', 'memory', 'maze']],
+  write: [$('Літери й письмо'), '✏', ['letter', 'trace']], world: [$('Світ навколо'), '🌻', ['pics', 'links']],
 };
 /** Шкільні шаблони за тим, що робить учень. */
 export const WAYS = {
-  ask: ['Запитання й відповіді', '❓', ['quiz', 'truefalse', 'wheel', 'flash']], join: ['З’єднати й розкласти', '🧩', ['match', 'groups', 'gaps', 'labels']], spell: ['Слова й літери', '🔤', ['anagram', 'typing', 'crossword', 'wordsearch']],
+  ask: [$('Запитання й відповіді'), '❓', ['quiz', 'truefalse', 'wheel', 'flash']], join: [$('З’єднати й розкласти'), '🧩', ['match', 'groups', 'gaps', 'labels']], spell: [$('Слова й літери'), '🔤', ['anagram', 'typing', 'crossword', 'wordsearch']],
 };
-const SUBJECT_ICONS = [['матем|алгеб|геометр', '📐'], ['англ|німец|франц|польс|мова', '📖'], ['літерат|читан', '📚'], ['істор', '🏰'], ['географ|світ', '🌍'], ['біолог|природ', '🌱'], ['фізик|хімі', '🔬'], ['інформ', '⌨'], ['музи', '🎵'], ['мистец|малюв', '🎨'], ['фізкульт|спорт', '⚽']];
+const SUBJECT_ICONS = [['матем|алгеб|геометр|math|algebr|geometr', '📐'], ['літерат|читан|literat|reading', '📚'], ['англ|німец|франц|польс|мова|english|language|vocabul|spelling|grammar', '📖'], ['істор|histor', '🏰'], ['географ|світ|geograph|general|world', '🌍'], ['біолог|природ|biolog|nature|science', '🌱'], ['фізик|хімі|physic|chemi', '🔬'], ['інформ|comput', '⌨'], ['музи|music', '🎵'], ['мистец|малюв|^art|drawing', '🎨'], ['фізкульт|спорт|sport|^pe$', '⚽']];
 /** Категорія вправи: для дошкільнят це напрям розвитку, для школи — предмет. */
 export function categoryOf(a) {
   if (isKid(a.type)) { const k = skillOf(a.type); return { key: `kid:${k}`, name: SKILLS[k][0], icon: SKILLS[k][1], kid: true }; }
@@ -119,7 +121,7 @@ export const rich = (t) => String(t).split(PIC_RX).map((x) => (isPic(x) || isOwn
 
 /** Дошкільнята отримують зірочки, а не бали. */
 export const starsOf = (g) => (g >= 10 ? 3 : g >= 6 ? 2 : 1);
-export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: 'img', 'aria-label': pl(starsOf(g), 'зірка', 'зірки', 'зірок') },
+export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: 'img', 'aria-label': pl(starsOf(g), $('зірка'), $('зірки'), $('зірок')) },
   [1, 2, 3].map((n) => picture('⭐', n > starsOf(g) ? 'off' : '', '')));
 
 /** Картка вправи: сцена з її фоном і героєм теми. */
@@ -127,35 +129,24 @@ export function notebook(a, { href, note, actions } = {}) {
   const [name, , icon, color] = ALL[a.type], bg = a.look?.bg ?? 'zoshyt';
   const art = h(href ? 'a' : 'div', { class: `cover ${bg === 'zoshyt' ? 'cells-bg' : ''}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: coverStyle(bg) }, picture(a.pic ?? icon, 'big', ''));
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
-    h('div', { class: 'under' }, h('h3', null, href ? link(a.title, href) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), note, actions && h('div', { class: 'row' }, actions)));
+    h('div', { class: 'under' }, h('h3', null, href ? link(a.title, href) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), note, actions && h('div', { class: 'row' }, actions)));
 }
 /** Меню «Ще» для другорядних дій. */
 export const more = (label, ...items) => {
-  const d = h('details', { class: 'more', onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; } }, h('summary', { class: 'btn quiet', 'aria-label': label }, 'Ще'), h('div', { class: 'pop' }, items));
+  const d = h('details', { class: 'more', onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; } }, h('summary', { class: 'btn quiet', 'aria-label': label }, $('Ще')), h('div', { class: 'pop' }, items));
   return d;
 };
 
-const voice = () => window.speechSynthesis?.getVoices().find((v) => v.lang.toLowerCase().startsWith('uk'));
-window.speechSynthesis?.getVoices();
-export function speak(text, asked = false) {
-  if (isMuted() && !asked) return;
-  if (!voice()) { if (asked) toast('На цьому пристрої немає українського голосу. Прочитайте завдання дитині вголос'); return; }
-  const u = new SpeechSynthesisUtterance(text);
-  u.voice = voice(); u.lang = 'uk-UA'; u.rate = 0.9;
-  // Музика стихає, поки звучить завдання.
-  u.onstart = () => duck(true); u.onend = u.onerror = () => duck(false);
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
-}
-export const hush = () => window.speechSynthesis?.cancel();
-
 export const field = (label, input, hint) => h('label', { class: 'f' }, label, hint && h('small', null, hint), input);
-export const mark = (g, type) => (type && isKid(type) ? stars(g) : h('span', { class: 'mark', role: 'img', 'aria-label': `Оцінка ${g}` }, String(g)));
+/** Оцінка у шкалі вчителя. average — середня з кількох робіт. */
+export const gradeText = (g, average = false) => { if (g === null || g === undefined) return '–'; const v = gradeView(g, average); return typeof v === 'number' ? fmt(v) : v; };
+export const mark = (g, type) => (type && isKid(type) ? stars(g) : h('span', { class: 'mark', role: 'img', 'aria-label': $`Оцінка ${gradeText(g)}` }, gradeText(g)));
 export const empty = (title, text, ...actions) => h('div', { class: 'empty' }, h('h2', null, title), h('p', { class: 'soft' }, text), ...actions);
 /** Привітання на сторінках учня: лежить просто на тлі світу. */
 export const banner = (title, sub, ...actions) => h('section', { class: 'hello' }, h('div', null, h('h1', null, title), sub && h('p', null, sub), actions.length > 0 && h('div', { class: 'row' }, actions)));
 export const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), sub && h('p', { class: 'soft' }, sub)), h('div', { class: 'row' }, ...actions));
 
-export function modal(title, body, { ok = 'Зберегти', cls = 'main', onok, cancel = 'Скасувати' } = {}) {
+export function modal(title, body, { ok = $('Зберегти'), cls = 'main', onok, cancel = $('Скасувати') } = {}) {
   const err = h('p', { class: 'err', role: 'alert' });
   const submit = h('button', { class: `btn ${cls}` }, ok);
   const d = h('dialog', { onclose: () => d.remove() }, h('form', {
@@ -183,7 +174,7 @@ let guard = null;
 export const setGuard = (fn) => { guard = fn; };
 export const unsaved = () => !!guard?.();
 export const leaving = () => {
-  if (unsaved() && !confirm('Незбережені зміни буде втрачено. Вийти?')) return false;
+  if (unsaved() && !confirm($('Незбережені зміни буде втрачено. Вийти?'))) return false;
   guard = null;
   return true;
 };

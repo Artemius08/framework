@@ -1,18 +1,18 @@
 import { itemsOf, isKid } from './content.js';
+import { gradeOf, levelOfGrade } from '../public/js/scale.js';
 
 /** Рівні складності: основний вміст і, за бажання вчителя, легший та складніший. */
 export const LEVEL_IDS = ['easy', 'hard'];
 export const contentAt = (a, level) => { const v = level && a.variants ? JSON.parse(a.variants)[level] : null; return v ?? JSON.parse(a.content); };
 export const levelOf = (a, userId) => { const l = a.levels ? JSON.parse(a.levels)[userId] : null; return l && a.variants && JSON.parse(a.variants)[l] ? l : null; };
 
-// 12-бальна шкала; найнижча оцінка — 1.
-export const grade = (score, max) => Math.max(1, Math.round((score / max) * 12));
+export const grade = gradeOf;
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const DAY = 864e5;
 
 export function levels(grades) {
   const out = [0, 0, 0, 0];
-  for (const g of grades) out[Math.min(3, Math.floor((g - 1) / 3))]++;
+  for (const g of grades) out[levelOfGrade(g)]++;
   return out;
 }
 

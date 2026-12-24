@@ -1,6 +1,6 @@
 // Запасні копії для роботи без інтернету. Спершу завжди мережа, копія лише тоді, коли її немає.
-const SHELL = 'klitynka-4', DATA = 'klitynka-data';
-const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'roster', 'classlist', 'folders', 'shared', 'mistakes', 'import', 'world/kit', 'world/world', 'world/themes', 'world/hero'];
+const SHELL = 'klitynka-5', DATA = 'klitynka-data';
+const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'roster', 'classlist', 'folders', 'shared', 'mistakes', 'import', 'i18n', 'en', 'scale', 'pics-en', 'lines', 'voice', 'account', 'site', 'world/kit', 'world/world', 'world/themes', 'world/hero'];
 const FILES = ['/', '/style.css', '/play.css', '/print.css', '/icon.svg', '/fonts/geologica-cyrillic.woff2', '/vendor/three-188.js', ...JS.map((n) => `/js/${n}.js`)];
 /** Що з даних потрібно, аби доробити відкриту вправу. */
 const KEEP = /^\/api\/(me|my|my\/attempts\/\d+|run\/[a-f0-9]{32}|files\/[a-f0-9]{32})$/;

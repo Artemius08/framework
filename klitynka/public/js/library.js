@@ -1,8 +1,10 @@
+import { $, lang, LANGS } from './i18n.js';
 import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './teams.js';
 import { libraryTabs } from './shared.js';
+import { gradeOf } from './scale.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
 const SOLID = ['gaps', 'memory', 'crossword', 'wordsearch', 'labels'];
@@ -18,48 +20,59 @@ export async function practice(path, { quiet = false, look, host } = {}, ...extr
     finish: (res, game) => {
       const list = [...res.values()], score = list.filter((r) => r.correct).length, max = view.items.length;
       const wrong = view.items.map((x) => x.i).filter((i) => !res.get(i)?.correct);
-      stage.replaceChildren(resultView({ kid: view.kid, look: view.look, fresh: !quiet, grade: Math.max(1, Math.round((score / max) * 12)), score, max, game, names: view.names },
-        wrong.length > 0 && !SOLID.includes(view.type) && btn('Повторити помилки', () => play({ ...view, items: view.items.filter((x) => wrong.includes(x.i)) }), 'main'),
-        btn('Пройти ще раз', async () => play(await load()), extra.length || (wrong.length && !SOLID.includes(view.type)) ? '' : 'main'), ...extra));
+      stage.replaceChildren(resultView({ kid: view.kid, look: view.look, fresh: !quiet, grade: gradeOf(score, max), score, max, game, names: view.names, lang: view.lang },
+        wrong.length > 0 && !SOLID.includes(view.type) && btn($('Повторити помилки'), () => play({ ...view, items: view.items.filter((x) => wrong.includes(x.i)) }), 'main'),
+        btn($('Пройти ще раз'), async () => play(await load()), extra.length || (wrong.length && !SOLID.includes(view.type)) ? '' : 'main'), ...extra));
     },
   }));
   play(v);
   return { title: v.title, type: v.type, author: v.author, mine: v.mine, stage };
 }
-const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast('Додано до ваших вправ'); go(`/activities/${r.id}/preview`); };
+const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast($('Додано до ваших вправ')); go(`/activities/${r.id}/preview`); };
 
 /** Полиця з добором за напрямом розвитку. */
 export function kidShelf(items, opts, limit = Infinity) {
   const shelf = h('div', { class: 'shelf' });
-  const chips = [['', 'Усі', '🎒'], ...Object.entries(SKILLS).map(([k, [n, icon]]) => [k, n, icon])].map(([k, n, icon]) => h('button', { type: 'button', class: 'chip', onclick: () => pick(k), 'data-k': k }, picture(icon, '', ''), n));
+  const chips = [['', $('Усі'), '🎒'], ...Object.entries(SKILLS).map(([k, [n, icon]]) => [k, n, icon])].map(([k, n, icon]) => h('button', { type: 'button', class: 'chip', onclick: () => pick(k), 'data-k': k }, picture(icon, '', ''), n));
   const pick = (k) => {
     chips.forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.k === k)));
     shelf.replaceChildren(...items.filter((a) => !k || skillOf(a.type) === k).slice(0, limit).map((a) => notebook(a, opts(a))));
   };
   pick('');
-  return h('div', null, h('div', { class: 'chipset', role: 'group', 'aria-label': 'Напрям' }, chips), shelf);
+  return h('div', null, h('div', { class: 'chipset', role: 'group', 'aria-label': $('Напрям') }, chips), shelf);
+}
+/** Добірка однією мовою. Спершу мовою сайту, іншу можна обрати: англійські вправи потрібні й на уроках англійської. */
+let shelfLang = null;
+async function byLang(name, card, opts) {
+  const box = h('div'), at = () => shelfLang ?? lang();
+  const seg = h('div', { class: 'seg langs', role: 'group', 'aria-label': $('Мова вправ') }, Object.entries(LANGS).map(([k, n]) => h('button', { type: 'button', lang: k, 'data-k': k, onclick: async () => { shelfLang = k; try { await draw(); } catch (e) { toast(e.message); } } }, n)));
+  const draw = async () => {
+    const l = at(), list = await get(`/library?lang=${l}`);
+    seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === l)));
+    box.replaceChildren(catalog(`${name}:${l}`, list, card, opts));
+  };
+  await draw();
+  return [h('div', { class: 'langrow' }, h('span', { class: 'soft small' }, $('Мова вправ')), seg), box];
 }
 /** Вільне тренування: відкрите гостям і учням, результат не зберігається. */
 export async function training() {
-  const list = await get('/library');
-  return h('div', { class: 'page' }, banner('Тренування', 'Обирай вправу й грай скільки хочеш. Результат тут не зберігається.'), catalog('training', list, (a) => ({ href: `/try/${a.id}` }), { simple: true }));
+  return h('div', { class: 'page' }, banner($('Тренування'), $('Обирай вправу й грай скільки хочеш. Результат тут не зберігається.')), await byLang('training', (a) => ({ href: `/try/${a.id}` }), { simple: true }));
 }
 
 export async function library() {
-  const list = await get('/library');
-  return h('div', { class: 'page wide' }, head('Готові вправи', 'Додайте вправу до своїх, за потреби змініть і задайте класу'), libraryTabs('/library'),
-    catalog('library', list, (a) => ({ href: `/library/${a.id}`, actions: btn('Додати до моїх', add(a.id)) })));
+  return h('div', { class: 'page wide' }, head($('Готові вправи'), $('Додайте вправу до своїх, за потреби змініть і задайте класу')), libraryTabs('/library'),
+    await byLang('library', (a) => ({ href: `/library/${a.id}`, actions: btn($('Додати до моїх'), add(a.id)) })));
 }
 export async function libraryItem(id) {
   const { title, type, stage } = await practice(`/library/${id}`);
-  return h('div', { class: 'page' }, link('До готових вправ', '/library', 'back'), head(title, null, canTeams(type) && link('Командна гра', `/library/${id}/teams`, 'btn'), btn('Додати до моїх', add(id), 'main')), stage);
+  return h('div', { class: 'page' }, link($('До готових вправ'), '/library', 'back'), head(title, null, canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, 'btn'), btn($('Додати до моїх'), add(id), 'main')), stage);
 }
 /** Повторення помилок після здачі. Оцінку не змінює. */
 export async function repeat(id) {
-  const { title, stage } = await practice(`/my/attempts/${id}/repeat`, {}, link('До завдань', '/', 'btn'));
-  return h('div', { class: 'page' }, link('До результату', `/play/${id}`, 'back'), head(title, 'Лише те, де були помилки. На оцінку це не впливає.'), stage);
+  const { title, stage } = await practice(`/my/attempts/${id}/repeat`, {}, link($('До завдань'), '/', 'btn'));
+  return h('div', { class: 'page' }, link($('До результату'), `/play/${id}`, 'back'), head(title, $('Лише те, де були помилки. На оцінку це не впливає.')), stage);
 }
 export async function tryItem(id) {
-  const { title, stage } = await practice(`/library/${id}`, {}, link('Інші вправи', '/training', 'btn main'));
-  return h('div', { class: 'page' }, link('До вправ', '/training', 'back'), head(title), stage);
+  const { title, stage } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn main'));
+  return h('div', { class: 'page' }, link($('До вправ'), '/training', 'back'), head(title), stage);
 }

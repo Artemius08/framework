@@ -1,3 +1,6 @@
+import { lang } from './i18n.js';
+import { PICS_EN } from './pics-en.js';
+
 // Об’ємні моделі, доступні у вправах: символ-ключ і назва, яку читають уголос. Файли лежать у /pics.
 export const PICS = {
   "🐱": "кіт",
@@ -212,7 +215,12 @@ export const PICS = {
 /** Власна картинка вчителя записується як my:номер, її назву надсилає сервер разом із вправою. */
 const NAMES = new Map();
 export const learnNames = (names) => { for (const [k, v] of Object.entries(names ?? {})) NAMES.set(k, v); };
-export const nameOf = (p) => PICS[p] ?? NAMES.get(p) ?? 'картинка';
+/** Мова назв: під час вправи — мова самої вправи, решту часу — мова сайту. */
+let told = null;
+export const picsSpeak = (l) => { told = l; };
+export const picName = (p, l = told ?? lang()) => (l === 'en' ? PICS_EN[p] : undefined) ?? PICS[p];
+export const nameOf = (p) => picName(p) ?? NAMES.get(p) ?? ((told ?? lang()) === 'en' ? 'picture' : 'картинка');
 export const isOwn = (e) => typeof e === 'string' && /^my:[a-f0-9]{32}$/.test(e);
 export const picUrl = (e) => isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.webp`;
 export const isPic = (e) => Object.hasOwn(PICS, e);
+export { PICS_EN };

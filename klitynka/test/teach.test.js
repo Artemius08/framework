@@ -75,7 +75,7 @@ test('спільна бібліотека: видно лише відкрите,
   assert.equal((await o('GET', `/api/shared/${a}/preview`)).status, 404); assert.equal(await o.file(pic.id), 404);
   assert.equal((await o('POST', `/api/activities/${a}/publish`)).status, 404);
   assert.equal((await t('POST', `/api/activities/${a}/publish`)).status, 200);
-  const list = (await o('GET', '/api/shared')).body; assert.deepEqual(list.map((x) => [x.id, x.author, x.mine]), [[a, 'Олена Коваль', false]]);
+  const list = (await o('GET', '/api/shared')).body.rows; assert.deepEqual(list.map((x) => [x.id, x.author, x.mine]), [[a, 'Олена Коваль', false]]);
   const view = (await o('GET', `/api/shared/${a}/preview`)).body; assert.ok(!('answer' in view.items[0])); assert.equal((await o('GET', `/api/shared/${secret}/preview`)).status, 404);
   assert.equal(await o.file(pic.id), 200); assert.equal(await client().file(pic.id), 404); assert.equal(await s.file(pic.id), 404); assert.equal((await s('GET', '/api/shared')).status, 403); assert.equal((await client()('GET', '/api/shared')).status, 401);
   const mine = (await o('POST', `/api/shared/${a}/add`)).body.id, got = (await o('GET', `/api/activities/${mine}`)).body, own = got.content.questions[0].pic.slice(3);
@@ -93,9 +93,9 @@ test('спільна бібліотека: видно лише відкрите,
   assert.equal((await t('POST', `/api/shared/${c}/report`, { reason: 'Х' })).status, 409);
   const third = await person('teacher'), fourth = await person('teacher'), fifth = await person('teacher');
   await o('POST', `/api/shared/${c}/report`, { reason: 'Помилки' }); await o('POST', `/api/shared/${c}/report`, { reason: 'Помилки' });
-  assert.equal((await o('GET', '/api/shared')).body.length, 0); assert.equal((await fifth('GET', '/api/shared')).body.length, 1);
+  assert.equal((await o('GET', '/api/shared')).body.total, 0); assert.equal((await fifth('GET', '/api/shared')).body.total, 1);
   for (const x of [third, fourth]) await x('POST', `/api/shared/${c}/report`, { reason: 'Помилки' });
-  assert.equal((await fifth('GET', '/api/shared')).body.length, 0); assert.equal((await fifth('GET', `/api/shared/${c}/preview`)).status, 404); assert.equal((await t('GET', '/api/activities')).body.find((x) => x.id === c).hidden, true);
+  assert.equal((await fifth('GET', '/api/shared')).body.total, 0); assert.equal((await fifth('GET', `/api/shared/${c}/preview`)).status, 404); assert.equal((await t('GET', '/api/activities')).body.find((x) => x.id === c).hidden, true);
 });
 
 const solve = async (s, asg, answers) => { const id = (await s('POST', `/api/my/assignments/${asg}/start`)).body.id; for (const [i, v] of answers.entries()) if (v) await s('POST', `/api/my/attempts/${id}/answer`, { item: i, answer: v }); await s('POST', `/api/my/attempts/${id}/finish`); };

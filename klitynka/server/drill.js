@@ -1,5 +1,7 @@
 // Робота над помилками: пункти, де учень помилився в різних вправах, стають одним коротким тренуванням.
+import { $ } from '../public/js/i18n.js';
 import { itemsOf, viewOf, isKid, isCorrect, seeded, shuffle } from './content.js';
+import { inLang } from './lang.js';
 import { contentAt } from './stats.js';
 
 const DAY = 864e5;
@@ -12,7 +14,9 @@ export const canDrill = (type) => SEQUENTIAL.includes(type) || PLAIN.includes(ty
 const picOpt = (p) => ({ v: p, pic: p });
 
 /** Один пункт будь-якої вправи як окреме запитання. */
-export function drillItem(type, content, item, seed) {
+// Завдання звучить уголос, тому воно теж мовою вправи.
+export const drillItem = (type, content, item, seed) => inLang(content.lang, () => ({ ...drill(type, content, item, seed), lang: content.lang ?? 'uk' }));
+function drill(type, content, item, seed) {
   const rng = seeded(seed), it = itemsOf(type, content)[item];
   const pickFrom = (all, n) => shuffle([it.answer, ...shuffle([...new Set(all)].filter((x) => !isCorrect(type, it.answer, x)), rng).slice(0, n - 1)], rng);
   if (SEQUENTIAL.includes(type)) {
@@ -21,9 +25,9 @@ export function drillItem(type, content, item, seed) {
   }
   const others = itemsOf(type, content).map((x) => x.answer);
   if (type === 'crossword') return { kind: 'typing', prompt: it.prompt };
-  if (type === 'groups') return { kind: 'ask', prompt: `До якої групи належить «${it.prompt}»?`, options: content.groups.map((g) => g.name) };
-  if (type === 'sort') return { kind: 'ask', prompt: `Куди покласти: ${content.baskets.map((b) => b.name.toLowerCase()).join(' чи ')}?`, scene: { pics: [content.baskets.flatMap((b) => b.pics)[item]] }, options: content.baskets.map((b) => ({ v: b.name, text: b.name })) };
-  if (type === 'links') return { kind: 'ask', prompt: content.q, scene: { pics: [content.links[item].a] }, options: pickFrom(others, 3).map(picOpt) };
+  if (type === 'groups') return { kind: 'ask', prompt: $`До якої групи належить «${it.prompt}»?`, options: content.groups.map((g) => g.name) };
+  if (type === 'sort') return { kind: 'ask', prompt: $`Куди покласти: ${content.baskets.map((b) => b.name.toLowerCase()).join($(' чи '))}?`, scene: { pics: [content.baskets.flatMap((b) => b.pics)[item]] }, options: content.baskets.map((b) => ({ v: b.name, text: b.name })) };
+  if (type === 'links') return { kind: 'ask', prompt: content.q || $('З’єднай пари'), scene: { pics: [content.links[item].a] }, options: pickFrom(others, 3).map(picOpt) };
   // Пропуск, до якого немає інших слів, учень уписує сам.
   const options = pickFrom(others, 4);
   return options.length > 1 ? { kind: 'ask', prompt: it.prompt, options } : { kind: 'typing', prompt: it.prompt };

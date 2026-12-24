@@ -63,6 +63,9 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS reports (
       activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, reason TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (activity_id, user_id));
+    CREATE TABLE IF NOT EXISTS resets (
+      token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS i_folders ON folders(teacher_id);
     CREATE INDEX IF NOT EXISTS i_runs ON runs(activity_id);
     CREATE INDEX IF NOT EXISTS i_files_teacher ON files(teacher_id);
@@ -86,11 +89,19 @@ export function openDb(file) {
   add('activities', 'taken', 'INTEGER NOT NULL DEFAULT 0');
   // Хто створив обліковий запис учня списком: цей учитель може виправити ім’я.
   add('users', 'made_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  for (const name of ['email', 'lang', 'scale', 'plan']) add('users', name);
+  for (const name of ['owner', 'blocked']) add('users', name, 'INTEGER NOT NULL DEFAULT 0');
+  // lib — незмінена копія готової вправи, vetted — власник переглянув скарги й залишив, banned — прибрав із бібліотеки.
+  for (const name of ['lib', 'vetted', 'banned']) add('activities', name, 'INTEGER NOT NULL DEFAULT 0');
+  add('activities', 'lang', "TEXT NOT NULL DEFAULT 'uk'");
+  // LIKE у SQLite не знає великих і малих кириличних літер.
+  raw.function('fold', { deterministic: true }, (v) => String(v).toLowerCase());
   if (add('users', 'coins', 'INTEGER NOT NULL DEFAULT 0')) payPast(raw);
   raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share); CREATE INDEX IF NOT EXISTS i_published ON activities(published) WHERE published IS NOT NULL');
   const cache = new Map();
   const st = (sql) => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));
   return {
+    raw,
     all: (sql, ...p) => st(sql).all(...p),
     get: (sql, ...p) => st(sql).get(...p),
     run: (sql, ...p) => st(sql).run(...p),

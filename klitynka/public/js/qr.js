@@ -1,4 +1,5 @@
 // QR-код без сторонніх сервісів: байтовий режим, рівень корекції M, версії 1–10 (до 213 байтів).
+import { $ } from './i18n.js';
 import { h, s } from './ui.js';
 
 // Для версії: кодові слова корекції на блок, кількість блоків, кодові слова даних.
@@ -66,6 +67,6 @@ export function qrMatrix(text) {
 }
 export function qr(text) {
   const m = qrMatrix(text), n = m.length;
-  return h('div', { class: 'qr' }, s('svg', { viewBox: `-4 -4 ${n + 8} ${n + 8}`, role: 'img', 'aria-label': `QR-код: ${text}`, 'shape-rendering': 'crispEdges' }, s('rect', { x: -4, y: -4, width: n + 8, height: n + 8, fill: '#fff' }),
+  return h('div', { class: 'qr' }, s('svg', { viewBox: `-4 -4 ${n + 8} ${n + 8}`, role: 'img', 'aria-label': $`QR-код: ${text}`, 'shape-rendering': 'crispEdges' }, s('rect', { x: -4, y: -4, width: n + 8, height: n + 8, fill: '#fff' }),
     s('path', { d: m.flatMap((r, y) => r.map((x, c) => (x ? `M${c} ${y}h1v1h-1z` : ''))).join(''), fill: '#0d1740' })));
 }

@@ -1,0 +1,57 @@
+// Сторінка власника сайту: скільки людей, скарги, користувачі, тариф, резервні копії, голос.
+import { $ } from './i18n.js';
+import { h, btn, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more, empty } from './ui.js';
+import { siteBase } from './share.js';
+
+const mb = (n) => $`${fmt(n / 1048576)} МБ`;
+const row = (main, ...side) => h('li', null, main, h('div', { class: 'row' }, side));
+
+function reportCard(a) {
+  const look = async () => {
+    const r = await get(`/owner/reports/${a.id}`);
+    modal(r.title, h('ol', { class: 'items' }, r.items.map((x) => h('li', null, h('b', null, rich(x.prompt)), h('div', { class: 'small' }, $('Відповідь: '), rich(x.answer)), x.why && h('div', { class: 'small soft' }, x.why)))), { ok: $('Закрити'), cancel: null }).classList.add('wide-dialog');
+  };
+  const act = (keep) => async () => { await post(`/owner/reports/${a.id}`, { keep }); toast(keep ? $('Скарги знято, вправа лишається') : $('Вправу прибрано')); refresh(); };
+  return row(h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, typeName(a.type)), h('span', null, a.author), a.hidden && h('span', { class: 'tag bad' }, $('Прихована'))),
+    h('ul', { class: 'why-list small' }, a.reasons.map((r) => h('li', null, `${day(r.created)}: ${r.reason}`)))),
+  btn($('Переглянути'), look, 'quiet'), btn($('Залишити'), act(true)), btn($('Прибрати'), () => ask($('Прибрати вправу?'), $`«${a.title}» зникне зі спільної бібліотеки, і автор не зможе поділитися нею знову. У його кабінеті вона залишиться.`, $('Прибрати'), act(false)), 'danger'));
+}
+
+function people() {
+  const q = h('input', { type: 'search', placeholder: $('Ім’я, логін або пошта вчителя'), 'aria-label': $('Пошук користувачів') }), out = h('div', { role: 'status' });
+  const resetLink = async (u) => {
+    const [{ token }, base] = await Promise.all([post(`/owner/users/${u.id}/reset`), siteBase()]), input = h('input', { value: `${base}/#/reset?t=${token}`, readonly: true, 'aria-label': $('Посилання'), onfocus: (e) => e.target.select() });
+    modal($('Посилання на новий пароль'), h('div', { class: 'stack' }, h('p', null, $`Передайте його особисто (${u.name}). Посилання діє добу й лише один раз.`), input), { ok: $('Готово'), cancel: null });
+  };
+  const patch = (u, d, note) => async () => { await api('PATCH', `/owner/users/${u.id}`, d); toast(note); await find(); };
+  const find = async () => {
+    const list = await get(`/owner/users?q=${encodeURIComponent(q.value)}`);
+    out.replaceChildren(list.length ? h('ul', { class: 'list' }, list.map((u) => row(h('div', null, h('div', { class: 't' }, u.name), h('div', { class: 'meta' }, h('span', null, u.login), u.email && h('span', null, u.email), h('span', null, u.role === 'teacher' ? `${pl(u.activities, $('вправа'), $('вправи'), $('вправ'))}, ${pl(u.students, $('учень'), $('учні'), $('учнів'))}` : $('Учень')), h('span', null, $`з ${day(u.created)}`)),
+      h('div', { class: 'meta' }, u.owner ? h('span', { class: 'tag good' }, $('Власник')) : null, u.plan === 'pro' && h('span', { class: 'tag' }, $('Повний тариф')), u.blocked ? h('span', { class: 'tag bad' }, $('Заблоковано')) : null)),
+    !u.owner && more($`Інші дії: ${u.name}`, btn($('Посилання на новий пароль'), () => resetLink(u), 'quiet'), u.role === 'teacher' && btn(u.plan === 'pro' ? $('Повернути безкоштовний тариф') : $('Увімкнути повний тариф'), patch(u, { plan: u.plan === 'pro' ? 'free' : 'pro' }, $('Тариф змінено')), 'quiet'),
+      btn(u.blocked ? $('Розблокувати') : $('Заблокувати'), u.blocked ? patch(u, { blocked: false }, $('Розблоковано')) : () => ask($('Заблокувати кабінет?'), $`${u.name} не зможе увійти, доки ви не розблокуєте. Дані залишаться.`, $('Заблокувати'), patch(u, { blocked: true }, $('Заблоковано'))), 'quiet'),
+      btn($('Видалити'), () => ask($('Видалити кабінет назавжди?'), $`${u.name}: зникнуть усі дані, класи й результати. Відновити їх можна лише з резервної копії.`, $('Видалити назавжди'), async () => { await api('DELETE', `/owner/users/${u.id}`); await find(); }), 'quiet danger'))))) : h('p', { class: 'soft' }, $('Нікого не знайдено. Учня видно лише за точним логіном.')));
+  };
+  let wait; q.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => find().catch((e) => toast(e.message)), 300); });
+  return { box: h('section', { class: 'sheet' }, h('h2', null, $('Користувачі')), h('div', { class: 'stack' }, q, out)), find };
+}
+
+export async function site() {
+  const r = await get('/owner'), who = people(); await who.find();
+  const kpi = (v, t, sub) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t), sub && h('span', { class: 'small' }, `, ${sub}`));
+  const limits = h('input', { type: 'checkbox', checked: r.limits, onchange: async () => { try { await api('PATCH', '/owner/settings', { limits: limits.checked }); toast(limits.checked ? $('Обмеження ввімкнено') : $('Обмеження вимкнено')); } catch (e) { limits.checked = !limits.checked; toast(e.message); } } });
+  const v = r.voice;
+  return h('div', { class: 'page' }, head($('Сайт'), $('Цю сторінку бачить лише власник')),
+    h('div', { class: 'kpis' }, kpi(String(r.teachers), $('учителів'), r.fresh > 0 && $`нових за тиждень: ${r.fresh}`), kpi(String(r.students), $('учнів')), kpi(String(r.active), $('учителів із роботами за тиждень')), kpi(String(r.works), $('робіт здано за тиждень')), kpi(String(r.shared), $('вправ у спільній бібліотеці')), kpi(mb(r.files), $('займають файли'))),
+    h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Скарги')), r.reports.length ? h('ul', { class: 'list' }, r.reports.map(reportCard)) : h('p', { class: 'soft' }, $('Скарг немає.'))),
+    h('div', { style: 'margin-bottom:20px' }, who.box),
+    h('div', { class: 'two' },
+      h('section', { class: 'sheet' }, h('h2', null, $('Резервні копії')), !r.backups ? h('p', { class: 'soft' }, $('Резервні копії вимкнено')) : [h('p', { class: 'soft small' }, $('Сайт робить копію щодня й зберігає останні два тижні. Час від часу завантажуйте копію на інший комп’ютер. У ній є все, крім налаштувань сервера: імена, результати, файли. Тримайте її там, де її не побачать сторонні.')),
+        h('div', { class: 'row' }, btn($('Зробити копію зараз'), async () => { await post('/owner/backups'); toast($('Копію зроблено')); refresh(); }, 'main')), r.backups.length ? h('ul', { class: 'list tight' }, r.backups.map((b) => h('li', { class: 'keep' }, h('span', null, dateTime(b.at)), h('span', { class: 'row' }, h('span', { class: 'small soft num' }, mb(b.size)), h('a', { class: 'btn quiet', href: `/api/owner/backups/${b.name}`, download: b.name, 'aria-label': $`Завантажити копію: ${dateTime(b.at)}` }, $('Завантажити')))))) : h('p', { class: 'soft' }, $('Копій ще немає.'))]),
+      h('div', { class: 'stack' },
+        h('section', { class: 'sheet' }, h('h2', null, $('Безкоштовний тариф')), h('label', { class: 'check' }, limits, h('span', null, h('b', null, $('Обмежувати безкоштовні кабінети')), h('br'), h('span', { class: 'small soft' }, $`Учитель матиме до ${r.free.activities} власних вправ і ${r.free.classes} клас. Готові вправи не рахуються, а вже створене не зникає. Повний тариф вмикаєте ви в списку користувачів: оплати на сайті ще немає.`)))),
+        h('section', { class: 'sheet' }, h('h2', null, $('Стан сайту')), h('ul', { class: 'items plain' },
+          h('li', null, h('b', null, $('Адреса')), h('div', { class: 'small soft' }, r.address ?? $('Не задано: сайт працює лише на цьому комп’ютері.'))),
+          h('li', null, h('b', null, $('Листи')), h('div', { class: 'small soft' }, r.mail ? $('Надсилаються: учителі можуть самі відновити пароль.') : $('Не налаштовано. Посилання на новий пароль створюєте ви у списку користувачів.'))),
+          h('li', null, h('b', null, $('Голос вихователя')), h('div', { class: 'small soft' }, !v.on ? $('Готові вправи озвучено. Тексти з власних вправ учителів читає голос пристрою. Щоб сайт записував і їх, виконайте на сервері: npm run voice') : v.waiting ? $`Записує тексти вчителів. У черзі: ${v.waiting}` : $`Записує тексти вчителів. Готово: ${v.made}`)))))));
+}

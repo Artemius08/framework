@@ -1,4 +1,5 @@
 // Жива гра: запитання на великому екрані, відповіді з пристроїв учнів. Стан живе в пам’яті сервера й зникає після гри.
+import { $ } from '../public/js/i18n.js';
 import { randomBytes, randomInt } from 'node:crypto';
 import { viewOf, itemsOf, isCorrect } from './content.js';
 
@@ -14,8 +15,8 @@ export function createLive(fail) {
     for (const o of g.hosts) o.end();
     games.delete(g.code);
   };
-  const find = (code) => games.get(String(code)) ?? fail(404, 'Гри з таким кодом немає. Перевірте код на екрані');
-  const own = (code, userId) => { const g = find(code); if (g.host !== userId) fail(404, 'Гру не знайдено'); return g; };
+  const find = (code) => games.get(String(code)) ?? fail(404, $('Гри з таким кодом немає. Перевірте код на екрані'));
+  const own = (code, userId) => { const g = find(code); if (g.host !== userId) fail(404, $('Гру не знайдено')); return g; };
   const table = (g) => [...g.players.values()].sort((a, b) => b.score - a.score);
   const question = (g) => { const { i, prompt, pic, scene, options } = g.view.items[g.at]; return { i, prompt, pic, scene, options: options.map((o) => (typeof o === 'string' ? { v: o } : o)) }; };
   const common = (g) => ({ phase: g.phase, title: g.title, look: g.look, kid: g.view.kid, names: g.view.names, at: g.at, total: g.view.items.length, seconds: g.seconds,
@@ -48,7 +49,7 @@ export function createLive(fail) {
     uses: (id) => [...games.values()].some((g) => g.files.includes(id)),
     create(user, a, seconds) {
       for (const g of games.values()) if (g.host === user.id) close(g);
-      if (games.size >= 500) fail(503, 'Зараз забагато ігор. Спробуйте трохи згодом');
+      if (games.size >= 500) fail(503, $('Зараз забагато ігор. Спробуйте трохи згодом'));
       let code;
       do code = String(randomInt(100000, 1000000)); while (games.has(code));
       const g = { code, host: user.id, title: a.title, look: a.look, seconds, view: viewOf(a.type, a.content, randomInt(1e6)), items: itemsOf(a.type, a.content), type: a.type, files: JSON.stringify([a.content, a.look]), phase: 'lobby', at: -1, players: new Map(), hosts: new Set() };
@@ -64,7 +65,7 @@ export function createLive(fail) {
       const g = own(code, userId);
       if (g.phase === 'ask') return reveal(g);
       if (g.phase === 'end') return;
-      if (g.phase === 'lobby' && !g.players.size) fail(409, 'Зачекайте, доки приєднається хоча б один учень');
+      if (g.phase === 'lobby' && !g.players.size) fail(409, $('Зачекайте, доки приєднається хоча б один учень'));
       if (g.at + 1 >= g.view.items.length) { g.phase = 'end'; return push(g); }
       g.at++; g.phase = 'ask'; g.until = Date.now() + g.seconds * 1000;
       for (const p of g.players.values()) p.answer = null;
@@ -73,7 +74,7 @@ export function createLive(fail) {
       push(g);
     },
     kick(code, userId, id) {
-      const g = own(code, userId), p = [...g.players.values()].find((x) => x.id === id) ?? fail(404, 'Учня не знайдено');
+      const g = own(code, userId), p = [...g.players.values()].find((x) => x.id === id) ?? fail(404, $('Учня не знайдено'));
       g.players.delete(p.token); byToken.delete(p.token);
       if (p.out) { write(p.out, { phase: 'gone' }); p.out.end(); }
       push(g);
@@ -81,24 +82,24 @@ export function createLive(fail) {
     stop(code, userId) { const g = own(code, userId); for (const p of g.players.values()) if (p.out) write(p.out, { phase: 'gone' }); close(g); },
     join(code, name) {
       const g = find(code);
-      if (g.phase === 'end') fail(409, 'Ця гра вже завершилася');
-      if (g.players.size >= MAX_PLAYERS) fail(409, 'У грі вже забагато учасників');
-      if ([...g.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(409, 'Таке ім’я вже є у грі. Додайте прізвище або першу літеру');
+      if (g.phase === 'end') fail(409, $('Ця гра вже завершилася'));
+      if (g.players.size >= MAX_PLAYERS) fail(409, $('У грі вже забагато учасників'));
+      if ([...g.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(409, $('Таке ім’я вже є у грі. Додайте прізвище або першу літеру'));
       const p = { token: randomBytes(16).toString('hex'), id: (g.last = (g.last ?? 0) + 1), name, score: 0, streak: 0, answer: null, out: null };
       g.players.set(p.token, p); byToken.set(p.token, g); push(g);
       return { token: p.token };
     },
     play(ctx, token) {
-      const g = byToken.get(token) ?? fail(404, 'Гру завершено'), p = g.players.get(token);
+      const g = byToken.get(token) ?? fail(404, $('Гру завершено')), p = g.players.get(token);
       const out = stream(ctx, () => { if (p.out === out) { p.out = null; if (games.has(g.code)) for (const o of g.hosts) write(o, forHost(g)); } });
       p.out?.end(); p.out = out; push(g);
     },
     answer(token, v) {
-      const g = byToken.get(token) ?? fail(404, 'Гру завершено'), p = g.players.get(token);
-      if (g.phase !== 'ask') fail(409, 'Час вийшов');
+      const g = byToken.get(token) ?? fail(404, $('Гру завершено')), p = g.players.get(token);
+      if (g.phase !== 'ask') fail(409, $('Час вийшов'));
       if (p.answer) return;
       const q = question(g);
-      if (!q.options.some((o) => o.v === v)) fail(400, 'Немає такого варіанта');
+      if (!q.options.some((o) => o.v === v)) fail(400, $('Немає такого варіанта'));
       const correct = isCorrect(g.type, g.items[q.i].answer, v), share = Math.max(0, g.until - Date.now()) / (g.seconds * 1000);
       p.streak = correct ? p.streak + 1 : 0;
       // 500 за правильну відповідь, до 500 за швидкість і до 250 за серію.

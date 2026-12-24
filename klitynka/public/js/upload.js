@@ -1,9 +1,10 @@
 // Надсилання власного фону чи музики.
+import { $ } from './i18n.js';
 import { ApiError } from './ui.js';
 
 /** Зменшує фото. Перемальовування заодно прибирає приховані дані, зокрема місце зйомки. */
 async function shrink(file, side) {
-  const img = await createImageBitmap(file).catch(() => { throw new Error('Не вдалося відкрити зображення. Збережіть його як JPG або PNG'); });
+  const img = await createImageBitmap(file).catch(() => { throw new Error($('Не вдалося відкрити зображення. Збережіть його як JPG або PNG')); });
   const k = Math.min(1, side / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
@@ -18,25 +19,25 @@ const playable = (file) => new Promise((ok, no) => {
   const end = (fn, v) => { clearTimeout(t); URL.revokeObjectURL(url); fn(v); };
   const t = setTimeout(() => end(ok), 8000);
   a.onloadedmetadata = () => end(ok);
-  a.onerror = () => end(no, new Error('Не вдалося відкрити аудіо. Підходять MP3, M4A, OGG або WAV'));
+  a.onerror = () => end(no, new Error($('Не вдалося відкрити аудіо. Підходять MP3, M4A, OGG або WAV')));
   a.preload = 'metadata'; a.src = url;
 });
 
 export async function upload(kind, file, limit, progress) {
-  if (kind === 'music' && file.size > limit) throw new Error(`Файл завеликий: ${Math.ceil(file.size / 1048576)} МБ. Найбільше ${limit / 1048576} МБ`);
+  if (kind === 'music' && file.size > limit) throw new Error($`Файл завеликий: ${Math.ceil(file.size / 1048576)} МБ. Найбільше ${limit / 1048576} МБ`);
   const body = kind !== 'music' ? await shrink(file, kind === 'pic' ? 1200 : 1920) : (await playable(file), file);
-  const name = file.name.replace(/\.[^.]*$/, '').trim().slice(0, 60) || ({ bg: 'Мій фон', pic: 'Моя картинка' }[kind] ?? 'Моя музика');
+  const name = file.name.replace(/\.[^.]*$/, '').trim().slice(0, 60) || ({ bg: $('Мій фон'), pic: $('Моя картинка') }[kind] ?? $('Моя музика'));
   // XMLHttpRequest, бо fetch не показує хід надсилання.
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest();
     x.open('POST', `/api/files?${new URLSearchParams({ kind, name })}`);
     x.setRequestHeader('Content-Type', 'application/octet-stream');
     x.upload.onprogress = (e) => { if (e.lengthComputable) progress(Math.round((e.loaded / e.total) * 100)); };
-    x.onerror = () => no(new ApiError(0, 'Не вдалося надіслати файл. Перевірте інтернет і спробуйте ще раз'));
+    x.onerror = () => no(new ApiError(0, $('Не вдалося надіслати файл. Перевірте інтернет і спробуйте ще раз')));
     x.onload = () => {
       let v = {};
       try { v = JSON.parse(x.responseText); } catch { /* відповідь не від нашого сервера */ }
-      if (x.status === 200) ok(v); else no(new ApiError(x.status, v.error ?? (x.status === 413 ? 'Сервер не прийняв такий великий файл' : 'Не вдалося завантажити файл')));
+      if (x.status === 200) ok(v); else no(new ApiError(x.status, v.error ?? (x.status === 413 ? $('Сервер не прийняв такий великий файл') : $('Не вдалося завантажити файл'))));
     };
     x.send(body);
   });

@@ -73,6 +73,21 @@ export function stopMusic() {
   music = ctx.createGain(); music.connect(master);
 }
 export const nowPlaying = () => playing;
+// ── Записи голосу ── Йдуть повз загальну гучність: кнопка «послухати» має звучати, навіть коли звук вимкнено.
+let clip = null;
+export const decode = async (bytes) => (init() ? ctx.decodeAudioData(bytes) : null);
+export function stopClip() { if (!clip) return; const c = clip; clip = null; c.node.onended = null; try { c.node.stop(); } catch { /* ще не почався */ } duck(false); c.done(false); }
+export function playClip(buffer) {
+  stopClip();
+  if (!init()) return Promise.resolve(false);
+  if (ctx.state === 'suspended') ctx.resume();
+  return new Promise((done) => {
+    const node = ctx.createBufferSource(); node.buffer = buffer; node.connect(ctx.destination);
+    clip = { node, done }; duck(true);
+    node.onended = () => { if (clip?.node === node) clip = null; duck(false); done(true); };
+    node.start();
+  });
+}
 export const duck = (on) => { if (ctx) music.gain.setTargetAtTime(on ? 0.25 : 1, ctx.currentTime, 0.1); };
 export const isMuted = () => muted;
 export function setMuted(v) {
