@@ -32,6 +32,8 @@ function draggable(el, { pick, drop }) {
 export function trace(item, answer) {
   const W = 640, H = 460, R = 26;
   const c = h('canvas', { width: W, height: H, class: 'trace', role: 'img', 'aria-label': $`Контур: ${item.glyph}` }), g = c.getContext('2d');
+  // Фарба переливається від краю до краю, тож кожна літера виходить веселковою.
+  const paint = g.createLinearGradient(140, 60, 500, 400); ['#ff5d73', '#ff9f43', '#ffc928', '#2fb573', '#2f8df0', '#8a5cf0'].forEach((c, k) => paint.addColorStop(k / 5, c));
   let points = [], hit = 0, off = 0, all = 0, last = null, over = false;
   const font = (w) => `${w} 380px Geologica, sans-serif`;
   const base = () => {
@@ -63,7 +65,7 @@ export function trace(item, answer) {
     if (!last || over) return;
     const [x, y] = pos(e), steps = Math.max(1, Math.ceil(Math.hypot(x - last[0], y - last[1]) / 8));
     for (let k = 1; k <= steps; k++) stamp(last[0] + ((x - last[0]) * k) / steps, last[1] + ((y - last[1]) * k) / steps);
-    g.strokeStyle = '#2447d8'; g.lineWidth = 34; g.beginPath(); g.moveTo(...last); g.lineTo(x, y); g.stroke();
+    g.strokeStyle = paint; g.lineWidth = 36; g.beginPath(); g.moveTo(...last); g.lineTo(x, y); g.stroke();
     last = [x, y];
   };
   const finish = (value, state) => { if (over) return; over = true; last = null; answer(value, () => { box.classList.add(state); tools.remove(); }); };
@@ -91,8 +93,8 @@ export function maze(item, answer) {
     if (!(cells[i] & 2) && i < n * (n - 1)) walls.push(`M${x} ${y + U}h${U}`);
   }
   const mid = (i) => [(i % n) * U + U / 2, Math.floor(i / n) * U + U / 2];
-  const img = (p, i, cls) => { const [x, y] = mid(i); return s('image', { href: picture(p).getAttribute('src'), x: -21, y: -21, width: 42, height: 42, class: cls, style: `transform:translate(${x}px,${y}px)` }); };
-  const who = img(hero, 0, 'walker'), line = s('polyline', { class: 'trail' });
+  const img = (p, i, cls) => { const [x, y] = mid(i); return s('g', { class: cls, style: `transform:translate(${x}px,${y}px)` }, s('ellipse', { cx: 0, cy: 19, rx: 17, ry: 5, class: 'spot' }), s('image', { href: picture(p).getAttribute('src'), x: -24, y: -27, width: 48, height: 48 })); };
+  const who = img(hero, 0, 'walker'), line = s('polyline', { class: 'trail' }), dots = s('polyline', { class: 'trail dots' });
   let path = [0], over = false, held = false;
   const at = () => path.at(-1);
   const open = (a, b) => { const lo = Math.min(a, b), d = Math.abs(a - b); return d === 1 ? Math.floor(a / n) === Math.floor(b / n) && cells[lo] & 1 : d === n && cells[lo] & 2; };
@@ -101,14 +103,14 @@ export function maze(item, answer) {
     if (path.at(-2) === to) path.pop(); else path.push(to);
     const [x, y] = mid(to);
     who.style.transform = `translate(${x}px,${y}px)`;
-    line.setAttribute('points', path.map((i) => mid(i).join()).join(' '));
+    for (const l of [line, dots]) l.setAttribute('points', path.map((i) => mid(i).join()).join(' '));
     if (to === end) { over = true; answer(done, () => svg.classList.add('ok')); }
     return true;
   };
   const toward = (e) => {
     if (!held || over) return;
-    const b = svg.getBoundingClientRect(), f = (n * U + 12) / b.width;
-    const x = Math.floor(((e.clientX - b.left) * f - 6) / U), y = Math.floor(((e.clientY - b.top) * f - 6) / U);
+    const b = svg.getBoundingClientRect(), f = (n * U + 20) / b.width;
+    const x = Math.floor(((e.clientX - b.left) * f - 10) / U), y = Math.floor(((e.clientY - b.top) * f - 10) / U);
     // Рухаємося прямо до пальця, доки не заважає стіна.
     for (let k = 0; k < n; k++) {
       const cx = at() % n, cy = Math.floor(at() / n), dx = Math.sign(x - cx), dy = Math.sign(y - cy);
@@ -117,10 +119,12 @@ export function maze(item, answer) {
       if (!((first && dx && step(at() + dx)) || (dy && step(at() + dy * n)) || (!first && dx && step(at() + dx)))) break;
     }
   };
-  const svg = s('svg', { viewBox: `-6 -6 ${n * U + 12} ${n * U + 12}`, class: 'maze', tabindex: 0, role: 'application', 'aria-label': $('Лабіринт. Рухайтеся стрілками або пальцем'),
+  const svg = s('svg', { viewBox: `-10 -10 ${n * U + 20} ${n * U + 26}`, class: 'maze', tabindex: 0, role: 'application', 'aria-label': $('Лабіринт. Рухайтеся стрілками або пальцем'),
     onpointerdown: (e) => { held = true; svg.setPointerCapture(e.pointerId); toward(e); }, onpointermove: toward, onpointerup: () => { held = false; }, onpointercancel: () => { held = false; },
     onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: n, ArrowUp: -n }[e.key]; if (d) { e.preventDefault(); step(at() + d); } } },
-  s('rect', { x: 0, y: 0, width: n * U, height: n * U, rx: 10, class: 'ground' }), line, s('path', { d: walls.join(''), class: 'walls' }), img(goal, end, 'target'), who);
+  // Стіни складено з шарів: тінь, бік, верх і світла смужка. Так жива огорожа має висоту.
+  s('rect', { x: 0, y: 0, width: n * U, height: n * U, rx: 14, class: 'ground' }), s('path', { d: Array.from({ length: n * n }, (_, i) => ((i + Math.floor(i / n)) % 2 ? '' : `M${(i % n) * U} ${Math.floor(i / n) * U}h${U}v${U}h${-U}z`)).join(''), class: 'checks' }), line, dots, img(goal, end, 'target'),
+  ['shade', 'side', 'top', 'shine'].map((c) => s('path', { d: `${walls.join('')}M7 0H${n * U - 7}Q${n * U} 0 ${n * U} 7V${n * U - 7}Q${n * U} ${n * U} ${n * U - 7} ${n * U}H7Q0 ${n * U} 0 ${n * U - 7}V7Q0 0 7 0z`, class: `walls ${c}` })), who);
   return h('div', { class: 'mazebox' }, svg);
 }
 
@@ -190,7 +194,7 @@ export function sortBoard(view, { send, results, after }) {
       return b;
     })), h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
       h('span', { class: 'inside' }, view.items.filter((x) => { const r = results.get(x.i); return r && (r.answer ?? r.given) === name; }).map((x) => h('span', { class: results.get(x.i).correct ? '' : 'n' }, picture(x.pic)))),
-      h('b', null, name)))));
+      h('b', null, name), h('i', { class: 'rim' })))));
   };
   draw();
   return box;

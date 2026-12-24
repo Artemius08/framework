@@ -3,7 +3,7 @@ import { $, locale } from './i18n.js';
 import { h, btn, notebook, picture, categoryOf, typeName, isKid, SKILLS, pl } from './ui.js';
 
 const FOR = [['', $('Усі вправи')], ['kid', $('Підготовка до школи')], ['school', $('Школа')]];
-const ROW = 4;
+const ROW = 5;
 /** Вибір пам’ятається, доки сайт відкрито: після перегляду вправи вчитель повертається туди, де був. */
 const kept = new Map();
 
@@ -47,7 +47,7 @@ export function catalog(name, list, card, { simple = false } = {}) {
       ...parts.map((c) => {
         const cut = !narrow() && !c.whole && c.items.length > ROW + 1;
         return h('section', { class: 'cat-sec' }, h('h2', { class: 'part' }, picture(c.icon, '', ''), c.name, h('span', { class: 'count' }, String(c.items.length)),
-          cut && h('button', { type: 'button', class: 'btn quiet', onclick: () => { f.cat = c.key; draw(); out.scrollIntoView({ block: 'start' }); } }, $('Показати всі'))), shelf(cut ? c.items.slice(0, ROW) : c.items));
+          cut && h('button', { type: 'button', class: 'btn quiet', onclick: () => { f.cat = c.key; draw(); out.scrollIntoView({ block: 'start' }); } }, $('Показати всі'))), h('div', { class: cut ? 'cut' : '' }, shelf(cut ? c.items.slice(0, ROW) : c.items)));
       }));
   };
   const draw = () => {

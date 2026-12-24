@@ -1,7 +1,7 @@
 import { $, lang, locale } from './i18n.js';
 import { gradeView } from './scale.js';
 import { PICS, picUrl, isPic, isOwn, nameOf } from './pics.js';
-import { coverStyle } from './looks.js';
+import { coverStyle, isMine } from './looks.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 function build(el, props, kids) {
@@ -124,10 +124,12 @@ export const starsOf = (g) => (g >= 10 ? 3 : g >= 6 ? 2 : 1);
 export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: 'img', 'aria-label': pl(starsOf(g), $('зірка'), $('зірки'), $('зірок')) },
   [1, 2, 3].map((n) => picture('⭐', n > starsOf(g) ? 'off' : '', '')));
 
-/** Картка вправи: сцена з її фоном і героєм теми. */
+/** Клітинка-світ: на постаменті стоїть картинка вправи. Свій фон учителя лишається звичайним тлом. */
+export const cell = (bg, pic, cls = '') => h('span', { class: `cell ${cls}`, 'aria-hidden': 'true' }, h('img', { src: `/bg/cell-${isMine(bg) ? 'zoshyt' : bg}.webp`, alt: '', loading: 'lazy', width: 560, height: 448, draggable: 'false' }), pic && h('i'), pic && picture(pic, 'big', ''));
+/** Картка вправи: світ, у якому вона відбувається, і предмет, про який вона. */
 export function notebook(a, { href, note, actions } = {}) {
   const [name, , icon, color] = ALL[a.type], bg = a.look?.bg ?? 'zoshyt';
-  const art = h(href ? 'a' : 'div', { class: `cover ${bg === 'zoshyt' ? 'cells-bg' : ''}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: coverStyle(bg) }, picture(a.pic ?? icon, 'big', ''));
+  const art = h(href ? 'a' : 'div', { class: `cover ${isMine(bg) ? 'mine-bg' : `w-${bg}`}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: isMine(bg) ? coverStyle(bg) : null }, cell(bg, a.pic ?? icon));
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
     h('div', { class: 'under' }, h('h3', null, href ? link(a.title, href) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), note, actions && h('div', { class: 'row' }, actions)));
 }

@@ -11,6 +11,7 @@ import { learnNames, isPic, isOwn, picsSpeak } from './pics.js';
 import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { trace, maze, order, memory, sortBoard, linkBoard } from './kidplay.js';
 
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** Замість відповіді, коли час на пункт вийшов. */
 const LATE = $('Час вийшов');
 
@@ -76,8 +77,9 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const root = stageOf(look, view.kid, hud, paper);
   if (!quiet) playMusic(look.music);
   let plot = null;
-  const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3'); plot = null; place.hidden = true; if (look.game === 'none') return; plot = strip(look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); body.before(plot.el); };
+  const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3'); plot = null; place.hidden = true; if (look.game === 'none') return; const land = host ?? root; land.querySelector(':scope > .strip')?.remove(); plot = strip(host ? { ...look, bg: host.dataset.bg } : look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); land.classList.add('landed'); land.append(plot.el); };
   if (view.kid && has3d(look)) {
+    host?.querySelector(':scope > .strip')?.remove(); host?.classList.remove('landed');
     plot = live(host ?? root, { look: host ? { ...look, bg: host.dataset.bg } : look, total, fall: flat, cues: (n, v) => { if (n === 'place') { place.hidden = false; place.textContent = $`${v} місце`; } else if (loud && !quiet) sfx(n); } });
     plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct));
   } else flat();
@@ -118,7 +120,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   /** Далі: сама за мить або після кнопки, як обрав учитель. Паузу після правильної відповіді й після помилки вчитель задає повзунками. */
   const onward = (fb, r, next, last, told = null) => {
     const why = r?.why && h('p', { class: 'why' }, picture('💡', 'inline', ''), rich(r.why)), out = dead() && !last;
-    const go = () => { clearTimeout(auto); auto = null; (last || out ? end : next)(); };
+    const go = () => { clearTimeout(auto); auto = null; if (last || out || calm()) { (last || out ? end : next)(); return; } body.classList.add('leave'); setTimeout(() => { body.classList.remove('leave'); next(); }, 170); };
     const note = out && h('p', { class: 'bad' }, $('Життя закінчилися. Подивимося результат'));
     if (look.pace === 'hand') {
       const b = btn(last || out ? finishLabel : $('Далі'), go, 'main big');
@@ -346,10 +348,12 @@ export const bigMark = (g) => h('div', { class: `bigmark ${gradeText(g).length >
 export function resultView(r, ...actions) {
   learnNames(r.names); picsSpeak(r.lang ?? 'uk');
   const praise = r.kid ? line(r.lang ?? 'uk', `end${starsOf(r.grade)}`) : '';
-  const look = cleanLook(r.look, r.kid), root = stageOf(look, r.kid, sheet(r, actions, praise));
-  if (r.kid && has3d(look)) {
-    const g = live(root, { look, total: r.max, fall: () => root.classList.remove('w3-soon', 'w3'), cues: (n) => { if (n === 'coin') sfx(n); } });
-    g.restore(Array.from({ length: r.max }, (_, k) => k < r.score)); if (r.fresh) g.finish();
+  const look = cleanLook(r.look, r.kid), root = stageOf(look, r.kid, sheet(r, actions, praise)), list = Array.from({ length: r.max }, (_, k) => k < r.score);
+  const flat = () => { root.classList.remove('w3-soon', 'w3'); if (look.game === 'none' || !r.fresh) return; const g = strip(look, r.max); g.restore(list); root.classList.add('landed'); root.append(g.el); setTimeout(g.finish, 300); };
+  if (!r.kid || !has3d(look)) flat();
+  else {
+    const g = live(root, { look, total: r.max, fall: flat, cues: (n) => { if (n === 'coin') sfx(n); } });
+    g.restore(list); if (r.fresh) g.finish();
   }
   if (r.fresh && r.grade >= 4) {
     if (r.kid || look.music !== 'none') sfx('end');
@@ -361,7 +365,7 @@ export function resultView(r, ...actions) {
 const gameLine = (r) => r.game && h('p', { class: 'gameline' }, h('b', null, pl(r.game.points, $('бал'), $('бали'), $('балів'))), r.game.best > 1 && [picture('🔥', 'inline', ''), $`найдовша серія ${r.game.best}`]);
 function sheet(r, actions, praise) {
   if (r.kid) {
-    return h('div', { class: 'book play airy kid final' }, stars(r.grade, 'huge'), h('h1', null, praise), r.prize, gameLine(r), h('div', { class: 'row' }, ...actions));
+    return h('div', { class: 'book play airy kid final' }, h('i', { class: 'rays', 'aria-hidden': 'true' }), stars(r.grade, 'huge'), h('h1', null, praise), r.prize, gameLine(r), h('div', { class: 'row' }, ...actions));
   }
   return h('div', { class: 'book play airy sheeted' },
     h('div', { class: 'res' }, bigMark(r.grade), h('div', { class: 'txt' },

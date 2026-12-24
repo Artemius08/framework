@@ -531,11 +531,11 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (!Number.isInteger(v) || v < Date.now()) fail(400, $('Термін здачі має бути в майбутньому'));
     return v;
   };
-  on('teacher', 'GET', '/api/assignments', (ctx) => db.all(`SELECT a.id, a.title, a.subject, a.type, a.due, a.created, c.name class_name,
+  on('teacher', 'GET', '/api/assignments', (ctx) => db.all(`SELECT a.id, a.title, a.subject, a.type, a.due, a.created, a.look, a.content, c.name class_name,
     (SELECT COUNT(*) FROM members WHERE class_id = c.id) students,
     (SELECT COUNT(DISTINCT t.user_id) FROM attempts t JOIN members m ON m.user_id = t.user_id AND m.class_id = c.id
       WHERE t.assignment_id = a.id AND t.finished IS NOT NULL) done
-    FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? ORDER BY a.created DESC, a.id DESC`, ctx.user.id));
+    FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content, ...a }) => ({ ...a, look: lookOf(a), pic: coverPic(a.type, JSON.parse(content)) })));
   /** Рівні окремих учнів: {номер учня: easy | hard}. Решта отримує основний. */
   const levelsInput = (v, classId, variants) => {
     if (!v || typeof v !== 'object' || !variants) return null;

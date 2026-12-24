@@ -1,0 +1,109 @@
+/* Головна: аркуш у клітинку. Колір секцій іде від білого паперу через небо й траву до темної дошки. */
+.landing{background:#fff}
+.landing .in,body:has(.landing) .bar{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}
+.landing h2{font-size:clamp(2rem,4.3vw,3.7rem);font-weight:830;letter-spacing:-.048em;line-height:1.03;text-wrap:balance}
+.landing h3{font-size:1.45rem;font-weight:760;letter-spacing:-.028em;line-height:1.2}
+.landing .lead{font-size:clamp(1.06rem,1.35vw,1.28rem);line-height:1.5;margin-top:18px;text-wrap:pretty}
+.landing .btn.sun{background:var(--sun);border-color:var(--sun) var(--sun) #c99e00;color:var(--ink)}.landing .btn.sun:hover{background:#ffe37a}
+body:has(.landing) .bar{position:relative;z-index:5}
+
+/* Перший екран */
+.h-hero{position:relative;overflow:clip;grid-template-columns:minmax(0,1fr);min-height:min(900px,calc(100svh - 66px));display:grid;align-items:center;padding:24px 0 56px}
+.h-hero .in{position:relative;z-index:2;pointer-events:none}
+.h-pitch{max-width:min(640px,43vw)}.h-pitch>*{pointer-events:auto}
+.h-pitch h1{font-size:clamp(2.7rem,5.05vw,5.6rem);font-weight:860;line-height:.97;letter-spacing:-.058em}
+.h-pitch .lead{margin:26px 0 32px;max-width:36ch}
+.h-code{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:34px;font-weight:600}
+.h-code input{width:128px!important;font-weight:750;font-size:1.15rem;letter-spacing:.06em;text-align:center;border-radius:12px}.h-code input::placeholder{color:#7587ad;opacity:1}
+.board{position:absolute;z-index:1;right:max(-5vw,calc((100vw - 1660px)/2));top:50%;translate:0 -52%;width:clamp(620px,66vw,1180px);aspect-ratio:6/5}
+.board>img,.board>canvas{position:absolute;inset:0;width:100%!important;height:100%!important;transition:opacity .6s}
+.board>canvas{opacity:0;touch-action:pan-y}.board.live>canvas{opacity:1}.board.live>img{opacity:0;transition-delay:.35s}
+.b-tag{position:absolute;translate:-50% -100%;background:var(--ink);color:#fff;font-weight:650;border-radius:10px;padding:6px 14px;pointer-events:none;white-space:nowrap}
+.b-tag:after{content:"";position:absolute;left:50%;top:100%;translate:-50% -1px;border:7px solid #0000;border-top-color:var(--ink)}
+
+/* Світи, у яких можна зіграти */
+.h-demo{padding:clamp(36px,5vw,72px) 0 0;background:linear-gradient(#fff,#e9f1fd);scroll-margin-top:0}
+.h-head{text-align:center;display:grid;justify-items:center}.h-head .lead{max-width:46ch}
+.worldtabs{display:grid;grid-template-columns:repeat(7,minmax(0,150px));justify-content:center;gap:clamp(2px,1vw,14px);margin-top:26px}
+.worldtabs button{border:0;background:none;padding:0 0 14px;cursor:pointer;font-weight:650;display:grid;justify-items:center;position:relative;border-radius:18px;color:var(--ink)}
+.worldtabs img{width:118%;margin:-14% -9% -8%;transition:transform .45s cubic-bezier(.3,1.7,.5,1);pointer-events:none}
+.worldtabs span{padding:4px 14px;border-radius:99px;transition:background .2s;white-space:nowrap}
+.worldtabs button:hover img{transform:translateY(-7px)}.worldtabs [aria-pressed=true] img{transform:translateY(-10px) scale(1.09)}.worldtabs [aria-pressed=true] span{background:var(--ink);color:#fff}
+.h-screen{padding:6px clamp(8px,2.4vw,40px) 0}
+.landing .worldview{position:relative;overflow:hidden;max-width:1640px;margin:0 auto;min-height:clamp(560px,86svh,860px);border-radius:clamp(22px,3vw,44px);background:#141a52 center bottom/cover;display:grid;align-content:center;padding:clamp(14px,2.4vw,34px);transition:background-image .4s}
+.landing .worldview.w3-soon{padding-bottom:clamp(170px,30svh,300px);align-content:center}.landing .demo{width:min(860px,100%);margin:0 auto;min-width:0}
+
+/* Три уроки: дошка, телефон і папір стоять на одній лінії */
+.h-ways{background:#e9f1fd;padding:clamp(64px,8vw,128px) 0}
+.ways{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.1fr) minmax(0,.85fr);gap:clamp(24px,3.4vw,56px);margin-top:clamp(30px,4vw,56px)}
+.ways h3{margin:28px 0 8px}.ways p{max-width:44ch}
+.m-box{height:380px;display:flex;align-items:flex-end;position:relative;border-bottom:4px solid var(--ink)}
+.m-tv{width:100%;background:#1b2368;color:#fff;border:12px solid var(--ink);border-radius:22px;padding:18px 20px 20px;margin-bottom:34px;position:relative}
+.m-tv:after{content:"";position:absolute;left:18%;right:18%;top:calc(100% + 12px);height:34px;background:linear-gradient(90deg,var(--ink) 12px,#0000 0 calc(100% - 12px),var(--ink) 0)}
+.m-top{display:flex;justify-content:space-between;font-size:.86rem;font-weight:550;color:#c9d3ff}
+.m-q{display:flex;gap:16px;align-items:center;justify-content:space-between;margin:16px 0 18px}.m-q b{font-size:clamp(1.25rem,1.9vw,1.75rem);line-height:1.15;letter-spacing:-.03em}
+.m-q i{flex:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:1.4rem;background:radial-gradient(#1b2368 57%,#0000 59%),conic-gradient(var(--sun) 62%,#ffffff2e 0)}
+.m-tv ul{display:grid;grid-template-columns:1fr 1fr;gap:10px}.m-tv li{background:var(--tone);border-radius:12px;padding:14px 16px;font-weight:700;font-size:1.06rem;display:flex;gap:12px;align-items:center;box-shadow:inset 0 -4px 0 #0003}.m-tv svg{width:18px;fill:#fff;flex:none}
+.m-phone{width:204px;flex:none;margin-left:auto;background:#fff;border:9px solid var(--ink);border-bottom:0;border-radius:32px 32px 0 0;padding:20px 14px 22px;display:grid;gap:10px;justify-items:stretch;text-align:center;font-size:.95rem}
+.m-phone img{width:118%;margin:-8px -9% -6px}.m-phone b{line-height:1.2;font-size:1.08rem}.m-in{border:1.5px solid #8fa5c8;border-radius:9px;padding:8px 10px;text-align:left}.m-go{background:var(--pen);color:#fff;border-radius:9px;padding:9px;font-weight:650}
+.m-qr{position:absolute;left:0;bottom:26px;width:min(46%,176px);background:#fff;border-radius:18px;padding:12px 12px 10px;rotate:-4deg;box-shadow:0 14px 34px #1b2f6e2e;z-index:1}.m-qr small{display:block;text-align:center;line-height:1.25;margin-top:6px;color:var(--soft)}
+.m-paper{position:absolute;left:4%;bottom:22px;width:min(88%,236px);height:316px;background:#fff linear-gradient(#dbe6f4 1px,#0000 1px) 0 -1px/20px 20px;background-image:linear-gradient(#dbe6f4 1px,#0000 1px),linear-gradient(90deg,#dbe6f4 1px,#0000 1px);background-size:20px 20px;padding:24px 20px;rotate:-2.5deg;box-shadow:0 14px 34px #1b2f6e2e;display:grid;align-content:start;gap:26px;font-size:1.05rem}
+.m-paper.under{rotate:6deg;left:12%;background-color:#fffbe9}.m-paper b{font-size:1.2rem}.m-paper span{display:flex;align-items:end;gap:8px;white-space:nowrap}.m-paper i{flex:1;border-bottom:1.5px solid var(--ink)}
+
+/* Підготовка до школи: герої стоять на пагорбі */
+.h-kids{background:linear-gradient(#e9f1fd,#a9dcff);position:relative}
+.crew{display:flex;justify-content:center;align-items:flex-end;overflow:hidden;padding-top:20px;position:relative;z-index:1;margin-bottom:-46px}
+.crew img{width:clamp(110px,12.4vw,216px);margin-inline:clamp(-28px,-1.5vw,-10px);flex:none}.crew img:nth-child(3n+1){margin-bottom:14px}.crew img:nth-child(3n+2){margin-bottom:26px}.crew img:nth-child(3n){margin-bottom:6px}
+.h-hill{background:#8ed653;padding:clamp(76px,8vw,120px) 0 clamp(64px,8vw,120px);border-radius:50%/70px;border-bottom-left-radius:0;border-bottom-right-radius:0;box-shadow:inset 0 14px 0 #a6e56c}
+.kids-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(28px,5vw,80px);align-items:end;margin-bottom:40px}
+.talk{display:grid;gap:10px;justify-items:start}.talk h3{margin-bottom:4px;font-size:1.2rem}
+.talk button{border:0;background:#fff;border-radius:22px 22px 22px 5px;padding:12px 22px 12px 12px;font-weight:650;font-size:1.06rem;display:flex;gap:12px;align-items:center;cursor:pointer;text-align:left;line-height:1.3;box-shadow:0 4px 0 #3f7d1a40;color:var(--ink)}
+.talk button:hover{background:#fffbe3}.talk button:active{translate:0 3px;box-shadow:0 1px 0 #3f7d1a40}.talk svg{width:38px;height:38px;padding:8px;border-radius:50%;background:var(--pen);fill:#fff;flex:none}
+.talk .on svg{animation:hum .7s ease-in-out infinite alternate}@keyframes hum{to{box-shadow:0 0 0 7px #2447d83d}}
+.h-kids .chip{border-color:#0000}.h-kids .chip[aria-pressed=true]{background:var(--ink)}.h-kids .nb{border:0;box-shadow:0 5px 0 #3f7d1a40}.all{margin-top:30px}
+
+/* Учитель: темна дошка в клітинку */
+.h-teach{color:#fff;background:var(--ink);background-image:linear-gradient(#ffffff0b 1px,#0000 1px),linear-gradient(90deg,#ffffff0b 1px,#0000 1px);background-size:44px 44px;padding:clamp(72px,9vw,140px) 0}
+.h-teach .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:clamp(36px,5vw,84px);align-items:center}
+.h-teach ul{margin:26px 0 34px}.h-teach li{padding:12px 0;border-bottom:1px solid #ffffff2b;font-size:1.06rem}
+.m-book{background:#fff;color:var(--ink);border-radius:24px;padding:clamp(16px,2vw,28px)}
+.m-book table{font-size:1rem}.m-book th[scope=row]{color:var(--ink);font-weight:600;font-size:1rem;white-space:nowrap;padding-left:0}.m-book th,.m-book td{padding:7px 5px}.m-book thead th{font-size:.84rem}.m-book thead th:not(:first-child),.m-book td{text-align:center}
+.m-book td span{display:block;min-width:46px;border-radius:7px;padding:9px 4px;font-weight:700;font-variant-numeric:tabular-nums}
+.m-note{display:flex;gap:14px;background:#fff3c2;border-radius:16px;padding:16px 18px;margin-top:18px;align-items:flex-start}.m-note .pic{width:34px;height:34px;flex:none}.m-note b{display:block;margin-bottom:2px}
+.m-book figcaption{margin-top:14px;color:var(--soft);font-size:.9rem}
+
+/* Види вправ: справжній аркуш у клітинку */
+.h-kinds{background:#fff;padding:clamp(72px,9vw,140px) 0}
+.h-kinds .in>div{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:end;justify-content:space-between;margin-bottom:36px}.h-kinds p{display:flex;gap:10px;font-weight:600;align-items:center}.h-kinds p i{width:26px;height:26px;border:1px solid #b9cdf0;background:#fff}.h-kinds p i+span{margin-right:18px}.h-kinds .k,.h-kinds p i.k{background:#fff6d3}
+.sheetgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid #b9cdf0;border-width:1px 0 0 1px}
+.sheetgrid li{border:1px solid #b9cdf0;border-width:0 1px 1px 0;padding:24px 22px;display:grid;align-content:start;gap:4px;line-height:1.3}
+.sheetgrid .pic{width:58px;height:58px;margin-bottom:12px;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}.sheetgrid li:hover .pic{transform:translateY(-5px) scale(1.12)}
+.sheetgrid span{color:var(--soft);font-size:.93rem}.sheetgrid b{font-size:1.06rem}
+
+.h-last{background:var(--sun);overflow:clip}.h-last .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:24px;min-height:460px;padding-block:56px}.h-last .row{margin-top:30px}
+.h-last .btn:not(.main){border-color:#0000;background:#fff}
+.h-tiles{position:relative;align-self:stretch}.h-tiles img{position:absolute;width:min(30vw,440px);height:auto}.h-tiles img:first-child{right:0;bottom:-90px}.h-tiles img:last-child{right:min(21vw,300px);top:-70px}
+.h-foot{background:#fff;text-align:left;padding:56px 0 48px;font-size:1rem}.h-foot .in{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:36px 32px}
+.h-foot p{margin-top:12px;max-width:34ch}.h-foot b{color:var(--ink);font-weight:700;margin-bottom:4px}.h-foot nav,.h-langs{display:grid;gap:4px;align-content:start;justify-items:start}
+.h-foot nav a,.h-langs button{color:var(--soft);text-decoration:none;padding:6px 0;border:0;background:none;cursor:pointer;text-align:left}.h-foot nav a:hover,.h-langs button:hover{color:var(--pen);text-decoration:underline}.h-langs [aria-pressed=true]{color:var(--ink);font-weight:650}
+.h-foot .credits{grid-column:1/-1;max-width:none;margin:0;padding-top:22px;border-top:1px solid var(--line);font-size:.875rem}
+
+@media(max-width:1100px){.ways{grid-template-columns:1fr 1fr}.ways article:first-child{grid-column:1/-1}.ways article:first-child .m-box{height:auto}.h-teach .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){
+  .h-hero{min-height:0;padding:20px 0 0;align-items:start}.h-pitch{max-width:640px}.h-pitch h1{font-size:clamp(2.6rem,9.4vw,4.4rem)}
+  .board{position:relative;right:auto;top:auto;translate:0 0;width:124vw;margin:-5vw 0 -4vw -11vw}
+  .worldtabs{display:flex;overflow-x:auto;justify-content:flex-start;scroll-snap-type:x proximity;margin-inline:-16px;padding:16px 16px 4px;scrollbar-width:none}.worldtabs button{flex:0 0 112px;scroll-snap-align:center}
+  .kids-top,.h-last .in{grid-template-columns:1fr}.h-tiles{height:230px}.h-tiles img{width:300px}.h-tiles img:first-child{right:-10px;bottom:-110px}.h-tiles img:last-child{right:auto;left:-20px;top:-20px}.h-last .in{padding-bottom:0}
+  .sheetgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .h-foot .in{grid-template-columns:1fr 1fr}.h-foot .in>div:first-child{grid-column:1/-1}
+}
+@media(max-width:560px){
+  .ways{grid-template-columns:1fr}.m-box{height:auto;min-height:0}.ways article:nth-child(2) .m-box{height:auto;padding-top:24px}.ways article:last-child .m-box{height:350px}.m-tv{border-width:9px;padding:14px}.m-tv li{padding:12px 10px;font-size:.98rem;gap:8px}.landing .row .btn.big{flex:1 1 auto}
+  .crew{justify-content:flex-start;margin-left:-30px}.crew img{width:34vw;margin-inline:-6vw}.crew img:nth-child(-n+3){display:none}
+  .m-book th,.m-book td{padding:5px 3px}.m-book td span{min-width:38px;padding:8px 2px}.landing .worldview{min-height:78svh}.landing .worldview.w3-soon{padding-bottom:168px}
+  .h-kids .shelf{grid-auto-flow:row}.sheetgrid li{padding:14px 10px;gap:0;font-size:.94rem;overflow-wrap:anywhere}.sheetgrid .pic{width:44px;height:44px;margin-bottom:8px}.sheetgrid span{display:none}.sheetgrid b{font-size:.95rem;font-weight:650}.m-book :is(th,td):nth-child(n+5){display:none}
+}
+
+.demo .pbar>.cells{flex-wrap:nowrap}
+/* Полиця без порожніх місць у рядку */
+.h-kids .shelf{container-type:normal}@media(min-width:1010px) and (max-width:1290px){.h-kids .shelf>:nth-child(n+9){display:none}}@media(min-width:760px) and (max-width:1009px){.h-kids .shelf>:nth-child(n+10){display:none}}

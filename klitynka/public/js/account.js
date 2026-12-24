@@ -1,7 +1,6 @@
 // Налаштування кабінету: дані, мова, шкала, пароль, пошта, свої дані, видалення.
 import { $, LANGS, lang, setLang } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, toast, go, head, pl, day } from './ui.js';
-import { airOf } from './stage.js';
 import { SCALES } from './scale.js';
 
 const scaleName = { 12: () => $('12 балів'), 100: () => $('Відсотки, 0–100%'), 5: () => $('5 балів'), af: () => $('Літери, A–F') };
@@ -46,7 +45,7 @@ export async function account(setUser) {
 export function authForm(title, fields, submit, onsubmit, ...foot) {
   const err = h('p', { class: 'err', role: 'alert' });
   const b = h('button', { class: 'btn main big' }, submit);
-  return h('div', { class: 'gate', style: 'background-image:url(/bg/school.webp)' }, airOf('school'), h('div', { class: 'gate-card' }, h('h1', null, title), h('form', {
+  return h('div', { class: 'gate' }, h('div', { class: 'gate-art', 'aria-hidden': 'true' }, h('img', { src: '/bg/board.webp', alt: '', width: 1800, height: 1500 })), h('div', { class: 'gate-card' }, h('h1', null, title), h('form', {
     class: 'stack', novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); b.disabled = true; err.textContent = '';
       try { await onsubmit(Object.fromEntries(new FormData(e.target))); } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }

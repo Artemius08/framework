@@ -1,5 +1,5 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell } from './ui.js';
 import { player } from './player.js';
 import { BGS, MUSIC, HEROES, GAMES, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
@@ -26,7 +26,8 @@ const reason = (r) => (r.kind === 'low' ? h('span', { class: 'tag bad' }, $`Се
 // ── Огляд ──
 export async function overview(q, user) {
   const cls = q.get('class') ?? '', days = q.get('days') ?? '30';
-  const r = await get(`/overview?class=${encodeURIComponent(cls)}&days=${encodeURIComponent(days)}`);
+  const [r, given] = await Promise.all([get(`/overview?class=${encodeURIComponent(cls)}&days=${encodeURIComponent(days)}`), get('/assignments')]);
+  const running = given.filter((a) => (!a.due || a.due > Date.now()) && (!cls || a.class_name === r.classes.find((c) => String(c.id) === cls)?.name));
   const nav = (k) => (e) => { const n = new URLSearchParams({ class: cls, days }); n.set(k, e.target.value); go(`/?${n}`); };
   const select = (label, k, val, opts) => h('select', { 'aria-label': label, style: 'width:auto', onchange: nav(k) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === val }, t)));
   const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
@@ -37,6 +38,7 @@ export async function overview(q, user) {
   }
   return h('div', { class: 'page' },
     head($`Вітаємо, ${user.name}`, r.active ? $`Зараз триває ${pl(r.active, $('завдання'), $('завдання'), $('завдань'))}` : $('Активних завдань немає'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn main')),
+    running.length > 0 && h('section', { class: 'ongoing', 'aria-label': $('Активні завдання') }, h('ul', null, running.slice(0, 3).map(runCard)), running.length > 3 && link($`Усі активні: ${running.length}`, '/assignments')),
     h('div', { class: 'head sub' }, h('h2', null, $('Огляд')), h('div', { class: 'row' }, select($('Клас'), 'class', cls, [['', $('Усі класи')], ...r.classes.map((c) => [c.id, c.name])]),
       select($('Період'), 'days', days, [[7, $('Останні 7 днів')], [30, $('Останні 30 днів')], [90, $('Останні 90 днів')], [0, $('Увесь час')]]))),
     h('div', { class: 'kpis' }, kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(String(r.submitted), $('зданих робіт')), kpi(String(r.active), $('активних завдань')), kpi(String(r.students), $('учнів'))),
@@ -52,6 +54,11 @@ export async function overview(q, user) {
           ? itemList(r.hardest, true) : h('p', { class: 'soft' }, $('Таких запитань немає.')))),
     ]);
 }
+/** Завдання, яке триває: його світ і те, скільки учнів уже здали. */
+const runCard = (a) => h('li', null, h('a', { href: `#/assignments/${a.id}`, class: `run w-${isMine(a.look.bg) ? 'zoshyt' : a.look.bg}`, style: `--cov:${kindOf(a.type)[3]}` }, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
+  h('span', { class: 'run-text' }, h('b', null, a.title), h('span', { class: 'small' }, `${a.class_name}. ${a.due ? $`До ${dateTime(a.due)}` : $('Без терміну')}`),
+    h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(a.students, 24) }, (_, i) => h('i', { class: i < Math.round((a.done / Math.max(a.students, 1)) * Math.min(a.students, 24)) ? 'on' : '' }))),
+    h('span', { class: 'small num' }, $`Здали ${a.done} з ${a.students}`))));
 const itemList = (items, withTitle) => h('ul', { class: 'items' }, items.map((it) => h('li', null,
   h('div', { class: 'row', style: 'justify-content:space-between;flex-wrap:nowrap;align-items:flex-start' }, h('span', { style: 'font-weight:550;overflow-wrap:anywhere' }, rich(it.prompt)), h('span', { class: 'num', style: 'white-space:nowrap' }, $`${pct(it)}% (${it.correct} з ${it.total})`)),
   h('div', { class: 'meter' }, h('i', { style: `width:${pct(it)}%` })),
@@ -399,7 +406,7 @@ export async function editor(id) {
       group($('Музика'), 'music', { ...MUSIC, ...own('music') }, 'chips', (v, n) => [h('span', null, n), isMine(v) && remove(v, n)]),
       adder('music', $('Завантажити свою музику'), $('MP3, M4A, OGG або WAV до 15 МБ. Грає по колу')), look.music !== 'none' && h('div', { class: 'row listen' }, listen(look.music), h('span', { class: 'small soft' }, $('Учень може вимкнути звук кнопкою у вправі'))),
       group($('Що відбувається у грі'), 'game', GAMES, 'games', (v, [n, about, art]) => [h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : picture('📝', '', '')), h('b', null, n), h('small', null, about)]),
-      h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах гра займає вузьку смужку над завданням, а фон лишається спокійним.')),
+      h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах герой біжить унизу екрана, а фон лишається спокійним.')),
       group($('Герой вправи'), 'hero', HEROES, 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : null, n]),
       group($('Святковий ефект наприкінці'), 'fx', FX, 'chips', (v, n) => n), look.bg !== 'zoshyt' && group($('Рух фону'), 'motion', MOTION, 'chips', (v, n) => n)].filter(Boolean));
     const seq = !['match', 'groups', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'sort', 'links', 'trace', 'maze'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';

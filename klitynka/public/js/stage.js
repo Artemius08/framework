@@ -30,7 +30,7 @@ export function airOf(bg, motion = 'on') {
 }
 
 export const stageOf = (look, kid, ...kids) => {
-  const root = h('div', { class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, style: isMine(look.bg) ? `${bgStyle(look.bg)};background-position:center` : bgStyle(look.bg) }, airOf(look.bg, look.motion), kids);
+  const root = h('div', { class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, 'data-bg': look.bg === 'zoshyt' ? null : isMine(look.bg) ? 'my' : look.bg, style: isMine(look.bg) ? `${bgStyle(look.bg)};background-position:center` : bgStyle(look.bg) }, airOf(look.bg, look.motion), kids);
   fit(root);
   return root;
 };
@@ -45,18 +45,21 @@ function fit(root) {
     const paper = root.querySelector(':scope > .play');
     if (!root.isConnected || !paper || !paper.offsetWidth) return;
     const zen = document.documentElement.classList.contains('zen'), live = !!root.closest('.live,.demo');
-    const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : 0}`;
+    // Сцена займає рівно те, що лишилося під шапкою: героя видно без гортання.
+    const room = Math.max(440, innerHeight - (root.getBoundingClientRect().top + scrollY) - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - 16);
+    if (!live) root.style.minHeight = zen ? '' : `${Math.round(room)}px`;
+    const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : Math.round(room / 40)}`;
     if (key !== was) { was = key; zoom = 9; since = performance.now(); }
     // Перші миті картинки ще вантажаться, тож розмір можна й збільшити.
     if (performance.now() - since < 1500) zoom = 9;
     const st = getComputedStyle(root), now = Number(paper.style.zoom) || 1;
-    const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : Math.max(innerHeight - (root.classList.contains('w3-soon') ? 226 : 190), 480)) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+    const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : room) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
     if (live || w < 620) { paper.style.zoom = ''; paper.style.width = ''; return; }
     // Планшет сторчма: вужчий аркуш, зате більші літери й кнопки.
-    const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox');
+    const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox'), small = root.classList.contains('for-kid') && paper.querySelector('.memo,.maze,.sortbox,.linkbox,.trace');
     const base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
     const natural = paper.getBoundingClientRect().height / now;
-    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : zen ? 0.7 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.2)));
+    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? 0.56 : root.classList.contains('for-kid') ? 0.7 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.4)));
     paper.style.zoom = String(Math.round(zoom * 100) / 100); paper.style.width = `${base}px`;
   };
   const watch = new ResizeObserver(() => requestAnimationFrame(apply));
@@ -107,10 +110,15 @@ export function effect(root, kind) {
   root.append(box);
   setTimeout(() => box.remove(), 6500);
 }
-/** Короткий спалах зірочок після правильної відповіді. */
+// Де востаннє торкнулися екрана: звідти й розлітаються зірочки.
+let touch = null;
+document.addEventListener('pointerdown', (e) => { touch = { x: e.clientX, y: e.clientY, t: performance.now() }; }, { capture: true, passive: true });
+/** Короткий спалах зірочок і кольорових крапель після правильної відповіді. */
 export function burst(root) {
   if (calm()) return;
-  const box = h('div', { class: 'burst', 'aria-hidden': 'true' }, many(10, (k) => h('span', { style: `--a:${k * 36 + rnd(-12, 12)}deg;--l:${rnd(90, 190)}px` }, picture('⭐', '', ''))));
+  const b = root.getBoundingClientRect(), z = b.width / root.offsetWidth || 1, near = touch && performance.now() - touch.t < 2500;
+  const at = near ? `left:${(touch.x - b.left) / z}px;top:${(touch.y - b.top) / z}px` : '';
+  const box = h('div', { class: 'burst', 'aria-hidden': 'true', style: at }, h('b'), many(18, (k) => h('span', { style: `--a:${k * 20 + rnd(-9, 9)}deg;--l:${rnd(80, 210)}px;--t:${rnd(0.6, 0.95)}s;--c:${COLORS[k % COLORS.length]}` }, k % 3 ? h('i') : picture('⭐', '', ''))));
   root.append(box);
-  setTimeout(() => box.remove(), 900);
+  setTimeout(() => box.remove(), 1000);
 }

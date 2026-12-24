@@ -14,32 +14,36 @@ const heroOf = (look) => mine ?? { kind: { bee: 'bee', turtle: 'turtle' }[look.h
 export const heroPic = (x, cls = '') => h('span', { class: `h-pic ${cls}`, 'aria-hidden': 'true' }, h('img', { src: `/game/h-${x.kind}.webp`, alt: '' }), (x.wear ?? []).filter((w) => ITEMS[w]).map((w) => h('img', { src: `/game/w-${x.kind}-${w}.webp`, alt: '' })));
 const img = (n, cls = '') => h('img', { src: `/game/${n}.webp`, alt: '', class: cls });
 
-// ── Якість: спершу повна, далі простіша, а якщо й так повільно — звичайна картинка. ──
+// ── Якість: спершу повна з сяйвом і глибиною різкості, далі без них, далі без тіней, а якщо й так повільно — звичайна картинка. ──
+const NEXT = { high: 'mid', mid: 'low', low: 'off' }, SLOW = { high: 27, mid: 42, low: 75 };
 const LEVEL = 'klitynka-3d';
 const read = (s) => { try { return s.getItem(LEVEL); } catch { return null; } }, write = (s, v) => { try { if (v) s.setItem(LEVEL, v); else s.removeItem(LEVEL); } catch { /* сховище вимкнено */ } };
 export const graphics = () => read(localStorage) ?? 'auto';
 export function setGraphics(v) { write(localStorage, v === 'auto' ? null : v); write(sessionStorage, null); drop(); }
 let level = null;
-const levelNow = () => { const g = graphics(); return g !== 'auto' ? g : level ?? read(sessionStorage) ?? ((navigator.hardwareConcurrency ?? 8) <= 2 || (navigator.deviceMemory ?? 8) <= 2 ? 'low' : 'high'); };
+const levelNow = () => { const g = graphics(); return g !== 'auto' ? g : level ?? read(sessionStorage) ?? ((navigator.hardwareConcurrency ?? 8) <= 2 || (navigator.deviceMemory ?? 8) <= 2 ? 'low' : (navigator.hardwareConcurrency ?? 8) <= 4 && matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'); };
 export const has3d = (look) => look.motion !== 'off' && !calm() && levelNow() !== 'off' && !!window.WebGLRenderingContext;
+
+/** Чи варто оживляти сцени сторінок: лише коли пристрій тягне щонайменше середню якість. */
+export const rich3d = () => !calm() && ['high', 'mid'].includes(levelNow()) && !!window.WebGLRenderingContext;
 
 // ── Одна відеокарта на весь сайт: полотно переїжджає з однієї сцени до іншої. ──
 let lib = null, gl = null, world = null, key = '', home = null, loop = 0, seen = null;
-const load = () => (lib ??= Promise.all([import('./world/world.js'), import('./world/kit.js')]).catch((e) => { lib = null; throw e; }));
+const load = () => (lib ??= Promise.all([import('./world/world.js'), import('./world/kit.js'), import('./world/post.js')]).catch((e) => { lib = null; throw e; }));
 function drop() { cancelAnimationFrame(loop); loop = 0; world?.dispose(); world = null; key = ''; home?.box.classList.remove('w3'); gl?.r.domElement.remove(); }
 function screen(T, low) {
   if (!gl) {
     const r = new T.WebGLRenderer({ antialias: !low, alpha: true, powerPreference: 'high-performance' });
     r.setClearColor(0, 0); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.type = T.PCFShadowMap; r.domElement.className = 'w3-canvas'; r.domElement.setAttribute('aria-hidden', 'true');
     r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); level = 'off'; const x = home; drop(); gl = null; x?.fall(); });
-    gl = { r };
+    gl = { r, post: null };
   }
   gl.r.shadowMap.enabled = !low; return gl.r;
 }
 function size() {
   const b = home?.box; if (!b || !world) return;
   const w = b.clientWidth, hh = b.clientHeight; if (!w || !hh) return;
-  gl.r.setPixelRatio(world.low ? 1 : Math.min(devicePixelRatio, 1.75)); gl.r.setSize(w, hh, false);
+  gl.r.setPixelRatio(world.low ? 1 : Math.min(devicePixelRatio, 1.75)); gl.r.setSize(w, hh, false); gl.post?.size(w, hh);
   world.resize(w, hh, Math.max(96, (parseFloat(getComputedStyle(b).paddingBottom) || 200) - 14));
 }
 function play() {
@@ -51,16 +55,18 @@ function play() {
     const gap = last ? now - last : 16; last = now;
     if (document.hidden || gap > 1500) return;
     // Перші кадри збирають шейдери, тож у вимір вони не входять.
-    if (graphics() === 'auto' && level !== 'off' && ++n > 14) { sum += gap; if (n === 50) { const avg = sum / 36; if (avg > (world.low ? 75 : 42)) { slower(); return; } } }
+    if (graphics() === 'auto' && level !== 'off' && ++n > 10) { sum += gap; if (n === 18 || n === 60) { const avg = sum / (n - 10); if (avg > SLOW[levelNow()] * (n === 18 ? 2.2 : 1)) { slower(avg); return; } } }
     if ((odd = !odd) && !world.busy && !world.tweens.length) { home.lag = (home.lag ?? 0) + gap; return; }
     const r = home.box.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
-    world.tick((gap + (home.lag ?? 0)) / 1000); home.lag = 0; gl.r.render(world.scene, world.cam);
+    world.tick((gap + (home.lag ?? 0)) / 1000); home.lag = 0; paint();
   };
   cancelAnimationFrame(loop); loop = requestAnimationFrame(frame);
 }
-/** Пристрій не встигає: переходимо на простіший варіант, не втрачаючи пройденого. */
-function slower() {
-  const x = home; level = world.low ? 'off' : 'low'; write(sessionStorage, level);
+/** Повна якість іде через обробку кадру; власний фон учителя прозорий, тому малюється напряму. */
+function paint() { if (gl.post && !world.th.own) gl.post.render(world.scene, world.cam, { focus: world.dist * world.zoom, range: world.focus ?? 11 }); else gl.r.render(world.scene, world.cam); }
+/** Пристрій не встигає: переходимо на простіший варіант, не втрачаючи пройденого. Дуже повільний одразу пропускає сходинку. */
+function slower(ms) {
+  const x = home, now = levelNow(); level = ms > SLOW[now] * 5 ? NEXT[NEXT[now]] ?? 'off' : NEXT[now]; write(sessionStorage, level);
   if (level === 'off') { drop(); x.fall(); return; }
   const kept = x.log.slice(); drop(); x.log = kept; x.start(kept);
 }
@@ -68,16 +74,18 @@ function slower() {
 export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {} }) {
   const me = { box, log: [], over: false, fall };
   const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.game === 'none' && look.hero === 'none' && !mine ? null : heroOf(look), ride: RIDE[look.hero] ?? null, total, low: levelNow() === 'low', seed });
+  const fancy = () => levelNow() === 'high';
   me.start = async (log) => {
     let mods; try { mods = await load(); } catch { fall(); return; }
     if (home !== me) return;
-    const [{ World }, { T }] = mods, s = spec(), k = JSON.stringify(s);
+    const [{ World, quality }, { T }, { Post }] = mods, s = spec(), k = JSON.stringify(s);
     try {
       const r = screen(T, s.low), fits = world && key === k && !world.over && (world.n === 0 || (me.over && world.n === total));
-      if (!fits) { world?.dispose(); world = new World(s); key = k; }
+      if (fancy() !== !!gl.post) { gl.post?.dispose(); gl.post = fancy() ? new Post(r) : null; }
+      if (!fits) { world?.dispose(); quality.plush = !s.low; world = new World({ ...s, gl: r }); if (!world.n && !(log ?? me.log).length && !box.closest('.maker')) world.fly = 1; key = k; }
       world.cues = (n, v) => { if (home === me) cues(n, v); };
       if (!world.n) world.restore(log ?? me.log);
-      box.prepend(r.domElement); size(); seen?.disconnect(); seen = new ResizeObserver(() => { if (home === me && world) { size(); if (!world.gone) gl.r.render(world.scene, world.cam); } }); seen.observe(box);
+      box.prepend(r.domElement); size(); seen?.disconnect(); seen = new ResizeObserver(() => { if (home === me && world) { size(); if (!world.gone) paint(); } }); seen.observe(box);
       box.classList.add('w3'); if (me.over) world.finish(); play();
     } catch (e) { console.error(e); level = 'off'; drop(); fall(); }
   };
@@ -92,7 +100,7 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
 
 // ── Смужка гри для школи (і запасний варіант для дошкільнят) ──
 export function strip(look, total) {
-  const game = look.game, who = heroOf(look), el = h('div', { class: `strip g-${game}`, 'aria-hidden': 'true', style: look.bg === 'zoshyt' ? null : thumbStyle(look.bg) });
+  const game = look.game, who = heroOf(look), el = h('div', { class: `strip g-${game}`, 'aria-hidden': 'true' });
   const hero = h('span', { class: 's-hero' }, heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'));
   const again = (e, cls) => { e.classList.remove('jump', 'trip', 'win', 'shake', 'laugh'); void e.offsetWidth; e.classList.add(cls); };
   const fly = (k, cls = '') => { const s = h('i', { class: `s-fly ${cls}` }, picture(k, '', '')); el.append(s); setTimeout(() => s.remove(), 900); };
@@ -125,5 +133,5 @@ export function strip(look, total) {
     end = () => { real.style.clipPath = 'inset(0)'; again(hero, 'win'); };
   }
   draw();
-  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (game === 'race' || game === 'quest') react(ok); } draw(); }, finish: () => end() };
+  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (game === 'race' || game === 'quest') react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
 }

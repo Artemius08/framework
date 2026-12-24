@@ -1,7 +1,7 @@
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf } from './ui.js';
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell } from './ui.js';
 import { player, resultView } from './player.js';
-import { coverStyle } from './looks.js';
+import { heroPic } from './game.js';
 import { gradeLine, bars } from './charts.js';
 import { sendAnswer, sendFinish, withQueue } from './offline.js';
 import { coins } from './hero.js';
@@ -16,11 +16,12 @@ function joinDialog() {
 const start = (id) => async () => go(`/play/${(await post(`/my/assignments/${id}/start`)).id}`);
 
 /** Завдання як стежка: від одного до наступного. */
-const trail = (list, notes) => h('ol', { class: 'trail' }, list.map((a, i) => {
+const greeter = (hero) => hero && h('div', { class: 'greeter' }, heroPic(hero));
+const trail = (list, hero, notes) => h('ol', { class: 'trail' }, list.map((a, i) => {
   const [name, , icon, color] = kindOf(a.type), bg = a.look?.bg ?? 'zoshyt';
   return h('li', { style: `--cov:${color}` }, i < list.length - 1 && s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('path', { d: 'M0 0C0 60 100 40 100 100' })),
-    h('span', { class: `stop ${bg === 'zoshyt' ? 'cells-bg' : ''}`, style: coverStyle(bg), 'aria-hidden': 'true' }, picture(a.pic ?? icon, '', '')),
-    h('div', { class: 'say-card' }, h('h3', null, a.title), h('p', { class: 'small soft' }, `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), notes(a), btn(a.open ? $('Продовжити') : $('Почати'), start(a.id), i ? 'big' : 'main big')));
+    h('div', { class: 'stop' }, cell(bg, a.pic ?? icon)),
+    h('div', { class: 'say-card' }, !i && greeter(hero), h('h3', null, a.title), h('p', { class: 'small soft' }, `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), notes(a), btn(a.open ? $('Продовжити') : $('Почати'), start(a.id), i ? 'big' : 'main big')));
 }));
 export const savedNote = () => h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, $('Роботу збережено на цьому пристрої.')), $(' Щойно з’явиться інтернет, вона надішлеться сама, і ти побачиш результат. Не виходь зі свого кабінету.')));
 let justDone = null;
@@ -36,8 +37,8 @@ export async function tasks(user) {
     banner($`Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? $`Чекає ${pl(todo.length, $('завдання'), $('завдання'), $('завдань'))}` : $('Усі завдання виконано')}. ${classes.map((c) => c.name).join(', ')}` : $('Приєднайся до класу, щоб побачити завдання'), classes.length > 0 && btn($('Приєднатися до класу'), joinDialog)),
     !classes.length ? empty($('Почніть із коду класу'), $('Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.'), btn($('Ввести код'), joinDialog, 'main big'))
       : [h('h2', { class: 'sr' }, $('Треба зробити')),
-        todo.length ? trail(todo, (a) => [due(a), limit(a)])
-          : h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
+        todo.length ? trail(todo, user.hero, (a) => [due(a), limit(a)])
+          : h('div', { class: 'done-all' }, greeter(user.hero), picture('🎈', '', ''), h('p', null, h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
         wrong && mistakesCard(wrong),
         rest.length > 0 && [h('h2', { class: 'part' }, $('Завершені')), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, rest.map((a) => h('li', null,
           h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type)))),

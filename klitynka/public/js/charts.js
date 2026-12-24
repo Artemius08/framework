@@ -7,9 +7,9 @@ const levels = () => [$('Високий'), $('Достатній'), $('Сере�
 
 /** rows: [{label, value, note, title}] */
 export function bars(rows, max = Math.max(1, ...rows.map((r) => r.value))) {
-  return h('div', { class: 'bars' }, rows.map((r) => h('div', { class: 'b', title: r.title },
+  return h('div', { class: 'bars' }, rows.map((r, i) => h('div', { class: 'b', title: r.title },
     h('span', null, r.label),
-    h('div', { class: 'track' }, h('div', { class: 'fill', style: `width:${(r.value / max) * 100}%` })),
+    h('div', { class: 'track' }, h('div', { class: 'fill', style: `width:${(r.value / max) * 100}%;--i:${i}` })),
     h('span', { class: 'num' }, r.note ?? fmt(r.value)))));
 }
 export const levelBars = (lv) => {
@@ -24,6 +24,7 @@ export function gradeLine(points, { even = false, label }) {
   const box = h('div', { class: 'chart' });
   const low = scale() === '12' ? 1 : 0, H = 220, L = scale() === '100' ? 44 : 28, R = 26, T = 14, B = 26;
   const y = (v) => T + (1 - (v - low) / (12 - low)) * (H - T - B);
+  let first = true;
   function draw() {
     const W = box.clientWidth;
     if (!W) return;
@@ -55,10 +56,11 @@ export function gradeLine(points, { even = false, label }) {
       s('text', { x: L - 8, y: y(g) + 4, 'text-anchor': 'end' }, String(gradeView(g)))]),
     points.map((p, i) => ((n - 1 - i) % every ? null : s('text', { x: x(i), y: H - 6, 'text-anchor': 'middle' }, day(p.t)))),
     cross,
-    s('polyline', { points: points.map((p, i) => `${x(i)},${y(p.v)}`).join(' '), fill: 'none', stroke: '#2447d8', 'stroke-width': 2, 'stroke-linejoin': 'round' }),
+    n > 1 && s('path', { d: `M${x(0)} ${H - B}${points.map((p, i) => `L${x(i)} ${y(p.v)}`).join('')}L${x(n - 1)} ${H - B}z`, class: `wash ${first ? 'draw' : ''}` }),
+    s('polyline', { points: points.map((p, i) => `${x(i)},${y(p.v)}`).join(' '), fill: 'none', stroke: '#2447d8', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, class: first ? 'draw' : '' }),
     points.map((p, i) => (n < 25 || i === n - 1) && s('circle', { cx: x(i), cy: y(p.v), r: 4, fill: '#2447d8', stroke: '#fff', 'stroke-width': 2 })),
     dot);
-    box.replaceChildren(svg, tip);
+    box.replaceChildren(svg, tip); first = false;
   }
   let w = 0;
   new ResizeObserver(() => { if (box.clientWidth !== w) { w = box.clientWidth; draw(); } }).observe(box);

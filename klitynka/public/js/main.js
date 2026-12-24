@@ -5,6 +5,7 @@ import { h, s, link, btn, get, post, leaving, unsaved, go, empty, refresh, pictu
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
+import { landing } from './home.js';
 import * as T from './teacher.js';
 import * as S from './student.js';
 import * as L from './library.js';
@@ -38,7 +39,7 @@ const ROUTES = {
     ['/library', L.library], ['/library/(\\d+)', ([id]) => L.libraryItem(id)], ['/library/shared', sharedLibrary], ['/library/shared/(\\d+)', ([id]) => sharedItem(id)],
     ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/classes/(\\d+)/cards', ([id]) => cardsPage(id)], ['/login', () => already()], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
   student: [['/', () => S.tasks(user)], ['/account', () => account(setUser)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress], ['/mistakes', mistakes], ['/login', () => already()], ['/hero', () => heroPage(user, () => header('/hero'))]],
-  guest: [['/', pub.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
+  guest: [['/', landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
 };
 const NAV = {
   teacher: [['/', $('Огляд'), '📊'], ['/library', $('Готові вправи'), '📚', $('Готові')], ['/activities', $('Мої вправи'), '🎨', $('Мої')], ['/assignments', $('Задані завдання'), '📝', $('Задані')], ['/classes', $('Класи й учні'), '🎓', $('Класи')]],
@@ -55,6 +56,20 @@ function header(path) {
     h('a', { class: 'logo', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
     h('nav', { 'aria-label': $('Розділи') }, nav.map(([p, t, icon, short]) => h('a', { href: `#${p}`, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
     h('div', { class: 'who' }, user ? [user.hero ? h('a', { class: 'me', href: '#/hero', 'aria-label': $`${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '#/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
+}
+
+// Натиснули на клітинку – її світ розростається до цілої вправи.
+let picked = null;
+document.addEventListener('click', (e) => { const c = e.target.closest?.('.nb, .trail li'); picked = c && e.target.closest('a,button') ? c.querySelector('.cover, .stop') : null; }, true);
+async function dive(view) {
+  const from = picked, to = view.querySelector('.stage'); picked = null;
+  if (!from?.isConnected || !to || !document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) { main.replaceChildren(view); return; }
+  const b = from.getBoundingClientRect();
+  if (b.bottom < 0 || b.top > innerHeight) { main.replaceChildren(view); return; }
+  from.style.viewTransitionName = 'world';
+  const t = document.startViewTransition(() => { from.style.viewTransitionName = ''; main.replaceChildren(view); window.scrollTo(0, 0); to.style.viewTransitionName = 'world'; });
+  t.finished.catch(() => {}).then(() => { to.style.viewTransitionName = ''; });
+  await t.updateCallbackDone.catch(() => {});
 }
 
 async function render() {
@@ -77,7 +92,7 @@ async function render() {
     if (!e.status && e.status !== 0) console.error(e);
   }
   if (!alive()) return;
-  main.replaceChildren(view);
+  await dive(view);
   if (!view.querySelector('.stage')) leaveZen();
   // Світ за сторінками учня й добіркою вправ. Під час вправи його немає: там своя сцена.
   const world = (user?.role === 'student' || /^\/training/.test(path)) && user?.role !== 'teacher' && !view.querySelector('.stage,.gate') && !view.matches('.live-pad');

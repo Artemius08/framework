@@ -1,12 +1,12 @@
 // Герої: один скелет, різні вушка, хвости й кольори. Речі з «Мого героя» кріпляться до тих самих місць.
-import { T, put, weld, sph, cyl, cone, cap, ring, box, flat, star, lathe, mesh, group, at, MAT, lerp } from './kit.js';
+import { T, put, weld, shade, patch, sph, cyl, cone, cap, ring, box, flat, star, lathe, mesh, group, at, MAT, lerp } from './kit.js';
 
 const INK = '#1b2140';
 const ear = (c, inner, p, s, r = [0, 0, 0]) => [put(sph(), c, p, s, r), inner && put(sph(), inner, [p[0], p[1] - 0.01, p[2] + s[2] * 0.62], [s[0] * 0.6, s[1] * 0.68, s[2] * 0.6], r)];
 const both = (f) => [f(-1), f(1)];
 /** c — шерсть, b — животик і мордочка, d — темніша деталь; add(c) — вушка та інше на голові, tail(c) — хвіст. */
 const KINDS = {
-  fox: { c: '#ff8a3c', b: '#fff4e6', d: '#7a3b1c', add: () => [both((k) => [put(cone(4), '#ff8a3c', [k * 0.33, 0.55, 0], [0.2, 0.42, 0.13], [0, 0, -k * 0.25]), put(cone(4), '#5b2b17', [k * 0.35, 0.62, 0.02], [0.12, 0.24, 0.11], [0, 0, -k * 0.25])]), both((k) => put(sph(), '#fff4e6', [k * 0.27, -0.2, 0.27], [0.24, 0.2, 0.22]))], tail: () => [put(sph(), '#ff8a3c', [0, 0.2, -0.45], [0.18, 0.2, 0.34], [-0.6, 0, 0]), put(sph(), '#fff4e6', [0, 0.42, -0.72], [0.13, 0.14, 0.2], [-0.6, 0, 0])] },
+  fox: { c: '#ff8a3c', b: '#fff4e6', d: '#7a3b1c', add: () => [both((k) => [put(cone(4), '#ff8a3c', [k * 0.33, 0.55, 0], [0.2, 0.42, 0.13], [0, 0, -k * 0.25]), put(cone(4), '#5b2b17', [k * 0.35, 0.62, 0.02], [0.12, 0.24, 0.11], [0, 0, -k * 0.25])]), both((k) => put(sph(20, 14), '#fff4e6', [k * 0.225, -0.165, 0.262], [0.225, 0.185, 0.205]))], tail: () => [put(sph(), '#ff8a3c', [0, 0.2, -0.45], [0.18, 0.2, 0.34], [-0.6, 0, 0]), put(sph(), '#fff4e6', [0, 0.42, -0.72], [0.13, 0.14, 0.2], [-0.6, 0, 0])] },
   bear: { c: '#a9714b', b: '#e9c9a4', d: '#6d4427', add: () => both((k) => ear('#a9714b', '#e9c9a4', [k * 0.38, 0.42, 0], [0.17, 0.17, 0.1])), tail: () => put(sph(), '#a9714b', [0, 0.02, -0.3], 0.1) },
   cat: { c: '#8f9bb8', b: '#ffffff', d: '#5e6a8a', add: () => [both((k) => [put(cone(4), '#8f9bb8', [k * 0.32, 0.52, 0], [0.19, 0.34, 0.12], [0, 0, -k * 0.22]), put(cone(4), '#ffb3c6', [k * 0.32, 0.5, 0.05], [0.11, 0.21, 0.09], [0, 0, -k * 0.22])]), [-0.14, 0, 0.14].map((x) => put(sph(), '#5e6a8a', [x, 0.47, 0.2], [0.035, 0.09, 0.1], [-0.6, 0, 0]))], tail: () => [put(cap(0.07, 0.5), '#8f9bb8', [0, 0.25, -0.42], 1, [-0.5, 0, 0]), put(sph(), '#5e6a8a', [0, 0.54, -0.58], 0.09)] },
   bunny: { c: '#f6f1ee', b: '#ffffff', d: '#d9c9c4', add: () => both((k) => ear('#f6f1ee', '#ffb3c6', [k * 0.17, 0.72, -0.02], [0.11, 0.38, 0.08], [0, 0, -k * 0.16])), tail: () => put(sph(), '#ffffff', [0, 0, -0.32], 0.14) },
@@ -19,8 +19,16 @@ const KINDS = {
 };
 export const KIND_NAMES = Object.keys(KINDS);
 
-const eyes = (robot) => both((k) => (robot ? [put(sph(), '#17345f', [k * 0.18, 0.04, 0.45], [0.1, 0.13, 0.05]), put(sph(), '#7df9ff', [k * 0.18, 0.04, 0.475], [0.065, 0.09, 0.05])]
-  : [put(sph(), INK, [k * 0.19, 0.03, 0.44], [0.085, 0.115, 0.06]), put(sph(), '#ffffff', [k * 0.19 + 0.028, 0.075, 0.49], [0.032, 0.038, 0.02]), put(sph(), '#ffffff', [k * 0.19 - 0.025, -0.01, 0.49], [0.016, 0.018, 0.015])]));
+/** Чи малювати пухнастий ворс: слабкі пристрої обходяться звичайним матеріалом. */
+export const quality = { plush: true };
+const PLUSH = () => (quality.plush ? new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.8, sheen: 0.85, sheenRoughness: 0.45, sheenColor: new T.Color('#8d8796') }) : new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.76 }));
+/** Ворсиста іграшка. bend — код вершин, sway — пружина, що хитає вушка, хвіст і плащ. */
+export const plush = (bend = '', sway = null) => patch(PLUSH(), `plush${bend}${quality.plush}`, bend, sway ? { sway: { value: sway } } : {}, sway ? 'uniform vec2 sway;' : '');
+const EARS = 'float q=max(transformed.y-.34,0.);transformed.x+=sway.x*q*q*2.2;transformed.z+=sway.y*q*q*2.2;';
+const TAIL = 'float q=max(-transformed.z-.26,0.);transformed.x+=sway.x*q*2.;transformed.y+=sway.y*q*1.4;';
+const IRIS = { fox: '#2fae7a', bear: '#9a6630', cat: '#39b9de', bunny: '#e8658f', panda: '#6a8cf0', dino: '#f08a2c', unicorn: '#9b6bf0', bee: '#c98a1c', turtle: '#3fa35a' };
+const eyes = (robot, iris) => both((k) => (robot ? [put(box(0.24, 0.3, 0.05, 0.05), '#17345f', [k * 0.18, 0, 0]), put(sph(), '#7df9ff', [k * 0.18, 0, 0.03], [0.07, 0.095, 0.03])]
+  : [put(sph(20, 16), '#ffffff', [k * 0.192, 0, 0], [0.118, 0.145, 0.055], [0, k * 0.28, 0]), put(sph(20, 16), iris, [k * 0.186, -0.004, 0.022], [0.094, 0.12, 0.045], [0, k * 0.24, 0]), put(sph(20, 16), INK, [k * 0.183, 0.008, 0.04], [0.071, 0.096, 0.036], [0, k * 0.22, 0]), put(sph(10, 8), '#ffffff', [k * 0.183 + 0.03, 0.052, 0.068], [0.031, 0.037, 0.014]), put(sph(8, 6), '#ffffff', [k * 0.183 - 0.026, -0.04, 0.066], [0.016, 0.018, 0.01])]));
 
 /** Речі: де кріпиться й з чого зроблена. Місця: head, face, neck, back. */
 export const WEAR = {
@@ -43,13 +51,23 @@ export const WEAR = {
 export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
   const K = KINDS[kind] ?? KINDS.fox, limb = K.limb ?? K.c, on = (slot) => wear.filter((w) => WEAR[w]?.[0] === slot).map((w) => WEAR[w][1]());
   const headG = K.robot ? put(box(0.92, 0.8, 0.8, 0.2), K.c) : put(sph(26, 20), K.c, [0, 0, 0], [0.53, 0.49, 0.48]);
-  const muzzle = K.robot ? [put(box(0.7, 0.42, 0.06, 0.03), K.b, [0, 0.03, 0.4]), put(cap(0.025, 0.18), '#17345f', [0, -0.24, 0.42], 1, [0, 0, 1.57])]
-    : [put(sph(), K.b, [0, -0.15, 0.36], [0.23, 0.16, 0.17]), put(sph(), kind === 'bunny' || kind === 'unicorn' ? '#ff9ebb' : kind === 'dino' || kind === 'turtle' ? K.d : INK, [0, -0.09, 0.53], [0.065, 0.045, 0.04]), both((k) => put(sph(), '#ff9ebb', [k * 0.34, -0.13, 0.33], [0.09, 0.055, 0.04])), put(ring(0.16, Math.PI), INK, [0, -0.17, 0.5], [0.07, 0.055, 0.1], [0.25, 0, Math.PI])];
-  const head = group(mesh(weld(bare ? put(sph(4, 3), K.c, [0, 0, 0], 0.01) : [headG, muzzle, eyes(K.robot), K.add()], on('head'), on('face'))));
-  const torso = K.robot ? [put(box(0.62, 0.6, 0.5, 0.12), K.c), put(sph(), '#ffd84a', [0, 0.05, 0.25], [0.1, 0.1, 0.04])] : [put(sph(20, 16), K.c, [0, 0, 0], [0.35, 0.4, 0.31]), put(sph(24, 18), K.b, [0, -0.05, 0.13], [0.235, 0.27, 0.215])];
-  const body = group(mesh(weld(torso.slice(0, bare ? 0 : 9), put(sph(4, 3), K.c, [0, 0, 0], 0.01), !bare && K.stripes && [0.12, -0.12].map((y) => put(ring(0.2), K.stripes, [0, y, 0], [0.33, 0.29, 0.28], [1.57, 0, 0])), !bare && K.shell && [put(sph(), '#c98d4e', [0, 0.02, -0.17], [0.42, 0.44, 0.32]), put(sph(), '#a86d35', [0, 0.02, -0.27], [0.27, 0.29, 0.26])], !bare && K.tail?.(), on('neck'), on('back'))));
-  const arm = () => mesh(weld(put(cap(0.095, 0.2), limb, [0, -0.15, 0]), put(sph(12, 8), K.robot ? K.d : limb, [0, -0.3, 0], 0.115)));
-  const leg = () => mesh(weld(put(cap(0.115, 0.12), limb, [0, -0.1, 0]), put(sph(12, 8), K.d, [0, -0.24, 0.06], [0.13, 0.09, 0.19])));
+  const muzzle = K.robot ? [put(box(0.7, 0.42, 0.06, 0.03), K.b, [0, 0.03, 0.4])]
+    : [put(sph(20, 14), K.b, [0, -0.15, 0.34], [0.24, 0.17, 0.19]), put(sph(14, 10), kind === 'bunny' || kind === 'unicorn' ? '#ff9ebb' : kind === 'dino' || kind === 'turtle' ? K.d : INK, [0, -0.075, 0.525], [0.068, 0.048, 0.042]), both((k) => put(sph(14, 10), '#ff9ebb', [k * 0.36, -0.13, 0.315], [0.09, 0.058, 0.04], [0, k * 0.7, 0]))];
+  const ears = new T.Vector2(), tail = new T.Vector2(), fur = (bend, v) => (K.robot ? MAT.shiny : plush(bend, v));
+  const head = group(mesh(shade(weld(bare ? put(sph(4, 3), K.c, [0, 0, 0], 0.01) : [headG, muzzle, K.add()], on('head'), on('face')), 0.7), fur(EARS, ears)));
+  const torso = K.robot ? [put(box(0.62, 0.6, 0.5, 0.12), K.c), put(sph(), '#ffd84a', [0, 0.05, 0.25], [0.1, 0.1, 0.04])] : [put(sph(24, 18), K.c, [0, 0, 0], [0.35, 0.4, 0.31]), put(sph(28, 22), K.b, [0, -0.05, 0.115], [0.25, 0.285, 0.222])];
+  const body = group(mesh(shade(weld(torso.slice(0, bare ? 0 : 9), put(sph(4, 3), K.c, [0, 0, 0], 0.01), !bare && K.stripes && [0.12, -0.12].map((y) => put(ring(0.2), K.stripes, [0, y, 0], [0.33, 0.29, 0.28], [1.57, 0, 0])), !bare && K.shell && [put(sph(22, 16), '#c98d4e', [0, 0.02, -0.17], [0.42, 0.44, 0.32]), put(sph(18, 14), '#a86d35', [0, 0.02, -0.27], [0.27, 0.29, 0.26])], !bare && K.tail?.(), on('neck'), on('back')), 0.8), fur(TAIL, tail)));
+  // Обличчя живе окремо: очі кліпають, брови рухаються, рот відкривається від радості.
+  const face = {};
+  if (!bare) {
+    face.eyes = at(group(mesh(weld(eyes(K.robot, IRIS[kind])), MAT.shiny, false)), 0, 0.035, K.robot ? 0.435 : 0.442);
+    face.open = at(group(mesh(weld(put(sph(18, 12), '#7a2340', [0, 0, 0], [0.095, 0.085, 0.04]), put(sph(14, 10), '#ff7e9a', [0, -0.042, 0.016], [0.062, 0.04, 0.032]), K.robot ? null : put(box(0.09, 0.03, 0.02, 0.008), '#ffffff', [0, 0.058, 0.03])), MAT.solid, false)), 0, K.robot ? -0.24 : -0.2, K.robot ? 0.42 : 0.482);
+    face.smile = at(group(mesh(K.robot ? put(cap(0.025, 0.18), '#17345f', [0, 0, 0], 1, [0, 0, 1.57]) : put(ring(0.15, Math.PI), INK, [0, 0, 0], [0.078, 0.058, 0.1], [0.25, 0, Math.PI]), MAT.solid, false)), 0, K.robot ? -0.24 : -0.165, K.robot ? 0.42 : 0.5);
+    if (!K.robot) face.brows = both((k) => at(mesh(put(cap(0.02, 0.085), K.d === '#d9c9c4' ? '#b39a94' : K.d, [0, 0, 0], 1, [0, 0, 1.57]), MAT.solid, false), k * 0.19, 0.235, 0.445));
+    head.add(face.eyes, face.open, face.smile, ...(face.brows ?? []));
+  }
+  const arm = () => mesh(shade(weld(put(cap(0.095, 0.2), limb, [0, -0.15, 0]), put(sph(14, 10), K.robot ? K.d : limb, [0, -0.31, 0.005], [0.122, 0.118, 0.12]), !K.robot && put(sph(8, 6), K.b, [0, -0.35, 0.08], [0.06, 0.05, 0.05])), 0.5), fur());
+  const leg = () => mesh(shade(weld(put(cap(0.12, 0.12), limb, [0, -0.1, 0]), put(sph(16, 10), K.d, [0, -0.24, 0.06], [0.145, 0.095, 0.205])), 0.5), fur());
   const L = { armL: at(arm(), -0.34, 0.2, 0), armR: at(arm(), 0.34, 0.2, 0), legL: at(leg(), -0.16, -0.27, 0), legR: at(leg(), 0.16, -0.27, 0) };
   at(head, 0, 0.72, 0.02);
   body.add(head, ...(bare ? [] : Object.values(L)));
@@ -59,7 +77,8 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
   const root = group(body);
   // Поза — кути суглобів. Перехід між позами плавний, тому рухи не смикаються.
   const J = { aL: 0.15, aR: -0.15, sL: 0, sR: 0, lL: 0, lR: 0, y: 0, lean: 0, hx: 0, hy: 0, sq: 1, roll: 0 }, want = { ...J };
-  let name = 'idle', t = Math.random() * 9, blink = 0;
+  let name = 'idle', t = Math.random() * 9, blink = 0, oy = 0, vx = 0, vy = 0, mouth = 0, brow = 0;
+  const FACE = { cheer: [1, 0.05], jump: [0.9, 0.05], wave: [0.75, 0.04], run: [0.35, 0], fall: [0.7, 0.07, 1], dizzy: [0.18, 0.03, 1], throw: [0.8, -0.02], work: [0, -0.03], duck: [0, -0.02] };
   const POSES = {
     idle: () => ({ aL: 0.2 + Math.sin(t * 2) * 0.06, aR: -0.2 - Math.sin(t * 2) * 0.06, y: Math.sin(t * 2.2) * 0.012, hy: Math.sin(t * 0.7) * 0.3, hx: Math.sin(t * 1.1) * 0.06, sq: 1 + Math.sin(t * 2.2) * 0.018 }),
     run: () => { const p = Math.sin(t * 15); return { sL: p * 1.1, sR: -p * 1.1, lL: -p * 1.05, lR: p * 1.05, aL: 0.25, aR: -0.25, y: Math.abs(Math.cos(t * 15)) * 0.13, lean: 0.24, hx: -0.12, sq: 1 }; },
@@ -83,7 +102,17 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
     body.position.y = 0.6 + J.y + (K.wings ? 0.12 + Math.sin(t * 3) * 0.05 : 0); body.rotation.set(J.lean, 0, J.roll); body.scale.set(1 / Math.sqrt(J.sq), J.sq, 1 / Math.sqrt(J.sq));
     head.rotation.set(J.hx, J.hy, 0);
     if (wings) wings.forEach((w, i) => { w.rotation.y = (i ? -1 : 1) * (0.5 + Math.sin(t * 46) * 0.5); });
-    blink = (blink + dt) % 3.4;
+    // Вушка, хвіст і плащ відстають від тіла й догойдуються, як на пружині.
+    const lift = (body.position.y - oy) / Math.max(dt, 0.001); oy = body.position.y;
+    const gx = Math.sin(t * (name === 'cheer' ? 13 : name === 'run' ? 15 : 2.3)) * (name === 'idle' || name === 'sit' ? 0.12 : 0.34) + J.roll, gy = lerp(0, -lift * 0.35, 0.8);
+    vx += ((gx - ears.x) * 90 - vx * 9) * Math.min(dt, 0.03); vy += ((Math.max(-0.9, Math.min(0.9, gy)) - ears.y) * 90 - vy * 9) * Math.min(dt, 0.03);
+    ears.x += vx * Math.min(dt, 0.03); ears.y += vy * Math.min(dt, 0.03); tail.set(ears.x * 2.1, -ears.y * 0.7);
+    if (face.eyes) {
+      const [m = 0, b = 0, sad = 0] = FACE[name] ?? []; mouth = lerp(mouth, m, 1 - Math.exp(-dt * 16)); brow = lerp(brow, b, 1 - Math.exp(-dt * 14));
+      blink = (blink + dt) % 3.4; const shut = blink < 0.13 ? 0.08 : name === 'dizzy' ? 0.55 : name === 'cheer' ? 0.82 : 1; face.eyes.scale.y = lerp(face.eyes.scale.y, shut, 1 - Math.exp(-dt * 40));
+      face.open.visible = mouth > 0.08; face.smile.visible = !face.open.visible; face.open.scale.set(0.7 + mouth * 0.45, Math.max(0.05, mouth), 1);
+      face.brows?.forEach((x, i) => { x.position.y = 0.235 + brow; x.rotation.z = (i ? -1 : 1) * (sad ? 0.42 : -0.1 + brow); });
+    }
   };
   root.tick(0.5);
   return root;
@@ -99,7 +128,7 @@ const RIDES = {
   boat: (c) => ({ body: weld(put(flat([[-1, 0.52], [-0.78, 0], [0.7, 0], [1.25, 0.6]], 0.78, 0.09), '#b9713f', [0, 0.1, 0]), put(box(1.9, 0.1, 1, 0.04), '#ffe0ad', [-0.03, 0.62, 0]), put(cyl(1, 1, 10), '#8a5638', [0.28, 1.5, 0], [0.05, 1.9, 0.05]), put(flat([[0, 0], [0, 1.45], [0.85, 0.1]], 0.04), '#ffffff', [0.36, 0.88, 0]), put(flat([[0, 0], [0, 1.1], [-0.62, 0.05]], 0.04), c, [0.2, 1.05, 0]), put(flat([[0, 0], [0, 0.2], [-0.36, 0.1]], 0.02, 0.01), '#e5383b', [0.27, 2.28, 0])), seat: [-0.52, 0.5, 0], fly: 0.22, foam: true }),
 };
 export function makeRide(kind, color, hero) {
-  const R = RIDES[kind](color), body = group(mesh(R.body, MAT.shiny)), wheels = (R.wheels ?? []).map(([x, y, z]) => at(mesh(wheel(y)), x, y, z));
+  const R = RIDES[kind](color), body = group(mesh(shade(R.body, 0.7), MAT.shiny)), wheels = (R.wheels ?? []).map(([x, y, z]) => at(mesh(wheel(y)), x, y, z));
   hero.pose('sit'); at(hero, R.seat[0], R.seat[1] - 0.24, R.seat[2]); hero.scale.setScalar(0.86); hero.rotation.y = 1.15;
   body.add(hero);
   let flame = null;
