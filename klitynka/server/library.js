@@ -1,5 +1,6 @@
 // Готові вправи. Порядок важливий лише для посилань /try/N.
 import { cleanContent } from './content.js';
+import { MORE } from './library-more.js';
 
 const P = (...rows) => ({ pairs: rows.map(([a, b]) => ({ a, b })) });
 const Q = (...rows) => ({ questions: rows.map(([q, ...options]) => ({ q, options, correct: 0 })) });
@@ -51,10 +52,11 @@ const KIDS = [
   ['Пари з морем', 'Пам’ять', 'memory', { memory: ['🐙', '🐬', '🐳', '🦀', '🐟', '🐢', '⚓', '⛵'] }],
 ];
 // Фон, музика, герой і святковий ефект для кожної дошкільної вправи, у тому самому порядку.
+const PLOTS = ['quest', 'race', 'build', 'boss'];
 const LOOKS = `meadow happy fox confetti|school march train stars|rainbow dream bee balloons|forest calm turtle confetti|meadow happy fox stars|autumn happy turtle confetti|rainbow happy bee balloons|rainbow dream boat confetti|
 forest calm fox stars|meadow calm bee balloons|winter dream train confetti|school march fox confetti|meadow happy bee stars|space dream rocket stars|forest dream none confetti|autumn happy train confetti|meadow happy turtle balloons|
 meadow calm bee stars|meadow happy fox balloons|autumn happy train confetti|space dream rocket stars|space dream rocket stars|school march fox confetti|sea calm none balloons`
-  .split('|').map((x) => { const [bg, music, hero, fx] = x.trim().split(' '); return { bg, music, hero, fx }; });
-const SCHOOL_LOOKS = { 'Дії з дробами': { hint: 'on' }, 'Козацька доба': { timer: '30', lives: '3', points: 'on', pace: 'auto' }, 'Колесо знань': { bg: 'space', fx: 'stars', points: 'on' }, 'Будова рослини': { hint: 'on' }, 'Irregular verbs': { bg: 'autumn' }, 'Частини дому': { bg: 'meadow' } };
+  .split('|').map((x, i) => { const [bg, music, hero, fx] = x.trim().split(' '); return { bg, music, hero, fx, game: PLOTS[i % 4] }; });
+const SCHOOL_LOOKS = { 'Дії з дробами': { hint: 'on', bg: 'space', game: 'boss' }, 'Козацька доба': { timer: '30', lives: '3', points: 'on', pace: 'auto', bg: 'meadow', game: 'race' }, 'Колесо знань': { bg: 'space', fx: 'stars', points: 'on' }, 'Будова рослини': { hint: 'on' }, 'Irregular verbs': { bg: 'autumn' }, 'Частини дому': { bg: 'meadow' } };
 
-export const LIBRARY = [...KIDS, ...SCHOOL].map(([title, subject, type, raw], i) => ({ title, subject, type, look: LOOKS[i] ?? SCHOOL_LOOKS[title], content: cleanContent(type, raw) }));
+export const LIBRARY = [...KIDS, ...SCHOOL, ...MORE].map(([title, subject, type, raw, own], i) => ({ title, subject, type, look: own ?? LOOKS[i] ?? SCHOOL_LOOKS[title], content: cleanContent(type, raw) }));

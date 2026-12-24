@@ -1,0 +1,127 @@
+// Гра навколо вправи. Дошкільнятам — живий 3D-світ, школі — спокійна смужка над завданням. Сюжет однаковий, оцінка від нього не залежить.
+import { h, picture } from './ui.js';
+import { isMine, thumbStyle } from './looks.js';
+import { ITEMS } from './heroes.js';
+
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+let mine = null;
+/** Власний герой учня; для гостя та вчителя його немає. */
+export const setMine = (hero) => { mine = hero; };
+const RIDE = { rocket: 'rocket', train: 'train', boat: 'boat' };
+const heroOf = (look) => mine ?? { kind: { bee: 'bee', turtle: 'turtle' }[look.hero] ?? 'fox', wear: [] };
+
+/** Герой із картинок: речі лежать шарами. */
+export const heroPic = (x, cls = '') => h('span', { class: `h-pic ${cls}`, 'aria-hidden': 'true' }, h('img', { src: `/game/h-${x.kind}.webp`, alt: '' }), (x.wear ?? []).filter((w) => ITEMS[w]).map((w) => h('img', { src: `/game/w-${x.kind}-${w}.webp`, alt: '' })));
+const img = (n, cls = '') => h('img', { src: `/game/${n}.webp`, alt: '', class: cls });
+
+// ── Якість: спершу повна, далі простіша, а якщо й так повільно — звичайна картинка. ──
+const LEVEL = 'klitynka-3d';
+const read = (s) => { try { return s.getItem(LEVEL); } catch { return null; } }, write = (s, v) => { try { if (v) s.setItem(LEVEL, v); else s.removeItem(LEVEL); } catch { /* сховище вимкнено */ } };
+export const graphics = () => read(localStorage) ?? 'auto';
+export function setGraphics(v) { write(localStorage, v === 'auto' ? null : v); write(sessionStorage, null); drop(); }
+let level = null;
+const levelNow = () => { const g = graphics(); return g !== 'auto' ? g : level ?? read(sessionStorage) ?? ((navigator.hardwareConcurrency ?? 8) <= 2 || (navigator.deviceMemory ?? 8) <= 2 ? 'low' : 'high'); };
+export const has3d = (look) => look.motion !== 'off' && !calm() && levelNow() !== 'off' && !!window.WebGLRenderingContext;
+
+// ── Одна відеокарта на весь сайт: полотно переїжджає з однієї сцени до іншої. ──
+let lib = null, gl = null, world = null, key = '', home = null, loop = 0, seen = null;
+const load = () => (lib ??= Promise.all([import('./world/world.js'), import('./world/kit.js')]).catch((e) => { lib = null; throw e; }));
+function drop() { cancelAnimationFrame(loop); loop = 0; world?.dispose(); world = null; key = ''; home?.box.classList.remove('w3'); gl?.r.domElement.remove(); }
+function screen(T, low) {
+  if (!gl) {
+    const r = new T.WebGLRenderer({ antialias: !low, alpha: true, powerPreference: 'high-performance' });
+    r.setClearColor(0, 0); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.02; r.shadowMap.type = T.PCFShadowMap; r.domElement.className = 'w3-canvas'; r.domElement.setAttribute('aria-hidden', 'true');
+    r.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); level = 'off'; const x = home; drop(); gl = null; x?.fall(); });
+    gl = { r };
+  }
+  gl.r.shadowMap.enabled = !low; return gl.r;
+}
+function size() {
+  const b = home?.box; if (!b || !world) return;
+  const w = b.clientWidth, hh = b.clientHeight; if (!w || !hh) return;
+  gl.r.setPixelRatio(world.low ? 1 : Math.min(devicePixelRatio, 1.75)); gl.r.setSize(w, hh, false);
+  world.resize(w, hh, Math.max(96, (parseFloat(getComputedStyle(b).paddingBottom) || 200) - 14));
+}
+function play() {
+  let last = 0, odd = false, n = 0, sum = 0;
+  const frame = (now) => {
+    loop = 0; if (!world || !home) return;
+    if (!home.box.isConnected) { if ((home.gone ??= now) + 3000 < now) { drop(); home = null; return; } loop = requestAnimationFrame(frame); last = 0; return; }
+    home.gone = undefined; loop = requestAnimationFrame(frame);
+    const gap = last ? now - last : 16; last = now;
+    if (document.hidden || gap > 1500) return;
+    // Перші кадри збирають шейдери, тож у вимір вони не входять.
+    if (graphics() === 'auto' && level !== 'off' && ++n > 14) { sum += gap; if (n === 50) { const avg = sum / 36; if (avg > (world.low ? 75 : 42)) { slower(); return; } } }
+    if ((odd = !odd) && !world.busy && !world.tweens.length) { home.lag = (home.lag ?? 0) + gap; return; }
+    const r = home.box.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    world.tick((gap + (home.lag ?? 0)) / 1000); home.lag = 0; gl.r.render(world.scene, world.cam);
+  };
+  cancelAnimationFrame(loop); loop = requestAnimationFrame(frame);
+}
+/** Пристрій не встигає: переходимо на простіший варіант, не втрачаючи пройденого. */
+function slower() {
+  const x = home; level = world.low ? 'off' : 'low'; write(sessionStorage, level);
+  if (level === 'off') { drop(); x.fall(); return; }
+  const kept = x.log.slice(); drop(); x.log = kept; x.start(kept);
+}
+/** Оселяє світ у box. Повертає {answer, restore, finish} одразу, а сам світ з’являється, щойно завантажиться. */
+export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {} }) {
+  const me = { box, log: [], over: false, fall };
+  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.game === 'none' && look.hero === 'none' && !mine ? null : heroOf(look), ride: RIDE[look.hero] ?? null, total, low: levelNow() === 'low', seed });
+  me.start = async (log) => {
+    let mods; try { mods = await load(); } catch { fall(); return; }
+    if (home !== me) return;
+    const [{ World }, { T }] = mods, s = spec(), k = JSON.stringify(s);
+    try {
+      const r = screen(T, s.low), fits = world && key === k && !world.over && (world.n === 0 || (me.over && world.n === total));
+      if (!fits) { world?.dispose(); world = new World(s); key = k; }
+      world.cues = (n, v) => { if (home === me) cues(n, v); };
+      if (!world.n) world.restore(log ?? me.log);
+      box.prepend(r.domElement); size(); seen?.disconnect(); seen = new ResizeObserver(() => { if (home === me && world) { size(); if (!world.gone) gl.r.render(world.scene, world.cam); } }); seen.observe(box);
+      box.classList.add('w3'); if (me.over) world.finish(); play();
+    } catch (e) { console.error(e); level = 'off'; drop(); fall(); }
+  };
+  home = me; box.classList.add('w3-soon');
+  me.start();
+  return {
+    answer: (ok) => { me.log.push(ok); if (home === me && world && box.classList.contains('w3') && world.n < me.log.length) world.answer(ok); },
+    restore: (list) => { me.log.push(...list); },
+    finish: () => { me.over = true; if (home === me && world && box.classList.contains('w3')) world.finish(); },
+  };
+}
+
+// ── Смужка гри для школи (і запасний варіант для дошкільнят) ──
+export function strip(look, total) {
+  const game = look.game, who = heroOf(look), el = h('div', { class: `strip g-${game}`, 'aria-hidden': 'true', style: look.bg === 'zoshyt' ? null : thumbStyle(look.bg) });
+  const hero = h('span', { class: 's-hero' }, heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'));
+  const again = (e, cls) => { e.classList.remove('jump', 'trip', 'win', 'shake', 'laugh'); void e.offsetWidth; e.classList.add(cls); };
+  const fly = (k, cls = '') => { const s = h('i', { class: `s-fly ${cls}` }, picture(k, '', '')); el.append(s); setTimeout(() => s.remove(), 900); };
+  const scene = isMine(look.bg) || look.bg === 'zoshyt' ? 'meadow' : look.bg, build = { space: 'rocket', school: 'town', autumn: 'town' }[scene] ?? 'castle';
+  let n = 0, right = 0, draw = () => {}, react = () => {}, end = () => {};
+  if (game === 'quest') {
+    const way = h('div', { class: 's-way' }, Array.from({ length: total }, (_, k) => [h('span', { style: `left:${k * 170 + 95}px` }, img(`ob-${k % 3}`)), h('b', { style: `left:${k * 170 + 95}px` })]), h('span', { class: 's-goal', style: `left:${total * 170 + 40}px` }, img(`build-${build}`)));
+    el.append(way, hero);
+    draw = () => { way.style.transform = `translateX(${-n * 170}px)`; };
+    react = (ok) => { again(hero, ok ? 'jump' : 'trip'); if (ok) way.querySelectorAll('b')[n - 1]?.classList.add('got'); };
+    end = () => { way.style.transform = `translateX(${-total * 170 + 60}px)`; again(hero, 'win'); };
+  } else if (game === 'race') {
+    const rivals = [['b', 0.8], ['c', 0.62]].map(([c, rate], i) => ({ rate, el: kart({ kind: ['panda', 'dino', 'cat'].filter((k) => k !== who.kind)[i] }, c) })), me = kart(who, 'a');
+    let p = 0; el.append(h('i', { class: 's-road' }), h('i', { class: 's-line' }), rivals[0].el, me, rivals[1].el);
+    const at = (e, v) => { e.style.left = `calc(${Math.min(1, v / total) * 100}% * .82)`; };
+    draw = () => { at(me, p); rivals.forEach((r, i) => at(r.el, n * r.rate + (n ? Math.sin(n * 2.1 + i * 2) * 0.16 : 0))); };
+    react = (ok) => { p += ok ? 1 : 0.42; again(me, ok ? 'jump' : 'trip'); };
+    end = () => { again(me, 'win'); };
+  } else if (game === 'boss') {
+    const boss = h('span', { class: 's-boss' }, img(`boss-${scene}`)), bar = h('i'), hud = h('span', { class: 's-hp' }, bar);
+    el.append(hero, boss, hud); draw = () => { bar.style.width = `${(1 - right / total) * 100}%`; boss.style.setProperty('--k', String(0.72 + 0.28 * (1 - right / total))); };
+    react = (ok) => { if (ok) { again(hero, 'jump'); fly('⭐'); setTimeout(() => again(boss, 'shake'), 420); } else { again(boss, 'laugh'); again(hero, 'trip'); } };
+    end = () => { hud.remove(); boss.classList.add('friend'); again(hero, 'win'); };
+  } else {
+    const real = img(`build-${build}`, 'real'); el.append(hero, h('span', { class: 's-site' }, img(`build-${build}`, 'ghost'), real));
+    draw = () => { real.style.clipPath = `inset(${(1 - right / total) * 88 + (right === total ? -5 : 0)}% 0 0 0)`; };
+    react = (ok) => { again(hero, ok ? 'jump' : 'trip'); };
+    end = () => { real.style.clipPath = 'inset(0)'; again(hero, 'win'); };
+  }
+  draw();
+  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (game === 'race' || game === 'quest') react(ok); } draw(); }, finish: () => end() };
+}

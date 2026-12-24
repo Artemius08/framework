@@ -81,9 +81,11 @@ export function setMuted(v) {
   if (ctx) master.gain.setTargetAtTime(v ? 0 : 1, ctx.currentTime, 0.02);
 }
 const SFX = {
-  yes: [[12, 0], [16, 0.08], [19, 0.16]], no: [[7, 0], [4, 0.14]], tap: [[19, 0]], end: [[12, 0], [16, 0.12], [19, 0.24], [24, 0.38], [19, 0.5], [24, 0.62]],
+  yes: [[12, 0], [16, 0.08], [19, 0.16]], no: [[7, 0], [4, 0.14]], tap: [[19, 0]], coin: [[28, 0], [33, 0.05]], jump: [[9, 0], [16, 0.07]], bump: [[-5, 0], [-9, 0.09]], hit: [[2, 0], [-3, 0.05]], boost: [[4, 0], [9, 0.08], [14, 0.16]], end: [[12, 0], [16, 0.12], [19, 0.24], [24, 0.38], [19, 0.5], [24, 0.62]],
 };
 export function sfx(kind) {
   if (muted || !init()) return;
-  for (const [n, d] of SFX[kind]) note(hz(n), ctx.currentTime + d, kind === 'tap' ? 0.06 : 0.25, kind === 'no' ? 0.06 : 0.12, 'triangle', master);
+  if (!SFX[kind]) return;
+  const soft = { coin: 0.05, jump: 0.05, bump: 0.07, hit: 0.09, boost: 0.05, no: 0.06 }[kind];
+  for (const [n, d] of SFX[kind]) note(hz(n), ctx.currentTime + d, kind === 'tap' || kind === 'coin' ? 0.07 : 0.25, soft ?? 0.12, 'triangle', master);
 }

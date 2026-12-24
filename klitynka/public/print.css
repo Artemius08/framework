@@ -31,3 +31,12 @@
   body,body.teacher{display:block;background:#fff;padding:0}#top,#toast,.no-print,.skip,#sky{display:none!important}
   .page.printing{padding:0;max-width:none}.paper{padding:0;margin:0;box-shadow:none}.answers{break-before:page}
 }
+
+/* Звіт для батьків */
+.parent{color:#14204a}.parent header{display:flex;justify-content:space-between;gap:24px;align-items:flex-end;border-bottom:3px solid #14204a;padding-bottom:14px}.parent h1{font-size:2rem;line-height:1.1}.parent h2{font-size:1.1rem;margin:0 0 10px}.p-when{white-space:nowrap;font-weight:650}
+.p-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin:20px 0}.p-kpis b{display:block;font-size:2.1rem;line-height:1.1}.p-kpis span{font-size:.92rem}.p-lead{font-size:1.1rem;font-weight:600;margin:14px 0}
+.p-cols{display:grid;grid-template-columns:1.3fr 1fr;gap:40px}.parent section{margin-top:22px;break-inside:avoid}.p-bars li{display:grid;grid-template-columns:minmax(0,150px) 1fr auto;gap:12px;align-items:center;padding:4px 0;line-height:1.2}.p-bars i{height:12px;background:#e6ecf7;border-radius:6px}.p-bars u{display:block;height:100%;background:#2447d8;border-radius:6px}
+.p-weeks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end}.p-weeks li{display:grid;justify-items:center;gap:4px;align-content:end;font-size:.85rem}.p-weeks i{width:100%;max-width:44px;background:#2447d8;border-radius:5px 5px 0 0;min-height:2px}
+.parent table{width:100%;font-size:.95rem}.parent td,.parent th{padding:6px 8px 6px 0}.p-advice{background:#fff6d1;border-radius:14px;padding:18px 22px}.p-advice li{padding:4px 0 4px 18px;position:relative}.p-advice li:before{content:"";position:absolute;left:0;top:13px;width:8px;height:8px;border-radius:50%;background:#2447d8}.parent footer{margin-top:18px;font-size:.82rem;color:#4b587a}
+@media(max-width:640px){.parent.paper{padding:22px 18px}.parent header,.p-cols{display:block}.p-kpis{grid-template-columns:1fr 1fr}.p-cols section+section{margin-top:22px}.parent table th:nth-child(2),.parent table td:nth-child(2){display:none}}
+@media print{#net{display:none}.parent{font-size:13px}}

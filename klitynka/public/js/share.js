@@ -4,6 +4,8 @@ import { player, resultView } from './player.js';
 import { airOf } from './stage.js';
 import { bgStyle } from './looks.js';
 import { qr } from './qr.js';
+import { sendAnswer, sendFinish, withQueue } from './offline.js';
+import { savedNote } from './student.js';
 
 export const nameKey = 'klitynka-name';
 const remembered = () => { try { return localStorage.getItem(nameKey) ?? ''; } catch { return ''; } };
@@ -35,16 +37,17 @@ export async function open(code) {
 }
 let justDone = null;
 export async function run(key, alive) {
-  const a = await get(`/run/${key}`);
+  const at = `/run/${key}`, a = withQueue(at, await get(at));
   const root = h('div', { class: 'page' }, h('div', { class: 'head' }, h('div', null, h('h1', null, a.title), h('p', { class: 'soft' }, a.name))));
   if (a.state === 'done') {
     const fresh = justDone?.key === key, game = fresh ? justDone.game : null; justDone = null;
     root.append(resultView({ ...a, fresh, game }, a.share && link('Пройти ще раз', `/s/${a.share}`, 'btn'), link('Інші вправи', '/training', 'btn main')));
     return root;
   }
+  if (a.waiting) { root.append(savedNote()); return root; }
   root.append(player(a, {
-    answered: a.answered, check: (item, answer) => post(`/run/${key}/answer`, { item, answer }), hint: (item, options) => post(`/run/${key}/hint`, { item, options }),
-    finish: async (_, game) => { await post(`/run/${key}/finish`); justDone = { key, game }; if (alive()) refresh(); },
+    answered: a.answered, check: (item, answer) => sendAnswer(at, item, answer), hint: (item, options) => post(`/run/${key}/hint`, { item, options }),
+    finish: async (_, game) => { const sent = await sendFinish(at); justDone = { key, game }; if (alive()) { if (sent) refresh(); else root.replaceChildren(savedNote()); } },
   }));
   return root;
 }

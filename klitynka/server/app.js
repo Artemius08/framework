@@ -1,18 +1,23 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import { join, extname, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems } from './content.js';
 import { cleanLook, isMine } from '../public/js/looks.js';
+import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
 import { LIMITS, sniff, range, newFileId } from './files.js';
 import { LIBRARY } from './library.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
-import { grade, overview, classReport, assignmentReport, studentReport } from './stats.js';
+import { grade, overview, classReport, assignmentReport, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
 
+const gzipAsync = promisify(gzip);
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const SESSION_MS = 30 * 864e5;
 const COOKIE = 'klitynka';
 
@@ -61,7 +66,9 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   const live = createLive(fail);
 
   // ── Облікові записи ──
-  const publicUser = (u) => ({ id: u.id, name: u.name, login: u.login, role: u.role });
+  const list = (v) => (v ? JSON.parse(v) : []);
+  const purse = (u) => { const owned = list(u.owned); return { coins: u.coins ?? 0, owned, hero: cleanHero(u.hero ? JSON.parse(u.hero) : null, owned) }; };
+  const publicUser = (u) => ({ id: u.id, name: u.name, login: u.login, role: u.role, ...(u.role === 'student' && { ...purse(u) }) });
   const secure = (req) => trustProxy && req.headers['x-forwarded-proto'] === 'https';
   const startSession = (ctx, userId) => {
     const token = newToken();
@@ -136,7 +143,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
 
   // ── Учитель: вправи ──
-  const ADD_ACTIVITY = 'INSERT INTO activities (title,subject,type,content,look,teacher_id,updated) VALUES (?,?,?,?,?,?,?)';
+  const ADD_ACTIVITY = 'INSERT INTO activities (title,subject,type,content,look,variants,teacher_id,updated) VALUES (?,?,?,?,?,?,?,?)';
   const ownActivity = (ctx, id) => db.get('SELECT * FROM activities WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? missing();
   /** Перевіряє, що власні картинки належать учителю, і додає їхні назви: їх озвучують і читають програми екранного доступу. */
   const withNames = (content, userId) => {
@@ -151,6 +158,14 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return judge(type, content, b.item, String(b.answer ?? ''), show);
   };
   const hinted = (type, content, b) => (Number.isInteger(b.item) && itemsOf(type, content)[b.item] ? hintFor(type, content, b.item, b.options) : missing());
+  const LEVEL_NAMES = { easy: 'Легший рівень', hard: 'Складніший рівень' };
+  const variantsInput = (b, userId) => {
+    const out = {};
+    for (const l of LEVEL_IDS) if (b.variants?.[l]) {
+      try { out[l] = withNames(cleanContent(b.type, b.variants[l]), userId); } catch (e) { if (e instanceof BadInput) throw new BadInput(`${LEVEL_NAMES[l]}. ${e.message}`); throw e; }
+    }
+    return Object.keys(out).length ? JSON.stringify(out) : null;
+  };
   const activityInput = (ctx) => {
     const b = ctx.body;
     if (!isType(b.type)) fail(400, 'Невідомий шаблон');
@@ -158,24 +173,24 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       const v = b.look?.[kind];
       if (isMine(v) && !db.get('SELECT 1 FROM files WHERE id = ? AND teacher_id = ? AND kind = ?', v.slice(3), ctx.user.id, kind)) fail(400, kind === 'bg' ? 'Цього фону вже немає. Оберіть інший' : 'Цієї мелодії вже немає. Оберіть іншу');
     }
-    return [cleanText(b.title, 'Назва', 120), cleanText(b.subject, 'Предмет', 60), b.type, JSON.stringify(withNames(cleanContent(b.type, b.content), ctx.user.id)), JSON.stringify(cleanLook(b.look, isKid(b.type)))];
+    return [cleanText(b.title, 'Назва', 120), cleanText(b.subject, 'Предмет', 60), b.type, JSON.stringify(withNames(cleanContent(b.type, b.content), ctx.user.id)), JSON.stringify(cleanLook(b.look, isKid(b.type))), variantsInput(b, ctx.user.id)];
   };
   on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
-    .map(({ content, teacher_id, ...a }) => ({ ...a, look: lookOf(a), live: canLive(a.type, JSON.parse(content)), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
+    .map(({ content, teacher_id, variants, ...a }) => ({ ...a, levels: variants ? Object.keys(JSON.parse(variants)) : [], look: lookOf(a), live: canLive(a.type, JSON.parse(content)), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
   on('teacher', 'POST', '/api/activities', (ctx) => ({
     id: db.insert(ADD_ACTIVITY, ...activityInput(ctx), ctx.user.id, Date.now()),
   }));
-  on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, look: lookOf(a), content: JSON.parse(a.content) }; });
+  on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, look: lookOf(a), content: JSON.parse(a.content), variants: a.variants ? JSON.parse(a.variants) : {} }; });
   on('teacher', 'PUT', '/api/activities/:id', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, look=?, updated=? WHERE id=?', ...activityInput(ctx), Date.now(), a.id);
+    db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, look=?, variants=?, updated=? WHERE id=?', ...activityInput(ctx), Date.now(), a.id);
     return { id: a.id };
   });
   on('teacher', 'DELETE', '/api/activities/:id', (ctx, id) => { db.run('DELETE FROM activities WHERE id = ?', ownActivity(ctx, id).id); return {}; });
   on('teacher', 'POST', '/api/activities/:id/copy', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    return { id: db.insert(ADD_ACTIVITY, `${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, a.look, ctx.user.id, Date.now()) };
+    return { id: db.insert(ADD_ACTIVITY, `${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, a.look, a.variants, ctx.user.id, Date.now()) };
   });
   on('teacher', 'GET', '/api/activities/:id/preview', (ctx, id) => {
     const a = ownActivity(ctx, id);
@@ -222,7 +237,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'DELETE', '/api/files/:file', (ctx, id) => {
     const f = db.get('SELECT id, kind FROM files WHERE id = ? AND teacher_id = ?', id, ctx.user.id) ?? missing();
     if (f.kind === 'pic') {
-      const used = db.get('SELECT title FROM activities WHERE teacher_id = ? AND content LIKE ?', ctx.user.id, `%${f.id}%`) ?? db.get('SELECT a.title FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND a.content LIKE ?', ctx.user.id, `%${f.id}%`);
+      const used = db.get('SELECT title FROM activities WHERE teacher_id = ? AND content || COALESCE(variants, \'\') LIKE ?', ctx.user.id, `%${f.id}%`) ?? db.get('SELECT a.title FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND a.content || COALESCE(a.variants, \'\') LIKE ?', ctx.user.id, `%${f.id}%`);
       if (used) fail(409, `Картинка потрібна для «${used.title}». Спершу приберіть її звідти`);
     }
     // Вправи й завдання з цим файлом повертаються до типового оформлення.
@@ -254,7 +269,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on(null, 'POST', '/api/library/:id/hint', (ctx, id) => { const a = fromLibrary(id); return hinted(a.type, a.content, ctx.body); });
   on('teacher', 'POST', '/api/library/:id/add', (ctx, id) => {
     const a = fromLibrary(id);
-    return { id: db.insert(ADD_ACTIVITY, a.title, a.subject, a.type, JSON.stringify(a.content), JSON.stringify(lookOf(a)), ctx.user.id, Date.now()) };
+    return { id: db.insert(ADD_ACTIVITY, a.title, a.subject, a.type, JSON.stringify(a.content), JSON.stringify(lookOf(a)), null, ctx.user.id, Date.now()) };
   });
 
   // ── Вправа за посиланням: ім’я замість облікового запису ──
@@ -364,6 +379,18 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     (SELECT COUNT(DISTINCT t.user_id) FROM attempts t JOIN members m ON m.user_id = t.user_id AND m.class_id = c.id
       WHERE t.assignment_id = a.id AND t.finished IS NOT NULL) done
     FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? ORDER BY a.created DESC, a.id DESC`, ctx.user.id));
+  /** Рівні окремих учнів: {номер учня: easy | hard}. Решта отримує основний. */
+  const levelsInput = (v, classId, variants) => {
+    if (!v || typeof v !== 'object' || !variants) return null;
+    const has = JSON.parse(variants), out = {};
+    for (const [uid, l] of Object.entries(v)) {
+      if (!l) continue;
+      if (!LEVEL_IDS.includes(l) || !has[l]) fail(400, 'Такого рівня у вправі немає');
+      if (!db.get('SELECT 1 FROM members WHERE class_id = ? AND user_id = ?', classId, Number(uid))) fail(400, 'Учня немає в цьому класі');
+      out[Number(uid)] = l;
+    }
+    return Object.keys(out).length ? JSON.stringify(out) : null;
+  };
   on('teacher', 'POST', '/api/assignments', (ctx) => {
     const b = ctx.body;
     const a = ownActivity(ctx, b.activity);
@@ -371,16 +398,19 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const int = (v, min, max, msg) => (Number.isInteger(v) && v >= min && v <= max ? v : fail(400, msg));
     const attempts = int(b.attempts ?? 1, 0, 20, 'Кількість спроб: від 1 до 20 або без обмежень');
     const limit = b.minutes ? int(b.minutes, 1, 180, 'Час на виконання: від 1 до 180 хвилин') * 60 : null;
-    return { id: db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, dueInput(b.due), attempts, limit, b.showAnswers === false ? 0 : 1, Date.now(), a.look) };
+    return { id: db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look,variants,levels)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, dueInput(b.due), attempts, limit, b.showAnswers === false ? 0 : 1, Date.now(), a.look, a.variants, levelsInput(b.levels, c.id, a.variants)) };
   });
   on('teacher', 'GET', '/api/assignments/:id', (ctx, id) => {
     const a = ownAssignment(ctx, id);
-    const { content, look, ...info } = a;
-    return { ...info, ...assignmentReport(db, a) };
+    const { content, look, variants, levels: _, ...info } = a;
+    return { ...info, variants: variants ? Object.keys(JSON.parse(variants)) : [], ...assignmentReport(db, a) };
   });
   on('teacher', 'PATCH', '/api/assignments/:id', (ctx, id) => {
-    db.run('UPDATE assignments SET due = ? WHERE id = ?', dueInput(ctx.body.due), ownAssignment(ctx, id).id);
+    const a = ownAssignment(ctx, id);
+    if ('due' in ctx.body) db.run('UPDATE assignments SET due = ? WHERE id = ?', dueInput(ctx.body.due), a.id);
+    // Новий рівень діє з наступної спроби: розпочату учень завершує на тому самому.
+    if ('levels' in ctx.body) db.run('UPDATE assignments SET levels = ? WHERE id = ?', levelsInput(ctx.body.levels, a.class_id, a.variants), a.id);
     return {};
   });
   on('teacher', 'DELETE', '/api/assignments/:id', (ctx, id) => { db.run('DELETE FROM assignments WHERE id = ?', ownAssignment(ctx, id).id); return {}; });
@@ -391,19 +421,40 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (cid) ownClass(ctx, cid);
     return overview(db, ctx.user.id, cid, Math.max(0, Number(ctx.query.get('days')) || 0));
   });
-  on('teacher', 'GET', '/api/students/:id', (ctx, id) => {
-    const u = db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
+  const ownStudent = (ctx, id) => db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
       JOIN classes c ON c.id = m.class_id WHERE u.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();
-    return { ...u, ...studentReport(db, u.id, ctx.user.id) };
+  on('teacher', 'GET', '/api/students/:id', (ctx, id) => { const u = ownStudent(ctx, id); return { ...u, ...studentReport(db, u.id, ctx.user.id) }; });
+
+  // ── Звіт для батьків ──
+  const monthOf = (userId, teacherId) => {
+    const u = db.get('SELECT name FROM users WHERE id = ?', userId), classes = db.all('SELECT c.name FROM classes c JOIN members m ON m.class_id = c.id WHERE m.user_id = ? AND c.teacher_id = ? ORDER BY c.name', userId, teacherId).map((c) => c.name);
+    if (!u || !classes.length) fail(404, 'Цей звіт уже не діє. Попросіть у вчителя новий');
+    return { name: u.name, classes, teacher: db.get('SELECT name FROM users WHERE id = ?', teacherId).name, ...parentReport(db, userId, teacherId) };
+  };
+  on('teacher', 'GET', '/api/students/:id/month', (ctx, id) => { const u = ownStudent(ctx, id); return { ...monthOf(u.id, ctx.user.id), key: db.get('SELECT token FROM parents WHERE teacher_id = ? AND user_id = ?', ctx.user.id, u.id)?.token ?? null }; });
+  on('teacher', 'POST', '/api/students/:id/parent', (ctx, id) => {
+    const u = ownStudent(ctx, id), old = db.get('SELECT token FROM parents WHERE teacher_id = ? AND user_id = ?', ctx.user.id, u.id);
+    if (ctx.body.on === false) { db.run('DELETE FROM parents WHERE teacher_id = ? AND user_id = ?', ctx.user.id, u.id); return { key: null }; }
+    if (old) return { key: old.token };
+    const key = newFileId(); db.run('INSERT INTO parents VALUES (?,?,?,?)', key, ctx.user.id, u.id, Date.now());
+    return { key };
   });
+  on(null, 'GET', '/api/parent/:key', (ctx, key) => { const p = db.get('SELECT * FROM parents WHERE token = ?', key) ?? fail(404, 'Цей звіт уже не діє. Попросіть у вчителя новий'); return monthOf(p.user_id, p.teacher_id); });
 
   // ── Спроби ──
   const deadline = (t, a) => {
     const ends = [a.time_limit && t.started + a.time_limit * 1000, a.due].filter(Boolean);
     return ends.length ? Math.min(...ends) : null;
   };
-  const finish = (attemptId, at) => db.run(`UPDATE attempts SET finished = ?,
-    score = (SELECT COUNT(*) FROM answers WHERE attempt_id = attempts.id AND correct = 1) WHERE id = ? AND finished IS NULL`, at, attemptId);
+  /** Закриває спробу й нараховує монети: повні за першу, далі лише за покращення. */
+  const finish = (attemptId, at) => {
+    if (!db.run(`UPDATE attempts SET finished = ?,
+      score = (SELECT COUNT(*) FROM answers WHERE attempt_id = attempts.id AND correct = 1) WHERE id = ? AND finished IS NULL`, at, attemptId).changes) return;
+    const t = db.get('SELECT * FROM attempts WHERE id = ?', attemptId);
+    const old = db.get('SELECT MAX(score) s FROM attempts WHERE assignment_id = ? AND user_id = ? AND finished IS NOT NULL AND id <> ?', t.assignment_id, t.user_id, t.id).s;
+    const coins = t.score ? Math.max(0, reward(t.score, true) - (old ? reward(old, true) : 0)) : 0;
+    db.run('UPDATE attempts SET coins = ? WHERE id = ?', coins, t.id); db.run('UPDATE users SET coins = coins + ? WHERE id = ?', coins, t.user_id);
+  };
   // Спроби, час яких минув, закриваються самі, навіть якщо учень закрив вкладку.
   const settle = () => {
     const now = Date.now();
@@ -424,13 +475,14 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return {
       classes: db.all(`SELECT c.id, c.name, u.name teacher FROM members m JOIN classes c ON c.id = m.class_id
         JOIN users u ON u.id = c.teacher_id WHERE m.user_id = ? ORDER BY c.name`, ctx.user.id),
-      assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.look, a.due, a.max_attempts, a.time_limit, c.name class_name
+      assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.variants, a.levels, a.look, a.due, a.max_attempts, a.time_limit, c.name class_name
         FROM assignments a JOIN classes c ON c.id = a.class_id JOIN members m ON m.class_id = c.id AND m.user_id = ?
-        ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content, ...a }) => {
+        ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content: base, variants, levels, ...a }) => {
+        const own = { content: base, variants, levels }, content = contentAt(own, levelOf(own, ctx.user.id));
         const t = mine.filter((x) => x.assignment_id === a.id);
         const done = t.filter((x) => x.finished);
-        const best = done.reduce((b, x) => (!b || x.score > b.score ? x : b), null);
-        return { ...a, look: lookOf(a), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)), used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
+        const best = done.reduce((b, x) => (!b || x.score / x.max > b.score / b.max ? x : b), null);
+        return { ...a, look: lookOf(a), items: itemsOf(a.type, content).length, pic: coverPic(a.type, content), used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
           best: best && { id: best.id, grade: grade(best.score, best.max) } };
       }),
     };
@@ -443,29 +495,31 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (open) return { id: open.id };
     if (a.due && a.due < Date.now()) fail(409, 'Термін здачі минув');
     if (a.max_attempts && prev.length >= a.max_attempts) fail(409, 'Спроби закінчилися');
-    return { id: db.insert('INSERT INTO attempts (assignment_id,user_id,started,max) VALUES (?,?,?,?)', a.id, ctx.user.id, Date.now(), itemsOf(a.type, JSON.parse(a.content)).length) };
+    const level = levelOf(a, ctx.user.id);
+    return { id: db.insert('INSERT INTO attempts (assignment_id,user_id,started,max,level) VALUES (?,?,?,?,?)', a.id, ctx.user.id, Date.now(), itemsOf(a.type, contentAt(a, level)).length, level) };
   });
   const ownAttempt = (ctx, id) => {
     const t = db.get(`SELECT t.* FROM attempts t JOIN assignments a ON a.id = t.assignment_id
       JOIN members m ON m.class_id = a.class_id AND m.user_id = t.user_id
       WHERE t.id = ? AND t.user_id = ?`, Number(id), ctx.user.id) ?? missing();
     const a = db.get('SELECT * FROM assignments WHERE id = ?', t.assignment_id);
-    return { t, a, items: itemsOf(a.type, JSON.parse(a.content)) };
+    const content = contentAt(a, t.level);
+    return { t, a, content, items: itemsOf(a.type, content) };
   };
   on('student', 'GET', '/api/my/attempts/:id', (ctx, id) => {
-    const { t, a, items } = ownAttempt(ctx, id);
+    const { t, a, content, items } = ownAttempt(ctx, id);
     const given = db.all('SELECT item, answer, correct FROM answers WHERE attempt_id = ?', t.id);
     const show = !!a.show_answers;
     if (!t.finished) {
       const end = deadline(t, a);
-      return { state: 'open', title: a.title, look: lookOf(a), ...viewOf(a.type, JSON.parse(a.content), t.id),
+      return { state: 'open', title: a.title, look: lookOf(a), ...viewOf(a.type, content, t.id),
         // Залишок, а не час доби: годинник на пристрої учня може бути неточним.
         left: end && end - Date.now(),
         answered: given.map((g) => ({ item: g.item, given: g.answer, correct: !!g.correct, ...(show && { answer: items[g.item].answer }) })) };
     }
     const used = db.get('SELECT COUNT(*) n FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id).n;
-    return { state: 'done', title: a.title, look: lookOf(a), kid: isKid(a.type), names: JSON.parse(a.content).names, assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
-      canRepeat: show && items.some((it, i) => !given.find((x) => x.item === i)?.correct) && !!onlyItems(viewOf(a.type, JSON.parse(a.content), t.id), new Set()),
+    return { state: 'done', title: a.title, look: lookOf(a), kid: isKid(a.type), names: content.names, coins: t.coins ?? 0, assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
+      canRepeat: show && items.some((it, i) => !given.find((x) => x.item === i)?.correct) && !!onlyItems(viewOf(a.type, content, t.id), new Set()),
       again: (!a.due || a.due > Date.now()) && (!a.max_attempts || used < a.max_attempts), showAnswers: show,
       review: items.map((it, i) => {
         const g = given.find((x) => x.item === i);
@@ -485,12 +539,12 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return { correct, ...(a.show_answers && { answer: it.answer, why: it.why }) };
   });
   on('student', 'POST', '/api/my/attempts/:id/hint', (ctx, id) => {
-    const { t, a } = ownAttempt(ctx, id);
+    const { t, a, content } = ownAttempt(ctx, id);
     if (t.finished || lookOf(a).hint !== 'on') fail(409, 'Підказки недоступні');
-    return hinted(a.type, JSON.parse(a.content), ctx.body);
+    return hinted(a.type, content, ctx.body);
   });
   // Повторення помилок після здачі: тренування, яке не змінює оцінки.
-  const review = (ctx, id) => { const x = ownAttempt(ctx, id); if (!x.t.finished || !x.a.show_answers) missing(); return { ...x, content: JSON.parse(x.a.content) }; };
+  const review = (ctx, id) => { const x = ownAttempt(ctx, id); if (!x.t.finished || !x.a.show_answers) missing(); return x; };
   on('student', 'GET', '/api/my/attempts/:id/repeat/preview', (ctx, id) => {
     const { t, a, items, content } = review(ctx, id), ok = new Set(db.all('SELECT item FROM answers WHERE attempt_id = ? AND correct = 1', t.id).map((x) => x.item));
     return { title: a.title, look: lookOf(a), ...(onlyItems(viewOf(a.type, content, Date.now() % 1e6), new Set(items.map((_, i) => i).filter((i) => !ok.has(i)))) ?? missing()) };
@@ -498,6 +552,21 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('student', 'POST', '/api/my/attempts/:id/repeat/check', (ctx, id) => { const { a, content } = review(ctx, id); return judged(a.type, content, ctx.body); });
   on('student', 'POST', '/api/my/attempts/:id/repeat/hint', (ctx, id) => { const { a, content } = review(ctx, id); return hinted(a.type, content, ctx.body); });
   on('student', 'POST', '/api/my/attempts/:id/finish', (ctx, id) => { finish(ownAttempt(ctx, id).t.id, Date.now()); return {}; });
+
+  // ── Свій герой: монети лише за виконані завдання, справжніх грошей тут немає ──
+  on('student', 'POST', '/api/my/hero', (ctx) => {
+    const { owned } = purse(ctx.user), hero = cleanHero(ctx.body, owned);
+    db.run('UPDATE users SET hero = ? WHERE id = ?', JSON.stringify(hero), ctx.user.id);
+    return { hero };
+  });
+  on('student', 'POST', '/api/my/hero/buy', (ctx) => {
+    const { owned, coins } = purse(ctx.user), id = String(ctx.body.id ?? ''), price = priceOf(id);
+    if (price === null) missing();
+    if (price === 0 || owned.includes(id)) fail(409, 'Це вже твоє');
+    if (coins < price) fail(409, `Ще трохи: бракує ${price - coins} монет`);
+    db.run('UPDATE users SET coins = coins - ?, owned = ? WHERE id = ?', price, JSON.stringify([...owned, id]), ctx.user.id);
+    return purse(db.get('SELECT * FROM users WHERE id = ?', ctx.user.id));
+  });
 
   // ── HTTP ──
   async function api(req, res, url) {
@@ -516,14 +585,26 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     }
     missing();
   }
-  async function serveStatic(res, pathname) {
+  const served = new Map();
+  async function serveStatic(req, res, pathname) {
     let path;
     try { path = normalize(join(PUBLIC, decodeURIComponent(pathname === '/' ? '/index.html' : pathname))); } catch { missing(); }
     if (!path.startsWith(PUBLIC + sep) || !MIME[extname(path)]) missing();
-    const body = await readFile(path).catch(missing);
-    res.setHeader('Content-Type', MIME[extname(path)]);
-    res.setHeader('Cache-Control', extname(path) === '.woff2' ? 'public, max-age=31536000' : 'no-cache');
-    res.end(body);
+    const ext = extname(path), at = (await stat(path).catch(missing)).mtimeMs;
+    let f = served.get(path);
+    if (f?.at !== at) {
+      const body = await readFile(path).catch(missing);
+      f = { at, body, tag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`, small: /^\.(js|css|html|svg)$/.test(ext) && body.length > 900 ? await gzipAsync(body) : null };
+      served.set(path, f);
+    }
+    res.setHeader('Content-Type', MIME[ext]);
+    // Шрифти й бібліотека мають версію в назві файлу. Решту браузер перепитує і, якщо нічого не змінилося, не завантажує знову.
+    res.setHeader('Cache-Control', ext === '.woff2' || path.includes(`${sep}vendor${sep}`) ? 'public, max-age=31536000' : 'no-cache');
+    res.setHeader('ETag', f.tag); res.setHeader('Vary', 'Accept-Encoding');
+    if (req.headers['if-none-match']?.includes(f.tag)) { res.writeHead(304).end(); return; }
+    const zip = f.small && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    if (zip) res.setHeader('Content-Encoding', 'gzip');
+    res.end(zip ? f.small : f.body);
   }
 
   return createServer(async (req, res) => {
@@ -540,7 +621,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
         const v = await api(req, res, url);
         if (!res.headersSent) json(200, v);
       }
-      else if (req.method === 'GET' || req.method === 'HEAD') await serveStatic(res, url.pathname);
+      else if (req.method === 'GET' || req.method === 'HEAD') await serveStatic(req, res, url.pathname);
       else fail(405, 'Метод не підтримується');
     } catch (e) {
       const status = e instanceof BadInput ? 400 : e instanceof HttpError || e.public ? e.status : 500;

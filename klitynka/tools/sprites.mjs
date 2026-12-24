@@ -1,0 +1,39 @@
+// Малює картинки героїв, речей, чудовиськ і споруд для шкільної смужки гри та «Мого героя» з тих самих 3D-моделей.
+// Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear kart boss build thing]
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(process.env.RENDER_LIBS ? `${process.env.RENDER_LIBS}/x.js` : import.meta.url)('playwright');
+const pub = fileURLToPath(new URL('../public', import.meta.url)), only = process.argv.slice(2);
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage();
+page.on('pageerror', (e) => console.error(e.stack));
+await page.route('http://sprites/**', (r) => { const p = new URL(r.request().url()).pathname; return p === '/' ? r.fulfill({ contentType: 'text/html', body: '<body></body>' }) : r.fulfill({ contentType: 'text/javascript', body: readFileSync(pub + p) }); });
+await page.goto('http://sprites/');
+const out = await page.evaluate(async (only) => {
+  const { makeHero, makeRide, WEAR, KIND_NAMES } = await import('/js/world/hero.js'), { T, weld, mesh, MAT } = await import('/js/world/kit.js'), { makeBoss, COIN } = await import('/js/world/world.js'), { blueprint, THEMES } = await import('/js/world/themes.js');
+  const S = 960, r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setClearColor(0, 0); r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1.05;
+  const pics = {}, want = (k) => !only.length || only.includes(k);
+  const shot = (name, obj, { w = 1, h = 1, size = 3, y = 1.28, px = 240, hold } = {}) => {
+    const s = new T.Scene(), c = new T.PerspectiveCamera(16, w / h, 0.1, 60), d = size / 2 / Math.tan(Math.PI / 22.5), sun = new T.DirectionalLight('#fff4e2', 2.6); r.setSize(S * w, S * h, false);
+    s.add(new T.HemisphereLight('#eef5ff', '#d5cbe0', 2.1), sun, obj); sun.position.set(-4, 7, 8); c.position.set(0, y + 0.5, d); c.lookAt(0, y, 0);
+    r.autoClear = true;
+    // Речі: сам герой лише закриває їх собою, кольору не лишає.
+    if (hold) { hold.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.colorWrite = false; o.renderOrder = -1; } }); s.add(hold); }
+    r.render(s, c); const k = document.createElement('canvas'); k.width = px * w; k.height = px * h; const g = k.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(r.domElement, 0, 0, k.width, k.height); pics[name] = k.toDataURL('image/webp', 0.86);
+  };
+  const pose = (o, yaw) => { o.pose('idle'); for (let i = 0; i < 4; i++) o.tick(0); o.rotation.y = yaw; return o; };
+  const still = Math.random; Math.random = () => 0;
+  for (const kind of KIND_NAMES) {
+    if (want('hero')) shot(`h-${kind}`, pose(makeHero({ kind }), 0.62));
+    // Річ — це різниця між одягненим і звичайним героєм: малюємо одягненого, а звичайний закриває все своє.
+    if (want('wear')) for (const w of Object.keys(WEAR)) { const o = pose(makeHero({ kind, wear: [w], bare: true }), 0.62), base = pose(makeHero({ kind }), 0.62); shot(`w-${kind}-${w}`, o, { hold: base }); }
+  }
+  if (want('kart')) for (const [n, c] of [['a', '#e5383b'], ['b', '#2f7de1'], ['c', '#38b27a']]) { const o = makeRide('kart', c, makeHero()); o.hero.visible = false; o.rotation.y = -0.45; shot(`kart-${n}`, o, { w: 1.4, size: 2.1, y: 0.75, px: 168 }); }
+  if (want('boss')) for (const bg of Object.keys(THEMES)) if (bg !== 'my') { const o = makeBoss(bg); o.tick(0.4); o.rotation.y = -0.4; shot(`boss-${bg}`, o, { size: 2.9, y: 1.15 }); }
+  if (want('build')) for (const k of ['castle', 'town', 'rocket']) { const o = mesh(weld(blueprint(k)), MAT.solid); o.rotation.y = -0.25; shot(`build-${k}`, o, { size: 5, y: 2.25, px: 300 }); }
+  if (want('thing')) { const o = mesh(COIN()); o.rotation.y = 0.5; shot('coin', o, { size: 0.62, y: 0, px: 96 }); const T0 = THEMES.meadow(), T1 = THEMES.school(); [T0.obstacle[0], T0.obstacle[1], T1.obstacle[0]].forEach((g, i) => { const o = mesh(g); o.rotation.y = 0.5; shot(`ob-${i}`, o, { size: 1.7, y: 0.36, px: 130 }); }); }
+  Math.random = still; return pics;
+}, only);
+mkdirSync(`${pub}/game`, { recursive: true });
+for (const [n, u] of Object.entries(out)) writeFileSync(`${pub}/game/${n}.webp`, Buffer.from(u.split(',')[1], 'base64'));
+console.log(Object.keys(out).length); await browser.close();

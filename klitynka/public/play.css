@@ -101,3 +101,74 @@ button.l-opt{cursor:pointer;box-shadow:0 6px 0 #0003}button.l-opt:active{transla
 .live-pad .l-in{max-width:760px;justify-content:flex-start}.live-pad .l-q h1{font-size:clamp(1.3rem,5vw,2.2rem)}.live-pad .l-opts{flex:1;max-height:560px}.live-pad .l-in>.btn{align-self:center}
 @media(max-width:900px){.l-lobby{grid-template-columns:1fr}}@media(max-width:560px){.l-join{grid-template-columns:1fr;gap:18px}.l-join .qr{max-width:220px}.live-pad .l-opts{grid-template-columns:1fr 1fr}.l-opt{gap:10px}.live-host .l-opts{grid-template-columns:1fr}}
 @media(max-width:700px){.stage,.zen .stage{grid-template-columns:minmax(0,1fr)}}
+
+/* Гра: живий 3D-світ за карткою */
+.w3-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;border-radius:inherit;animation:w3in .7s ease-out}@keyframes w3in{from{opacity:0}}
+.stage.w3-soon{padding-bottom:clamp(120px,24vh,230px)}.stage.w3>.air,.worldview.w3>div>.air{display:none}
+.zen .stage.w3-soon{padding-bottom:clamp(120px,25vh,280px)}
+.stage.w3-soon .book{background:#fff}.stage.w3-soon{min-height:max(420px,calc(100vh - 226px))}
+@media(max-width:620px){.stage.w3-soon{min-height:calc(100dvh - 300px);padding-bottom:132px}.stage.w3-soon .book{min-height:0;padding-bottom:18px}}
+.place{font-weight:800;background:var(--sun);border-radius:999px;padding:6px 14px;white-space:nowrap}
+
+/* Герой із картинок */
+.h-pic{position:relative;display:block;aspect-ratio:1;width:100%}.h-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+
+/* Смужка гри над завданням */
+.strip{position:relative;height:104px;margin:0 0 18px;border-radius:16px;overflow:hidden;background:#cfe6fb center 78%/cover;isolation:isolate}
+.strip:after{content:"";position:absolute;inset:auto 0 0;height:18px;background:#79b85f;z-index:-1}
+.strip .pic{width:100%;height:100%}
+.s-hero{position:absolute;left:14px;bottom:2px;width:92px;z-index:2}.s-hero .h-pic{transform-origin:50% 90%;animation:sidle 2.4s ease-in-out infinite}
+@keyframes sidle{50%{transform:scaleY(.97)}}
+.s-way{position:absolute;inset:0;transition:transform .8s cubic-bezier(.4,.1,.4,1)}.s-way>*{position:absolute}
+.s-way span{width:50px;bottom:2px;margin-left:-25px}.s-way img{display:block;width:100%}.s-way .s-goal{width:112px;bottom:4px;margin:0}
+.s-way b{width:24px;height:24px;margin-left:-12px;bottom:66px;background:url(/game/coin.webp) center/contain;transition:.3s .3s}.s-way b.got{opacity:0;transform:translateY(-26px) scale(1.5)}
+.s-hero.jump{animation:sjump .75s ease-in-out}.g-boss .s-hero.jump,.g-build .s-hero.jump{animation-name:shop}@keyframes sjump{45%{transform:translateY(-30px) rotate(-5deg)}}@keyframes shop{40%{transform:translateY(-12px)}}
+.s-hero.trip{animation:strip-trip .8s}@keyframes strip-trip{25%{transform:rotate(14deg) translateX(6px)}50%{transform:rotate(-9deg)}75%{transform:rotate(5deg)}}
+.s-hero.win{animation:shop .55s 4}
+.g-race:after{height:58px;background:#6b7690;border-top:4px solid #fff}.s-line{position:absolute;right:3%;bottom:0;width:14px;height:58px;background:repeating-conic-gradient(#1b2140 0 25%,#fff 0 50%) 0 0/14px 14px;z-index:-1}.s-road{position:absolute;inset:auto 0 28px;height:3px;background:repeating-linear-gradient(90deg,#fff 0 22px,#0000 22px 44px);opacity:.7;z-index:-1}
+.s-kart{position:absolute;width:74px;height:53px;left:0;transition:left 1s cubic-bezier(.3,.1,.3,1)}.s-kart .body{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.s-kart .h-pic{position:absolute;width:50px;left:8px;bottom:14px;clip-path:inset(0 0 30% 0)}
+.k-a{bottom:8px;z-index:2}.k-b{bottom:26px;z-index:1;scale:.86}.k-c{bottom:-6px;z-index:3;scale:.86}
+.s-kart.jump .body,.s-kart.jump .h-pic{animation:sbounce .25s 4}@keyframes sbounce{50%{transform:translateY(-3px)}}.s-kart.trip{animation:strip-trip .8s}.s-kart.win{animation:shop .55s 4}
+.s-boss{position:absolute;right:16px;bottom:-2px;width:100px;transform:scale(var(--k,1));transform-origin:50% 100%;transition:transform .5s}.s-boss img{display:block;width:100%}
+.s-boss.shake img{animation:sshake .5s}@keyframes sshake{20%{transform:translateX(9px) scaleY(.82)}50%{transform:translateX(-4px)}75%{transform:translateX(3px)}}.s-boss.laugh img{animation:shop .22s 4}.s-boss.friend{animation:none}.s-boss.friend img{animation:shop .55s infinite}
+.s-hp{position:absolute;right:120px;top:12px;width:min(34%,190px);height:14px;border-radius:9px;background:#1b2140;padding:3px}.s-hp i{display:block;height:100%;border-radius:6px;background:#ff4d63;transition:width .6s .4s}
+.s-fly{position:absolute;left:84px;bottom:42px;width:28px;height:28px;z-index:3;animation:sfly .5s linear both}@keyframes sfly{to{left:calc(100% - 96px);rotate:540deg}}
+.s-site{position:absolute;right:26px;bottom:3px;width:100px;height:100px}.s-site img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.s-site .ghost{filter:brightness(0) invert(1);opacity:.5}.s-site .real{transition:clip-path .7s cubic-bezier(.3,1.4,.5,1)}
+@media(prefers-reduced-motion:reduce){.strip *{animation:none!important;transition:none!important}}
+/* Вибір гри в конструкторі */
+.games>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.games .pickone{border:2px solid var(--line);border-radius:18px;padding:12px;background:#fff;display:grid;gap:2px;justify-items:center;text-align:center;align-content:start}
+.games .pickone:has(:checked){border-color:var(--pen);background:var(--pen-tint)}.games i{height:78px;display:grid;place-items:center;font-size:44px}.games img{height:78px;object-fit:contain}.games small{color:var(--soft);line-height:1.3}
+.worldview.w3-soon{padding-bottom:158px;align-content:start}.worldview.w3-soon .demo .book{min-height:0}
+
+/* Монети й герой у шапці */
+.coins{display:inline-flex;align-items:center;gap:5px;font-weight:750}.coins img{width:24px;height:24px}.coins.big{font-size:1.7rem;background:#fff;border-radius:999px;padding:6px 20px 6px 10px}.coins.big img{width:42px;height:42px}
+.coins.prize{font-size:1.5rem;background:#fff3c4;border-radius:999px;padding:6px 20px 6px 10px;margin:8px 0;animation:shop .5s .4s 2}.coins.prize img{width:38px;height:38px}.coins.prize b:before{content:"+"}
+.me{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);background:#eef4fd;border-radius:999px;padding:3px 14px 3px 4px}.me .h-pic{width:42px;background:#bfe0ff;border-radius:50%;overflow:hidden}.me .h-pic img{scale:1.35;translate:0 14%}
+/* Мій герой */
+.hero-page{display:grid;grid-template-columns:minmax(300px,430px) minmax(0,1fr);gap:28px;align-items:start}.hero-side{position:sticky;top:90px;display:grid;gap:16px}.hero-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.hero-side>p,.hero-side>.f{background:#fff;border-radius:18px;padding:14px 18px;margin:0}
+.hero-show{position:relative;overflow:hidden;aspect-ratio:1/1.02;border-radius:32px;background:#dcbdf5 url(/bg/rainbow-s.webp) center bottom/cover;display:grid;place-items:center;padding-bottom:78%}.hero-show .h-pic{width:78%;position:absolute;bottom:4%}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}.shop li{position:relative;display:grid;justify-items:center;gap:6px;text-align:center;border:2px solid var(--line);border-radius:20px;padding:10px 8px 12px;align-content:start}.shop li.on{border-color:var(--pen);background:var(--pen-tint)}
+.shop .h-pic{width:124px;margin:-8px 0 -4px}.shop li.shut .h-pic{filter:saturate(.55);opacity:.8}.shop b{line-height:1.2}.shop .btn{min-height:42px;padding:6px 14px}.shop .price{position:absolute;top:8px;right:8px;background:#fff3c4;border-radius:999px;padding:2px 10px 2px 4px;font-size:.92rem}.shop .price img{width:20px;height:20px}
+@media(max-width:900px){.hero-page{grid-template-columns:1fr}.hero-side{position:static}.hero-show{aspect-ratio:1.25;padding-bottom:62%}.hero-show .h-pic{width:56%}}
+/* Збережено без інтернету */
+#net{position:fixed;left:50%;translate:-50% 0;top:10px;z-index:30;background:#fff3c4;color:var(--ink);border-radius:999px;padding:9px 20px;font-weight:650;font-size:.95rem;box-shadow:0 6px 24px #14204a33;max-width:calc(100vw - 24px);text-align:center}#net[hidden]{display:none}
+.cells i.s,.pbar .cells i.s{background:#8fa5c8;color:#fff}.opt.s,.slot.s,.pin.s{border-color:#8fa5c8!important;background:#eef2f9!important;color:var(--ink)!important}
+/* Командна гра */
+.teams .l-in{max-width:1500px}.t-card{background:#fff;border-radius:32px;padding:clamp(20px,3vw,44px);width:min(760px,100%);margin:auto;display:grid;gap:20px}.t-card h1{font-size:clamp(1.6rem,3vw,2.6rem);letter-spacing:-.035em}
+.t-setup{display:grid;gap:12px}.t-setup>.btn{justify-self:start}.t-row{display:flex;gap:14px;align-items:center;border-left:10px solid var(--tone);background:#f1f5fc;border-radius:18px;padding:8px 14px 8px 10px}.t-row input{flex:1;min-width:0;font-weight:700;font-size:1.15rem}
+.t-face{width:68px;border:0;background:#fff;border-radius:50%;padding:4px;cursor:pointer;flex:none}
+.t-race{display:grid;gap:6px;background:#ffffffeb;border-radius:24px;padding:12px 16px}.t-lane{display:grid;grid-template-columns:minmax(90px,170px) minmax(0,1fr) 66px auto;gap:14px;align-items:center;border-radius:16px;padding:0 10px;font-size:clamp(1rem,1.4vw,1.3rem)}.t-lane>b{overflow-wrap:anywhere;line-height:1.1}
+.t-lane.now{background:color-mix(in srgb,var(--tone) 16%,#fff);box-shadow:inset 6px 0 0 var(--tone)}
+.t-road{position:relative;height:clamp(38px,5.6vh,64px);border-bottom:5px solid color-mix(in srgb,var(--tone) 60%,#fff);background:linear-gradient(90deg,#0000 calc(100% - 12px),#0000 0),repeating-conic-gradient(#1b2140 0 25%,#fff 0 50%) right bottom/12px 12px repeat-y}.t-road{background:repeating-conic-gradient(#1b2140 0 25%,#fff 0 50%) right 0 top 0/12px 12px repeat-y}
+.t-road span{position:absolute;bottom:-3px;left:calc(var(--at)*(100% - 74px));width:clamp(46px,6.6vh,72px);transition:left .9s cubic-bezier(.3,.1,.3,1.15)}.t-lane.leap .h-pic{animation:sjump .75s ease-in-out}
+.t-score{font-weight:850;font-size:1.35em;text-align:right}.t-fix{display:flex;gap:4px}.t-fix button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-weight:750;cursor:pointer}
+.t-game{display:flex;flex-direction:column;gap:clamp(10px,1.6vh,18px);flex:1;min-height:0}.t-turn{display:flex;align-items:center;gap:10px;background:#fff;color:var(--ink);border-radius:999px;padding:4px 26px 4px 8px;font-size:clamp(1.05rem,1.7vw,1.6rem);box-shadow:inset 0 0 0 4px var(--tone);min-height:58px}.t-turn>span:first-child:not(.h-pic){padding-left:16px}.t-turn .h-pic{width:50px;flex:none}
+.l-lead{color:var(--soft);font-size:clamp(1rem,1.4vw,1.3rem)}.t-letters{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.t-letters span{background:#fff;border-radius:14px;min-width:62px;padding:10px;text-align:center;font-size:2.2rem;font-weight:800}
+.teams .l-opt.miss{opacity:.32;text-decoration:line-through}.teams .l-bar{margin-top:auto}.teams .l-bar .l-why{flex:1;margin:0}
+.t-end{display:flex;gap:clamp(10px,2vw,26px);justify-content:center;align-items:flex-end;flex:1;min-height:0}.t-win{width:min(280px,24vw);display:grid;justify-items:center}.t-win .h-pic{width:78%}.t-win.p1 .h-pic{animation:shop .6s 6}.t-step{background:#fff;border-top:12px solid var(--tone);width:100%;text-align:center;padding:18px 8px;display:grid;gap:4px;height:120px;font-size:clamp(1rem,1.7vw,1.6rem);align-content:start}.t-win.p1 .t-step{height:240px}.t-win.p2 .t-step{height:180px}
+@media(max-width:700px){.t-lane{grid-template-columns:minmax(0,1fr) 54px auto;padding:4px 8px}.t-road{grid-column:1/-1;grid-row:2;height:40px}.teams .l-top{flex-wrap:wrap}.t-win{width:auto;flex:1}}
+/* Рівні й імпорт у вчителя */
+.levelbox{margin:0}.levels{display:grid;gap:8px}.lev-list ul{display:grid;gap:4px;max-height:260px;overflow:auto}.lev-list li{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:12px;align-items:center;padding:3px 0}.lev-list select{min-height:42px;padding-block:6px}.tag.lev{margin-left:8px}
+.importbox{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin:0}.importbox[hidden]{display:none}.importbox h2{margin-bottom:4px}
+.imp-view{display:grid;gap:8px}.imp-view:empty{display:none}.imp-view ul:not(.imp-notes){display:grid;gap:6px}.imp-view li{background:#f1f5fc;border-radius:12px;padding:8px 14px}.imp-view li>b,.imp-view li>span{display:block}.imp-view li>span>span{margin-right:14px}.imp-view .ok{font-weight:700}.imp-view .imp-notes{padding-left:0}.imp-view .imp-notes li{background:#fff3c4}

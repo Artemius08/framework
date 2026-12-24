@@ -2,6 +2,8 @@ import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty,
 import { player, resultView } from './player.js';
 import { coverStyle } from './looks.js';
 import { gradeLine, bars } from './charts.js';
+import { sendAnswer, sendFinish, withQueue } from './offline.js';
+import { coins } from './hero.js';
 
 function joinDialog() {
   const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
@@ -18,6 +20,7 @@ const trail = (list, notes) => h('ol', { class: 'trail' }, list.map((a, i) => {
     h('span', { class: `stop ${bg === 'zoshyt' ? 'cells-bg' : ''}`, style: coverStyle(bg), 'aria-hidden': 'true' }, picture(a.pic ?? icon, '', '')),
     h('div', { class: 'say-card' }, h('h3', null, a.title), h('p', { class: 'small soft' }, `${name}, ${pl(a.items, 'пункт', 'пункти', 'пунктів')}`), notes(a), btn(a.open ? 'Продовжити' : 'Почати', start(a.id), i ? 'big' : 'main big')));
 }));
+export const savedNote = () => h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, 'Роботу збережено на цьому пристрої.'), ' Щойно з’явиться інтернет, вона надішлеться сама, і ти побачиш результат. Не виходь зі свого кабінету.'));
 let justDone = null;
 export async function tasks(user) {
   const { classes, assignments } = await get('/my');
@@ -40,18 +43,20 @@ export async function tasks(user) {
 }
 
 export async function play(id, alive) {
-  const a = await get(`/my/attempts/${id}`);
+  const at = `/my/attempts/${id}`, a = withQueue(at, await get(at));
   const root = h('div', { class: 'page' }, link('До завдань', '/', 'back'), h('div', { class: 'head' }, h('h1', null, a.title)));
   if (a.state === 'done') {
     const fresh = justDone?.id === id, game = fresh ? justDone.game : null; justDone = null;
-    root.append(resultView({ ...a, fresh, game }, a.canRepeat && link('Повторити помилки', `/repeat/${id}`, 'btn'), a.again && btn('Ще спроба', start(a.assignment)), link('До завдань', '/', 'btn main')));
+    if (fresh && a.coins) window.dispatchEvent(new Event('klitynka-coins'));
+    root.append(resultView({ ...a, fresh, game, prize: fresh && a.coins > 0 && coins(a.coins, 'prize') }, a.canRepeat && link('Повторити помилки', `/repeat/${id}`, 'btn'), a.again && btn('Ще спроба', start(a.assignment)), link('До завдань', '/', 'btn main')));
     return root;
   }
+  if (a.waiting) { root.append(savedNote()); return root; }
   root.append(player(a, {
     left: a.left, answered: a.answered,
-    check: (item, answer) => post(`/my/attempts/${id}/answer`, { item, answer }),
+    check: (item, answer) => sendAnswer(at, item, answer),
     hint: (item, options) => post(`/my/attempts/${id}/hint`, { item, options }),
-    finish: async (_, game) => { await post(`/my/attempts/${id}/finish`); justDone = { id, game }; if (alive()) refresh(); },
+    finish: async (_, game) => { const sent = await sendFinish(at); justDone = { id, game }; if (alive()) { if (sent) refresh(); else root.replaceChildren(link('До завдань', '/', 'back'), savedNote()); } },
   }));
   return root;
 }

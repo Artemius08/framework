@@ -2,6 +2,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+/** Монети за роботи, здані до появи монет: за найкращу спробу кожного завдання. */
+export const payPast = (raw) => raw.exec(`UPDATE users SET coins = COALESCE((SELECT SUM(b) FROM (SELECT MAX(score) * 5 + 10 b FROM attempts
+  WHERE user_id = users.id AND score > 0 GROUP BY assignment_id)), 0) WHERE role = 'student'`);
+
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
@@ -44,6 +48,10 @@ export function openDb(file) {
       token TEXT PRIMARY KEY, activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
       name TEXT NOT NULL, title TEXT NOT NULL, type TEXT NOT NULL, content TEXT NOT NULL, look TEXT NOT NULL,
       answers TEXT NOT NULL, started INTEGER NOT NULL, finished INTEGER, score INTEGER, max INTEGER NOT NULL);
+    -- Звіт для батьків: сторінку відкриває той, хто має ключ, доки вчитель його не скасує.
+    CREATE TABLE IF NOT EXISTS parents (
+      token TEXT PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created INTEGER NOT NULL, UNIQUE (teacher_id, user_id));
     CREATE INDEX IF NOT EXISTS i_runs ON runs(activity_id);
     CREATE INDEX IF NOT EXISTS i_files_teacher ON files(teacher_id);
     CREATE INDEX IF NOT EXISTS i_members_user ON members(user_id);
@@ -54,9 +62,13 @@ export function openDb(file) {
     CREATE INDEX IF NOT EXISTS i_attempts_user ON attempts(user_id);
   `);
   // Ці стовпці з’явилися пізніше: додаємо їх до вже наявних баз.
-  for (const [t, name] of [['activities', 'look'], ['assignments', 'look'], ['activities', 'share']]) {
-    if (!raw.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === name)) raw.exec(`ALTER TABLE ${t} ADD COLUMN ${name} TEXT`);
-  }
+  const add = (t, name, type = 'TEXT') => {
+    if (raw.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === name)) return false;
+    raw.exec(`ALTER TABLE ${t} ADD COLUMN ${name} ${type}`); return true;
+  };
+  for (const [t, name] of [['activities', 'look'], ['assignments', 'look'], ['activities', 'share'], ['activities', 'variants'], ['assignments', 'variants'], ['assignments', 'levels'], ['attempts', 'level'], ['users', 'hero'], ['users', 'owned']]) add(t, name);
+  add('attempts', 'coins', 'INTEGER');
+  if (add('users', 'coins', 'INTEGER NOT NULL DEFAULT 0')) payPast(raw);
   raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share)');
   const cache = new Map();
   const st = (sql) => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));
@@ -65,6 +77,7 @@ export function openDb(file) {
     get: (sql, ...p) => st(sql).get(...p),
     run: (sql, ...p) => st(sql).run(...p),
     insert: (sql, ...p) => Number(st(sql).run(...p).lastInsertRowid),
+    payPast: () => payPast(raw),
     close: () => raw.close(),
   };
 }

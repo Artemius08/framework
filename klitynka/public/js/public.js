@@ -14,11 +14,11 @@ export async function landing() {
   const open = async (i) => {
     const [bg, type] = WORLDS[i], a = all.find((x) => x.type === type);
     tabs.forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
-    world.style.cssText = bgStyle(bg); sky.replaceChildren(airOf(bg) ?? '');
-    if (a) spot.replaceChildren((await practice(`/library/${a.id}`, { quiet: true, look: { bg: 'zoshyt', music: 'none', hero: a.look.hero, fx: 'confetti', pace: 'auto' } })).stage);
+    world.style.cssText = bgStyle(bg); world.dataset.bg = bg; sky.replaceChildren(airOf(bg) ?? '');
+    if (a) spot.replaceChildren((await practice(`/library/${a.id}`, { quiet: true, host: world, look: { bg: 'zoshyt', music: 'none', hero: a.look.hero, game: 'quest', fx: 'confetti', pace: 'auto' } })).stage);
   };
-  await open(0);
   world.append(sky, h('div', { class: 'orbs', role: 'group', 'aria-label': 'Світ вправи' }, tabs), spot);
+  await open(0);
   const kinds = (set) => h('ul', { class: 'kindlist' }, Object.values(set).map(([n, d, icon, color]) => h('li', { style: `--cov:${color}` }, h('i', null, picture(icon, '', '')), h('div', null, h('b', null, n), h('span', null, d)))));
   const paper = h('div', { class: 'mini-paper', 'aria-hidden': 'true' }, h('b', null, 'Дії з дробами'), ['1/2 + 1/4 =', '2/3 від 12 =', '1/2 : 1/4 ='].map((t) => h('span', null, t, h('i'))));
   return h('div', { class: 'landing' },

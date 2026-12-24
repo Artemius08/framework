@@ -1,4 +1,9 @@
-import { itemsOf } from './content.js';
+import { itemsOf, isKid } from './content.js';
+
+/** Рівні складності: основний вміст і, за бажання вчителя, легший та складніший. */
+export const LEVEL_IDS = ['easy', 'hard'];
+export const contentAt = (a, level) => { const v = level && a.variants ? JSON.parse(a.variants)[level] : null; return v ?? JSON.parse(a.content); };
+export const levelOf = (a, userId) => { const l = a.levels ? JSON.parse(a.levels)[userId] : null; return l && a.variants && JSON.parse(a.variants)[l] ? l : null; };
 
 // 12-бальна шкала; найнижча оцінка — 1.
 export const grade = (score, max) => Math.max(1, Math.round((score / max) * 12));
@@ -21,7 +26,7 @@ function bestMap(attempts) {
     if (!cur) map.set(key, { grade: g, score: a.score, max: a.max, finished: a.finished, duration: a.finished - a.started, count: 1 });
     else {
       cur.count++;
-      if (a.score > cur.score) Object.assign(cur, { grade: g, score: a.score, finished: a.finished, duration: a.finished - a.started });
+      if (a.score / a.max > cur.score / cur.max) Object.assign(cur, { grade: g, score: a.score, max: a.max, finished: a.finished, duration: a.finished - a.started });
     }
   }
   return map;
@@ -29,17 +34,22 @@ function bestMap(attempts) {
 
 /** Складність пунктів за першою спробою кожного учня. Пункт без відповіді вважається помилкою. */
 function itemStats(db, asg) {
-  const first = db.all(`SELECT MIN(t.id) id FROM attempts t
+  const starts = db.all(`SELECT MIN(t.id) id, t.level FROM attempts t
     JOIN members m ON m.user_id = t.user_id AND m.class_id = ?
-    WHERE t.assignment_id = ? AND t.finished IS NOT NULL GROUP BY t.user_id`, asg.class_id, asg.id).map((r) => r.id);
+    WHERE t.assignment_id = ? AND t.finished IS NOT NULL GROUP BY t.user_id`, asg.class_id, asg.id);
+  // Кожен рівень має власні пункти, тож і рахуємо їх окремо.
+  const used = asg.variants ? [null, ...LEVEL_IDS].filter((l) => starts.some((s) => s.level === l)) : [null];
+  return (used.length ? used : [null]).flatMap((level) => levelStats(db, asg, level, starts.filter((s) => s.level === level).map((s) => s.id)));
+}
+function levelStats(db, asg, level, first) {
   const answers = first.flatMap((id) => db.all('SELECT * FROM answers WHERE attempt_id = ?', id));
-  return itemsOf(asg.type, JSON.parse(asg.content)).map((it, i) => {
+  return itemsOf(asg.type, contentAt(asg, level)).map((it, i) => {
     const mine = answers.filter((a) => a.item === i);
     const correct = mine.filter((a) => a.correct).length;
     const wrong = new Map();
     for (const a of mine) if (!a.correct) wrong.set(a.answer, (wrong.get(a.answer) ?? 0) + 1);
     const top = [...wrong].sort((x, y) => y[1] - x[1])[0];
-    return { ...it, total: first.length, correct, skipped: first.length - mine.length, topWrong: top ? { answer: top[0], count: top[1] } : null };
+    return { ...it, level, total: first.length, correct, skipped: first.length - mine.length, topWrong: top ? { answer: top[0], count: top[1] } : null };
   });
 }
 
@@ -120,7 +130,7 @@ export function assignmentReport(db, asg) {
   const attempts = db.all('SELECT * FROM attempts WHERE assignment_id = ? ORDER BY id', asg.id);
   const best = bestMap(attempts.filter((t) => t.finished));
   const rows = students.map((s) => ({
-    ...s, best: best.get(`${asg.id}:${s.id}`) ?? null,
+    ...s, level: levelOf(asg, s.id), best: best.get(`${asg.id}:${s.id}`) ?? null,
     playing: attempts.some((t) => t.user_id === s.id && !t.finished),
   }));
   const done = rows.filter((r) => r.best);
@@ -151,7 +161,7 @@ export function studentReport(db, userId, teacherId, now = Date.now()) {
     const a = byId.get(t.assignment_id);
     if (!teacherId && !a.show_answers) return [];
     const given = new Map(db.all('SELECT * FROM answers WHERE attempt_id = ?', t.id).map((x) => [x.item, x]));
-    return itemsOf(a.type, JSON.parse(a.content)).map((it, i) => ({ ...it, given: given.get(i)?.answer ?? null, ok: given.get(i)?.correct, title: a.title }))
+    return itemsOf(a.type, contentAt(a, t.level)).map((it, i) => ({ ...it, given: given.get(i)?.answer ?? null, ok: given.get(i)?.correct, title: a.title }))
       .filter((x) => !x.ok).map(({ ok, ...x }) => x);
   }).slice(0, 12);
   const { avg, missed, reasons } = trouble(rows, now);
@@ -162,4 +172,25 @@ export function studentReport(db, userId, teacherId, now = Date.now()) {
     subjects: by('subject'), types: by('type'), mistakes,
     results: done.map((r) => ({ id: r.a.id, title: r.a.title, type: r.a.type, class: r.a.class_name, ...r.best })).reverse(),
   };
+}
+
+const PERIOD = 30;
+/** Місяць учня однією сторінкою, зрозумілою батькам. Дані лише від того вчителя, який поділився звітом. */
+export function parentReport(db, userId, teacherId, now = Date.now()) {
+  const since = now - PERIOD * DAY, before = since - PERIOD * DAY;
+  const asg = db.all(`SELECT a.*, m.joined FROM assignments a JOIN classes c ON c.id = a.class_id
+    JOIN members m ON m.class_id = c.id AND m.user_id = ? WHERE c.teacher_id = ?`, userId, teacherId);
+  const byId = new Map(asg.map((a) => [a.id, a]));
+  const all = db.all('SELECT * FROM attempts WHERE user_id = ? AND finished IS NOT NULL ORDER BY id', userId).filter((t) => byId.has(t.assignment_id));
+  const best = bestMap(all.filter((t) => t.finished >= since)), past = bestMap(all.filter((t) => t.finished >= before && t.finished < since));
+  const works = [...best].map(([k, b]) => { const a = byId.get(Number(k.split(':')[0])); return { title: a.title, subject: a.subject, type: a.type, kid: isKid(a.type), grade: b.grade, score: b.score, max: b.max, finished: b.finished }; }).sort((a, b) => b.finished - a.finished);
+  const seconds = all.filter((t) => t.finished >= since).reduce((s, t) => s + (t.finished - t.started), 0) / 1000;
+  const groups = new Map();
+  for (const w of works) groups.set(w.subject, [...(groups.get(w.subject) ?? []), w.grade]);
+  const subjects = [...groups].map(([key, g]) => ({ key, avg: mean(g), n: g.length })).sort((a, b) => b.avg - a.avg);
+  const weeks = [3, 2, 1, 0].map((w) => { const g = works.filter((x) => Math.min(3, Math.floor((now - x.finished) / (7.5 * DAY))) === w); return { w, n: g.length, avg: mean(g.map((x) => x.grade)) }; });
+  const missed = asg.filter((a) => a.due && a.due < now && a.due >= since && a.due > a.joined && !all.some((t) => t.assignment_id === a.id)).map((a) => a.title);
+  const waiting = asg.filter((a) => (!a.due || a.due > now) && a.created >= since && !all.some((t) => t.assignment_id === a.id)).map((a) => ({ title: a.title, due: a.due }));
+  return { from: since, to: now, avg: mean(works.map((w) => w.grade)), before: mean([...past.values()].map((b) => b.grade)), minutes: Math.ceil(seconds / 60), works, subjects, weeks, missed, waiting,
+    kid: works.length > 0 && works.every((w) => w.kid), better: works.filter((w) => w.grade >= 10).slice(0, 4).map((w) => w.title), again: works.filter((w) => w.grade < 7).slice(0, 4).map((w) => w.title) };
 }

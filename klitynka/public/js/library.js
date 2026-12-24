@@ -1,16 +1,17 @@
 import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
+import { canTeams } from './teams.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
 const SOLID = ['gaps', 'memory', 'crossword', 'wordsearch', 'labels'];
 /** Програвач без збереження результату: готові вправи та перегляд учителем. */
-export async function practice(path, { quiet = false, look } = {}, ...extra) {
+export async function practice(path, { quiet = false, look, host } = {}, ...extra) {
   const load = async () => { const x = await get(`${path}/preview`); return look ? { ...x, look } : x; };
   const v = await load();
   const stage = h('div', { class: 'holder' });
   const play = (view) => stage.replaceChildren(player(view, {
-    quiet,
+    quiet, host,
     check: (item, answer) => post(`${path}/check`, { item, answer }),
     hint: (item, options) => post(`${path}/hint`, { item, options }),
     finish: (res, game) => {
@@ -22,7 +23,7 @@ export async function practice(path, { quiet = false, look } = {}, ...extra) {
     },
   }));
   play(v);
-  return { title: v.title, stage };
+  return { title: v.title, type: v.type, stage };
 }
 const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast('Додано до ваших вправ'); go(`/activities/${r.id}/preview`); };
 
@@ -49,8 +50,8 @@ export async function library() {
     catalog('library', list, (a) => ({ href: `/library/${a.id}`, actions: btn('Додати до моїх', add(a.id)) })));
 }
 export async function libraryItem(id) {
-  const { title, stage } = await practice(`/library/${id}`);
-  return h('div', { class: 'page' }, link('До готових вправ', '/library', 'back'), head(title, null, btn('Додати до моїх', add(id), 'main')), stage);
+  const { title, type, stage } = await practice(`/library/${id}`);
+  return h('div', { class: 'page' }, link('До готових вправ', '/library', 'back'), head(title, null, canTeams(type) && link('Командна гра', `/library/${id}/teams`, 'btn'), btn('Додати до моїх', add(id), 'main')), stage);
 }
 /** Повторення помилок після здачі. Оцінку не змінює. */
 export async function repeat(id) {

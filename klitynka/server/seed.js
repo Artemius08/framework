@@ -56,5 +56,6 @@ for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...
     db.run('UPDATE attempts SET score = ? WHERE id = ?', score, t);
   }
 }
+db.payPast();
 db.close();
 console.log('Демодані додано. Логіни: teacher, student1 … student12 (7 клас), student13 … student16 (дошкільнята). Пароль для всіх: demo123');

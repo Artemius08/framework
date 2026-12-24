@@ -1,0 +1,28 @@
+// Запасні копії для роботи без інтернету. Спершу завжди мережа, копія лише тоді, коли її немає.
+const SHELL = 'klitynka-1', DATA = 'klitynka-data';
+const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'import', 'world/kit', 'world/world', 'world/themes', 'world/hero'];
+const FILES = ['/', '/style.css', '/play.css', '/print.css', '/icon.svg', '/fonts/geologica-cyrillic.woff2', '/vendor/three-188.js', ...JS.map((n) => `/js/${n}.js`)];
+/** Що з даних потрібно, аби доробити відкриту вправу. */
+const KEEP = /^\/api\/(me|my|my\/attempts\/\d+|run\/[a-f0-9]{32}|files\/[a-f0-9]{32})$/;
+
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(SHELL).then((c) => Promise.allSettled(FILES.map((f) => c.add(f)))).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => ![SHELL, DATA].includes(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('message', (e) => { if (e.data === 'forget') e.waitUntil(caches.delete(DATA)); });
+self.addEventListener('fetch', (e) => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin || e.request.headers.has('range')) return;
+  const api = url.pathname.startsWith('/api/');
+  if (api && !KEEP.test(url.pathname)) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(api ? DATA : SHELL);
+    try {
+      const r = await fetch(e.request);
+      if (r.status === 200) e.waitUntil(cache.put(e.request, r.clone()).catch(() => {}));
+      return r;
+    } catch (err) {
+      const hit = await cache.match(e.request, { ignoreVary: true });
+      if (hit) return hit;
+      throw err;
+    }
+  })());
+});

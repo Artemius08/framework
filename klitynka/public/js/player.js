@@ -2,6 +2,7 @@ import { h, s, btn, toast, clock, pl, picture, rich, stars, starsOf, speak, hush
 import { cleanLook } from './looks.js';
 import { playMusic, stopMusic, sfx, isMuted, setMuted } from './audio.js';
 import { stageOf, track, effect, burst, toggleZen } from './stage.js';
+import { live, strip, has3d } from './game.js';
 import { learnNames, isPic, isOwn } from './pics.js';
 import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { trace, maze, order, memory, sortBoard, linkBoard } from './kidplay.js';
@@ -11,7 +12,7 @@ import { trace, maze, order, memory, sortBoard, linkBoard } from './kidplay.js';
  * finish(results, game) викликається один раз, game — бали й серія, якщо їх увімкнено.
  * Однаково працює для демо, перегляду вчителем і спроби учня.
  */
-export function player(view, { check, finish, hint = null, left = null, answered = [], finishLabel = 'Показати результат', quiet = false }) {
+export function player(view, { check, finish, hint = null, left = null, answered = [], finishLabel = 'Показати результат', quiet = false, host = null }) {
   learnNames(view.names);
   const look = cleanLook(view.look, view.kid), loud = view.kid || look.music !== 'none';
   const say = (t) => { if (!quiet) speak(t); };
@@ -20,7 +21,8 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const cells = h('div', { class: 'cells', role: 'img' });
   const timeEl = h('span', { class: 'num' });
   const body = h('div');
-  const way = track(look, total);
+  // Прогрес у грі показує сам сюжет, тож доріжка з героєм потрібна лише без неї.
+  const way = look.game === 'none' ? track(look, total) : null, place = h('span', { class: 'place', hidden: true, 'aria-live': 'polite' });
   const mute = h('button', { type: 'button', class: 'tool', onclick: () => { setMuted(!isMuted()); if (isMuted()) hush(); drawMute(); } });
   const drawMute = () => { mute.replaceChildren(picture(isMuted() ? '🔇' : '🔊', '', '')); mute.setAttribute('aria-label', isMuted() ? 'Увімкнути звук' : 'Вимкнути звук'); };
   drawMute();
@@ -28,7 +30,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' })));
 
   // ── Ігрові режими: життя, бали й серії, час на запитання ──
-  const game = { points: 0, streak: 0, best: 0, lives: look.lives === 'none' ? null : Math.max(0, Number(look.lives) - answered.filter((a) => !a.correct).length) };
+  const game = { points: 0, streak: 0, best: 0, lives: look.lives === 'none' ? null : Math.max(0, Number(look.lives) - answered.filter((a) => a.correct === false).length) };
   const scored = look.points === 'on', perItem = look.timer === 'none' ? 0 : Number(look.timer) * 1000;
   const hearts = h('span', { class: 'hearts', role: 'img' }), purse = h('span', { class: 'purse', 'aria-live': 'polite' }), ring = h('span', { class: 'ring', hidden: true, role: 'timer' }, h('b'));
   const drawGame = () => {
@@ -59,9 +61,15 @@ export function player(view, { check, finish, hint = null, left = null, answered
   };
   const dead = () => game.lives === 0;
 
-  const paper = h('div', { class: `book play ${view.kid ? 'kid' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, ring, game.lives !== null && hearts, scored && purse, timeEl, loud && mute, full)), way && h('div', { class: 'sr' }, cells), body);
+  const paper = h('div', { class: `book play ${view.kid ? 'kid' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored && purse, timeEl, loud && mute, full)), way && h('div', { class: 'sr' }, cells), body);
   const root = stageOf(look, view.kid, paper);
   if (!quiet) playMusic(look.music);
+  let plot = null;
+  const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3'); plot = null; place.hidden = true; if (look.game === 'none') return; plot = strip(look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); body.before(plot.el); };
+  if (view.kid && has3d(look)) {
+    plot = live(host ?? root, { look: host ? { ...look, bg: host.dataset.bg } : look, total, fall: flat, cues: (n, v) => { if (n === 'place') { place.hidden = false; place.textContent = `${v} місце`; } else if (loud && !quiet) sfx(n); } });
+    plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct));
+  } else flat();
   let over = false, current = null, auto;
   drawGame();
 
@@ -70,7 +78,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     cells.setAttribute('aria-label', `Виконано ${results.size} із ${total}`);
     cells.replaceChildren(...view.items.map(({ i }) => {
       const r = results.get(i);
-      return h('i', { class: `${r ? (r.correct ? 'y' : 'n') : ''} ${i === current ? 'now' : ''}` }, r ? (r.correct ? '✓' : view.kid ? '' : '✗') : '');
+      return h('i', { class: `${r ? (r.saved ? 's' : r.correct ? 'y' : 'n') : ''} ${i === current ? 'now' : ''}` }, r ? (r.saved ? '•' : r.correct ? '✓' : view.kid ? '' : '✗') : '');
     }));
   };
   const end = async () => {
@@ -81,7 +89,9 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const send = async (item, answer) => {
     try {
       const r = { item, given: answer, ...(await check(item, answer)) };
-      results.set(item, r); reward(r.correct); drawCells();
+      // Без інтернету відповідь збережено, але чи правильна вона, стане відомо пізніше.
+      if (r.saved) { results.set(item, r); drawCells(); return r; }
+      results.set(item, r); reward(r.correct); drawCells(); plot?.answer(r.correct);
       if (loud && !quiet) sfx(r.correct ? 'yes' : 'no');
       if (r.correct && look.fx !== 'none') burst(body);
       return r;
@@ -90,7 +100,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       return null;
     }
   };
-  const verdict = (r, prefix = '') => (view.kid ? h('p', { class: r.correct ? 'good' : '' }, r.correct ? 'Молодець!' : r.given === 'Час вийшов' ? 'Час вийшов. Подивись на відповідь' : r.answer ? 'Майже! Подивись, яка відповідь правильна' : 'Майже! Спробуймо далі') : h('p', { class: r.correct ? 'good' : 'bad' },
+  const verdict = (r, prefix = '') => (r.saved ? h('p', null, 'Відповідь збережено') : view.kid ? h('p', { class: r.correct ? 'good' : '' }, r.correct ? 'Молодець!' : r.given === 'Час вийшов' ? 'Час вийшов. Подивись на відповідь' : r.answer ? 'Майже! Подивись, яка відповідь правильна' : 'Майже! Спробуймо далі') : h('p', { class: r.correct ? 'good' : 'bad' },
     r.correct ? `${prefix}Правильно. ` : r.given === 'Час вийшов' ? `${prefix}Час вийшов. ` : `${prefix}Неправильно. `, r.answer && ['Відповідь: ', rich(r.answer)]));
 
   /** Далі: сама за мить або після кнопки, як обрав учитель. Паузу після правильної відповіді й після помилки вчитель задає повзунками. */
@@ -152,7 +162,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       const r = await send(next.i, value);
       if (!r) { busy = false; return; }
       paint(r); help?.remove();
-      if (view.kid) say(r.correct ? 'Молодець!' : 'Майже!');
+      if (view.kid && !r.saved) say(r.correct ? 'Молодець!' : 'Майже!');
       const last = results.size === total;
       if (view.type === 'flash') { if (last || dead()) end(); else sequential(); return; }
       onward(fb, r, () => sequential(), last);
@@ -177,9 +187,9 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const buttons = opts.map((o, n) => h('button', { class: `opt ${o.pics ? 'many' : ''}`, type: 'button', 'aria-label': o.pics ? o.v : null, onclick: () => answer(o.v, (r) => {
       buttons.forEach((b, k) => {
         b.disabled = true;
-        const state = opts[k].v === o.v ? (r.correct ? 'y' : 'n') : opts[k].v === r.answer ? 'y' : '';
+        const state = opts[k].v === o.v ? (r.saved ? 's' : r.correct ? 'y' : 'n') : opts[k].v === r.answer ? 'y' : '';
         if (state) b.classList.add(state);
-        if (state && !view.kid) b.firstChild.textContent = state === 'y' ? '✓' : '✗';
+        if (state && state !== 's' && !view.kid) b.firstChild.textContent = state === 'y' ? '✓' : '✗';
       });
     }) }, !view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : o.pic || isPic(o.v) || isOwn(o.v) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v)));
     const el = h('div', { class: `opts ${opts.length === 4 ? 'four' : ''} ${!view.kid && opts.some((o) => isPic(o.v) || isOwn(o.v)) ? 'pictured' : ''}` }, buttons);
@@ -229,7 +239,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const drop = (text) => { const k = pool.findIndex((t) => t.text === text); if (k >= 0) pool.splice(k, 1); };
     const settle = (r) => {
       if (isGroups) pool = pool.filter((t) => t.item !== r.item);
-      else if (r.correct) drop(r.given);
+      else if (r.correct || r.saved) drop(r.given);
       else if (r.answer) drop(r.answer);
     };
     results.forEach(settle);
@@ -249,8 +259,8 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const slot = (i) => {
       const r = results.get(i);
       if (!r) return h('button', { type: 'button', class: 'slot', 'aria-label': 'Порожнє місце', onclick: () => place(i), ...over_, ondrop: (e) => { e.preventDefault(); place(i); } });
-      return h('button', { type: 'button', class: `slot ${r.correct ? 'y' : 'n'}`, disabled: true },
-        r.correct ? `✓ ${r.given}` : ['✗ ', h('s', null, r.given), r.answer && [' ', h('b', null, r.answer)]]);
+      return h('button', { type: 'button', class: `slot ${r.saved ? 's' : r.correct ? 'y' : 'n'}`, disabled: true },
+        r.saved ? r.given : r.correct ? `✓ ${r.given}` : ['✗ ', h('s', null, r.given), r.answer && [' ', h('b', null, r.answer)]]);
     };
     function draw(r) {
       drawCells();
@@ -262,7 +272,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       const field = isLabels
         ? h('div', { class: 'labelled' }, h('div', { class: 'on-pic' }, picture(view.pic), view.items.map((x, k) => {
           const g = results.get(x.i);
-          return h('button', { type: 'button', class: `pin ${g ? (g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${g.answer ?? g.given}` : `${x.prompt}, порожня`, onclick: () => place(x.i), ...over_, ondrop: (e) => { e.preventDefault(); place(x.i); } }, g ? g.answer ?? g.given : String(k + 1));
+          return h('button', { type: 'button', class: `pin ${g ? (g.saved ? 's' : g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${g.answer ?? g.given}` : `${x.prompt}, порожня`, onclick: () => place(x.i), ...over_, ondrop: (e) => { e.preventDefault(); place(x.i); } }, g ? g.answer ?? g.given : String(k + 1));
         })))
         : view.type === 'match'
         ? h('ul', { class: 'slots' }, view.items.map((x) => h('li', null, h('span', { class: 'p' }, x.prompt), slot(x.i))))
@@ -272,6 +282,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
           onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); place(g); } },
         }, h('h3', null, g), view.items.filter((x) => results.get(x.i)?.given === g).map((x) => {
           const ok = results.get(x.i).correct;
+          if (results.get(x.i).saved) return h('span', { class: 'done' }, x.prompt);
           return h('span', { class: `done ${ok ? 'y' : 'n'}` }, ok ? `✓ ${x.prompt}` : ['✗ ', h('s', null, x.prompt)]);
         }))))
           : h('div', { class: 'gaptext' }, view.parts.map((p) => (typeof p === 'string' ? p : slot(p.gap))));
@@ -292,7 +303,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
     const after = (r) => {
       const all = results.size === total;
-      if (r && view.kid && !all) say(r.correct ? 'Так!' : 'Майже!');
+      if (r && !r.saved && view.kid && !all) say(r.correct ? 'Так!' : 'Майже!');
       if (all || dead()) onward(fb, r, end, all);
       else fb.replaceChildren(...[r && verdict(r), !view.kid && btn('Завершити раніше', end, 'quiet')].filter(Boolean));
     };
@@ -314,6 +325,10 @@ const PRAISE = ['', 'Гарний початок!', 'Дуже добре!', 'Ч�
 export function resultView(r, ...actions) {
   learnNames(r.names);
   const look = cleanLook(r.look, r.kid), root = stageOf(look, r.kid, sheet(r, actions));
+  if (r.kid && has3d(look)) {
+    const g = live(root, { look, total: r.max, fall: () => root.classList.remove('w3-soon', 'w3'), cues: (n) => { if (n === 'coin') sfx(n); } });
+    g.restore(Array.from({ length: r.max }, (_, k) => k < r.score)); if (r.fresh) g.finish();
+  }
   if (r.fresh && r.grade >= 4) {
     if (r.kid || look.music !== 'none') sfx('end');
     effect(root, look.fx);
@@ -324,12 +339,12 @@ export function resultView(r, ...actions) {
 const gameLine = (r) => r.game && h('p', { class: 'gameline' }, h('b', null, pl(r.game.points, 'бал', 'бали', 'балів')), r.game.best > 1 && [picture('🔥', 'inline', ''), `найдовша серія ${r.game.best}`]);
 function sheet(r, actions) {
   if (r.kid) {
-    return h('div', { class: 'book play kid final' }, stars(r.grade, 'huge'), h('h1', null, PRAISE[starsOf(r.grade)]), gameLine(r), h('div', { class: 'row' }, ...actions));
+    return h('div', { class: 'book play kid final' }, stars(r.grade, 'huge'), h('h1', null, PRAISE[starsOf(r.grade)]), r.prize, gameLine(r), h('div', { class: 'row' }, ...actions));
   }
   return h('div', { class: 'book play' },
     h('div', { class: 'res' }, bigMark(r.grade), h('div', { class: 'txt' },
       h('h1', null, r.grade >= 10 ? 'Чудова робота' : r.grade >= 7 ? 'Гарний результат' : r.grade >= 4 ? 'Є над чим попрацювати' : 'Варто повторити тему'),
-      h('p', { class: 'soft' }, `${pl(r.score, 'правильна відповідь', 'правильні відповіді', 'правильних відповідей')} з ${r.max}${r.duration ? `, час ${clock(r.duration)}` : ''}`), gameLine(r),
+      h('p', { class: 'soft' }, `${pl(r.score, 'правильна відповідь', 'правильні відповіді', 'правильних відповідей')} з ${r.max}${r.duration ? `, час ${clock(r.duration)}` : ''}`), r.prize, gameLine(r),
       h('div', { class: 'row' }, ...actions))),
     r.review && h('ol', { class: 'review' }, r.review.map((x) => h('li', null,
       h('b', { class: x.correct ? '' : 'err', style: x.correct ? 'color:var(--ok)' : '', 'aria-label': x.correct ? 'Правильно' : 'Неправильно' }, x.correct ? '✓' : '✗'),

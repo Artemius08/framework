@@ -1,0 +1,304 @@
+// Світ навколо вправи: земля, рослини, повітря, камера й один із чотирьох сюжетів.
+import { T, put, weld, move, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, lerp, clamp, ease, bounce, dice, TAU } from './kit.js';
+import { THEMES, blueprint } from './themes.js';
+import { makeHero, makeRide, KIND_NAMES } from './hero.js';
+
+const FOV = 30, STEP = 7, FEET = 0.42;
+const v3 = new T.Vector3(), q4 = new T.Quaternion(), e3 = new T.Object3D();
+const NOISE = 'float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}';
+
+function groundMaterial(th, race) {
+  const m = new T.MeshStandardMaterial({ roughness: 0.92 }), c = (x) => ({ value: new T.Color(x) });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { time: clockU, ga: c(th.ground[0]), gb: c(th.ground[1]), gp: c(race ? '#6b7690' : th.ground[2]) });
+    s.vertexShader = `varying vec3 vW;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
+    s.fragmentShader = `varying vec3 vW;uniform float time;uniform vec3 ga,gb,gp;${NOISE}\n${s.fragmentShader}`.replace('#include <color_fragment>', `
+      float n=ns(vW.xz*.32)*.62+ns(vW.xz*1.4)*.38;vec3 g=mix(ga,gb,smoothstep(.34,.66,n));g*=.95+.09*ns(vW.xz*7.);
+      ${th.desk ? 'g=mix(ga,gb,smoothstep(.3,.7,ns(vec2(vW.x*.18,vW.z*3.))));g*=1.-.12*step(.975,fract(vW.z*.31));' : ''}
+      float w=${race ? '2.35' : '1.02'}+(ns(vec2(vW.x*.8,3.))-.5)*${race ? '.04' : '.34'},d=abs(vW.z-${race ? '(-.28)' : '.12'}),p=1.-smoothstep(w-.05,w+.05,d);
+      g*=1.-.2*(smoothstep(w+.4,w,d))*(1.-p);
+      vec3 r=gp*(.93+.12*ns(vW.xz*3.2));${race ? 'float ln=(1.-smoothstep(.035,.06,abs(abs(vW.z+.28)-.8)))*step(.45,fract(vW.x*.42));r=mix(r,vec3(1.),ln*.85);float kb=1.-smoothstep(.1,.12,abs(d-2.24));r=mix(r,mix(vec3(1.),vec3(.86,.12,.16),step(.5,fract(vW.x*.6))),kb);' : ''}
+      ${th.desk && !race ? 'r=mix(vec3(.99),vec3(.62,.78,.97),max(step(.95,fract(vW.x*1.8)),step(.95,fract(vW.z*1.8))));' : ''}
+      g=mix(g,r,p);${th.rays ? 'float cz=pow(1.-abs(ns(vW.xz*.9+time*.35)-ns(vW.xz*1.1-time*.3)),14.);g+=vec3(.22,.3,.3)*cz;' : ''}
+      diffuseColor.rgb=g;`);
+  };
+  m.customProgramCacheKey = () => `ground${race}${th.desk}${th.rays}`;
+  return m;
+}
+const AIR = { float: 0, fire: 1, bubble: 2, spark: 3, snow: 4, leaf: 5 };
+/** Частинки в повітрі: рух рахує відеокарта, а коробка з ними їде разом із камерою. */
+function air([kind, color, n], low) {
+  const g = new T.BufferGeometry(), a = new Float32Array(n * 3), k = AIR[kind], count = Math.round(n * (low ? 0.4 : 1));
+  for (let i = 0; i < n * 3; i++) a[i] = Math.random();
+  g.setAttribute('position', new T.BufferAttribute(a.slice(0, count * 3), 3));
+  const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: clockU, cx: { value: 0 }, px: { value: 1 }, c: { value: new T.Color(color) } },
+    vertexShader: `uniform float time,cx,px;varying float s,tw;void main(){vec3 p=position;s=fract(p.x*17.+p.y*31.);float t=time*(.6+s);
+      vec3 b=vec3(26.,13.,15.);vec3 q=p*b;
+      ${k === 4 || k === 5 ? `q.y-=t*${k === 4 ? '1.1' : '.9'};q.x+=sin(t*1.1+s*40.)*${k === 5 ? '1.2' : '.5'}-t*.35;` : k === 2 ? 'q.y+=t*1.1;q.x+=sin(t*2.+s*30.)*.25;' : k === 3 ? '' : 'q.x+=sin(t*.5+s*30.)*1.4;q.y+=cos(t*.6+s*50.)*.6;'}
+      q.x=mod(q.x-cx,b.x)+cx-b.x*.5;q.y=mod(q.y,b.y);q.z=q.z-11.5;
+      tw=${k === 1 || k === 3 ? '.5+.5*sin(time*(1.5+s*3.)+s*50.)' : '1.'};
+      vec4 mv=modelViewMatrix*vec4(q,1.);gl_Position=projectionMatrix*mv;gl_PointSize=px*(${['.05+.05*s', '.1+.08*s', '.16+.2*s', '.1+.12*s', '.1+.11*s', '.26+.16*s'][k]})/-mv.z;}`,
+    fragmentShader: `uniform vec3 c;uniform float time;varying float s,tw;void main(){vec2 u=gl_PointCoord*2.-1.;float r=length(u),a;vec3 q=c;
+      ${k === 2 ? 'a=smoothstep(1.,.9,r)*(.16+.75*smoothstep(.72,.95,r))+.9*smoothstep(.24,.12,length(u-vec2(-.35,-.38)));'
+    : k === 5 ? 'float an=time*(1.+s)+s*9.;u=mat2(cos(an),-sin(an),sin(an),cos(an))*u;a=smoothstep(.05,-.03,u.y*u.y*4.5+u.x*u.x-.8+u.x*.25);q=mix(c,vec3(.97,.62,.16),s);'
+      : k === 3 ? 'a=max(smoothstep(.12,0.,abs(u.x))*smoothstep(1.,.1,abs(u.y)),smoothstep(.12,0.,abs(u.y))*smoothstep(1.,.1,abs(u.x)))+smoothstep(.4,0.,r);' : k === 1 ? 'a=smoothstep(1.,0.,r)*.55+smoothstep(.35,.1,r);' : 'a=smoothstep(1.,.35,r)*.95;'}
+      gl_FragColor=vec4(q,a*tw);\n#include <colorspace_fragment>\n}` });
+  const p = new T.Points(g, m); p.frustumCulled = false; return p;
+}
+
+const wing = (c, d) => weld(put(sph(10, 8), c, [0.17, 0.1, 0], [0.18, 0.17, 0.012]), put(sph(10, 8), d, [0.13, -0.09, 0], [0.12, 0.11, 0.012]));
+/** Живність: літає довкола й не заважає. */
+function critter(kind, i) {
+  const C = ['#ff7eb0', '#ffb52e', '#7fd0ff', '#b388ff', '#ff6b57'][i % 5], g = new T.Group(), R = dice(i * 77 + 5), y0 = R(1.6, 4.6), z0 = R(-6, -1), sp = R(0.25, 0.6) * (i % 2 ? 1 : -1), ph = R(0, 9), span = 26;
+  if (kind === 'butterfly' || kind === 'bird') {
+    const bird = kind === 'bird', w = bird ? weld(put(sph(10, 8), '#ffffff', [0.2, 0, 0], [0.24, 0.02, 0.1])) : wing(C, '#fff3b0');
+    const L = mesh(w, MAT.solid, false), r = mesh(w, MAT.solid, false); r.rotation.y = Math.PI;
+    const l2 = group(L), r2 = group(r); g.add(l2, r2, mesh(bird ? weld(put(sph(10, 8), '#5a9be8', [0, 0, 0], [0.1, 0.1, 0.24]), put(sph(10, 8), '#5a9be8', [0, 0.08, 0.2], 0.1), put(cone(6), '#ffb52e', [0, 0.07, 0.33], [0.04, 0.1, 0.04], [1.57, 0, 0])) : put(cap(0.025, 0.2), '#3a2a4a', [0, 0, 0], 1, [1.57, 0, 0]), MAT.solid, false));
+    g.tick = (t, cx) => { const f = Math.sin(t * (bird ? 9 : 14) + ph) * (bird ? 0.6 : 1.1); l2.rotation.z = f; r2.rotation.z = -f; const x = (((ph * 3 + t * sp * (bird ? 3.4 : 1.6) - cx) % span) + span * 1.5) % span - span / 2 + cx; g.position.set(x, (bird ? y0 + 3 : y0) + Math.sin(t * 1.3 + ph) * 0.45, z0 - (bird ? 4 : 0)); g.rotation.set(0.25, sp > 0 ? 1.57 : -1.57, 0); };
+    if (!bird) { l2.rotation.x = r2.rotation.x = 0; g.scale.setScalar(0.95); }
+  } else if (kind === 'fish') {
+    const tail = mesh(put(cone(4), C, [0, 0, -0.16], [0.2, 0.3, 0.05], [1.57, 0, 0]), MAT.solid, false), body = mesh(weld(put(sph(16, 12), C, [0, 0, 0], [0.13, 0.23, 0.34]), put(sph(12, 8), '#ffffff', [0, 0, 0.02], [0.135, 0.235, 0.07]), [-1, 1].map((k) => [put(sph(8, 6), '#ffffff', [k * 0.09, 0.06, 0.22], 0.06), put(sph(8, 6), '#1b2140', [k * 0.125, 0.06, 0.24], 0.035)]), put(cone(4), C, [0, 0.22, -0.02], [0.03, 0.2, 0.2])), MAT.solid, false), t2 = at(group(tail), 0, 0, -0.3);
+    g.add(body, t2); g.scale.setScalar(R(0.8, 1.7));
+    g.tick = (t, cx) => { t2.rotation.y = Math.sin(t * 8 + ph) * 0.55; const x = (((ph * 3 + t * sp * 2.4 - cx) % span) + span * 1.5) % span - span / 2 + cx; g.position.set(x, y0 + 0.6 + Math.sin(t * 0.9 + ph) * 0.35, z0 - 1); g.rotation.set(0, (sp > 0 ? 1.57 : -1.57) + Math.sin(t * 8 + ph) * 0.12, 0); };
+  } else {
+    g.add(mesh(weld(put(sph(20, 12), '#c9d2ea', [0, 0, 0], [0.62, 0.16, 0.62]), put(sph(16, 10), '#7df9d8', [0, 0.12, 0], [0.3, 0.26, 0.3]), Array.from({ length: 8 }, (_, k) => put(sph(8, 6), ['#ffd84a', '#ff7eb0'][k % 2], [Math.cos(k * 0.785) * 0.52, -0.03, Math.sin(k * 0.785) * 0.52], 0.06))), MAT.shiny, false));
+    g.tick = (t, cx) => { const x = (((ph * 3 + t * sp * 1.8 - cx) % span) + span * 1.5) % span - span / 2 + cx; g.position.set(x, y0 + 2.2 + Math.sin(t * 1.2 + ph) * 0.4, z0 - 3); g.rotation.set(0.1, t * 1.4, Math.sin(t * 1.2 + ph) * 0.16); };
+  }
+  return g;
+}
+export const COIN = () => weld(put(cyl(1, 1, 22), '#ffc21f', [0, 0, 0], [0.25, 0.07, 0.25], [1.57, 0, 0]), put(star(1, 0.3), '#fff3a8', [0, 0, 0], [0.12, 0.12, 0.17]));
+const SKIN = { meadow: ['#8d6be8', '#cdb9ff'], school: ['#ff8a3c', '#ffd2a8'], forest: ['#4fb39a', '#bdf0dd'], sea: ['#ff6f91', '#ffc9d6'], space: ['#5ed6a8', '#cffbe6'], winter: ['#6db4f2', '#dcefff'], autumn: ['#9b5bd0', '#e2c4fa'], rainbow: ['#ff7eb0', '#ffd6e7'], zoshyt: ['#5a86f0', '#cfdcff'] };
+/** Велике кумедне чудовисько: сердиться лише про людське око. */
+export function makeBoss(bg) {
+  const [c, b] = SKIN[bg] ?? SKIN.meadow, k2 = (f) => [f(-1), f(1)];
+  const body = mesh(weld(put(blob(1, 2, 0.05), c, [0, 1, 0], [1.12, 1.04, 0.95]), put(sph(22, 16), b, [0, 0.8, 0.38], [0.72, 0.66, 0.62]), k2((k) => [put(cone(10), '#fff3d6', [k * 0.55, 1.98, 0], [0.16, 0.44, 0.16], [0, 0, -k * 0.35]), put(sph(12, 8), c, [k * 0.5, 0.07, 0.3], [0.34, 0.14, 0.42])]), [[0.75, 1.5, 0.35], [-0.8, 1.25, 0.35], [0.45, 1.75, 0.4]].map(([x, y, z]) => put(sph(10, 8), b, [x, y, z], 0.12)), [-0.34, 0, 0.34].map((x) => put(cone(6), b, [x * 0.6, 2.08 - Math.abs(x) * 0.2, -0.1], [0.12, 0.3, 0.12]))));
+  const eyes = group(k2((k) => at(mesh(weld(put(sph(18, 14), '#ffffff', [0, 0, 0], 0.27), put(sph(12, 10), '#1b2140', [0, -0.01, 0.17], [0.14, 0.16, 0.12]), put(sph(8, 6), '#ffffff', [0.05, 0.06, 0.27], 0.045))), k * 0.31, 1.4, 0.76)));
+  const brows = k2((k) => at(mesh(put(cap(0.05, 0.26), '#2b2350', [0, 0, 0], 1, [0, 0, 1.57]), MAT.solid, false), k * 0.31, 1.74, 0.92)), mouth = at(mesh(weld(put(sph(18, 12), '#5b1f4a', [0, 0, 0], [0.33, 0.17, 0.08]), put(sph(12, 8), '#ff7e9a', [0, -0.07, 0.045], [0.18, 0.07, 0.06]), k2((k) => put(cone(4), '#ffffff', [k * 0.16, 0.1, 0.05], [0.055, 0.1, 0.03], [Math.PI, 0, 0]))), MAT.solid, false), 0, 0.98, 0.98);
+  const arms = k2((k) => at(mesh(weld(put(cap(0.13, 0.4), c, [k * 0.12, -0.2, 0.05], 1, [0, 0, k * 0.4]), put(sph(12, 8), b, [k * 0.24, -0.46, 0.08], 0.17))), k * 0.98, 1.05, 0.1));
+  const g = group(body, eyes, brows, mouth, arms); let t = 0; g.mood = 'idle'; g.squash = 0;
+  g.tick = (dt) => {
+    t += dt; g.squash *= Math.exp(-dt * 5);
+    const laugh = g.mood === 'laugh', happy = g.mood === 'friend', breathe = Math.sin(t * (laugh ? 18 : 2.4)) * (laugh ? 0.05 : 0.025) - g.squash;
+    body.scale.set(1 - breathe * 0.7, 1 + breathe, 1 - breathe * 0.7); eyes.position.y = breathe * 1.3; mouth.scale.set(happy ? 1.25 : 1, laugh || happy ? 1.5 : g.squash > 0.1 ? 0.5 : 0.9 + Math.sin(t * 1.4) * 0.12, 1);
+    eyes.children.forEach((e) => { e.scale.y = g.squash > 0.08 ? 0.25 : (t % 3.1) < 0.12 ? 0.1 : 1; });
+    brows.forEach((x, i) => { x.rotation.z = (i ? 1 : -1) * (happy ? -0.35 : 0.42 - g.squash * 2); });
+    arms.forEach((x, i) => { x.rotation.z = (i ? 1 : -1) * (happy ? 1.9 + Math.sin(t * 9 + i) * 0.35 : 0.25 + Math.sin(t * 2.4 + i) * 0.12 + (laugh ? 0.5 : 0)); });
+  };
+  return g;
+}
+
+export class World {
+  constructor({ bg, game, hero, ride, total, low = false, seed = 7 }) {
+    const th = THEMES[THEMES[bg] ? bg : 'my'](), moving = game === 'quest' || game === 'race';
+    Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, chain: Promise.resolve(), cues: () => {} });
+    this.L = moving ? total * STEP : 0;
+    const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
+    this.cam = new T.PerspectiveCamera(FOV, 1, 0.5, 140);
+    if (!th.own) { this.sky(th); scene.fog = new T.Fog(th.sky[2] && th.stars ? th.sky[2] : new T.Color(th.sky[1]).lerp(new T.Color(th.sky[2]), 0.35), 30, 90); }
+    scene.add(new T.HemisphereLight(...th.hemi));
+    const sun = this.sun = new T.DirectionalLight(...th.sun); scene.add(sun, sun.target);
+    if (!low) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3; }
+    this.X0 = -24; this.X1 = this.L + 26;
+    this.land(th, game === 'race'); this.plant(th, R, game === 'race');
+    this.far = new T.Group(); scene.add(this.far); this.backdrop(th, R);
+    this.air = air(th.air, low); scene.add(this.air);
+    this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i)); scene.add(...this.pets);
+    this.sparks();
+    // Герой: свій у учня, інакше той, кого обрав учитель.
+    if (hero) { const h = makeHero(hero); this.hero = ride || game === 'race' ? makeRide(ride ?? 'kart', '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero); }
+    this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
+    this[`plot_${game}`]?.();
+  }
+  sky(th) {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), f = g.createLinearGradient(0, 0, 0, 256);
+    f.addColorStop(0, th.sky[0]); f.addColorStop(0.34, th.sky[1]); f.addColorStop(0.62, th.sky[2]); g.fillStyle = f; g.fillRect(0, 0, 4, 256);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; this.scene.background = t;
+  }
+  height(x, z) { const h = this.th.hills; const b = clamp((-z - 5.5) / 14), f = ease(b); return f * h * (0.55 + 0.45 * Math.sin(x * 0.17 + z * 0.09) + 0.3 * Math.sin(x * 0.41 + 2)) + (Math.sin(x * 0.5) * Math.cos(z * 0.6)) * 0.05 * clamp((Math.abs(z - 0.1) - 2.4) / 2); }
+  land(th, race) {
+    const w = this.X1 - this.X0 + 40, g = new T.PlaneGeometry(w, 48, Math.round(w / 1.3), 34); g.rotateX(-Math.PI / 2); g.translate((this.X0 + this.X1) / 2, 0, -15);
+    const p = g.attributes.position; if (!th.own) for (let i = 0; i < p.count; i++) p.setY(i, this.height(p.getX(i), p.getZ(i)));
+    // Під власним фоном лишається вузька смужка землі, а малюнок видно повністю.
+    if (th.own) for (let i = 0; i < p.count; i++) p.setZ(i, lerp(-5, 9, (p.getZ(i) + 39) / 48));
+    g.computeVertexNormals(); this.ground = new T.Mesh(g, groundMaterial(th, race)); this.ground.receiveShadow = true; this.scene.add(this.ground);
+  }
+  /** Розсипає рослини шматками по 36 кроків: камера малює лише ті, що видно. */
+  plant(th, R, race) {
+    const list = [...th.scatter]; if (th.grass) list.push([this.tuft(th.grass), this.low ? 26 : 74, -6.5, 2.9, 0.7, 1.5, 'grass', { avoid: 1 }]);
+    const edge = race ? 2.7 : 1.25, C = 36;
+    for (const [geo, dens, z0, z1, s0, s1, m = 'solid', o = {}] of list) {
+      const far = z0 < -13, d = dens * (far ? 1.7 : 1) * (this.low && far ? 0.6 : 1), n = Math.max(1, Math.round(((this.X1 - this.X0) / 10) * d)), bins = new Map();
+      for (let i = 0; i < n; i++) {
+        const x = lerp(this.X0, this.X1, (i + (o.even ? 0.5 : R())) / n); let z = R(Math.min(z0, z1), Math.max(z0, z1));
+        if (z > -2 && z1 > 0) z = o.avoid && z < edge + 0.4 ? (z < 0.1 ? -edge - 0.35 - R(0, 2) : edge + 0.3 + R(0, 1)) : Math.max(z, race ? 2.75 : z); else if (race && z > -3.2) z = -3.2 - R(0, 1.4);
+        const s = R(s0, s1); e3.position.set(x, this.height(x, z) + (o.lift ?? 0) * s - 0.02, z); e3.rotation.set(0, o.yaw === undefined ? R(0, TAU) : R(-o.yaw, o.yaw), 0); if (z1 > 0 && o.yaw === undefined) e3.rotation.y = R(-0.6, 0.6); e3.scale.setScalar(s); e3.updateMatrix();
+        const k = Math.floor(x / C); bins.set(k, [...(bins.get(k) ?? []), e3.matrix.clone()]);
+      }
+      for (const mats of bins.values()) { const im = new T.InstancedMesh(geo, MAT[m], mats.length); mats.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = m !== 'grass' && !far; im.receiveShadow = !far; im.computeBoundingSphere(); this.scene.add(im); }
+    }
+  }
+  tuft(cols) { return weld([-0.13, 0, 0.13].map((x, i) => { const b = new T.PlaneGeometry(0.075, 0.32, 1, 2).translate(0, 0.16, 0), p = b.attributes.position, nn = b.attributes.normal; for (let k = 0; k < p.count; k++) { p.setX(k, p.getX(k) * (1 - p.getY(k) / 0.34)); nn.setXYZ(k, 0, 1, 0); } return put(b, cols[i % cols.length], [x, 0, (i - 1) * 0.06], 1, [0, 0, (1 - i) * 0.35]); })); }
+  backdrop(th, R) {
+    const f = this.far;
+    if (th.far) th.far.forEach((c, k) => { const g = new T.PlaneGeometry(200, 1, 160, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setY(i, p.getY(i) > 0 ? 6.5 + k * 3.2 + Math.sin(x * 0.12 + k * 2) * 2 + Math.sin(x * 0.29 + k) * 1.1 + (th.desk ? 0 : Math.sin(x * 0.9) * 0.18) : -4); } const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: c, fog: false })); f.add(at(m, 0, -2, -42 - k * 5)); });
+    if (th.clouds) { const cl = new T.Color(th.clouds); this.clouds = [0, 1, 2, 3, 4, 5].map((i) => { const m = mesh(weld([[0, 0, 0, 0.62], [-0.62, -0.12, 0.05, 0.44], [0.62, -0.1, 0.05, 0.48], [0.28, 0.22, -0.1, 0.46], [-0.3, 0.14, 0.12, 0.44], [-1.02, -0.24, 0, 0.27], [1.06, -0.22, 0, 0.29]].map(([x, y, z, r]) => put(sph(14, 10), `#${cl.getHexString()}`, [x, y, z], r))), new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false, emissive: '#a9c4ee', emissiveIntensity: 0.5 }), false); m.scale.setScalar(R(1.5, 3)); at(m, (i / 6) * 60 - 30, R(9, 15), R(-36, -26)); f.add(m); return m; }); }
+    if (th.arch) ['#ff5d73', '#ff9f43', '#ffd84a', '#4cc38a', '#4aa8ff', '#9b7bf0'].forEach((c, i) => { const m = new T.Mesh(ring(0.028, Math.PI, 60), new T.MeshBasicMaterial({ color: c, fog: false })); m.scale.setScalar(15.5 - i * 0.85); f.add(at(m, 0, -1, -36)); });
+    if (th.planets) for (const [geo, x, y, z, s] of th.planets) { const m = mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, fog: false, roughness: 0.8 }), false); m.scale.setScalar(s); f.add(at(m, x, y, z)); }
+    if (th.stars) { const n = 340, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = R(-60, 60); a[i * 3 + 1] = R(2, 40); a[i * 3 + 2] = -60; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(a, 3));
+      const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { time: clockU, px: { value: 1 } }, vertexShader: 'uniform float time,px;varying float a;void main(){float s=fract(position.x*7.3);a=.45+.55*sin(time*(1.+s*2.)+s*40.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*(.12+.3*s*s)/-m.z*2.2;}', fragmentShader: 'varying float a;void main(){float r=length(gl_PointCoord*2.-1.);gl_FragColor=vec4(1.,.97,.88,smoothstep(1.,.2,r)*a);}' }); this.starry = new T.Points(g, m); f.add(this.starry); }
+    if (th.rays) this.rays = [0, 1, 2, 3, 4].map((i) => { const g = new T.PlaneGeometry(1, 1, 1, 8), m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { time: clockU }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float time;varying vec2 u;void main(){float a=smoothstep(0.,.4,u.x)*smoothstep(1.,.6,u.x)*smoothstep(0.,1.,u.y)*(.6+.4*sin(time*.7+${i}.*1.7));gl_FragColor=vec4(.75,1.,1.,a*.2);}` })); m.scale.set(2.4 + (i % 3), 22, 1); m.rotation.z = -0.35; f.add(at(m, -13 + i * 6.4, 8, -9 - i * 2)); return m; });
+  }
+  // ── Іскри: спільний запас зірочок і клубочків пилу ──
+  sparks() {
+    this.pool = [[weld(put(star(1, 0.3), '#ffffff')), '#ffd84a'], [put(sph(8, 6), '#ffffff'), '#ffffff']].map(([g, c]) => { const m = new T.InstancedMesh(g, new T.MeshStandardMaterial({ roughness: 0.6, emissive: c, emissiveIntensity: 0.35 }), 90); m.frustumCulled = false; m.bits = []; e3.scale.setScalar(0); e3.updateMatrix(); for (let i = 0; i < 90; i++) { m.setMatrixAt(i, e3.matrix); m.setColorAt(i, new T.Color(c)); } this.scene.add(m); return m; });
+  }
+  burst(x, y, z, { n = 14, colors = ['#ffd84a', '#ff7eb0', '#7fd0ff', '#ffffff', '#8be08f'], up = 4, wide = 3, size = 0.16, life = 0.9, dust = false } = {}) {
+    const p = this.pool[dust ? 1 : 0];
+    for (let i = 0; i < n; i++) { if (p.bits.length >= 90) p.bits.shift(); const a = Math.random() * TAU, s = Math.random(); p.bits.push({ p: new T.Vector3(x, y, z), v: new T.Vector3(Math.cos(a) * wide * s, up * (0.4 + Math.random() * 0.8), Math.sin(a) * wide * s * 0.6), r: Math.random() * 9, s: size * (0.6 + Math.random() * 0.8), t: 0, life: life * (0.7 + Math.random() * 0.6), c: new T.Color(colors[i % colors.length]), g: dust ? 1.5 : 9 }); }
+  }
+  dust(x, z = 0.1) { this.burst(x, 0.12, z, { dust: true, n: 7, colors: ['#ffffff', this.th.ground[2]], up: 0.9, wide: 1.4, size: 0.17, life: 0.55 }); }
+  drawSparks(dt) {
+    for (const m of this.pool) {
+      m.bits = m.bits.filter((b) => (b.t += dt) < b.life);
+      for (let i = 0; i < 90; i++) { const b = m.bits[i]; if (!b) { e3.scale.setScalar(0); } else { b.v.y -= b.g * dt; b.p.addScaledVector(b.v, dt); e3.position.copy(b.p); e3.rotation.set(0, 0, b.r + b.t * 4); e3.scale.setScalar(b.s * Math.sin(Math.PI * Math.min(1, 0.25 + (b.t / b.life) * 0.75))); m.setColorAt(i, b.c); } e3.updateMatrix(); m.setMatrixAt(i, e3.matrix); }
+      m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+    }
+  }
+  /** Рух упродовж s секунд. Обіцянка справджується, коли він завершився. */
+  run(s, fn) { return new Promise((done) => { this.tweens.push({ t: 0, s, fn, done }); }); }
+  /** Черга подій: якщо дитина відповідає швидше, ніж іде сцена, сцена прискорюється. */
+  act(fn) { this.busy++; this.chain = this.chain.then(fn).catch((e) => console.error(e)).finally(() => { this.busy--; }); return this.chain; }
+  pose(n) { this.hero?.pose(n); }
+  face(k) { if (this.hero && !this.riding) this.turn = k; }
+
+  resize(w, h, band) {
+    const c = this.cam, V = (h / Math.max(90, band)) * 2.75; this.W = (V / 2) * (w / h); this.dist = V / 2 / Math.tan((FOV * Math.PI) / 360);
+    this.V = V; c.aspect = w / h; c.far = this.dist + 120; c.updateProjectionMatrix(); this.px = h / Math.tan((FOV * Math.PI) / 360) / 2;
+    if (this.scene.fog) { const k = this.th.fog ?? 1; this.scene.fog.near = this.dist + 8 * k; this.scene.fog.far = this.dist + 62 * k; }
+    const s = this.sun.shadow; if (this.sun.castShadow) { const r = Math.min(16, this.W + 4); Object.assign(s.camera, { left: -r, right: r, top: 11, bottom: -8, near: 1, far: 60 }); s.camera.updateProjectionMatrix(); }
+    this.layout?.(); this.camX = this.aim();
+  }
+  aim() { return this.game === 'quest' || this.game === 'race' ? this.x + this.W * 0.36 : 0; }
+  tick(dt) {
+    dt = Math.min(dt, 0.07); this.t += dt; clockU.value += dt;
+    const k = this.busy > 1 ? 2.2 : 1, end = [];
+    this.tweens = this.tweens.filter((w) => { w.t += dt * k; const p = clamp(w.t / w.s); w.fn(p, dt * k); if (p >= 1) { end.push(w.done); return false; } return true; });
+    end.forEach((f) => f());
+    if (this.hero) { this.hero.tick(dt * k); if (!this.riding && this.turn !== undefined) this.hero.rotation.y = lerp(this.hero.rotation.y, this.turn, 1 - Math.exp(-dt * 12)); }
+    this.step?.(dt);
+    const cx = this.camX = lerp(this.camX, this.aim(), 1 - Math.exp(-dt * 5)), c = this.cam, tilt = 0.11, cy = this.V / 2 - FEET;
+    c.position.set(cx + Math.sin(this.t * 0.22) * 0.12, cy + Math.sin(tilt) * this.dist, Math.cos(tilt) * this.dist); c.lookAt(cx, cy, 0);
+    this.sun.position.set(cx - 7, 13, 9); this.sun.target.position.set(cx, 1, -1);
+    this.far.position.x = cx * 0.86; this.air.material.uniforms.cx.value = cx; this.air.material.uniforms.px.value = this.px; if (this.starry) this.starry.material.uniforms.px.value = this.px;
+    this.clouds?.forEach((m, i) => { m.position.x += dt * (0.18 + i * 0.03); if (m.position.x > 32) m.position.x = -32; });
+    for (const p of this.pets) p.tick(this.t, cx);
+    this.drawSparks(dt);
+  }
+
+  // ── Відповідь і фінал ──
+  answer(ok) { const n = this.n++; if (ok) this.right++; return this.act(() => (this.play ? this.play(ok, n) : this.nod(ok))); }
+  /** Відновлює розпочату вправу без анімації. */
+  restore(list) { for (const ok of list) { this.skip?.(ok, this.n); this.n++; if (ok) this.right++; } this.camX = this.aim(); }
+  finish() { if (this.over) return this.chain; this.over = true; return this.act(async () => { await this.end?.(); this.pose('cheer'); this.face(0.3); this.party(); }); }
+  party() { const go = (i) => { if (i > 7 || this.gone) return; this.burst(this.camX + (Math.random() * 2 - 1) * this.W * 0.8, 1.2 + Math.random() * Math.min(4.5, this.V * 0.5), -0.6, { n: 16, wide: 3.4, up: 3.4, size: 0.2, life: 1.3 }); this.run(0.38, () => {}).then(() => go(i + 1)); }; go(0); }
+  async nod(ok) { if (!this.hero) { this.burst(0, 1, 0); return; } this.pose(ok ? 'cheer' : 'wave'); if (ok) this.burst(this.hero.position.x, 1.8, 0.2); await this.run(1.2, () => {}); this.pose('idle'); }
+
+  /** «Мій герой»: стоїть посередині, повертається й махає. */
+  plot_show() {
+    this.layout = () => this.hero?.position.set(0, 0, 0.3); this.turn = undefined; let next = 1.2; this.pose('cheer');
+    this.step = (dt) => { if (!this.hero) return; this.hero.rotation.y = Math.sin(this.t * 0.7) * 0.75; next -= dt; if (next < 0) { const p = ['wave', 'idle', 'cheer', 'idle'][Math.floor(this.t / 2.2) % 4]; this.pose(p); next = 2.2; } };
+  }
+  plot_none() { this.layout = () => { if (this.hero) this.hero.position.set(-this.W * 0.55, 0, 0.25); }; }
+
+  // ── Пригода: біжить, перестрибує, збирає монети ──
+  plot_quest() {
+    const th = this.th, h = this.hero; this.items = [];
+    const im = this.coins = new T.InstancedMesh(COIN(), MAT.spin, this.total * 5); im.castShadow = true; im.frustumCulled = false; this.coin = [];
+    for (let k = 0; k < this.total; k++) {
+      this.items.push(at(mesh(th.obstacle[k % 3], MAT.solid), k * STEP + 3.6, 0, 0.15)); this.items[k].rotation.y = k % 3 === 2 ? 0.2 : 0;
+      for (let i = 0; i < 5; i++) { const u = i / 4, p = new T.Vector3(k * STEP + 2.1 + u * 3, 0.95 + Math.sin(u * Math.PI) * 1.05, 0.15); this.coin.push({ p, live: true }); e3.position.copy(p); e3.rotation.set(0, 0, 0); e3.scale.setScalar(1); e3.updateMatrix(); im.setMatrixAt(k * 5 + i, e3.matrix); }
+    }
+    const X = this.L, goal = mesh(weld(move(weld(blueprint(th.build)), [4.4, 0, -2.4], 1.05), [-0.9, 0.9].map((z) => [put(cyl(1, 1, 12), '#ffffff', [1.1, 1.05, z], [0.07, 2.1, 0.07]), put(sph(12, 8), '#ffd84a', [1.1, 2.15, z], 0.13)]), put(box(0.08, 0.5, 1.9, 0.03), '#ff5d73', [1.1, 1.85, 0]), put(star(0.26, 0.12), '#ffd84a', [1.02, 1.85, 0], 1, [0, -1.57, 0]), put(box(0.7, 0.42, 0.5, 0.07), '#a8652f', [2.6, 0.21, 0.4]), put(cyl(1, 1, 16), '#c98042', [2.6, 0.42, 0.4], [0.25, 0.7, 0.25], [0, 0, 1.57]), put(box(0.14, 0.18, 0.08, 0.02), '#ffd84a', [2.6, 0.38, 0.67])));
+    this.scene.add(im, ...this.items, at(goal, X, 0, 0));
+    if (h) h.position.set(0, 0, 0.15);
+    const hide = (i) => { const c = this.coin[i]; if (!c?.live) return false; c.live = false; e3.position.copy(c.p); e3.scale.setScalar(0); e3.updateMatrix(); im.setMatrixAt(i, e3.matrix); im.instanceMatrix.needsUpdate = true; return true; };
+    const go = async (a, b, sec, y = () => 0, k = -1) => { let puff = 0; await this.run(sec, (p, dt) => { this.x = lerp(a, b, p); h.position.set(this.x, y(p), 0.15); if (this.riding) h.speed = 6; if (!y(p) && (puff += dt) > 0.13) { puff = 0; this.dust(this.x - 0.3); } if (k >= 0) for (let i = 0; i < 5; i++) if (this.coin[k * 5 + i].p.x < this.x + 0.35 && hide(k * 5 + i)) { const c = this.coin[k * 5 + i].p; this.burst(c.x, c.y, 0.3, { n: 5, colors: ['#ffd84a', '#fff3a8'], up: 2, wide: 1.6, size: 0.12, life: 0.5 }); this.cues('coin'); } }); };
+    const rest = () => { if (this.riding) h.speed = 0; this.pose('idle'); this.face(0.4); };
+    this.skip = (ok, n) => { this.x = (n + 1) * STEP; h?.position.set(this.x, 0, 0.15); if (ok) for (let i = 0; i < 5; i++) hide(n * 5 + i); };
+    this.play = async (ok, n) => {
+      const a = n * STEP; if (!h) { this.x = a + STEP; return; }
+      this.face(this.side); this.pose('run');
+      if (ok) { await go(a, a + 2.3, 0.42, undefined, n); this.pose('jump'); this.cues('jump'); await go(a + 2.3, a + 4.95, 0.58, (p) => Math.sin(p * Math.PI) * 1.35, n); this.dust(this.x); this.pose('run'); await go(a + 4.95, a + STEP, 0.38, undefined, n); this.pose('cheer'); this.face(0.4); if (this.riding) h.speed = 0; await this.run(0.45, () => {}); } else {
+        const ob = this.items[n]; await go(a, a + 2.75, 0.5); this.pose('fall'); this.cues('bump'); this.burst(a + 3.2, 0.9, 0.4, { n: 8, colors: ['#ffffff', '#ffd84a'], wide: 2, up: 2.6, size: 0.14, life: 0.6 });
+        await this.run(0.42, (p) => { ob.rotation.z = Math.sin(p * 18) * 0.16 * (1 - p); h.position.y = Math.sin(p * Math.PI) * 0.28; this.x = a + 2.75 - p * 0.35; h.position.x = this.x; }); if (this.riding) h.speed = 0;
+        this.pose('dizzy'); this.face(0.5); let s = 0; await this.run(0.95, (p, dt) => { if ((s += dt) > 0.16) { s = 0; const q = p * 14; this.burst(this.x + Math.cos(q) * 0.42, 1.55, 0.15 + Math.sin(q) * 0.3, { n: 1, wide: 0.1, up: 0.5, size: 0.13, life: 0.5 }); } });
+        this.pose('run'); this.face(this.side); await go(a + 2.4, a + 2.9, 0.15); this.pose('jump'); await go(a + 2.9, a + 4.6, 0.42, (p) => Math.sin(p * Math.PI) * 1.1); this.pose('run'); await go(a + 4.6, a + STEP, 0.42);
+      }
+      rest();
+    };
+    this.end = async () => { if (!h) return; this.face(this.side); this.pose('run'); await go(this.x, X + 1.9, 0.6); if (this.riding) h.speed = 0; this.cues('win'); };
+  }
+
+  // ── Перегони: двоє суперників їдуть рівно, гравець — від своїх відповідей ──
+  plot_race() {
+    const h = this.hero, kinds = KIND_NAMES.filter((k) => k !== h.hero?.kind), me = Math.floor(Math.random() * 3);
+    const riv = [['#2f7de1', -1.45, 0.8], ['#38b27a', 0.92, 0.62]].map(([c, z, rate], i) => { const r = makeRide('kart', c, makeHero({ kind: kinds[(me + i * 4 + 2) % kinds.length] })); r.z = z; r.rate = rate; r.p = 0; r.position.set(i ? -0.7 : 0.5, 0, z); r.rotation.y = this.side; this.scene.add(r); return r; });
+    this.P = 0; const X = this.L + 2.6, line = [];
+    for (let i = 0; i < 20; i++) line.push(put(box(0.3, 0.02, 0.24, 0.005), (i + Math.floor(i / 10)) % 2 ? '#1b2140' : '#ffffff', [Math.floor(i / 10) * 0.3, 0.02, -2.6 + (i % 10) * 0.48]));
+    this.scene.add(at(mesh(weld(line, [-2.75, 2.2].map((z) => put(cyl(1, 1, 12), '#ffffff', [0.15, 1.5, z], [0.08, 3, 0.08])), put(box(0.1, 0.55, 4.95, 0.03), '#1b2140', [0.15, 2.75, -0.28]), Array.from({ length: 18 }, (_, i) => put(box(0.12, 0.17, 0.2, 0.005), '#ffffff', [0.14, 2.66 + (i % 2) * 0.18, -2.6 + i * 0.27]))), MAT.solid), X, 0, 0));
+    h.position.set(0, 0, -0.28); h.rotation.y = this.side; this.layout = () => {};
+    const tellPlace = () => { const place = 1 + riv.filter((r) => r.p > this.P + 0.02).length; this.cues('place', place); return place; };
+    this.skip = (ok, n) => { this.P += ok ? 1 : 0.42; riv.forEach((r, i) => { r.p = (n + 1) * r.rate; r.position.x = r.p * STEP + (i ? -0.7 : 0.5); }); this.x = this.P * STEP; h.position.x = this.x; };
+    this.play = async (ok, n) => {
+      const a = this.P, b = (this.P += ok ? 1 : 0.42), from = riv.map((r) => r.p); riv.forEach((r, i) => { r.p = (n + 1) * r.rate + Math.sin(n * 2.1 + i * 2) * 0.16; });
+      this.cues(ok ? 'boost' : 'bump'); if (!ok) this.pose('fall'); let s = 0;
+      await this.run(ok ? 1.35 : 1.6, (p, dt) => { const e = ease(p), old = this.x; this.x = lerp(a, b, e) * STEP; h.position.x = this.x; h.speed = clamp((this.x - old) / Math.max(dt, 0.001), 0, 9); if (!ok) h.rotation.y = this.side + ease(clamp(p * 1.7)) * TAU; riv.forEach((r, i) => { const o = r.position.x; r.position.x = lerp(from[i], r.p, e) * STEP + (i ? -0.7 : 0.5); r.speed = clamp((r.position.x - o) / Math.max(dt, 0.001), 0, 9); }); if ((s += dt) > 0.08) { s = 0; if (ok) this.burst(this.x - 1.1, 0.5, -0.28, { n: 2, colors: ['#ff8a1f', '#fff07a'], wide: 0.6, up: 0.9, size: 0.17, life: 0.35 }); else this.dust(this.x - 0.6, -0.28); } });
+      h.rotation.y = this.side; h.speed = 0; riv.forEach((r) => { r.speed = 0; }); this.pose(ok ? 'cheer' : 'idle'); tellPlace(); await this.run(0.3, () => {}); this.pose('idle');
+    };
+    this.end = async () => { const place = tellPlace(), a = this.x, last = X + 3.4 - (place - 1) * 1.5, from = riv.map((r) => r.position.x), order = [...riv].sort((p, q) => q.p - p.p); let k = 0; const to = new Map(order.map((r) => { if (k === place - 1) k++; return [r, X + 3.4 - k++ * 1.5]; }));
+      await this.run(1.5, (p, dt) => { const e = ease(p), old = this.x; this.x = lerp(a, last, e); h.position.x = this.x; h.speed = (this.x - old) / Math.max(dt, 0.001); riv.forEach((r, i) => { r.position.x = lerp(from[i], Math.max(from[i], to.get(r)), e); r.speed = 5; }); }); h.speed = 0; riv.forEach((r) => { r.speed = 0; r.pose('cheer'); }); this.cues('win', place); };
+  }
+
+  // ── Бос: сила зменшується від правильних відповідей, а наприкінці він стає другом ──
+  plot_boss() {
+    const boss = this.boss = makeBoss(this.bg), h = this.hero; this.hp = this.total; boss.rotation.y = -0.5; this.scene.add(boss);
+    const plain = (c) => new T.MeshBasicMaterial({ color: c, fog: false, depthTest: false }), back = new T.Mesh(new T.PlaneGeometry(1.9, 0.26), plain('#1b2140')), bar = new T.Mesh(new T.PlaneGeometry(1.78, 0.15).translate(0.89, 0, 0), plain('#ff4d63')), hud = group(back, at(bar, -0.89, 0, 0.01)); back.renderOrder = 8; bar.renderOrder = 9; this.scene.add(hud);
+    const ball = mesh(weld(put(star(0.34, 0.24), '#ffd84a')), MAT.shiny), bub = mesh(put(sph(16, 12), '#c9f3ff'), new T.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.75, roughness: 0.15 }), false); ball.visible = bub.visible = false; this.scene.add(ball, bub);
+    this.layout = () => { const x = Math.min(5.4, this.W * 0.57); this.bx = x; this.hx = -x; boss.position.set(x, 0, -0.7); if (h) { h.position.set(-x, 0, 0.2); if (!this.riding) h.rotation.y = this.turn = 0.75; } hud.position.set(x, 2.62, -0.6); };
+    let size = 1; const setHp = () => { bar.scale.x = Math.max(0.001, this.hp / this.total); bar.material.color.set(this.hp / this.total > 0.5 ? '#ff4d63' : this.hp / this.total > 0.25 ? '#ffb52e' : '#6fd36a'); };
+    this.step = (dt) => { boss.tick(dt); boss.scale.setScalar(lerp(boss.scale.x, size, 0.08)); };
+    this.skip = (ok) => { if (ok) { this.hp--; setHp(); size = 0.72 + 0.28 * (this.hp / this.total); } };
+    this.play = async (ok) => {
+      if (ok) {
+        this.pose('throw'); this.cues('jump'); await this.run(0.2, () => {}); this.pose('cheer'); ball.visible = true;
+        await this.run(0.48, (p) => { ball.position.set(lerp(this.hx + 0.4, this.bx - 0.6, p), 1.3 + Math.sin(p * Math.PI) * 1.2, 0.4); ball.rotation.z = -p * 12; if (Math.random() < 0.5) this.burst(ball.position.x, ball.position.y, 0.3, { n: 1, wide: 0.3, up: 0.4, size: 0.1, life: 0.4 }); });
+        ball.visible = false; this.cues('hit'); boss.squash = 0.34; this.hp--; const a = bar.scale.x; size = 0.72 + 0.28 * (this.hp / this.total); this.burst(this.bx - 0.5, 1.5, 0.5, { n: 18, wide: 3.4, up: 4, size: 0.2 });
+        await this.run(0.6, (p) => { bar.scale.x = Math.max(0.001, lerp(a, this.hp / this.total, ease(p))); boss.position.x = this.bx + Math.sin(p * Math.PI) * 0.35; hud.position.x = this.bx + Math.sin(p * 30) * 0.06 * (1 - p); }); setHp();
+      } else {
+        boss.mood = 'laugh'; bub.visible = true; this.cues('bump');
+        await this.run(0.75, (p) => { bub.position.set(lerp(this.bx - 0.8, this.hx + 0.35, p), 1.5 + Math.sin(p * Math.PI) * 0.9, 0.5); bub.scale.setScalar(0.2 + p * 0.28 + Math.sin(p * 30) * 0.02); if (p > 0.6) this.pose('duck'); });
+        bub.visible = false; this.burst(this.hx + 0.2, 1.4, 0.5, { n: 14, dust: true, colors: ['#ffffff', '#c9f3ff'], up: 1.6, wide: 2, size: 0.15, life: 0.7 }); await this.run(0.7, () => {}); boss.mood = 'idle';
+      }
+      this.pose('idle');
+    };
+    this.end = async () => { hud.visible = false; boss.mood = 'friend'; size = 0.68; this.cues('win'); this.pose('cheer'); this.step = (dt) => { boss.tick(dt); boss.scale.setScalar(lerp(boss.scale.x, size, 0.08)); boss.position.y = Math.abs(Math.sin(this.t * 6)) * 0.4; }; await this.run(0.4, () => {}); };
+  }
+
+  // ── Будівництво: шматок за відповіддю, а прапорець стоїть завжди ──
+  plot_build() {
+    const plan = blueprint(this.th.build), h = this.hero, g = this.site = new T.Group(), ghost = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.2, depthWrite: false });
+    this.parts = plan.map((p) => { const geo = weld(p), a = mesh(geo, MAT.solid), b = new T.Mesh(geo, ghost); a.visible = false; g.add(a, b); return { a, b, on: false }; });
+    const crane = mesh(weld(put(box(0.24, 4.6, 0.24, 0.04), '#ffb52e', [0, 2.3, 0]), put(box(3, 0.2, 0.2, 0.04), '#ffb52e', [-0.9, 4.55, 0]), put(box(0.5, 0.4, 0.4, 0.05), '#33415f', [0.6, 4.4, 0]), put(box(0.8, 0.2, 0.8, 0.05), '#33415f', [0, 0.1, 0])), MAT.solid); this.scene.add(g, crane);
+    const share = (n) => plan.slice(Math.floor((n / this.total) * plan.length), Math.floor(((n + 1) / this.total) * plan.length)).map((_, i) => Math.floor((n / this.total) * plan.length) + i);
+    this.layout = () => { const x = Math.min(5.2, this.W * 0.64), k = Math.min(1.05, this.W / 3.6); g.position.set(x, 0, -1.1); g.scale.setScalar(k); crane.position.set(x + 2.1 * k, 0, -2.3); crane.scale.setScalar(k); if (h) { h.position.set(x - 2.5 * k, 0, 0.4); if (!this.riding) h.rotation.y = this.turn = 0.8; } };
+    const drop = async (ids, sec = 0.62) => { for (const i of ids) { const p = this.parts[i]; if (p.on) continue; p.on = true; p.a.visible = true; await this.run(sec, (t) => { const b = bounce(t); p.a.position.y = (1 - b) * 4.2; p.a.rotation.z = (1 - t) * 0.12; }); p.b.visible = false; p.a.position.y = 0; this.cues('hit'); this.burst(g.position.x, 0.2, -0.2, { dust: true, n: 8, up: 0.8, wide: 2.6, size: 0.18, life: 0.5 }); } };
+    this.skip = (ok, n) => { if (ok) for (const i of share(n)) { const p = this.parts[i]; p.on = p.a.visible = true; p.b.visible = false; } };
+    // Коли пунктів більше, ніж шматків, у проміжних відповідях герой просто працює.
+    this.play = async (ok, n) => {
+      if (ok) { this.pose('work'); await this.run(0.3, () => {}); const ids = share(n); await drop(ids, 0.62 / Math.max(1, ids.length * 0.7)); if (!ids.length) { this.cues('hit'); this.burst(g.position.x - 1.2, 0.8, 0.2, { n: 8, wide: 1.6, up: 2.2, size: 0.13, life: 0.6 }); await this.run(0.4, () => {}); } this.pose('cheer'); this.burst(g.position.x, 2, 0.5); await this.run(0.4, () => {}); } else { const i = share(n)[0]; this.cues('bump'); if (i !== undefined) { const p = this.parts[i]; p.a.visible = true; await this.run(0.9, (t) => { p.a.position.set(-t * t * 1.6, t < 0.35 ? (0.35 - t) * 8 : Math.max(0, Math.sin((t - 0.35) * 7) * 0.5), t); p.a.rotation.z = Math.max(0, t - 0.35) * 1.5; p.a.scale.setScalar(1 - Math.max(0, t - 0.7) * 3.3 + 0.001); }); p.a.visible = false; p.a.position.set(0, 0, 0); p.a.rotation.z = 0; p.a.scale.setScalar(1); } this.pose('wave'); await this.run(0.6, () => {}); }
+      this.pose('idle');
+    };
+    this.end = async () => { this.pose('work'); const left = this.parts.map((p, i) => (p.on ? -1 : i)).filter((i) => i >= 0); await drop(left, Math.min(0.4, 1.8 / Math.max(1, left.length))); this.cues('win'); };
+  }
+  dispose() { this.gone = true; this.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); if (o.material && !Object.values(MAT).includes(o.material)) o.material.dispose(); }); this.scene.background?.dispose?.(); this.sun.shadow.map?.dispose(); }
+}

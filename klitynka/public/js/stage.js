@@ -48,7 +48,7 @@ function fit(root) {
     const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : 0}`;
     if (key !== was) { was = key; zoom = 9; }
     const st = getComputedStyle(root), now = Number(paper.style.zoom) || 1;
-    const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : Math.max(innerHeight - 190, 480)) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+    const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : Math.max(innerHeight - (root.classList.contains('w3-soon') ? 226 : 190), 480)) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
     if (live || w < 620) { paper.style.zoom = ''; paper.style.width = ''; return; }
     // Планшет сторчма: вужчий аркуш, зате більші літери й кнопки.
     const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox');

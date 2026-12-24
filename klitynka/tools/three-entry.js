@@ -1,0 +1,3 @@
+// Лише ті частини three.js, які потрібні іграм: решту збирач відкидає.
+export { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, ExtrudeGeometry, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NeutralToneMapping, Object3D, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, Quaternion, Scene, ShaderMaterial, Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3, WebGLRenderer, CircleGeometry } from 'three';
+export { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

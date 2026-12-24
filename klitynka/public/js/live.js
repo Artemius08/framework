@@ -7,14 +7,14 @@ import { bgStyle } from './looks.js';
 import { qr } from './qr.js';
 import { sfx, playMusic, stopMusic } from './audio.js';
 
-const SHAPES = [['#d6284b', 'M12 3L22 20H2Z'], ['#1d5fd6', 'M12 2L22 12L12 22L2 12Z'], ['#b87700', 'M12 2.5a9.5 9.5 0 1 0 .01 0Z'], ['#1c7c3c', 'M3 3H21V21H3Z'], ['#7337c7', 'M12 2l3 7 7 .6-5.4 4.7L18.300 22 12 17.700 5.700 22l1.700-7.700L2 9.600 9 9Z'], ['#0c7285', 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6Z']];
-const shape = (k) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('viewBox', '0 0 24 24'); el.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(el.namespaceURI, 'path'); p.setAttribute('d', SHAPES[k][1]); p.setAttribute('fill', '#fff'); el.append(p); return el; };
-const optionBody = (o) => (o.pics ? h('span', { class: 'o-pics' }, o.pics.map((p) => picture(p, '', ''))) : o.pic || isPic(o.v) || isOwn(o.v) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v));
-const sceneOf = (x) => x && h('div', { class: 'l-scene' }, x.shadow ? picture(x.shadow, 'shadow', 'Тінь') : x.sum ? h('div', { class: 'l-sum' }, x.sum.op === '-' ? Array.from({ length: x.sum.a }, (_, k) => h('span', { class: k >= x.sum.a - x.sum.b ? 'gone' : '' }, picture(x.sum.pic, '', '')))
+export const SHAPES = [['#d6284b', 'M12 3L22 20H2Z'], ['#1d5fd6', 'M12 2L22 12L12 22L2 12Z'], ['#b87700', 'M12 2.5a9.5 9.5 0 1 0 .01 0Z'], ['#1c7c3c', 'M3 3H21V21H3Z'], ['#7337c7', 'M12 2l3 7 7 .6-5.4 4.7L18.300 22 12 17.700 5.700 22l1.700-7.700L2 9.600 9 9Z'], ['#0c7285', 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6Z']];
+export const shape = (k) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('viewBox', '0 0 24 24'); el.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(el.namespaceURI, 'path'); p.setAttribute('d', SHAPES[k][1]); p.setAttribute('fill', '#fff'); el.append(p); return el; };
+export const optionBody = (o) => (o.pics ? h('span', { class: 'o-pics' }, o.pics.map((p) => picture(p, '', ''))) : o.pic || isPic(o.v) || isOwn(o.v) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v));
+export const sceneOf = (x) => x && h('div', { class: 'l-scene' }, x.shadow ? picture(x.shadow, 'shadow', 'Тінь') : x.sum ? h('div', { class: 'l-sum' }, x.sum.op === '-' ? Array.from({ length: x.sum.a }, (_, k) => h('span', { class: k >= x.sum.a - x.sum.b ? 'gone' : '' }, picture(x.sum.pic, '', '')))
   : [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, '+'), Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', ''))]) : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('b', null, '?')]);
-const backdrop = (el, look) => { const bg = look.bg === 'zoshyt' ? 'space' : look.bg; el.style.cssText = bgStyle(bg); return airOf(bg, look.motion); };
+export const backdrop = (el, look) => { const bg = look.bg === 'zoshyt' ? 'space' : look.bg; el.style.cssText = bgStyle(bg); return airOf(bg, look.motion); };
 /** Лічильник, що сам зупиняється разом зі сторінкою. */
-function timer(left, seconds, out) {
+export function timer(left, seconds, out) {
   const until = performance.now() + left, el = h('div', { class: 'l-time', role: 'timer' }, h('b'));
   const step = () => { const ms = Math.max(0, until - performance.now()); el.style.setProperty('--p', String(ms / (seconds * 1000))); el.firstChild.textContent = String(Math.ceil(ms / 1000)); el.classList.toggle('hot', ms < 5000); };
   out.push(setInterval(step, 100)); step();

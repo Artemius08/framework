@@ -79,7 +79,7 @@ test('нові дошкільні шаблони: межі, лабіринт і 
     while (queue.length) { const c = queue.pop(); for (const [to, ok] of [[c + 1, cells[c] & 1], [c - 1, c % n && cells[c - 1] & 1], [c + n, cells[c] & 2], [c - n, cells[c - n] & 2]]) if (ok && !seen.has(to)) { seen.add(to); queue.push(to); } }
     assert.equal(seen.size, n * n, 'до кожної клітинки є шлях');
   }
-  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', fx: 'confetti', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto', wait: '1.5', waitBad: '3.5' });
+  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', game: 'quest', fx: 'confetti', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto', wait: '1.5', waitBad: '3.5' });
   const waits = (l) => { const { pace, wait, waitBad } = cleanLook(l, true); return [pace, wait, waitBad]; };
   assert.deepEqual(waits({ wait: '99', waitBad: '-4' }), ['auto', '20', '0.5']);
   assert.deepEqual(waits({ wait: 2.6, waitBad: 'abc' }), ['auto', '2.5', '3.5']);
