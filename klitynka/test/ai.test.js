@@ -79,7 +79,7 @@ test('нові дошкільні шаблони: межі, лабіринт і 
     while (queue.length) { const c = queue.pop(); for (const [to, ok] of [[c + 1, cells[c] & 1], [c - 1, c % n && cells[c - 1] & 1], [c + n, cells[c] & 2], [c - n, cells[c - n] & 2]]) if (ok && !seen.has(to)) { seen.add(to); queue.push(to); } }
     assert.equal(seen.size, n * n, 'до кожної клітинки є шлях');
   }
-  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', game: 'quest', pick: 'cards', fx: 'confetti', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto', wait: '1.5', waitBad: '3.5' });
+  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', game: 'quest', pick: 'cards', fx: 'confetti', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', order: 'same', pace: 'auto', wait: '1.5', waitBad: '3.5' });
   // Спосіб відповідати: невідомий стає звичайними картками, а кожен відомий має намальовані картинки.
   const { PICKS, canPick } = await import('../public/js/looks.js');
   assert.deepEqual([cleanLook({ pick: 'fish' }, false).pick, cleanLook({ pick: 'guns' }, true).pick, canPick('quiz'), canPick('crossword')], ['fish', 'cards', true, false]);
