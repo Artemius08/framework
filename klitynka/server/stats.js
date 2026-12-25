@@ -128,9 +128,9 @@ export function assignmentReport(db, asg) {
   const students = db.all(`SELECT u.id, u.name FROM members m JOIN users u ON u.id = m.user_id
     WHERE m.class_id = ?`, asg.class_id).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
   const attempts = db.all('SELECT * FROM attempts WHERE assignment_id = ? ORDER BY id', asg.id);
-  const best = bestMap(attempts.filter((t) => t.finished));
+  const best = bestMap(attempts.filter((t) => t.finished)), said = new Map(db.all('SELECT user_id, text, seen FROM comments WHERE assignment_id = ?', asg.id).map((c) => [c.user_id, c]));
   const rows = students.map((s) => ({
-    ...s, level: levelOf(asg, s.id), best: best.get(`${asg.id}:${s.id}`) ?? null,
+    ...s, comment: said.get(s.id)?.text ?? null, read: !!said.get(s.id)?.seen, level: levelOf(asg, s.id), best: best.get(`${asg.id}:${s.id}`) ?? null,
     playing: attempts.some((t) => t.user_id === s.id && !t.finished),
   }));
   const done = rows.filter((r) => r.best);
@@ -189,8 +189,9 @@ export function parentReport(db, userId, teacherId, now = Date.now()) {
   for (const w of works) groups.set(w.subject, [...(groups.get(w.subject) ?? []), w.grade]);
   const subjects = [...groups].map(([key, g]) => ({ key, avg: mean(g), n: g.length })).sort((a, b) => b.avg - a.avg);
   const weeks = [3, 2, 1, 0].map((w) => { const g = works.filter((x) => Math.min(3, Math.floor((now - x.finished) / (7.5 * DAY))) === w); return { w, n: g.length, avg: mean(g.map((x) => x.grade)) }; });
+  const said = db.all('SELECT assignment_id id, text, at FROM comments WHERE user_id = ? AND at >= ? ORDER BY at DESC', userId, since).filter((c) => byId.has(c.id)).slice(0, 5).map((c) => ({ title: byId.get(c.id).title, text: c.text, at: c.at }));
   const missed = asg.filter((a) => a.due && a.due < now && a.due >= since && a.due > a.joined && !all.some((t) => t.assignment_id === a.id)).map((a) => a.title);
-  const waiting = asg.filter((a) => (!a.due || a.due > now) && a.created >= since && !all.some((t) => t.assignment_id === a.id)).map((a) => ({ title: a.title, due: a.due }));
-  return { from: since, to: now, avg: mean(works.map((w) => w.grade)), before: mean([...past.values()].map((b) => b.grade)), minutes: Math.ceil(seconds / 60), works, subjects, weeks, missed, waiting,
+  const waiting = asg.filter((a) => (!a.due || a.due > now) && !(a.opens > now) && a.created >= since && !all.some((t) => t.assignment_id === a.id)).map((a) => ({ title: a.title, due: a.due }));
+  return { from: since, to: now, avg: mean(works.map((w) => w.grade)), before: mean([...past.values()].map((b) => b.grade)), minutes: Math.ceil(seconds / 60), works, subjects, weeks, missed, waiting, said,
     kid: works.length > 0 && works.every((w) => w.kid), better: works.filter((w) => w.grade >= 10).slice(0, 4).map((w) => w.title), again: works.filter((w) => w.grade < 7).slice(0, 4).map((w) => w.title) };
 }

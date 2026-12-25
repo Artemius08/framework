@@ -542,7 +542,15 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (!Number.isInteger(v) || v < Date.now()) fail(400, $('Термін здачі має бути в майбутньому'));
     return v;
   };
-  on('teacher', 'GET', '/api/assignments', (ctx) => db.all(`SELECT a.id, a.title, a.subject, a.type, a.due, a.created, a.look, a.content, c.name class_name,
+  /** Початок у минулому означає «одразу». */
+  const opensInput = (v, due) => {
+    if (v === null || v === undefined || v === '') return null;
+    if (!Number.isInteger(v)) fail(400, $('Вкажіть час, коли завдання відкриється'));
+    if (due && v >= due) fail(400, $('Завдання має відкритися раніше, ніж закінчиться термін здачі'));
+    return v > Date.now() ? v : null;
+  };
+  const noteInput = (v) => (typeof v === 'string' && v.trim() ? cleanText(v, $('Слово до завдання'), 500) : null);
+  on('teacher', 'GET', '/api/assignments', (ctx) => db.all(`SELECT a.id, a.title, a.subject, a.type, a.due, a.opens, a.created, a.look, a.content, c.name class_name,
     (SELECT COUNT(*) FROM members WHERE class_id = c.id) students,
     (SELECT COUNT(DISTINCT t.user_id) FROM attempts t JOIN members m ON m.user_id = t.user_id AND m.class_id = c.id
       WHERE t.assignment_id = a.id AND t.finished IS NOT NULL) done
@@ -562,12 +570,16 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'POST', '/api/assignments', (ctx) => {
     const b = ctx.body;
     const a = ownActivity(ctx, b.activity);
-    const c = ownClass(ctx, b.class);
+    // Одну вправу можна задати кільком класам одразу: кожен отримує власне завдання.
+    const classes = (Array.isArray(b.classes) ? [...new Set(b.classes)] : [b.class]).map((id) => ownClass(ctx, id));
+    if (!classes.length) fail(400, $('Оберіть хоча б один клас')); if (classes.length > 30) fail(400, $('За один раз можна задати не більше ніж 30 класам'));
     const int = (v, min, max, msg) => (Number.isInteger(v) && v >= min && v <= max ? v : fail(400, msg));
     const attempts = int(b.attempts ?? 1, 0, 20, $('Кількість спроб: від 1 до 20 або без обмежень'));
     const limit = b.minutes ? int(b.minutes, 1, 180, $('Час на виконання: від 1 до 180 хвилин')) * 60 : null;
-    return { id: db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look,variants,levels)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, dueInput(b.due), attempts, limit, b.showAnswers === false ? 0 : 1, Date.now(), a.look, a.variants, levelsInput(b.levels, c.id, a.variants)) };
+    const due = dueInput(b.due), opens = opensInput(b.opens, due), note = noteInput(b.note), now = Date.now();
+    const ids = db.whole(() => classes.map((c) => db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look,variants,levels,opens,note)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, due, attempts, limit, b.showAnswers === false ? 0 : 1, now, a.look, a.variants, classes.length === 1 ? levelsInput(b.levels, c.id, a.variants) : null, opens, note)));
+    return { id: ids[0], ids };
   });
   on('teacher', 'GET', '/api/assignments/:id', (ctx, id) => {
     const a = ownAssignment(ctx, id);
@@ -576,10 +588,20 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on('teacher', 'PATCH', '/api/assignments/:id', (ctx, id) => {
     const a = ownAssignment(ctx, id);
-    if ('due' in ctx.body) db.run('UPDATE assignments SET due = ? WHERE id = ?', dueInput(ctx.body.due), a.id);
+    const due = 'due' in ctx.body && ctx.body.due !== a.due ? dueInput(ctx.body.due) : a.due, opens = 'opens' in ctx.body ? opensInput(ctx.body.opens, due) : a.opens;
+    db.run('UPDATE assignments SET due = ?, opens = ?, note = ? WHERE id = ?', due, opens, 'note' in ctx.body ? noteInput(ctx.body.note) : a.note, a.id);
     // Новий рівень діє з наступної спроби: розпочату учень завершує на тому самому.
     if ('levels' in ctx.body) db.run('UPDATE assignments SET levels = ? WHERE id = ?', levelsInput(ctx.body.levels, a.class_id, a.variants), a.id);
     return {};
+  });
+  // Коментар до роботи учня: порожній прибирає попередній.
+  on('teacher', 'PUT', '/api/assignments/:id/comments/:uid', (ctx, id, uid) => {
+    const a = ownAssignment(ctx, id), user = Number(uid);
+    if (!db.get('SELECT 1 FROM members WHERE class_id = ? AND user_id = ?', a.class_id, user)) missing();
+    const text = typeof ctx.body.text === 'string' && ctx.body.text.trim() ? cleanText(ctx.body.text, $('Коментар'), 500) : null;
+    if (text) db.run('INSERT INTO comments (assignment_id,user_id,text,at) VALUES (?,?,?,?) ON CONFLICT (assignment_id,user_id) DO UPDATE SET text = excluded.text, at = excluded.at, seen = NULL', a.id, user, text, Date.now());
+    else db.run('DELETE FROM comments WHERE assignment_id = ? AND user_id = ?', a.id, user);
+    return { text };
   });
   on('teacher', 'DELETE', '/api/assignments/:id', (ctx, id) => { db.run('DELETE FROM assignments WHERE id = ?', ownAssignment(ctx, id).id); return {}; });
 
@@ -648,7 +670,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return {
       classes: db.all(`SELECT c.id, c.name, u.name teacher FROM members m JOIN classes c ON c.id = m.class_id
         JOIN users u ON u.id = c.teacher_id WHERE m.user_id = ? ORDER BY c.name`, ctx.user.id),
-      assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.variants, a.levels, a.look, a.due, a.max_attempts, a.time_limit, c.name class_name
+      assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.variants, a.levels, a.look, a.due, a.opens, a.note, a.max_attempts, a.time_limit, c.name class_name,
+          (SELECT text FROM comments WHERE assignment_id = a.id AND user_id = m.user_id) comment, (SELECT seen IS NULL FROM comments WHERE assignment_id = a.id AND user_id = m.user_id) fresh
         FROM assignments a JOIN classes c ON c.id = a.class_id JOIN members m ON m.class_id = c.id AND m.user_id = ?
         ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content: base, variants, levels, ...a }) => {
         const own = { content: base, variants, levels }, content = contentAt(own, levelOf(own, ctx.user.id));
@@ -660,6 +683,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       }),
     };
   });
+  // Коментар лишається новим, доки учень сам не натисне «Прочитано».
+  on('student', 'POST', '/api/my/comments/seen', (ctx) => { db.run('UPDATE comments SET seen = ? WHERE user_id = ? AND seen IS NULL', Date.now(), ctx.user.id); return {}; });
   on('student', 'GET', '/api/my/path', (ctx) => pathOf(db, ctx.user.id));
   on('student', 'GET', '/api/my/stats', (ctx) => studentReport(db, ctx.user.id, null));
   on('student', 'POST', '/api/my/assignments/:id/start', (ctx, id) => {
@@ -667,6 +692,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const prev = db.all('SELECT * FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id);
     const open = prev.find((t) => !t.finished);
     if (open) return { id: open.id };
+    if (a.opens && a.opens > Date.now()) fail(409, $('Це завдання ще не відкрите'));
     if (a.due && a.due < Date.now()) fail(409, $('Термін здачі минув'));
     if (a.max_attempts && prev.length >= a.max_attempts) fail(409, $('Спроби закінчилися'));
     const level = levelOf(a, ctx.user.id);
@@ -686,13 +712,14 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const show = !!a.show_answers;
     if (!t.finished) {
       const end = deadline(t, a);
-      return { state: 'open', title: a.title, look: lookOf(a), ...viewOf(a.type, content, t.id),
+      return { state: 'open', title: a.title, note: a.note, look: lookOf(a), ...viewOf(a.type, content, t.id),
         // Залишок, а не час доби: годинник на пристрої учня може бути неточним.
         left: end && end - Date.now(),
         answered: given.map((g) => ({ item: g.item, given: g.answer, correct: !!g.correct, ...(show && { answer: items[g.item].answer }) })) };
     }
     const used = db.get('SELECT COUNT(*) n FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id).n;
-    return { state: 'done', title: a.title, look: lookOf(a), kid: isKid(a.type), names: content.names, coins: t.coins ?? 0, ...earned(db, t.id), assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
+    const said = db.get('SELECT c.text, c.at, u.name by FROM comments c JOIN classes k ON k.id = ? JOIN users u ON u.id = k.teacher_id WHERE c.assignment_id = ? AND c.user_id = ?', a.class_id, a.id, ctx.user.id);
+    return { state: 'done', title: a.title, comment: said ?? null, look: lookOf(a), kid: isKid(a.type), names: content.names, coins: t.coins ?? 0, ...earned(db, t.id), assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
       canRepeat: show && items.some((it, i) => !given.find((x) => x.item === i)?.correct) && !!onlyItems(viewOf(a.type, content, t.id), new Set()),
       again: (!a.due || a.due > Date.now()) && (!a.max_attempts || used < a.max_attempts), showAnswers: show,
       review: items.map((it, i) => {

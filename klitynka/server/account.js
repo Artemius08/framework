@@ -74,7 +74,7 @@ export function mountAccount({ on, db, fail, throttle, ipOf, password, publicUse
   on('any', 'GET', '/api/account/export', (ctx) => {
     const id = ctx.user.id, { pass, ...me } = ctx.user, open = (rows) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && /^[[{]/.test(v) ? JSON.parse(v) : v])));
     const answers = 'SELECT s.title, t.started, t.finished, t.score, t.max, a.item, a.answer, a.correct FROM attempts t JOIN assignments s ON s.id = t.assignment_id LEFT JOIN answers a ON a.attempt_id = t.id';
-    const data = ctx.user.role === 'student' ? { user: me, classes: db.all('SELECT c.name, m.joined FROM members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ?', id), results: db.all(`${answers} WHERE t.user_id = ?`, id) }
+    const data = ctx.user.role === 'student' ? { user: me, classes: db.all('SELECT c.name, m.joined FROM members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ?', id), results: db.all(`${answers} WHERE t.user_id = ?`, id), comments: db.all('SELECT s.title, c.text, c.at FROM comments c JOIN assignments s ON s.id = c.assignment_id WHERE c.user_id = ?', id) }
       : { user: me, activities: open(db.all('SELECT * FROM activities WHERE teacher_id = ?', id)), folders: db.all('SELECT * FROM folders WHERE teacher_id = ?', id),
         classes: db.all('SELECT * FROM classes WHERE teacher_id = ?', id).map((c) => ({ ...c, students: db.all('SELECT u.name, u.login, m.joined FROM members m JOIN users u ON u.id = m.user_id WHERE m.class_id = ?', c.id), assignments: open(db.all('SELECT * FROM assignments WHERE class_id = ?', c.id)) })),
         files: db.all('SELECT id, kind, name, mime, size, created FROM files WHERE teacher_id = ?', id) };

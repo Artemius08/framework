@@ -513,7 +513,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 /* Вправа на чужому сайті */
 .embed #top{display:none}.embed main{padding-bottom:0}.embed .gate{min-height:100vh;align-content:center}.embed .page{padding-top:10px}
 /* Ціль тижня й нагороди */
-.hello-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 32px;align-items:center}.hello-row+.sr+.trail{margin-top:clamp(56px,7vw,92px)}
+.hello-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,430px);gap:8px 32px;align-items:center}:is(.hello-row,.news)+.sr+:is(.trail,.done-all){margin-top:clamp(56px,7vw,92px)}
 .week{background:#fff;border-radius:24px;padding:18px 22px 16px;box-shadow:0 6px 0 #14204a1c;width:min(100%,430px)}
 .week h2{font-size:1.05rem}.week ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:12px 0 10px}
 .week li{display:grid;gap:4px;justify-items:center;font-size:.8rem;color:var(--soft);font-weight:550}
@@ -561,3 +561,12 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 /* Інший вид вправи: плитки видів у діалозі */
 .remake button{position:relative;display:grid;grid-template-columns:52px 1fr;align-content:center;gap:0 12px;padding:10px;border:2px solid var(--line);border-radius:16px;cursor:pointer;min-height:76px;background:#fff;text-align:left;color:var(--ink);font:inherit}
 .remake button:hover{border-color:var(--pen);background:var(--pen-tint)}.remake button:disabled{opacity:.55}
+/* Задати вправу: класи плитками, швидкі терміни; слово вчителя */
+.mid-dialog{width:min(620px,calc(100vw - 32px))}.stack.tight{gap:10px}dialog :is(.quick,.whys){justify-content:flex-start;margin:0}.quick{gap:8px}.quick .btn{min-height:44px;padding:6px 14px;font-size:.92rem}
+.pickcls>div{max-height:236px;overflow:auto;padding:2px}.pickcls .pickone{min-height:48px;padding:8px 16px}.pickcls .pickone>span{display:grid;line-height:1.25}.pickcls small{color:var(--soft);font-weight:500}
+.extra summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;color:var(--pen)}.extra summary:before{content:"+";font-weight:800;font-size:1.2em;width:1em}.extra[open] summary:before{content:"–"}.extra .stack{margin-top:10px}.two-in{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:end}
+.said{margin:0;padding:10px 14px;background:#fff6d1;border-radius:4px 16px 16px 16px;line-height:1.4;overflow-wrap:anywhere;max-width:62ch}.head+.said{margin-bottom:22px}.list .said{margin-top:8px;font-size:.95rem}.said-in{margin-top:2px;max-width:46ch;overflow-wrap:anywhere}
+.news{display:flex;gap:16px;align-items:center;background:#fff;border-radius:22px;padding:16px 22px;margin-bottom:28px;box-shadow:0 6px 0 #14204a1f}.news .pic{width:56px;height:56px;flex:none}.news p+p{margin-top:6px}.news>div{flex:1;min-width:0;overflow-wrap:anywhere}
+@media(max-width:560px){.two-in{grid-template-columns:1fr}.news{flex-wrap:wrap;padding:14px 16px}.news>div{flex:1 1 180px}.news .btn{flex:1 0 100%}}
+/* Надіслати: месенджери */
+.send{display:flex;flex-wrap:wrap;gap:8px}.send a,.send button{min-height:44px;padding:8px 16px}

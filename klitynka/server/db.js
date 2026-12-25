@@ -74,6 +74,10 @@ export function openDb(file) {
       attempt_id INTEGER REFERENCES attempts(id) ON DELETE SET NULL, PRIMARY KEY (user_id, week));
     CREATE INDEX IF NOT EXISTS i_badges ON badges(attempt_id);
     CREATE INDEX IF NOT EXISTS i_weeks ON weeks(attempt_id);
+    -- Слово вчителя учневі про його роботу; seen — коли учень його прочитав.
+    CREATE TABLE IF NOT EXISTS comments (
+      assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER, PRIMARY KEY (assignment_id, user_id));
     CREATE TABLE IF NOT EXISTS problems (id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, place TEXT NOT NULL, agent TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS i_folders ON folders(teacher_id);
     CREATE INDEX IF NOT EXISTS i_sessions ON sessions(user_id);
@@ -95,6 +99,8 @@ export function openDb(file) {
   };
   for (const [t, name] of [['activities', 'look'], ['assignments', 'look'], ['activities', 'share'], ['activities', 'variants'], ['assignments', 'variants'], ['assignments', 'levels'], ['attempts', 'level'], ['users', 'hero'], ['users', 'owned']]) add(t, name);
   add('attempts', 'coins', 'INTEGER');
+  // opens — коли завдання стане доступним учням, note — слово вчителя до завдання.
+  add('assignments', 'opens', 'INTEGER'); add('assignments', 'note');
   add('activities', 'folder', 'INTEGER REFERENCES folders(id) ON DELETE SET NULL');
   // published — коли вправу відкрито іншим учителям, taken — скільки разів її додали до своїх.
   add('activities', 'published', 'INTEGER');

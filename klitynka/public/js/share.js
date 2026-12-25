@@ -60,6 +60,12 @@ export async function run(key, alive) {
 
 // ── Для вчителя ──
 const copy = async (input, text, done) => { input.select(); try { await navigator.clipboard.writeText(text); } catch { document.execCommand('copy'); } toast(done); };
+/** Кнопки «надіслати»: звичайні посилання месенджерів, чужих програм на сторінці немає. */
+export const sendLinks = (url, text) => {
+  const q = encodeURIComponent, both = q(`${text} ${url}`), a = (name, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener noreferrer' }, name);
+  return h('div', { class: 'send', role: 'group', 'aria-label': $('Надіслати') }, navigator.share && btn($('Поділитися…'), () => navigator.share({ title: text, url }).catch(() => {})),
+    a('Viber', `viber://forward?text=${both}`), a('Telegram', `https://t.me/share/url?url=${q(url)}&text=${q(text)}`), a('WhatsApp', `https://wa.me/?text=${both}`), a('Google Classroom', `https://classroom.google.com/share?url=${q(url)}`));
+};
 /** Код для сайту школи чи блогу: вправа відкривається просто на чужій сторінці. */
 const embedCode = (url, title) => `<iframe src="${url}" title="${title.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" style="width:100%;height:680px;border:0;border-radius:16px" allow="fullscreen; autoplay" loading="lazy"></iframe>`;
 export async function shareDialog(a) {
@@ -69,6 +75,7 @@ export async function shareDialog(a) {
   const code = h('textarea', { readonly: true, rows: 3, 'aria-label': $('Код для сайту'), value: embedCode(url, a.title), onfocus: (e) => e.target.select() });
   const d = modal($`Посилання на «${a.title}»`, h('div', { class: 'sharebox' }, qr(url), h('div', { class: 'stack' }, h('p', null, $('Учні наводять камеру на код або відкривають посилання, пишуть ім’я і проходять вправу. Реєстрація їм не потрібна.')), input,
     h('div', { class: 'row' }, btn($('Скопіювати'), () => copy(input, url, $('Посилання скопійовано')), 'main'), h('a', { class: 'btn', href: `/activities/${a.id}/runs`, onclick: () => d.close() }, $('Хто пройшов'))),
+    !isLocal(base) && sendLinks(url, a.title),
     !kid && h('label', { class: 'check' }, table, h('span', null, $('Показувати учням таблицю результатів'), h('small', { class: 'soft', style: 'display:block' }, $('Після вправи учень побачить своє місце. Імена скорочено: Софія Б.')))),
     isLocal(base) ? localNote() : h('details', { class: 'small' }, h('summary', null, $('Вставити на сайт школи або блог')), h('div', { class: 'stack', style: 'margin-top:10px' }, code, h('div', null, btn($('Скопіювати код'), () => copy(code, code.value, $('Код скопійовано')))))),
     btn($('Закрити доступ за посиланням'), async () => { await post(`/activities/${a.id}/share`, { on: false }); d.close(); toast($('Посилання більше не діє')); }, 'quiet danger'))), { ok: $('Готово'), cancel: null });

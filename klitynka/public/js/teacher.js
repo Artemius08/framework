@@ -20,9 +20,9 @@ import { withFolders, moveDialog, openFolder } from './folders.js';
 import { publishDialog, publishTag } from './shared.js';
 import { rosterDialog, cardsDialog } from './classlist.js';
 import { convert } from './convert.js';
+import { assignDialog, termDialog, commentDialog, levelTable, LEVELS, opensTag, said } from './assign.js';
 import { remakeDialog } from './remake.js';
 
-const LEVELS = { easy: $('Легший'), hard: $('Складніший') };
 const pct = (it) => (it.total ? Math.round((it.correct / it.total) * 100) : 0);
 const reason = (r) => (r.kind === 'low' ? h('span', { class: 'tag bad' }, $`Середня ${gradeText(r.avg, true)}`)
   : r.kind === 'missed' ? h('span', { class: 'tag warn' }, $`Не здано: ${r.missed}`) : h('span', { class: 'tag warn' }, $`Оцінки знизилися на ${typeof gapView(r.drop) === 'number' ? fmt(gapView(r.drop)) : gapView(r.drop)}`));
@@ -80,27 +80,6 @@ const itemList = (items, withTitle) => h('ul', { class: 'items' }, items.map((it
 
 // ── Вправи ──
 /** Рівень кожного учня. picks заповнюється вибором: {номер: easy | hard}. */
-const levelTable = (students, has, picks) => (students.length ? h('ul', null, students.map((s) => h('li', null, h('span', null, s.name), h('select', { 'aria-label': $`Рівень: ${s.name}`, onchange: (e) => { if (e.target.value) picks[s.id] = e.target.value; else delete picks[s.id]; } },
-  h('option', { value: '' }, $('Основний')), has.map((l) => h('option', { value: l, selected: picks[s.id] === l }, LEVELS[l])))))) : h('p', { class: 'small' }, $('У класі ще немає учнів. Рівні можна буде роздати на сторінці завдання.')));
-async function assignDialog(a) {
-  const classes = await get('/classes');
-  if (!classes.length) { modal($('Спершу створіть клас'), h('p', null, $('Вправу можна задати класу, у якому є учні.')), { ok: $('До класів'), onok: () => go('/classes') }); return; }
-  const cls = h('select', null, classes.map((c) => h('option', { value: c.id }, `${c.name} (${pl(c.students, $('учень'), $('учні'), $('учнів'))})`)));
-  const due = h('input', { type: 'datetime-local' });
-  const tries = h('select', null, [[1, '1'], [2, '2'], [3, '3'], [0, $('Без обмежень')]].map(([v, t]) => h('option', { value: v }, t)));
-  const min = h('input', { type: 'number', min: 1, max: 180, inputmode: 'numeric' });
-  const show = h('input', { type: 'checkbox', checked: true });
-  const has = a.levels ?? Object.keys((await get(`/activities/${a.id}`)).variants), rows = h('div', { class: 'lev-list' }); let picks = {};
-  const drawLevels = async () => { picks = {}; const id = cls.value, { students } = await get(`/classes/${id}`); if (id === cls.value) rows.replaceChildren(levelTable(students, has, picks)); };
-  if (has.length) { cls.addEventListener('change', () => drawLevels().catch((e) => toast(e.message))); await drawLevels(); }
-  modal($`Задати «${a.title}»`, h('div', { class: 'stack' }, field($('Клас'), cls), field($('Здати до'), due, $('Залиште порожнім, якщо терміну немає')), field($('Кількість спроб'), tries),
-    field($('Хвилин на виконання'), min, $('Залиште порожнім, якщо час не обмежений')), h('label', { class: 'check' }, show, $('Показувати учням правильні відповіді')), has.length > 0 && h('fieldset', { class: 'levels' }, h('legend', null, $('Хто який рівень отримає')), h('p', { class: 'small soft' }, $('Учні не бачать, який у них рівень.')), rows)), {
-    ok: $('Задати класу'), onok: async () => {
-      const r = await post('/assignments', { activity: a.id, class: Number(cls.value), due: due.value ? new Date(due.value).getTime() : null, attempts: Number(tries.value), minutes: min.value ? Number(min.value) : null, showAnswers: show.checked, levels: picks });
-      toast($('Завдання задано')); go(`/assignments/${r.id}`);
-    },
-  });
-}
 export async function activities() {
   const [list, folders, { tariff }] = await Promise.all([get('/activities'), get('/folders'), get('/account')]);
   const card = (a) => ({
@@ -557,7 +536,7 @@ export async function classPage(id) {
 }
 
 // ── Завдання ──
-const status = (a) => (a.due && a.due < Date.now() ? h('span', { class: 'tag' }, $`Завершено ${day(a.due)}`) : h('span', { class: 'tag good' }, a.due ? $`Триває до ${dateTime(a.due)}` : $('Без терміну')));
+const status = (a) => opensTag(a) || (a.due && a.due < Date.now() ? h('span', { class: 'tag' }, $`Завершено ${day(a.due)}`) : h('span', { class: 'tag good' }, a.due ? $`Триває до ${dateTime(a.due)}` : $('Без терміну')));
 export async function assignments() {
   const list = await get('/assignments');
   return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), link($('Задати вправу'), '/activities', 'btn main')), list.length ? h('div', { class: 'sheet' }, h('ul', { class: 'list pictured' }, list.map((a) => h('li', null, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
@@ -569,27 +548,24 @@ export async function assignmentPage(id) {
   const r = await get(`/assignments/${id}`);
   const done = r.students.filter((s) => s.best);
   const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
-  const extend = () => {
-    const local = r.due && new Date(r.due - new Date(r.due).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-    const d = h('input', { type: 'datetime-local', value: local ?? '' });
-    modal($('Термін здачі'), field($('Здати до'), d, $('Залиште порожнім, щоб прибрати термін')), { onok: async () => { await api('PATCH', `/assignments/${id}`, { due: d.value ? new Date(d.value).getTime() : null }); refresh(); } });
-  };
   const relevel = () => {
     const picks = Object.fromEntries(r.students.filter((s) => s.level).map((s) => [s.id, s.level]));
     modal($('Рівні учнів'), h('div', { class: 'stack levels' }, h('p', { class: 'small soft' }, $('Новий рівень діє з наступної спроби. Учні не бачать, який у них рівень.')), h('div', { class: 'lev-list' }, levelTable(r.students, r.variants, picks))), { onok: async () => { await api('PATCH', `/assignments/${id}`, { levels: picks }); refresh(); } });
   };
   return h('div', { class: 'page' }, link($('До завдань'), '/assignments', 'back'),
     head(r.title, h('span', { class: 'meta' }, h('span', null, r.class_name), h('span', null, typeName(r.type)), h('span', null, r.max_attempts ? pl(r.max_attempts, $('спроба'), $('спроби'), $('спроб')) : $('Спроби без обмежень')), r.time_limit && h('span', null, $`${r.time_limit / 60} хв`), status(r)),
-      btn($('Змінити термін'), extend), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Разом із ним назавжди зникнуть усі результати учнів.'), $('Видалити завдання'), async () => { await api('DELETE', `/assignments/${id}`); go('/assignments'); }), 'quiet danger')),
+      btn($('Термін і слово'), () => termDialog(r)), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Разом із ним назавжди зникнуть усі результати учнів.'), $('Видалити завдання'), async () => { await api('DELETE', `/assignments/${id}`); go('/assignments'); }), 'quiet danger')),
+    said(r.note),
     h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали')), kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'))),
     !done.length ? h('div', { style: 'margin-bottom:20px' }, empty($('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
       h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total))),
       h('section', { class: 'sheet', style: 'align-self:start' }, h('h2', null, $('Рівні досягнень')), levelBars(r.levels))),
     r.students.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Учні')), h('div', { class: 'scroll' }, h('table', null,
-      h('thead', null, h('tr', null, h('th', null, $('Учень')), h('th', null, $('Здано')), h('th', { class: 'r' }, $('Правильно')), h('th', { class: 'r' }, $('Спроб')), h('th', { class: 'r' }, $('Час')), h('th', { class: 'r' }, $('Оцінка')))),
-      h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`), s.level && h('span', { class: 'tag lev' }, LEVELS[s.level])), s.best
+      h('thead', null, h('tr', null, h('th', null, $('Учень')), h('th', null, $('Здано')), h('th', { class: 'r' }, $('Правильно')), h('th', { class: 'r' }, $('Спроб')), h('th', { class: 'r' }, $('Час')), h('th', { class: 'r' }, $('Оцінка')), h('th', null, h('span', { class: 'sr' }, $('Коментар'))))),
+      h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`), s.level && h('span', { class: 'tag lev' }, LEVELS[s.level]), s.comment && h('p', { class: 'small soft said-in' }, s.comment)), s.best
         ? [h('td', null, dateTime(s.best.finished)), h('td', { class: 'r num' }, $`${s.best.score} з ${s.best.max}`), h('td', { class: 'r num' }, String(s.best.count)), h('td', { class: 'r num' }, clock(s.best.duration)), h('td', { class: 'r' }, mark(s.best.grade, r.type))]
-        : h('td', { colspan: 5 }, s.playing ? h('span', { class: 'tag' }, $('Виконує')) : r.due && r.due < Date.now() ? h('span', { class: 'tag bad' }, $('Не здано')) : h('span', { class: 'soft' }, $('Ще не почато'))))))))));
+        : h('td', { colspan: 5 }, s.playing ? h('span', { class: 'tag' }, $('Виконує')) : r.due && r.due < Date.now() ? h('span', { class: 'tag bad' }, $('Не здано')) : h('span', { class: 'soft' }, $('Ще не почато'))),
+        h('td', { class: 'r' }, btn(s.comment ? $('Змінити коментар') : $('Коментар'), () => commentDialog(id, s), 'quiet', { 'aria-label': $`Коментар: ${s.name}` })))))))));
 }
 
 export async function studentPage(id) {

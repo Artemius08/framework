@@ -7,6 +7,7 @@ import { sendAnswer, sendFinish, withQueue } from './offline.js';
 import { coins } from './hero.js';
 import { mistakesCard } from './mistakes.js';
 import { weekCard, badgeBoard, newBadges } from './path.js';
+import { said, opensTag } from './said.js';
 
 function joinDialog() {
   const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
@@ -29,20 +30,21 @@ let justDone = null;
 export async function tasks(user) {
   const [{ classes, assignments }, wrong, path] = await Promise.all([get('/my'), get('/my/mistakes').catch(() => null), get('/my/path').catch(() => null)]);
   const now = Date.now();
-  const canPlay = (a) => (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
+  const canPlay = (a) => !(a.opens > now) && (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
   const todo = assignments.filter((a) => a.open || (!a.best && canPlay(a))).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
-  const rest = assignments.filter((a) => !todo.includes(a));
+  const soon = assignments.filter((a) => a.opens > now && !a.open).sort((a, b) => a.opens - b.opens), rest = assignments.filter((a) => !todo.includes(a) && !soon.includes(a)), news = rest.filter((a) => a.fresh);
   const due = (a) => a.due && h('p', { class: 'small' }, h('span', { class: a.due - now < 864e5 ? 'tag warn' : 'soft' }, $`Здати до ${dateTime(a.due)}`));
   const limit = (a) => a.time_limit && h('p', { class: 'small soft' }, $`${a.time_limit / 60} хв на виконання`);
   return h('div', { class: 'page' },
     h('div', { class: 'hello-row' }, banner($`Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? $`Чекає ${pl(todo.length, $('завдання'), $('завдання'), $('завдань'))}` : $('Усі завдання виконано')}. ${classes.map((c) => c.name).join(', ')}` : $('Приєднайся до класу, щоб побачити завдання'), classes.length > 0 && btn($('Приєднатися до класу'), joinDialog)), path && classes.length > 0 && weekCard(path)),
     !classes.length ? empty($('Почніть із коду класу'), $('Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.'), btn($('Ввести код'), joinDialog, 'main big'))
-      : [h('h2', { class: 'sr' }, $('Треба зробити')),
-        todo.length ? trail(todo, user.hero, (a) => [due(a), limit(a)])
+      : [news.length > 0 && h('section', { class: 'news', 'aria-label': $('Новий коментар учителя') }, picture('🔔', '', ''), h('div', null, news.map((a) => h('p', null, h('b', null, `${a.title}: `), a.comment))), btn($('Прочитано'), async () => { await post('/my/comments/seen'); refresh(); })), h('h2', { class: 'sr' }, $('Треба зробити')),
+        todo.length ? trail(todo, user.hero, (a) => [due(a), limit(a), said(a.note), said(a.comment)])
           : h('div', { class: 'done-all' }, greeter(user.hero), picture('🎈', '', ''), h('p', null, h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
+        soon.length > 0 && [h('h2', { class: 'part' }, $('Скоро')), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, soon.map((a) => h('li', null, h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type))), said(a.note)), opensTag(a)))))],
         wrong && mistakesCard(wrong),
         rest.length > 0 && [h('h2', { class: 'part' }, $('Завершені')), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, rest.map((a) => h('li', null,
-          h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type)))),
+          h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type))), said(a.comment)),
           h('div', { class: 'row' }, a.best ? [canPlay(a) && btn($('Ще спроба'), start(a.id)), link(isKid(a.type) ? $('Зірочки') : $('Розбір'), `/play/${a.best.id}`, 'btn quiet'), mark(a.best.grade, a.type)]
             : h('span', { class: 'tag bad' }, $('Не здано')))))))]]);
 }
@@ -53,10 +55,11 @@ export async function play(id, alive) {
   if (a.state === 'done') {
     const fresh = justDone?.id === id, game = fresh ? justDone.game : null; justDone = null;
     if (fresh && (a.coins || a.gift)) window.dispatchEvent(new Event('klitynka-coins'));
-    root.append(resultView({ ...a, fresh, game, prize: fresh && [a.coins > 0 && coins(a.coins, 'prize'), newBadges(a)] }, a.canRepeat && link($('Повторити помилки'), `/repeat/${id}`, 'btn'), a.again && btn($('Ще спроба'), start(a.assignment)), link($('До завдань'), '/', 'btn main')));
+    root.append(resultView({ ...a, fresh, game, prize: [fresh && a.coins > 0 && coins(a.coins, 'prize'), fresh && newBadges(a), a.comment && said(a.comment.text, a.comment.by)] }, a.canRepeat && link($('Повторити помилки'), `/repeat/${id}`, 'btn'), a.again && btn($('Ще спроба'), start(a.assignment)), link($('До завдань'), '/', 'btn main')));
     return root;
   }
   if (a.waiting) { root.append(savedNote()); return root; }
+  if (a.note) root.append(said(a.note));
   root.append(player(a, {
     left: a.left, answered: a.answered,
     check: (item, answer) => sendAnswer(at, item, answer),
