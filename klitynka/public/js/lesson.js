@@ -135,7 +135,11 @@ function run() { time.over = false; if (time.left <= 0) time.left = time.total; 
 const setTime = (ms) => { halt(ms); time.total = ms; time.over = false; time.draw?.(); };
 function timer() {
   const R = 92, L = 2 * Math.PI * R, arc = s('circle', { r: R, class: 'on', 'stroke-dasharray': L, transform: 'rotate(-90)' }), text = h('b', { role: 'timer' }), note = h('span', { 'aria-live': 'assertive' });
-  const face = h('div', { class: 'ls-clock' }, s('svg', { viewBox: '-104 -104 208 208', 'aria-hidden': 'true' }, s('circle', { r: 103, class: 'plate' }), s('circle', { r: R, class: 'road' }), arc), h('div', null, text, note));
+  const face = h('div', { class: 'ls-clock' }, s('svg', { viewBox: '-122 -138 244 266', 'aria-hidden': 'true' },
+    s('defs', null, s('linearGradient', { id: 'cl-rim', x1: 0, y1: 0, x2: 0, y2: 1 }, s('stop', { offset: 0, 'stop-color': '#ff8a9b' }), s('stop', { offset: 0.5, 'stop-color': '#e8354f' }), s('stop', { offset: 1, 'stop-color': '#a3142e' }))),
+    s('g', { class: 'bells' }, s('path', { d: 'M-94 -84A34 34 0 0 1 -40 -118Z' }), s('path', { d: 'M94 -84A34 34 0 0 0 40 -118Z' })), s('path', { d: 'M-70 96L-88 122M70 96L88 122', class: 'legs' }), s('circle', { cy: 6, r: 116, fill: '#7a0f23' }), s('circle', { r: 116, fill: 'url(#cl-rim)' }),
+    s('circle', { r: 103, class: 'plate' }), s('circle', { r: R, class: 'road' }), arc,
+    s('g', { class: 'ticks' }, Array.from({ length: 12 }, (_, k) => s('path', { d: `M0 -80V${k % 3 ? -76 : -71}`, transform: `rotate(${k * 30})` })))), h('div', null, text, note));
   const go = btn('', () => { if (time.end) halt(leftNow()); else run(); draw(); }, 'main big'), again = btn($('Спочатку'), () => setTime(time.total));
   const add = btn($('+1 хвилина'), () => { if (time.end) { time.end += 60000; time.total = Math.max(time.total, leftNow()); } else { time.left += 60000; time.total = Math.max(time.total, time.left); time.over = false; } draw(); });
   const own = h('input', { type: 'number', min: 1, max: 180, inputmode: 'numeric', value: String(Math.round(time.total / 60000) || 1), oninput: () => { const v = Math.round(Number(own.value)); if (v >= 1 && v <= 180) setTime(v * 60000); mark(); } });
