@@ -16,5 +16,6 @@ export const register = (setUser, role) => { const mail = h('div', { hidden: rol
   field($('Прізвище та ім’я'), h('input', { name: 'name', autocomplete: 'name', maxlength: 80 })),
   field($('Логін'), h('input', { name: 'login', autocomplete: 'username', autocapitalize: 'none', maxlength: 60 }), $('Латинські літери та цифри, наприклад olena.k')),
   field($('Пароль'), h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }), $('Щонайменше 6 символів')), mail,
+h('p', { class: 'small soft' }, $('Створюючи кабінет, ви погоджуєтеся з '), link($('умовами користування'), '/terms'), $(' і правилами '), link($('приватності'), '/privacy'), '.'),
 ], $('Створити кабінет'), async ({ email, ...d }) => { setUser(await api('POST', '/register', { ...d, ...(d.role === 'teacher' && email && { email }) })); goHome(); },
 h('p', { class: 'small' }, $('Уже є кабінет? '), link($('Увійти'), '/login'))); };

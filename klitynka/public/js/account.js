@@ -31,7 +31,7 @@ export async function account(setUser) {
     field($('Адреса'), h('input', { name: 'email', type: 'email', value: a.email ?? '', autocomplete: 'email', maxlength: 120 }), $('Залиште порожньою, щоб прибрати')), field($('Поточний пароль'), pass('old', 'current-password'))], $('Зберегти пошту'),
   async (d) => { await save({ email: d.email, old: d.old }); toast($('Пошту збережено')); go('/account'); });
   const t = a.tariff, plan = t?.limited && h('section', { class: 'sheet' }, h('h2', null, $('Безкоштовний тариф')), h('ul', { class: 'usage' }, [[$('Власні вправи'), t.used.activities, t.free.activities], [$('Класи'), t.used.classes, t.free.classes]].map(([n, x, max]) =>
-    h('li', null, h('span', null, n), h('b', { class: 'num' }, $`${x} з ${max}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (x / max) * 100)}%` }))))), h('p', { class: 'small soft' }, $('Готові вправи, які ви додали й не змінювали, не рахуються. Усе, що вже створено, залишиться.')));
+    h('li', null, h('span', null, n), h('b', { class: 'num' }, $`${x} з ${max}`), h('div', { class: 'meter' }, h('i', { style: `width:${Math.min(100, (x / max) * 100)}%` }))))), h('p', { class: 'small soft' }, $('Готові вправи, які ви додали й не змінювали, не рахуються. Усе, що вже створено, залишиться.')), h('p', { style: 'margin-top:12px' }, t.asked ? $`Запит на повний тариф надіслано ${day(t.asked)}` : link($('Що дає повний тариф'), '/pricing', 'btn')));
   const drop = () => {
     const old = pass('old', 'current-password');
     modal($('Видалити кабінет назавжди?'), h('div', { class: 'stack' }, h('p', null, teacher ? $('Зникнуть усі ваші вправи, класи, завдання, результати та файли. Разом із ними зникнуть кабінети учнів, яких ви додали списком, якщо вони не вчаться в іншого вчителя.') : $('Зникнуть твої результати, герой і нагороди.')), h('p', null, $('Відновити їх буде неможливо.')), field($('Поточний пароль'), old)), {
@@ -39,7 +39,8 @@ export async function account(setUser) {
   };
   const data = h('section', { class: 'sheet' }, h('h2', null, $('Ваші дані')), h('p', { class: 'soft small' }, teacher ? $('Один файл з усім, що ви створили: вправи, класи, завдання й результати.') : $('Один файл з усіма результатами.')), h('div', { class: 'row' },
     h('a', { class: 'btn', href: '/api/account/export', download: 'klitynka.json' }, $('Завантажити мої дані')), !a.managed && !a.owner && btn($('Видалити кабінет'), drop, 'quiet danger')), a.managed && h('p', { class: 'small soft', style: 'margin-top:12px' }, $('Цей кабінет створив учитель, тож і видалити його може вчитель')));
-  return h('div', { class: 'page' }, head($('Налаштування')), h('div', { class: 'two' }, h('div', { class: 'stack' }, about, plan, data), h('div', { class: 'stack' }, password, email, installPart())));
+  const about2 = h('p', { class: 'about-links' }, link($('Довідка'), '/help'), link($('Приватність'), '/privacy'), link($('Умови користування'), '/terms'), teacher && link($('Тарифи'), '/pricing'));
+  return h('div', { class: 'page' }, head($('Налаштування')), h('div', { class: 'two' }, h('div', { class: 'stack' }, about, plan, data), h('div', { class: 'stack' }, password, email, installPart())), about2);
 }
 
 /** Картка з формою на тлі сцени: вхід, реєстрація, новий пароль. */

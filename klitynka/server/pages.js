@@ -12,9 +12,9 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const cut = (t, n) => { if (t.length <= n) return t; const x = t.slice(0, n - 1); return `${x.slice(0, Math.max(x.lastIndexOf(' '), n * 0.6))}…`; };
 const kind = (type) => { const [name, text] = (TYPES[type] ?? KID_TYPES[type]); return { name: $(name), text: $(text) }; };
 /** Адреси кабінетів. Їхній вміст бачить лише той, хто увійшов, тому пошуковикам вони не потрібні. */
-const CABINET = /^\/(account|site|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/teams)?|\/shared(\/\d+)?)?|assignments(\/\d+)?|classes(\/\d+(\/cards)?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|hero|login|forgot|register\/student|reset|p|r|gp)$/;
+const CABINET = /^\/(account|site|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/teams)?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|hero|login|forgot|register\/student|reset|p|r|gp)$/;
 /** Відкриті сторінки, які варто знаходити через пошук. */
-export const FOUND = ['/', '/training', '/register/teacher', ...LIBRARY.map((_, i) => `/try/${i}`)];
+export const FOUND = ['/', '/training', '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...LIBRARY.map((_, i) => `/try/${i}`)];
 
 /** Що відомо про сторінку за її адресою. share — функція, що знаходить вправу за кодом посилання. */
 function about(path, share) {
@@ -22,6 +22,9 @@ function about(path, share) {
   if (path === '/') return { title: $('Клітинка: інтерактивні завдання для уроків'), text: $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.'), open: true };
   if (path === '/training') return { title: `${$('Інтерактивні вправи для школи й підготовки до неї')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
   if (path === '/register/teacher') return { title: `${$('Кабінет вчителя')} – ${site}`, text: $('Створюйте вправи, задавайте їх класу й бачте, хто що засвоїв. Почати можна безкоштовно.'), open: true };
+  const info = { '/pricing': [$('Тарифи'), $('Що безкоштовно, а що дає повний тариф. Готові вправи відкриті всім, учні не платять ніколи.')], '/help': [$('Довідка'), $('Відповіді для вчителів, учнів і батьків: як почати, задати вправу, провести гру й відновити пароль.')],
+    '/privacy': [$('Приватність'), $('Які дані зберігає сайт, навіщо вони потрібні, скільки лежать і як їх видалити.')], '/terms': [$('Умови користування'), $('Прості правила для вчителів, учнів і батьків.')] }[path];
+  if (info) return { title: `${info[0]} – ${site}`, text: info[1], open: true };
   const ready = /^\/try\/(\d{1,6})$/.exec(path), a = ready && LIBRARY[Number(ready[1])];
   if (a) {
     return inLang(a.lang, () => {

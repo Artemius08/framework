@@ -108,6 +108,8 @@ export function openDb(file) {
   // Хто створив обліковий запис учня списком: цей учитель може виправити ім’я.
   add('users', 'made_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
   for (const name of ['email', 'lang', 'scale', 'plan']) add('users', name);
+  // plan_until — до якого дня діє повний тариф (порожньо — без кінця), wants — коли вчитель попросив його ввімкнути.
+  for (const name of ['plan_until', 'wants']) add('users', name, 'INTEGER');
   for (const name of ['owner', 'blocked']) add('users', name, 'INTEGER NOT NULL DEFAULT 0');
   // lib — незмінена копія готової вправи, vetted — власник переглянув скарги й залишив, banned — прибрав із бібліотеки.
   // board — учні, які проходять вправу за посиланням, бачать таблицю результатів.

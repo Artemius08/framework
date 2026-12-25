@@ -1,6 +1,6 @@
 /* Головна: аркуш у клітинку. Колір секцій іде від білого паперу через небо й траву до темної дошки. */
 .landing{background:#fff}
-.landing .in,body:has(.landing) .bar{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}
+:is(.landing,.h-foot) .in,body:has(.landing) .bar{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}
 .landing h2{font-size:clamp(2rem,4.3vw,3.7rem);font-weight:830;letter-spacing:-.048em;line-height:1.03;text-wrap:balance}
 .landing h3{font-size:1.45rem;font-weight:760;letter-spacing:-.028em;line-height:1.2}
 .landing .lead{font-size:clamp(1.06rem,1.35vw,1.28rem);line-height:1.5;margin-top:18px;text-wrap:pretty}
@@ -83,7 +83,7 @@ body:has(.landing) .bar{position:relative;z-index:5}
 .h-last{background:var(--sun);overflow:clip}.h-last .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:24px;min-height:460px;padding-block:56px}.h-last .row{margin-top:30px}
 .h-last .btn:not(.main){border-color:#0000;background:#fff}
 .h-tiles{position:relative;align-self:stretch}.h-tiles img{position:absolute;width:min(30vw,440px);height:auto}.h-tiles img:first-child{right:0;bottom:-90px}.h-tiles img:last-child{right:min(21vw,300px);top:-70px}
-.h-foot{background:#fff;text-align:left;padding:56px 0 48px;font-size:1rem}.h-foot .in{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:36px 32px}
+.h-foot{background:#fff;text-align:left;padding:56px 0 48px;font-size:1rem}.h-foot .in{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr));gap:36px 28px}
 .h-foot p{margin-top:12px;max-width:34ch}.h-foot b{color:var(--ink);font-weight:700;margin-bottom:4px}.h-foot nav,.h-langs{display:grid;gap:4px;align-content:start;justify-items:start}
 .h-foot nav a,.h-langs button{color:var(--soft);text-decoration:none;padding:6px 0;border:0;background:none;cursor:pointer;text-align:left}.h-foot nav a:hover,.h-langs button:hover{color:var(--pen);text-decoration:underline}.h-langs [aria-pressed=true]{color:var(--ink);font-weight:650}
 .h-foot .credits{grid-column:1/-1;max-width:none;margin:0;padding-top:22px;border-top:1px solid var(--line);font-size:.875rem}

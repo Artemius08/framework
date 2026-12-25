@@ -21,6 +21,7 @@ export function newReset(db, userId, hours) {
   db.run('INSERT INTO resets VALUES (?,?,?)', tokenHash(token), userId, Date.now() + hours * HOUR);
   return token;
 }
+export const isPro = (u) => u.plan === 'pro' && !(u.plan_until && u.plan_until < Date.now());
 export const setting = (db, key) => db.get('SELECT value FROM settings WHERE key = ?', key)?.value ?? null;
 
 export function mountAccount({ on, db, fail, throttle, ipOf, password, publicUser, mail, base }) {
@@ -37,13 +38,14 @@ export function mountAccount({ on, db, fail, throttle, ipOf, password, publicUse
   const limits = (u) => {
     if (u.role !== 'teacher') return null;
     const used = { activities: db.get('SELECT COUNT(*) n FROM activities WHERE teacher_id = ? AND lib = 0', u.id).n, classes: db.get('SELECT COUNT(*) n FROM classes WHERE teacher_id = ?', u.id).n };
-    return { plan: u.plan ?? 'free', limited: setting(db, 'limits') === '1' && u.plan !== 'pro', used, free: FREE };
+    const pro = isPro(u);
+    return { plan: pro ? 'pro' : 'free', until: pro ? u.plan_until : null, asked: u.wants, limited: setting(db, 'limits') === '1' && !pro, used, free: FREE };
   };
   /** Безкоштовний тариф: готові вправи не рахуються, доки їх не змінили. Наявне ніколи не зникає, лише не можна додати нове. */
   const room = (ctx, what) => {
     const l = limits(ctx.user);
     if (!l.limited || l.used[what] < FREE[what]) return;
-    fail(402, what === 'classes' ? $('У безкоштовному тарифі може бути один клас. Повний тариф вмикає власник сайту') : $`У безкоштовному тарифі може бути ${FREE.activities} власних вправ. Видаліть непотрібну або попросіть власника сайту ввімкнути повний тариф`);
+    fail(402, what === 'classes' ? $('У безкоштовному тарифі може бути один клас. Що дає повний тариф, видно на сторінці тарифів') : $`У безкоштовному тарифі може бути ${FREE.activities} власних вправ. Видаліть непотрібну або попросіть повний тариф на сторінці тарифів`);
   };
 
   on('any', 'GET', '/api/account', (ctx) => ({ ...publicUser(ctx.user), email: ctx.user.email, created: ctx.user.created, managed: ctx.user.role === 'student' && !!ctx.user.made_by, mail: !!mail, tariff: limits(ctx.user) }));
@@ -57,6 +59,15 @@ export function mountAccount({ on, db, fail, throttle, ipOf, password, publicUse
     for (const [k, v] of Object.entries(set)) db.run(`UPDATE users SET ${k} = ? WHERE id = ?`, v, u.id);
     return publicUser({ ...u, ...set });
   });
+  // Оплати на сайті немає: учитель просить повний тариф, власник домовляється з ним і вмикає.
+  on('teacher', 'POST', '/api/account/upgrade', (ctx) => {
+    if (!limits(ctx.user).limited) fail(409, $('Обмежень у вашому кабінеті немає'));
+    if (!ctx.user.email) fail(400, $('Спершу вкажіть електронну пошту в налаштуваннях: на неї вам відповідять'));
+    db.run('UPDATE users SET wants = ? WHERE id = ?', Date.now(), ctx.user.id);
+    return {};
+  });
+  /** Хто відповідає за сайт і скільки коштує повний тариф: це власник пише сам. */
+  on(null, 'GET', '/api/about', () => ({ operator: setting(db, 'operator'), contact: setting(db, 'contact'), price: setting(db, 'price'), limits: setting(db, 'limits') === '1', free: FREE }));
   on('any', 'POST', '/api/account/password', async (ctx) => {
     await confirm(ctx);
     const hash = await hashPassword(password(ctx.body.password));

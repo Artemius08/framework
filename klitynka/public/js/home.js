@@ -1,5 +1,5 @@
 // Головна для гостя: аркуш у клітинку, де кожна клітинка – окремий світ. Далі можна зіграти, побачити три уроки, почути голос і зазирнути в журнал.
-import { $, lang, setLang, LANGS } from './i18n.js';
+import { $, lang } from './i18n.js';
 import { h, s, link, get, go, toast, TYPES, KID_TYPES, picture } from './ui.js';
 import { practice, kidShelf } from './library.js';
 import { BGS, bgStyle } from './looks.js';
@@ -10,6 +10,7 @@ import { gradeText } from './ui.js';
 import { speak } from './voice.js';
 import { LINES } from './lines.js';
 import { qr } from './qr.js';
+import { foot } from './foot.js';
 
 /** Світи на головній: у кожному своя вправа, яку можна пройти одразу. */
 const WORLDS = [['meadow', 'count'], ['space', 'maze'], ['sea', 'memory'], ['forest', 'sort'], ['winter', 'pattern'], ['autumn', 'quiz'], ['rainbow', 'links']];
@@ -72,7 +73,7 @@ const teacher = () => {
     h('tbody', null, names.map((n, i) => h('tr', { class: i === 2 ? 'low' : '' }, h('th', { scope: 'row' }, n), G[i].map((g) => h('td', null, h('span', { style: shade(g) }, gradeText(g))))))))),
   h('div', { class: 'm-note' }, picture('💡', '', ''), h('p', null, h('b', null, $('Данило Кравець: помітне зниження оцінок')), $('Найважче запитання класу: «Скільки буде 25 % від 80?». Правильно відповіли 9 з 24.'))), h('figcaption', null, $('Приклад журналу')));
   return h('section', { class: 'h-teach' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Учителю видно, кому потрібна допомога')), h('p', { class: 'lead' }, $('Вправи перевіряються самі: оцінки з’являються одразу після виконання, а сайт помічає, де клас помиляється.')),
-    h('ul', null, [$('Чернетка вправи від ШІ за однією темою'), $('Список класу й картки з логінами одразу'), $('Термін здачі, кількість спроб і ліміт часу'), $('Звіт для батьків за місяць'), $('Журнал оцінок з експортом у CSV')].map((t) => h('li', null, t))), link($('Створити кабінет вчителя'), '/register/teacher', 'btn sun big')), book));
+    h('ul', null, [$('Чернетка вправи від ШІ за однією темою'), $('Одна вправа стає вікториною, грою чи кросвордом'), $('Список класу й картки з логінами одразу'), $('Кілька класів, термін і слово до завдання за раз'), $('Звіт для батьків і грамоти для класу'), $('Журнал оцінок з експортом у CSV')].map((t) => h('li', null, t))), link($('Створити кабінет вчителя'), '/register/teacher', 'btn sun big')), book));
 };
 
 const kinds = () => {
@@ -83,13 +84,6 @@ const kinds = () => {
 
 const last = () => h('section', { class: 'h-last' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Перша вправа готова за кілька хвилин')), h('p', { class: 'lead' }, $('Почати можна безкоштовно. Учням не потрібна електронна пошта.')), h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Спершу подивитися вправи'), '/training', 'btn big'))),
   h('div', { class: 'h-tiles', 'aria-hidden': 'true' }, ['zoshyt', 'school'].map((n) => h('img', { src: `/bg/tile-${n}.webp`, alt: '', loading: 'lazy', width: 640, height: 640 })))));
-
-const foot = () => h('footer', { class: 'h-foot' }, h('div', { class: 'in' },
-  h('div', null, h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')), h('p', null, $('Інтерактивні вправи для школи й підготовки до неї.'))),
-  h('nav', { 'aria-label': $('Учителям') }, h('b', null, $('Учителям')), link($('Створити кабінет'), '/register/teacher'), link($('Готові вправи'), '/training'), link($('Увійти'), '/login')),
-  h('nav', { 'aria-label': $('Учням') }, h('b', null, $('Учням')), link($('Приєднатися до класу'), '/register/student'), link($('Гра з класом'), '/g'), link($('Тренування'), '/training')),
-  h('div', { class: 'h-langs' }, h('b', null, $('Мова сайту')), Object.entries(LANGS).map(([k, n]) => h('button', { type: 'button', lang: k, 'aria-pressed': String(k === lang()), onclick: () => setLang(k) }, n))),
-  h('p', { class: 'credits' }, $('Тривимірні моделі: Fluent Emoji, Microsoft, ліцензія MIT. Голос створено штучним інтелектом: Supertonic 3, ліцензія OpenRAIL-M'))));
 
 export async function landing() {
   const library = get('/library'), play = demo(library); library.catch(() => {});

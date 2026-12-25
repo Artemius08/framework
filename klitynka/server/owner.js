@@ -1,12 +1,15 @@
 // Сторінка власника сайту: скарги на спільні вправи, користувачі, резервні копії, тариф.
 import { $ } from '../public/js/i18n.js';
 import { createReadStream } from 'node:fs';
-import { dropUser, newReset, setting, FREE } from './account.js';
+import { dropUser, newReset, setting, isPro, FREE } from './account.js';
+import { cleanText } from './content.js';
 import { isBackup } from './backup.js';
 import { viewOf, itemsOf, isKid } from './content.js';
 import { cleanLook } from '../public/js/looks.js';
 
 const DAY = 864e5;
+/** Що власник розповідає про себе на сторінках «Тарифи», «Приватність» і «Умови». */
+const ABOUT = [['operator', 120], ['contact', 120], ['price', 80]];
 export function mountOwner({ on, db, fail, backups, base, mail, voice, problems, maxReports }) {
   const owner = (method, path, fn) => on('teacher', method, path, (ctx, ...a) => { if (!ctx.user.owner) fail(403, $('Немає доступу')); return fn(ctx, ...a); });
   const count = (sql, ...p) => db.get(sql, ...p).n;
@@ -18,7 +21,8 @@ export function mountOwner({ on, db, fail, backups, base, mail, voice, problems,
       fresh: count("SELECT COUNT(*) n FROM users WHERE role = 'teacher' AND created > ?", week), works: count('SELECT COUNT(*) n FROM attempts WHERE finished > ?', week) + count('SELECT COUNT(*) n FROM runs WHERE finished > ?', week),
       active: count('SELECT COUNT(DISTINCT c.teacher_id) n FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE t.started > ?', week),
       shared: count('SELECT COUNT(*) n FROM activities WHERE published IS NOT NULL'), files: count('SELECT COALESCE(SUM(size), 0) n FROM files'),
-      limits: setting(db, 'limits') === '1', free: FREE, mail: !!mail, address: base, backups: backups?.list() ?? null, voice: voice?.state() ?? { on: false }, problems: problems.list(),
+      limits: setting(db, 'limits') === '1', free: FREE, mail: !!mail, address: base, backups: backups?.list() ?? null, about: Object.fromEntries(ABOUT.map(([k]) => [k, setting(db, k)])),
+      wants: db.all('SELECT id, name, login, email, wants, (SELECT COUNT(*) FROM activities WHERE teacher_id = users.id) activities FROM users WHERE wants IS NOT NULL ORDER BY wants'), voice: voice?.state() ?? { on: false }, problems: problems.list(),
       reports: db.all(`SELECT a.id, a.title, a.subject, a.type, a.vetted, u.name author, u.login, u.id author_id, COUNT(*) n FROM reports r JOIN activities a ON a.id = r.activity_id JOIN users u ON u.id = a.teacher_id
         WHERE a.published IS NOT NULL GROUP BY a.id ORDER BY n DESC, MAX(r.created) DESC LIMIT 100`).map((a) => ({ ...a, hidden: !a.vetted && a.n >= maxReports, reasons: db.all('SELECT reason, created FROM reports WHERE activity_id = ? ORDER BY created DESC LIMIT 10', a.id) })),
     };
@@ -41,21 +45,30 @@ export function mountOwner({ on, db, fail, backups, base, mail, voice, problems,
   /** Учнів показуємо лише за точним логіном: власнику не потрібен перелік дітей. */
   owner('GET', '/api/owner/users', (ctx) => {
     const q = String(ctx.query.get('q') ?? '').trim().slice(0, 80), like = `%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
-    return db.all(`SELECT u.id, u.name, u.login, u.email, u.role, u.created, u.plan, u.blocked, u.owner, (SELECT COUNT(*) FROM activities WHERE teacher_id = u.id) activities,
+    return db.all(`SELECT u.id, u.name, u.login, u.email, u.role, u.created, u.plan, u.plan_until, u.blocked, u.owner, (SELECT COUNT(*) FROM activities WHERE teacher_id = u.id) activities,
       (SELECT COUNT(DISTINCT m.user_id) FROM members m JOIN classes c ON c.id = m.class_id WHERE c.teacher_id = u.id) students
-      FROM users u WHERE (u.role = 'teacher' AND fold(u.name || ' ' || u.login || ' ' || COALESCE(u.email, '')) LIKE ? ESCAPE '\\') OR u.login = ? ORDER BY u.created DESC, u.id DESC LIMIT 50`, like, q.toLowerCase());
+      FROM users u WHERE (u.role = 'teacher' AND fold(u.name || ' ' || u.login || ' ' || COALESCE(u.email, '')) LIKE ? ESCAPE '\\') OR u.login = ? ORDER BY u.created DESC, u.id DESC LIMIT 50`, like, q.toLowerCase()).map((u) => ({ ...u, plan: isPro(u) ? 'pro' : null }));
   });
   const person = (ctx, id, { self = false } = {}) => { const u = db.get('SELECT * FROM users WHERE id = ?', Number(id)) ?? fail(404, $('Не знайдено')); if (!self && u.owner) fail(409, $('Це обліковий запис власника сайту')); return u; };
   owner('PATCH', '/api/owner/users/:id', (ctx, id) => {
     const u = person(ctx, id);
     if ('blocked' in ctx.body) { db.run('UPDATE users SET blocked = ? WHERE id = ?', ctx.body.blocked ? 1 : 0, u.id); if (ctx.body.blocked) db.run('DELETE FROM sessions WHERE user_id = ?', u.id); }
-    if ('plan' in ctx.body) { if (u.role !== 'teacher') fail(400, $('Тариф є лише в учителя')); db.run('UPDATE users SET plan = ? WHERE id = ?', ctx.body.plan === 'pro' ? 'pro' : null, u.id); }
+    if ('plan' in ctx.body) { if (u.role !== 'teacher') fail(400, $('Тариф є лише в учителя')); 
+      const pro = ctx.body.plan === 'pro', until = pro ? ctx.body.until ?? null : null;
+      if (until !== null && (!Number.isInteger(until) || until < Date.now())) fail(400, $('Дата має бути в майбутньому'));
+      db.run('UPDATE users SET plan = ?, plan_until = ?, wants = NULL WHERE id = ?', pro ? 'pro' : null, until, u.id);
+    }
     return {};
   });
   owner('POST', '/api/owner/users/:id/reset', (ctx, id) => ({ token: newReset(db, person(ctx, id).id, 24) }));
   owner('DELETE', '/api/owner/users/:id', (ctx, id) => { dropUser(db, person(ctx, id)); return {}; });
 
-  owner('PATCH', '/api/owner/settings', (ctx) => { db.run('INSERT OR REPLACE INTO settings VALUES (?,?)', 'limits', ctx.body.limits === true ? '1' : '0'); return {}; });
+  owner('PATCH', '/api/owner/settings', (ctx) => {
+    const b = ctx.body, put = (k, v) => (v ? db.run('INSERT OR REPLACE INTO settings VALUES (?,?)', k, v) : db.run('DELETE FROM settings WHERE key = ?', k));
+    if ('limits' in b) put('limits', b.limits === true ? '1' : '0');
+    for (const [k, max] of ABOUT) if (k in b) put(k, typeof b[k] === 'string' && b[k].trim() ? cleanText(b[k], $('Про сайт'), max) : null);
+    return {};
+  });
   owner('DELETE', '/api/owner/problems', () => { problems.clear(); return {}; });
   owner('POST', '/api/owner/backups', async () => (backups ?? fail(409, $('Резервні копії вимкнено'))).make());
   owner('GET', '/api/owner/backups/:name', async (ctx, name) => {

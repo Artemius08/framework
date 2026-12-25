@@ -121,6 +121,19 @@ test('власник: сторінка закрита для інших, ски�
   const lib = (await t('POST', '/api/library/0/add')).body.id; assert.ok(lib); assert.equal((await t('POST', `/api/activities/${lib}/copy`)).status, 402);
   assert.equal((await t('POST', '/api/classes', { name: 'А' })).status, 200); assert.equal((await t('POST', '/api/classes', { name: 'Б' })).status, 402); assert.equal((await t('GET', '/api/activities')).body.length, 11);
   await w('PATCH', `/api/owner/users/${t.id}`, { plan: 'pro' }); assert.equal((await make(t)).status, 200); assert.equal((await t('POST', '/api/classes', { name: 'Б' })).status, 200);
+  const self = await person('student');
+  // Запит учителя: потрібна пошта, власник бачить запит, вмикає на термін, а після нього тариф закінчується сам.
+  await w('PATCH', `/api/owner/users/${t.id}`, { plan: null }); assert.equal((await t('POST', '/api/classes', { name: 'В' })).status, 402);
+  assert.equal((await t('POST', '/api/account/upgrade')).status, 400); assert.equal((await self('POST', '/api/account/upgrade')).status, 403);
+  await t('PATCH', '/api/account', { email: 'plan@example.com', old: 'secret1' }); assert.equal((await t('POST', '/api/account/upgrade')).status, 200);
+  assert.deepEqual((await w('GET', '/api/owner')).body.wants.map((x) => x.id), [t.id]); assert.ok((await t('GET', '/api/account')).body.tariff.asked);
+  assert.equal((await w('PATCH', `/api/owner/users/${t.id}`, { plan: 'pro', until: Date.now() - 1 })).status, 400);
+  await w('PATCH', `/api/owner/users/${t.id}`, { plan: 'pro', until: Date.now() + 864e5 }); assert.equal((await t('GET', '/api/account')).body.tariff.plan, 'pro'); assert.equal((await w('GET', '/api/owner')).body.wants.length, 0);
+  db.run('UPDATE users SET plan_until = ? WHERE id = ?', Date.now() - 1, t.id); assert.equal((await t('GET', '/api/account')).body.tariff.plan, 'free'); assert.equal((await t('POST', '/api/classes', { name: 'В' })).status, 402);
+  // Дані про сайт бачать усі, змінює лише власник, а вимикач обмежень від них не залежить.
+  assert.equal((await t('PATCH', '/api/owner/settings', { operator: 'Чужий' })).status, 403); await w('PATCH', '/api/owner/settings', { operator: 'Зразок', contact: 'help@example.com', price: '' });
+  const about = (await client()('GET', '/api/about')).body; assert.deepEqual([about.operator, about.contact, about.price, about.limits], ['Зразок', 'help@example.com', null, true]);
+  for (const p of ['/pricing', '/help', '/privacy', '/terms']) { const r = await client().raw(p); assert.equal(r.status, 200); assert.ok(!(await r.text()).includes('noindex'), p); }
   await w('PATCH', '/api/owner/settings', { limits: false });
 });
 test('резервні копії: справжня база, зберігаються лише останні, чужого файлу за назвою не віддає', async () => {
