@@ -102,6 +102,8 @@ export function openDb(file) {
   // opens — коли завдання стане доступним учням, note — слово вчителя до завдання.
   add('assignments', 'opens', 'INTEGER'); add('assignments', 'note');
   add('activities', 'folder', 'INTEGER REFERENCES folders(id) ON DELETE SET NULL');
+  // code — посилання на всю папку («добірку»), ord — порядок вправ у ній. kit і visit — з якої добірки проходження та хто саме його робив.
+  add('folders', 'code'); add('folders', 'ord'); add('runs', 'kit', 'INTEGER'); add('runs', 'visit');
   // published — коли вправу відкрито іншим учителям, taken — скільки разів її додали до своїх.
   add('activities', 'published', 'INTEGER');
   add('activities', 'taken', 'INTEGER NOT NULL DEFAULT 0');
@@ -118,7 +120,7 @@ export function openDb(file) {
   // LIKE у SQLite не знає великих і малих кириличних літер.
   raw.function('fold', { deterministic: true }, (v) => String(v).toLowerCase());
   if (add('users', 'coins', 'INTEGER NOT NULL DEFAULT 0')) payPast(raw);
-  raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share); CREATE INDEX IF NOT EXISTS i_published ON activities(published) WHERE published IS NOT NULL');
+  raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share); CREATE UNIQUE INDEX IF NOT EXISTS i_code ON folders(code); CREATE INDEX IF NOT EXISTS i_kit ON runs(kit, visit) WHERE kit IS NOT NULL; CREATE INDEX IF NOT EXISTS i_published ON activities(published) WHERE published IS NOT NULL');
   const cache = new Map();
   const st = (sql) => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));
   return {

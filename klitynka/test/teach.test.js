@@ -198,3 +198,38 @@ test('завдання: кілька класів одразу, відкладе
   assert.equal((await t('GET', `/api/students/${s.id}/month`)).body.said[0].text, 'Чудова робота!');
   await say(t, s.id, ''); assert.equal((await row()).comment, null);
 });
+test('добірка: ім’я один раз, наступна вправа, найкращий результат, таблиця вчителеві, чужим закрито', async () => {
+  const t = await person('teacher'), other = await person('teacher'), g = client(), f = (await t('POST', '/api/folders', { name: 'Повторення' })).body;
+  assert.equal((await t('POST', `/api/folders/${f.id}/share`, { on: true })).status, 400, 'порожню папку не відкрити');
+  const a = await act(t, { title: 'Перша', folder: f.id }), b = await act(t, { title: 'Друга', folder: f.id }), out = await act(t, { title: 'Поза папкою' });
+  const id = (x) => x.id ?? x;
+  assert.equal((await other('POST', `/api/folders/${f.id}/share`, { on: true })).status, 404);
+  const s = (await t('POST', `/api/folders/${f.id}/share`, { on: true, order: [id(b), id(a)] })).body;
+  assert.match(s.code, /^[A-Z2-9]{8}$/); assert.deepEqual(s.items.map((x) => x.title), ['Друга', 'Перша']);
+  assert.equal((await t('POST', `/api/folders/${f.id}/share`, { on: true })).body.code, s.code, 'код не змінюється');
+  const at = `/api/kit/${s.code}`; let k = (await g('GET', at)).body;
+  assert.deepEqual([k.title, k.name, k.items.length], ['Повторення', null, 2]); assert.ok(!JSON.stringify(k).includes('correct'));
+  assert.equal((await g('POST', `${at}/start`, { activity: id(a), name: ' ' })).status, 400); assert.equal((await g('POST', `${at}/start`, { activity: id(out), name: 'Лісова Анна' })).status, 404);
+  const r = (await g('POST', `${at}/start`, { activity: id(b), name: 'Лісова Анна' })).body;
+  assert.equal((await g('POST', `${at}/start`, { activity: id(b), visit: r.visit })).body.token, r.token, 'розпочате продовжується');
+  const play = async (token, answer) => { await g('POST', `/api/run/${token}/answer`, { item: 0, answer }); await g('POST', `/api/run/${token}/finish`); return (await g('GET', `/api/run/${token}`)).body; };
+  const right = '4', wrong = '5', first = await play(r.token, wrong);
+  assert.deepEqual([first.kit.done, first.kit.total, first.kit.next.title], [1, 2, 'Перша']);
+  const again = (await g('POST', `${at}/start`, { activity: id(b), visit: r.visit })).body; await play(again.token, right);
+  k = (await g('GET', `${at}?visit=${r.visit}`)).body; assert.equal(k.name, 'Лісова Анна'); assert.equal(k.items[0].mine.score, 1, 'рахується найкраще'); assert.equal(k.items[1].mine, null);
+  const last = (await g('POST', `${at}/start`, { activity: id(a), visit: r.visit })).body; assert.equal((await play(last.token, right)).kit.next, null);
+  const table = (await t('GET', `/api/folders/${f.id}/runs`)).body; assert.equal(table.rows.length, 1); assert.deepEqual([table.rows[0].name, table.rows[0].done], ['Лісова Анна', 2]);
+  assert.equal((await other('GET', `/api/folders/${f.id}/runs`)).status, 404); assert.equal((await g('GET', `/api/folders/${f.id}/runs`)).status, 401);
+  const pic = await t.upload('bg', PNG); await t('PUT', `/api/activities/${id(a)}`, { title: 'Перша', subject: 'Математика', type: 'quiz', content: quiz(['2 + 2', '4', '5']), look: { bg: `my:${pic.id}` } });
+  assert.equal(await g.file(pic.id), 200, 'свій фон видно за посиланням на добірку');
+  await t('POST', `/api/folders/${f.id}/share`, { on: false }); assert.equal((await g('GET', at)).status, 404); assert.equal(await g.file(pic.id), 404);
+});
+test('папку можна задати класу за один раз: кожна вправа стає окремим завданням', async () => {
+  const t = await person('teacher'), s = await person('student'), other = await person('teacher'), c = (await t('POST', '/api/classes', { name: '4-Б' })).body, c2 = (await t('POST', '/api/classes', { name: '4-В' })).body;
+  const ids = []; for (const title of ['А', 'Б', 'В']) { const x = await act(t, { title }); ids.push(x.id ?? x); }
+  const cls = (await t('GET', `/api/classes/${c.id}`)).body; await s('POST', '/api/my/classes', { code: cls.code });
+  const r = await t('POST', '/api/assignments', { activities: ids, classes: [c.id, c2.id], attempts: 1 }); assert.equal(r.status, 200, r.body.error); assert.equal(r.body.ids.length, 6);
+  assert.deepEqual((await t('GET', '/api/assignments')).body.length, 6);
+  assert.equal((await t('POST', '/api/assignments', { activities: [], classes: [c.id] })).status, 400);
+  assert.equal((await other('POST', '/api/assignments', { activities: ids, classes: [c.id] })).status, 404);
+});

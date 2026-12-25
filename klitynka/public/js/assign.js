@@ -19,6 +19,7 @@ function dueField(value) {
 const opensField = (value) => { const input = h('input', { type: 'datetime-local', value: local(value) }); return [input, field($('Відкрити учням'), input, $('Порожньо — одразу. До цього часу учні бачать назву, але почати не можуть'))]; };
 const noteField = (value) => h('textarea', { rows: 2, maxlength: 500, placeholder: $('Наприклад: спершу повторіть правило на с. 45'), value: value ?? '' });
 
+/** a — вправа або ціла папка: тоді a.all містить номери її вправ. */
 export async function assignDialog(a) {
   const classes = await get('/classes');
   if (!classes.length) { modal($('Спершу створіть клас'), h('p', null, $('Вправу можна задати класу, у якому є учні.')), { ok: $('До класів'), onok: () => go('/classes') }); return; }
@@ -26,7 +27,7 @@ export async function assignDialog(a) {
   const [due, dueBox] = dueField(null), [opens, opensBox] = opensField(null), note = noteField();
   const tries = h('select', null, [[1, '1'], [2, '2'], [3, '3'], [0, $('Без обмежень')]].map(([v, t]) => h('option', { value: v }, t)));
   const min = h('input', { type: 'number', min: 1, max: 180, inputmode: 'numeric' }), show = h('input', { type: 'checkbox', checked: true });
-  const has = a.levels ?? Object.keys((await get(`/activities/${a.id}`)).variants), rows = h('div', { class: 'lev-list' }), one = h('p', { class: 'small soft' }); let picks = {};
+  const has = a.all ? [] : a.levels ?? Object.keys((await get(`/activities/${a.id}`)).variants), rows = h('div', { class: 'lev-list' }), one = h('p', { class: 'small soft' }); let picks = {};
   const levels = has.length > 0 && h('fieldset', { class: 'levels' }, h('legend', null, $('Хто який рівень отримає')), one, rows);
   const drawLevels = async () => {
     if (!levels) return;
@@ -37,12 +38,12 @@ export async function assignDialog(a) {
   };
   await drawLevels();
   const cls = h('fieldset', { class: 'chips pickcls' }, h('legend', null, classes.length > 1 ? $('Кому задати') : $('Клас')), h('div', null, classes.map((c) => h('label', { class: 'pickone' }, h('input', { type: 'checkbox', class: 'sr', checked: chosen.has(c.id), onchange: (e) => { if (e.target.checked) chosen.add(c.id); else chosen.delete(c.id); drawLevels().catch((x) => toast(x.message)); } }), h('span', null, h('b', null, c.name), h('small', null, pl(c.students, $('учень'), $('учні'), $('учнів'))))))));
-  const d = modal($`Задати «${a.title}»`, h('div', { class: 'stack' }, cls, dueBox, field($('Слово до завдання'), note, $('Учні побачать його перед початком')),
+  const d = modal($`Задати «${a.title}»`, h('div', { class: 'stack' }, a.all && h('p', { class: 'note' }, $`Клас отримає всі вправи папки окремими завданнями: ${a.all.length}`), cls, dueBox, field($('Слово до завдання'), note, $('Учні побачать його перед початком')),
     h('details', { class: 'extra' }, h('summary', null, $('Більше налаштувань')), h('div', { class: 'stack' }, opensBox, h('div', { class: 'two-in' }, field($('Кількість спроб'), tries), field($('Хвилин на виконання'), min)), h('p', { class: 'small soft' }, $('Залиште хвилини порожніми, якщо час не обмежений.')), h('label', { class: 'check' }, show, $('Показувати учням правильні відповіді')))), levels), {
     ok: $('Задати'), onok: async () => {
       if (!chosen.size) throw new Error($('Оберіть хоча б один клас'));
-      const r = await post('/assignments', { activity: a.id, classes: [...chosen], due: when(due), opens: when(opens), note: note.value, attempts: Number(tries.value), minutes: min.value ? Number(min.value) : null, showAnswers: show.checked, levels: picks });
-      toast(r.ids.length > 1 ? $`Завдання отримали ${pl(r.ids.length, $('клас'), $('класи'), $('класів'))}` : $('Завдання задано')); go(r.ids.length > 1 ? '/assignments' : `/assignments/${r.id}`);
+      const r = await post('/assignments', { activity: a.id, activities: a.all, classes: [...chosen], due: when(due), opens: when(opens), note: note.value, attempts: Number(tries.value), minutes: min.value ? Number(min.value) : null, showAnswers: show.checked, levels: picks });
+      toast(a.all ? $`Задано вправ: ${a.all.length}` : r.ids.length > 1 ? $`Завдання отримали ${pl(r.ids.length, $('клас'), $('класи'), $('класів'))}` : $('Завдання задано')); go(r.ids.length > 1 ? '/assignments' : `/assignments/${r.id}`);
     } });
   d.classList.add('mid-dialog');
 }

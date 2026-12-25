@@ -11,7 +11,7 @@ import { savedNote } from './student.js';
 
 export const nameKey = 'klitynka-name';
 const remembered = () => { try { return localStorage.getItem(nameKey) ?? ''; } catch { return ''; } };
-const remember = (v) => { try { localStorage.setItem(nameKey, v); } catch { /* приватний режим */ } };
+export const remember = (v) => { try { localStorage.setItem(nameKey, v); } catch { /* приватний режим */ } };
 
 /** Адреса сайту для інших пристроїв. */
 export async function siteBase() {
@@ -20,6 +20,16 @@ export async function siteBase() {
 }
 export const isLocal = (base) => /\/\/(localhost|127\.|\[::1\])/.test(base);
 export const localNote = () => h('p', { class: 'note' }, $('Зараз сайт видно лише на цьому комп’ютері. Щоб учні відкрили його зі своїх телефонів, запустіть сайт файлом START-KLAS (телефони мають бути в тій самій мережі Wi-Fi).'));
+
+// ── Добірка: хто саме проходить, пам’ятає цей пристрій. ──
+const visitKey = (code) => `klitynka-kit-${code}`;
+export const visitIn = (code) => { try { return localStorage.getItem(visitKey(code)); } catch { return null; } };
+export const forgetVisit = (code) => { try { localStorage.removeItem(visitKey(code)); } catch { /* сховище вимкнено */ } };
+export async function startKit(code, activity, name, visit = visitIn(code)) {
+  const r = await post(`/kit/${code}/start`, { activity, name, visit });
+  try { localStorage.setItem(visitKey(code), r.visit); } catch { /* сховище вимкнено */ }
+  go(`/r/${r.token}`);
+}
 
 /** Екран входу на тлі сцени: для посилання та для гри. */
 export function gate(look, title, sub, fields, submit, onsubmit) {
@@ -40,6 +50,8 @@ export async function open(code) {
 /** Таблиця результатів під вправою, пройденою за посиланням. */
 const board = (b) => h('section', { class: 'sheet toplist' }, h('h2', null, $('Таблиця результатів')), h('p', { class: 'small soft' }, b.total > 10 ? $`Десять найкращих із ${b.total}. За однакового результату вище той, хто швидший` : $('За однакового результату вище той, хто швидший')),
   h('ol', null, b.rows.map((x) => h('li', { class: x.me ? 'me' : '' }, x.place <= 3 ? picture(['🥇', '🥈', '🥉'][x.place - 1], '', $`${x.place} місце`) : h('b', { class: 'num' }, String(x.place)), h('span', null, x.name, x.me && h('i', null, $('ви'))), h('span', { class: 'num' }, $`${x.score} з ${x.max}`), h('span', { class: 'num soft' }, clock(x.ms))))));
+/** Після вправи з добірки: одразу до наступної або до переліку. */
+const kitSteps = (k) => [link(k.next ? $`Добірка: ${k.done} з ${k.total}` : $('До добірки'), `/c/${k.code}`, k.next ? 'btn' : 'btn main'), k.next && btn($`Далі: ${k.next.title}`, () => startKit(k.code, k.next.id, '', k.visit).catch((e) => toast(e.message)), 'main')];
 let justDone = null;
 export async function run(key, alive) {
   const at = `/run/${key}`, a = withQueue(at, await get(at)); setScale(a.scale);
@@ -47,7 +59,8 @@ export async function run(key, alive) {
   if (a.state === 'done') {
     const fresh = justDone?.key === key, game = fresh ? justDone.game : null; justDone = null;
     const mine = a.board?.rows.find((x) => x.me);
-    root.append(resultView({ ...a, fresh, game, prize: mine && a.board.total > 1 && h('p', { class: 'place' }, $`Ваше місце: ${mine.place} з ${a.board.total}`) }, a.share && link($('Пройти ще раз'), `/s/${a.share}`, 'btn'), link($('Інші вправи'), '/training', 'btn main')), a.board && board(a.board));
+    root.append(resultView({ ...a, fresh, game, prize: mine && a.board.total > 1 && h('p', { class: 'place' }, $`Ваше місце: ${mine.place} з ${a.board.total}`) }, ...(a.kit ? kitSteps(a.kit) : [a.share && link($('Пройти ще раз'), `/s/${a.share}`, 'btn'), link($('Інші вправи'), '/training', 'btn main')])));
+    if (a.board) root.append(board(a.board));
     return root;
   }
   if (a.waiting) { root.append(savedNote()); return root; }
@@ -59,7 +72,7 @@ export async function run(key, alive) {
 }
 
 // ── Для вчителя ──
-const copy = async (input, text, done) => { input.select(); try { await navigator.clipboard.writeText(text); } catch { document.execCommand('copy'); } toast(done); };
+export const copy = async (input, text, done) => { input.select(); try { await navigator.clipboard.writeText(text); } catch { document.execCommand('copy'); } toast(done); };
 /** Кнопки «надіслати»: звичайні посилання месенджерів, чужих програм на сторінці немає. */
 export const sendLinks = (url, text) => {
   const q = encodeURIComponent, both = q(`${text} ${url}`), a = (name, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener noreferrer' }, name);

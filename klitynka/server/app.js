@@ -255,7 +255,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (db.all('SELECT id, name FROM folders WHERE teacher_id = ?', ctx.user.id).some((f) => f.id !== except && f.name.toLowerCase() === name.toLowerCase())) fail(409, $('Папка з такою назвою вже є'));
     return name;
   };
-  on('teacher', 'GET', '/api/folders', (ctx) => db.all('SELECT id, name FROM folders WHERE teacher_id = ?', ctx.user.id).sort((a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true })));
+  on('teacher', 'GET', '/api/folders', (ctx) => db.all('SELECT id, name, code FROM folders WHERE teacher_id = ?', ctx.user.id).sort((a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true })));
   on('teacher', 'POST', '/api/folders', (ctx) => {
     if (db.get('SELECT COUNT(*) n FROM folders WHERE teacher_id = ?', ctx.user.id).n >= 100) fail(409, $('Можна створити не більше 100 папок'));
     const name = folderName(ctx);
@@ -380,7 +380,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   }, { raw: true });
   on(null, 'GET', '/api/files/:file', (ctx, id) => {
     // Файл бачать його власник та учні класів цього вчителя, гості — лише якщо він потрібен для відкритої за посиланням вправи або гри, що триває, а інші вчителі — якщо він є у вправі зі спільної бібліотеки.
-    const me = ctx.user?.id ?? null, open = live.uses(id) || db.get(`SELECT 1 FROM files f JOIN activities a ON a.teacher_id = f.teacher_id AND (a.share IS NOT NULL OR (? = 1 AND a.published IS NOT NULL AND ${VISIBLE})) AND (a.content LIKE ? OR a.look LIKE ?) WHERE f.id = ?`, ctx.user?.role === 'teacher' ? 1 : 0, `%${id}%`, `%${id}%`, id);
+    const me = ctx.user?.id ?? null, open = live.uses(id) || db.get(`SELECT 1 FROM files f JOIN activities a ON a.teacher_id = f.teacher_id AND (a.share IS NOT NULL OR EXISTS (SELECT 1 FROM folders k WHERE k.id = a.folder AND k.code IS NOT NULL) OR (? = 1 AND a.published IS NOT NULL AND ${VISIBLE})) AND (a.content LIKE ? OR a.look LIKE ?) WHERE f.id = ?`, ctx.user?.role === 'teacher' ? 1 : 0, `%${id}%`, `%${id}%`, id);
     const f = open ? db.get('SELECT id, mime, size FROM files WHERE id = ?', id) : db.get(`SELECT id, mime, size FROM files WHERE id = ? AND (teacher_id = ?
       OR EXISTS (SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = ? AND c.teacher_id = files.teacher_id))`, id, me, me) ?? missing();
     const r = range(ctx.req.headers.range, f.size);
@@ -456,10 +456,61 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     // Межа велика: цілий клас може виходити в інтернет з однієї адреси.
     throttle(`share|${ipOf(ctx.req)}`, 300)();
     if (db.get('SELECT COUNT(*) n FROM runs WHERE activity_id = ?', a.id).n >= 3000) fail(409, $('За цим посиланням уже забагато проходжень'));
-    const token = newFileId();
-    db.run('INSERT INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', token, a.id, name, a.title, a.type, a.content, JSON.stringify(lookOf(a)), '{}', Date.now(), null, null, itemsOf(a.type, JSON.parse(a.content)).length);
-    return { token };
+    return { token: newRun(a, name) };
   });
+  function newRun(a, name, kit = null, visit = null) {
+    const token = newFileId();
+    db.run('INSERT INTO runs (token,activity_id,name,title,type,content,look,answers,started,max,kit,visit) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', token, a.id, name, a.title, a.type, a.content, JSON.stringify(lookOf(a)), '{}', Date.now(), itemsOf(a.type, JSON.parse(a.content)).length, kit, visit);
+    return token;
+  }
+
+  // ── Добірка: уся папка одним посиланням. Ім’я учень пише один раз, далі його впізнаємо за ключем visit. ──
+  const kitItems = (f) => { const ord = JSON.parse(f.ord ?? '[]'), at = (id) => { const i = ord.indexOf(id); return i < 0 ? 1e6 : i; }; return db.all('SELECT id, title, type, content, look FROM activities WHERE folder = ? ORDER BY id', f.id).sort((a, b) => at(a.id) - at(b.id)); };
+  const kitOf = (code) => db.get('SELECT f.* FROM folders f JOIN users u ON u.id = f.teacher_id WHERE f.code = ? AND u.blocked = 0', code) ?? fail(404, $('Це посилання вже не діє. Попросіть у вчителя нове'));
+  const visitOf = (v) => (/^[a-f0-9]{32}$/.test(v ?? '') ? v : null);
+  /** Найкраще завершене проходження кожної вправи, а якщо його немає, то розпочате. */
+  function kitDone(rows) {
+    const best = new Map();
+    for (const r of rows) { const was = best.get(r.activity_id), rank = (x) => (x.finished ? 1 + x.score / x.max : 0); if (!was || rank(r) >= rank(was)) best.set(r.activity_id, r); }
+    return (id) => { const r = best.get(id); return !r ? null : r.finished ? { state: 'done', token: r.token, score: r.score, max: r.max, grade: grade(r.score, r.max) } : { state: 'open', token: r.token }; };
+  }
+  on('teacher', 'POST', '/api/folders/:id/share', (ctx, id) => {
+    const f = ownFolder(ctx, id), { on: open, order } = ctx.body;
+    if (open === false) { db.run('UPDATE folders SET code = NULL WHERE id = ?', f.id); return { code: null }; }
+    if (Array.isArray(order)) f.ord = JSON.stringify(order.filter(Number.isInteger).slice(0, 500));
+    const items = kitItems(f); if (!items.length) fail(400, $('У папці ще немає вправ'));
+    f.code ??= randomCode(8);
+    db.run('UPDATE folders SET code = ?, ord = ? WHERE id = ?', f.code, f.ord, f.id);
+    return { code: f.code, items: items.map(({ id: n, title, type }) => ({ id: n, title, type })) };
+  });
+  on('teacher', 'GET', '/api/folders/:id/runs', (ctx, id) => {
+    const f = ownFolder(ctx, id), items = kitItems(f), people = new Map();
+    for (const r of db.all('SELECT token, activity_id, name, started, finished, score, max, visit FROM runs WHERE kit = ? ORDER BY started', f.id)) { if (!people.has(r.visit)) people.set(r.visit, []); people.get(r.visit).push(r); }
+    return { id: f.id, name: f.name, code: f.code, items: items.map((a) => ({ id: a.id, title: a.title, kid: isKid(a.type) })),
+      rows: [...people].map(([visit, rows]) => { const at = kitDone(rows), cells = items.map((a) => at(a.id)); return { visit, name: rows[0].name, started: rows[0].started, done: cells.filter((c) => c?.state === 'done').length, cells }; }).sort((a, b) => b.started - a.started) };
+  });
+  on('teacher', 'DELETE', '/api/folders/:id/runs/:key', (ctx, id, visit) => { db.run('DELETE FROM runs WHERE kit = ? AND visit = ?', ownFolder(ctx, id).id, visit); return {}; });
+  on(null, 'GET', '/api/kit/:share', (ctx, code) => {
+    const f = kitOf(code), visit = visitOf(ctx.query.get('visit')), rows = visit ? db.all('SELECT token, activity_id, name, finished, score, max FROM runs WHERE kit = ? AND visit = ? ORDER BY started', f.id, visit) : [], at = kitDone(rows);
+    knowScale(db.get('SELECT scale FROM users WHERE id = ?', f.teacher_id).scale);
+    return { title: f.name, scale: scale(), name: rows[0]?.name ?? null, items: kitItems(f).map((a) => ({ id: a.id, title: a.title, type: a.type, look: lookOf(a), pic: coverPic(a.type, JSON.parse(a.content)), items: itemsOf(a.type, JSON.parse(a.content)).length, mine: at(a.id) })) };
+  });
+  on(null, 'POST', '/api/kit/:share/start', (ctx, code) => {
+    const f = kitOf(code), a = db.get('SELECT * FROM activities WHERE id = ? AND folder = ?', Number(ctx.body.activity), f.id) ?? fail(404, $('Цієї вправи в добірці вже немає'));
+    const asked = visitOf(ctx.body.visit), first = asked && db.get('SELECT name FROM runs WHERE kit = ? AND visit = ? LIMIT 1', f.id, asked), visit = first ? asked : newFileId(), name = first ? first.name : cleanText(ctx.body.name, $('Ім’я'), 60);
+    throttle(`share|${ipOf(ctx.req)}`, 300)();
+    const open = first && db.get('SELECT token FROM runs WHERE kit = ? AND visit = ? AND activity_id = ? AND finished IS NULL ORDER BY started DESC', f.id, visit, a.id);
+    if (open) return { token: open.token, visit };
+    if (db.get('SELECT COUNT(*) n FROM runs WHERE activity_id = ?', a.id).n >= 3000) fail(409, $('За цим посиланням уже забагато проходжень'));
+    return { token: newRun(a, name, f.id, visit), visit };
+  });
+  /** Що показати після вправи з добірки: наступну, яку ще не зроблено. */
+  function kitNext(r) {
+    const f = r.kit && db.get('SELECT * FROM folders WHERE id = ? AND code IS NOT NULL', r.kit); if (!f) return null;
+    const at = kitDone(db.all('SELECT token, activity_id, finished, score, max FROM runs WHERE kit = ? AND visit = ? ORDER BY started', f.id, r.visit)), items = kitItems(f), left = items.filter((a) => at(a.id)?.state !== 'done'), here = items.findIndex((a) => a.id === r.activity_id);
+    const next = left.find((a) => items.indexOf(a) > here) ?? left[0];
+    return { code: f.code, title: f.name, visit: r.visit, total: items.length, done: items.length - left.length, next: next ? { id: next.id, title: next.title } : null };
+  }
   const run = (key) => { const r = db.get('SELECT * FROM runs WHERE token = ?', key) ?? missing(); return { ...r, content: JSON.parse(r.content), look: JSON.parse(r.look), answers: JSON.parse(r.answers), seed: parseInt(key.slice(0, 7), 16) }; };
   /** «Бондар Софія» → «Софія Б.»: повне ім’я бачить лише вчитель. */
   const brief = (name) => { const [a, b] = name.trim().split(/\s+/); return b ? `${b} ${a[0]}.` : a; };
@@ -475,7 +526,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     knowScale(from.scale);
     const base = { title: r.title, name: r.name, look: r.look, scale: scale() };
     if (!r.finished) return { state: 'open', ...base, ...viewOf(r.type, r.content, r.seed), answered: Object.keys(r.answers).map((i) => ({ item: Number(i), given: given(i).answer, correct: given(i).correct, answer: items[i].answer })) };
-    return { state: 'done', ...base, kid: isKid(r.type), names: r.content.names, lang: r.content.lang ?? 'uk', share: from.share, ...(from.board && { board: boardOf(r) }), score: r.score, max: r.max, grade: grade(r.score, r.max), duration: r.finished - r.started,
+    return { state: 'done', ...base, kid: isKid(r.type), names: r.content.names, lang: r.content.lang ?? 'uk', share: r.kit ? null : from.share, kit: kitNext(r), ...(from.board && { board: boardOf(r) }), score: r.score, max: r.max, grade: grade(r.score, r.max), duration: r.finished - r.started,
       review: items.map((it, i) => ({ prompt: it.prompt, given: given(i)?.answer ?? null, correct: !!given(i)?.correct, answer: it.answer, why: it.why })) };
   });
   on(null, 'POST', '/api/run/:key/answer', (ctx, key) => {
@@ -571,16 +622,17 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   };
   on('teacher', 'POST', '/api/assignments', (ctx) => {
     const b = ctx.body;
-    const a = ownActivity(ctx, b.activity);
-    // Одну вправу можна задати кільком класам одразу: кожен отримує власне завдання.
+    // Можна задати одну вправу або всю папку, одному класу чи кільком: кожен клас отримує власне завдання з кожної вправи.
+    const acts = (Array.isArray(b.activities) ? [...new Set(b.activities)] : [b.activity]).map((id) => ownActivity(ctx, id));
+    if (!acts.length) fail(400, $('У папці ще немає вправ')); if (acts.length > 30) fail(400, $('За один раз можна задати не більше ніж 30 вправ'));
     const classes = (Array.isArray(b.classes) ? [...new Set(b.classes)] : [b.class]).map((id) => ownClass(ctx, id));
     if (!classes.length) fail(400, $('Оберіть хоча б один клас')); if (classes.length > 30) fail(400, $('За один раз можна задати не більше ніж 30 класам'));
     const int = (v, min, max, msg) => (Number.isInteger(v) && v >= min && v <= max ? v : fail(400, msg));
     const attempts = int(b.attempts ?? 1, 0, 20, $('Кількість спроб: від 1 до 20 або без обмежень'));
     const limit = b.minutes ? int(b.minutes, 1, 180, $('Час на виконання: від 1 до 180 хвилин')) * 60 : null;
     const due = dueInput(b.due), opens = opensInput(b.opens, due), note = noteInput(b.note), now = Date.now();
-    const ids = db.whole(() => classes.map((c) => db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look,variants,levels,opens,note)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, due, attempts, limit, b.showAnswers === false ? 0 : 1, now, a.look, a.variants, classes.length === 1 ? levelsInput(b.levels, c.id, a.variants) : null, opens, note)));
+    const ids = db.whole(() => classes.flatMap((c) => acts.map((a) => db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look,variants,levels,opens,note)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, due, attempts, limit, b.showAnswers === false ? 0 : 1, now, a.look, a.variants, classes.length === 1 && acts.length === 1 ? levelsInput(b.levels, c.id, a.variants) : null, opens, note))));
     return { id: ids[0], ids };
   });
   on('teacher', 'GET', '/api/assignments/:id', (ctx, id) => {
@@ -817,6 +869,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   const served = new Map();
   /** Адреса сайту для посилань у коді сторінки: із налаштувань, а коли їх немає, то та, за якою відкрили. */
   const originOf = (req) => base ?? `${secure(req) ? 'https' : 'http'}://${/^[\w.:[\]-]{1,255}$/.test(req.headers.host ?? '') ? req.headers.host : 'localhost'}`;
+  const byKit = (code) => { const f = db.get('SELECT f.* FROM folders f JOIN users u ON u.id = f.teacher_id WHERE f.code = ? AND u.blocked = 0', code), items = f && kitItems(f); return f && { title: f.name, n: items.length, bg: items[0] && lookOf(items[0]).bg }; };
   const byShare = (code) => { const a = db.get('SELECT a.title, a.type, a.look FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.share = ? AND u.blocked = 0', code); return a && { title: a.title, type: a.type, bg: lookOf(a).bg }; };
   async function send(req, res, { status = 200, type, body, cache = 'no-cache', small = null, vary = null, tag = tagOf(body) }) {
     res.setHeader('Content-Type', type); res.setHeader('Cache-Control', cache); res.setHeader('ETag', tag); res.setHeader('Vary', ['Accept-Encoding', vary].filter(Boolean).join(', '));
@@ -828,7 +881,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   async function servePage(req, res, url) {
     if (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') { const x = extname(url.pathname), body = (x === '.txt' ? robots : sitemap)(originOf(req)); return send(req, res, { type: MIME[x], body, small: await pack(body) }); }
     const { v, first } = await release(), { user } = signedIn(req);
-    const { status, html } = pageOf(url, originOf(req), byShare, { v, first: user?.role === 'teacher' ? first.teacher : !user && url.pathname === '/' ? first.home : first.all });
+    const { status, html } = pageOf(url, originOf(req), { byShare, byKit }, { v, first: user?.role === 'teacher' ? first.teacher : !user && url.pathname === '/' ? first.home : first.all });
     return send(req, res, { status, type: MIME['.html'], body: html, small: await pack(html) });
   }
   async function serveStatic(req, res, pathname) {
