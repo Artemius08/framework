@@ -108,7 +108,7 @@ async function render() {
   document.body.classList.toggle('world', world);
   if (!world) sky.replaceChildren(); else if (!sky.firstChild) sky.append(airOf('meadow') ?? '');
   document.body.classList.toggle('bare', view.matches('.live-host,.live-pad'));
-  const title = view.querySelector('h1')?.textContent;
+  const title = view.querySelector('h1')?.textContent.replaceAll('\u2060', '');
   document.title = title && path !== '/' ? $`${title} – Клітинка` : $('Клітинка: інтерактивні завдання для уроків');
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });

@@ -8,6 +8,8 @@ export { TYPES, KID_TYPES };
 const NS = 'http://www.w3.org/2000/svg';
 /** Часовий пояс пристрою: за ним сервер розуміє, який зараз день. */
 const ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''; } catch { return ''; } })();
+/** «5–7» не розривається між рядками: навколо тире між цифрами стоїть невидимий знак, що склеює. */
+const whole = (x) => (typeof x === 'string' && x.includes('–') ? x.replace(/(\d%?)–(?=\d)/g, '$1\u2060–\u2060') : x);
 function build(el, props, kids) {
   for (const [k, v] of Object.entries(props ?? {})) {
     if (v === undefined || v === null || v === false) continue;
@@ -16,7 +18,8 @@ function build(el, props, kids) {
     else if (k === 'style') el.style.cssText = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
-  el.append(...kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false));
+  const list = kids.flat(9).filter((x) => x !== null && x !== undefined && x !== false);
+  el.append(...(el.tagName === 'TEXTAREA' ? list : list.map(whole)));
   return el;
 }
 /** Текст завжди потрапляє у вузли, а не в innerHTML, тому введене користувачами не може стати розміткою. */
