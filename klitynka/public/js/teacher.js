@@ -21,7 +21,7 @@ import { withFolders, moveDialog, openFolder } from './folders.js';
 import { publishDialog, publishTag } from './shared.js';
 import { rosterDialog, cardsDialog } from './classlist.js';
 import { convert } from './convert.js';
-import { assignDialog, termDialog, commentDialog, levelTable, LEVELS, opensTag, said } from './assign.js';
+import { assignDialog, termDialog, remindDialog, commentDialog, levelTable, LEVELS, opensTag, said } from './assign.js';
 import { remakeDialog } from './remake.js';
 import { answerTable } from './answers.js';
 
@@ -603,7 +603,7 @@ export async function assignmentPage(id) {
   };
   return h('div', { class: 'page' }, link($('До завдань'), '/assignments', 'back'),
     head(r.title, h('span', { class: 'meta' }, h('span', null, r.class_name), h('span', null, typeName(r.type)), h('span', null, r.max_attempts ? pl(r.max_attempts, $('спроба'), $('спроби'), $('спроб')) : $('Спроби без обмежень')), r.time_limit && h('span', null, $`${r.time_limit / 60} хв`), status(r)),
-      btn($('Термін і слово'), () => termDialog(r)), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Разом із ним назавжди зникнуть усі результати учнів.'), $('Видалити завдання'), async () => { await api('DELETE', `/assignments/${id}`); go('/assignments'); }), 'quiet danger')),
+      done.length < r.students.length && !(r.due && r.due < Date.now()) && !(r.opens > Date.now()) && btn($('Нагадати'), () => remindDialog(r)), btn($('Термін і слово'), () => termDialog(r)), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Разом із ним назавжди зникнуть усі результати учнів.'), $('Видалити завдання'), async () => { await api('DELETE', `/assignments/${id}`); go('/assignments'); }), 'quiet danger')),
     said(r.note),
     h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали')), kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'))),
     !done.length ? h('div', { style: 'margin-bottom:20px' }, empty($('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
