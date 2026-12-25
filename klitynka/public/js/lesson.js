@@ -2,6 +2,7 @@
 import { $ } from './i18n.js';
 import { h, s, get, btn, field, toast, picture, pl, clock, onLeave, here, link } from './ui.js';
 import { TOOLS, toolPath } from './types.js';
+import { dressed, WHEEL_BOX } from './boards.js';
 import { stageOf, toggleZen, effect } from './stage.js';
 import { sfx } from './audio.js';
 import { foot } from './foot.js';
@@ -52,7 +53,7 @@ function wheel(user) {
         s('text', { x, y, 'font-size': size.toFixed(1), style: `text-anchor:${n > 1 ? 'end' : 'middle'}`, transform: n > 1 ? `rotate(${a - 90} ${x} ${y})` : null, fill: color === '#ffc531' || color === '#ff8a3d' ? '#16224f' : '#fff' }, name.length > 18 ? `${name.slice(0, 17)}…` : name));
     }));
     turn = 0;
-    box.replaceChildren(s('svg', { viewBox: '-104 -112 208 216', class: 'wheel', role: 'img', 'aria-label': $`Колесо, імен: ${n}` }, s('circle', { r: 103, fill: '#16224f' }), disc, s('circle', { r: 13, fill: '#fff' }), s('path', { d: 'M-11 -111H11L0 -84Z', fill: '#16224f', stroke: '#fff', 'stroke-width': 3 })));
+    box.replaceChildren(s('svg', { viewBox: WHEEL_BOX, class: 'wheel', role: 'img', 'aria-label': $`Колесо, імен: ${n}` }, dressed(disc)));
     spin.disabled = !n;
   }
   async function roll() {

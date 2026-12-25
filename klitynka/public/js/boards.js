@@ -7,6 +7,15 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const TONES = ['#2447d8', '#ffc531', '#e8456b', '#1fa37a', '#7440c9', '#ff8a3d', '#1791c8'];
 
 // ── Колесо ──
+/** Об’ємне оздоблення колеса: золотий обід з лампочками, відблиск, маточина й стрілка. Спільне для вправи й колеса імен. */
+export const WHEEL_BOX = '-120 -128 240 250';
+export const dressed = (disc) => {
+  const stops = (id, tag, at, list) => s(tag, { id, ...at }, list.map(([o, c, a = 1]) => s('stop', { offset: o, 'stop-color': c, 'stop-opacity': a })));
+  const bulbs = Array.from({ length: 20 }, (_, k) => { const a = (k * 18 + 9) * Math.PI / 180; return s('circle', { class: k % 2 ? 'b1' : 'b2', cx: (107 * Math.sin(a)).toFixed(2), cy: (-107 * Math.cos(a)).toFixed(2), r: 3.6 }); });
+  return [s('defs', null, stops('wh-rim', 'linearGradient', { x1: 0, y1: 0, x2: 0, y2: 1 }, [[0, '#ffe58a'], [0.45, '#ffb91f'], [1, '#b86a00']]), stops('wh-gloss', 'radialGradient', { cx: 0.36, cy: 0.24, r: 0.85 }, [[0, '#ffffff', 0.42], [0.42, '#ffffff', 0.06], [0.75, '#0b153a', 0], [1, '#0b153a', 0.34]]), stops('wh-hub', 'radialGradient', { cx: 0.36, cy: 0.28, r: 0.9 }, [[0, '#ffffff'], [0.55, '#ffd95a'], [1, '#c97a00']]), stops('wh-pin', 'linearGradient', { x1: 0, y1: 0, x2: 1, y2: 0 }, [[0, '#ff5d73'], [0.5, '#e0243f'], [1, '#97102a']])),
+    s('circle', { cy: 5, r: 115, fill: '#7a4300' }), s('circle', { r: 115, fill: 'url(#wh-rim)' }), s('circle', { r: 101, fill: '#7a4300' }), disc, s('circle', { r: 98, fill: 'url(#wh-gloss)', 'pointer-events': 'none' }), s('g', { class: 'bulbs' }, bulbs),
+    s('circle', { cy: 2.5, r: 17, fill: '#7a4300', opacity: 0.55 }), s('circle', { r: 16, fill: 'url(#wh-hub)' }), s('circle', { r: 6, fill: '#16224f' }), s('path', { d: 'M-14 -121Q0 -130 14 -121L3 -87Q0 -82 -3 -87Z', fill: 'url(#wh-pin)', stroke: '#fff', 'stroke-width': 2.5, 'stroke-linejoin': 'round' })];
+};
 /** Колесо з номерами запитань, що лишилися. Обіцяє запитання, на якому зупинилося. */
 export function wheel(left, onpick, tick) {
   const n = left.length, step = 360 / n, at = (a, r) => { const t = ((a - 90) * Math.PI) / 180; return [r * Math.cos(t), r * Math.sin(t)].map((v) => v.toFixed(2)); };
@@ -20,7 +29,7 @@ export function wheel(left, onpick, tick) {
     if (!calm()) { disc.style.transition = 'transform 3.2s cubic-bezier(.12,.7,.1,1)'; disc.style.transform = `rotate(${turn}deg)`; tick(); await wait(3500); }
     onpick(left[k]);
   }, 'main big');
-  return h('div', { class: 'wheelbox' }, s('svg', { viewBox: '-104 -112 208 216', class: 'wheel', role: 'img', 'aria-label': $`Колесо, запитань: ${n}` }, s('circle', { r: 103, fill: '#16224f' }), disc, s('circle', { r: 13, fill: '#fff' }), s('path', { d: 'M-11 -111H11L0 -84Z', fill: '#16224f', stroke: '#fff', 'stroke-width': 3 })), go);
+  return h('div', { class: 'wheelbox' }, s('svg', { viewBox: WHEEL_BOX, class: 'wheel', role: 'img', 'aria-label': $`Колесо, запитань: ${n}` }, dressed(disc)), go);
 }
 
 // ── Картки ──
@@ -34,7 +43,7 @@ export function flash(item, answer, tap) {
     row.replaceChildren(...(up ? [btn($('Ще вчу'), () => answer($('Ще вчу'), () => {}), 'big'), btn($('Знаю'), () => answer(item.back, () => {}), 'main big')] : [h('p', { class: 'soft' }, $('Згадай відповідь і натисни на картку'))]));
   };
   draw();
-  return h('div', { class: 'flashbox' }, card, row);
+  return h('div', { class: 'flashbox' }, h('div', { class: 'deck' }, card), row);
 }
 
 // ── Кросворд ──
