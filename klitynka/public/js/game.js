@@ -146,6 +146,20 @@ export function strip(look, total) {
     draw = () => { way.style.transform = `translateX(${-Math.min(n, total - 1) * S}px)`; };
     react = (ok) => { beds[n - 1]?.classList.add(ok ? 'bloom' : 'weak'); again(hero, ok ? 'pour' : 'trip'); };
     end = () => { beds.forEach((b, i) => setTimeout(() => { b.classList.remove('weak'); b.classList.add('bloom'); }, i * 70)); way.style.transform = `translateX(${-(total - 1) * S * 0.5}px)`; el.style.setProperty('--fit', String(Math.min(1, 6 / total))); again(hero, 'win'); };
+  } else if (game === 'band') {
+    // Оркестр: місць на сцені стільки, скільки вміщає екран, а лампочок — скільки пунктів.
+    const S = Math.min(total, innerWidth < 640 ? 5 : 8), crew = palsFor(who.kind, S, total + 5), share = (k) => Math.floor((k * S) / total);
+    const men = crew.map((k, i) => h('span', { class: 's-mus' }, heroPic({ kind: k }), img(`band-${i % 8}`, 'tune'))), lamps = Array.from({ length: total }, () => h('b')), note = (m) => { const x = img(`note-${Math.floor(Math.random() * 3)}`, 's-note'); m.append(x); setTimeout(() => x.remove(), 1500); };
+    el.append(h('span', { class: 's-stage' }, h('i', { class: 's-lamps' }, lamps), men), hero); hero.append(img('mic', 's-mic'));
+    react = (ok) => { const m = men[share(n - 1)]; lamps[n - 1]?.classList.add(ok ? 'lit' : 'out'); if (ok) { m.classList.add('on'); men.filter((x) => x.classList.contains('on')).forEach(note); } again(hero, ok ? 'jump' : 'trip'); };
+    end = () => { lamps.forEach((b) => { b.className = 'lit'; }); men.forEach((m, i) => setTimeout(() => { m.classList.add('on'); note(m); }, i * 110)); again(hero, 'win'); };
+  } else if (game === 'flight') {
+    // Що вище, то темніше небо: спершу хмаринки, далі планети, наприкінці місяць.
+    const X = 128, Y = 15, up = (k) => `left:${k * X}px;bottom:${k * Y}px`, spots = Array.from({ length: total }, (_, k) => h('span', { style: up(k + 1), class: k < total * 0.4 ? 'cl' : '' }, img(k < total * 0.4 ? 'cloud-0' : `planet-${k % 6}`), h('b'))), way = h('div', { class: 's-way' }, spots, h('span', { class: 's-moon', style: up(total + 1) }, img('moon')));
+    const ship = h('span', { class: 's-craft' }, heroPic(who), img('craft', 'body'), petPic(who)); let p = 0; el.append(h('i', { class: 's-night' }), way, ship);
+    draw = () => { way.style.transform = `translate(${-p * X}px,${p * Y}px)`; el.style.setProperty('--high', String(Math.min(1, p / total))); [...spots, way.lastChild].forEach((s, k) => s.classList.toggle('far', k > p + 2 || k < p - 2)); };
+    react = (ok) => { if (ok) spots[p++]?.classList.add('got'); again(ship, ok ? 'jump' : 'trip'); };
+    end = () => { p = total + 1; spots.forEach((s) => s.classList.add('got')); draw(); again(ship, 'win'); };
   } else if (game === 'train') {
     const S = 190, crew = palsFor(who.kind, total, total), cars = h('span', { class: 's-train' }, h('span', { class: 's-loco' }, heroPic(who), img('loco', 'body'), petPic(who))), stops = crew.map((k, i) => h('span', { style: `left:${i * S}px` }, heroPic({ kind: k }))), way = h('div', { class: 's-way' }, stops, h('span', { class: 's-goal', style: `left:${total * S - 40}px` }, img(`build-${build}`)));
     const hook = (k) => cars.append(h('span', { class: 's-wagon' }, heroPic({ kind: crew[k] }), img(`wagon-${(cars.children.length - 1) % 6}`, 'body')));
@@ -165,5 +179,5 @@ export function strip(look, total) {
     end = () => { real.style.clipPath = 'inset(0)'; again(hero, 'win'); };
   }
   draw();
-  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (['race', 'quest', 'climb', 'garden', 'train'].includes(game)) react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
+  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (['race', 'quest', 'climb', 'garden', 'train', 'band', 'flight'].includes(game)) react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
 }

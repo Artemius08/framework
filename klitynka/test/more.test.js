@@ -231,3 +231,15 @@ test('контрольна: запитання з різних вправ, по�
   assert.equal(draw(sets, 60).length, 16); assert.equal(draw([quiz(3), quiz(3)].map(questionsOf), 60).length, 3);
   assert.equal(cleanContent('quiz', { questions: got }).questions.length, 9);
 });
+
+test('сюжети гри: у кожного є картинка, тривимірна сцена, смужка й готові вправи', async () => {
+  const { GAMES } = await import('../public/js/looks.js');
+  const read = (p) => readFileSync(new URL(`../public/${p}`, import.meta.url), 'utf8'), scenes = ['world', 'plots', 'shows'].map((f) => read(`js/world/${f}.js`)).join('\n'), strips = read('js/game.js');
+  for (const [k, [name, about, pic]] of Object.entries(GAMES)) {
+    if (k === 'none') continue;
+    assert.ok(name && about, k); assert.ok(existsSync(new URL(`../public/game/${pic}.webp`, import.meta.url)), `${k}: картинка ${pic}`);
+    assert.match(scenes, new RegExp(`(plot_|^  )${k}\\(\\) \\{`, 'm'), `${k}: сцена`); assert.ok(k === 'build' || strips.includes(`game === '${k}'`), `${k}: смужка`);
+    assert.ok(LIBRARY.filter((a) => a.look?.game === k).length >= 8, `${k}: готові вправи`);
+  }
+  for (const a of LIBRARY) if (a.look?.game) assert.ok(GAMES[a.look.game], a.title);
+});

@@ -1,4 +1,5 @@
 // Герої: один скелет, різні вушка, хвости й кольори. Речі з «Мого героя» кріпляться до тих самих місць.
+import { craft } from './shows.js';
 import { T, TAU, put, move, weld, shade, patch, sph, cyl, cone, cap, ring, box, flat, star, lathe, mesh, group, at, MAT, lerp } from './kit.js';
 
 const INK = '#1b2140';
@@ -107,7 +108,7 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
   // Поза — кути суглобів. Перехід між позами плавний, тому рухи не смикаються.
   const J = { aL: 0.15, aR: -0.15, sL: 0, sR: 0, lL: 0, lR: 0, y: 0, lean: 0, hx: 0, hy: 0, sq: 1, roll: 0 }, want = { ...J };
   let name = 'idle', t = Math.random() * 9, blink = 0, oy = 0, vx = 0, vy = 0, mouth = 0, brow = 0;
-  const FACE = { cheer: [1, 0.05], jump: [0.9, 0.05], wave: [0.75, 0.04], run: [0.35, 0], fall: [0.7, 0.07, 1], dizzy: [0.18, 0.03, 1], throw: [0.8, -0.02], work: [0, -0.03], duck: [0, -0.02] };
+  const FACE = { drum: [0.6, 0.03], strum: [0.75, 0.03], squeeze: [0.7, 0.03], shake: [0.9, 0.05], horn: [0.1, 0.05], cheer: [1, 0.05], jump: [0.9, 0.05], wave: [0.75, 0.04], run: [0.35, 0], fall: [0.7, 0.07, 1], dizzy: [0.18, 0.03, 1], throw: [0.8, -0.02], work: [0, -0.03], duck: [0, -0.02] };
   const POSES = {
     idle: () => ({ aL: 0.2 + Math.sin(t * 2) * 0.06, aR: -0.2 - Math.sin(t * 2) * 0.06, y: Math.sin(t * 2.2) * 0.012, hy: Math.sin(t * 0.7) * 0.3, hx: Math.sin(t * 1.1) * 0.06, sq: 1 + Math.sin(t * 2.2) * 0.018 }),
     run: () => { const p = Math.sin(t * 15); return { sL: p * 1.1, sR: -p * 1.1, lL: -p * 1.05, lR: p * 1.05, aL: 0.25, aR: -0.25, y: Math.abs(Math.cos(t * 15)) * 0.13, lean: 0.24, hx: -0.12, sq: 1 }; },
@@ -118,10 +119,17 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
     wave: () => ({ aL: 0.2, aR: -2.6 + Math.sin(t * 10) * 0.35, hy: 0.1, sq: 1 + Math.sin(t * 3) * 0.015 }),
     work: () => ({ aR: -0.3, sR: -1.5 + Math.sin(t * 16) * 1.1, sL: -0.7, aL: 0.2, lean: 0.12, sq: 1 }),
     throw: () => ({ sR: -2.6, aR: -0.3, sL: 0.6, lean: -0.15, sq: 1.03 }),
+    // Музиканти: барабанить, перебирає струни, сурмить, розтягує гармонь, трясе маракасами.
+    drum: () => ({ sL: -1.15 + Math.sin(t * 13) * 0.42, sR: -1.15 - Math.sin(t * 13) * 0.42, aL: 0.12, aR: -0.12, y: Math.abs(Math.sin(t * 6.5)) * 0.04, hx: 0.08 + Math.sin(t * 13) * 0.05, hy: Math.sin(t * 3) * 0.2, sq: 1 }),
+    strum: () => ({ sL: -1.05, aL: 0.75, sR: -1.0 + Math.sin(t * 12) * 0.3, aR: 0.5, y: Math.abs(Math.sin(t * 5)) * 0.05, hx: 0.05, hy: Math.sin(t * 2.5) * 0.3, roll: Math.sin(t * 5) * 0.05, sq: 1 }),
+    horn: () => ({ sL: -1.95, sR: -1.95, aL: -0.55, aR: 0.55, lean: -0.1 + Math.sin(t * 5) * 0.06, hx: -0.05, y: Math.abs(Math.sin(t * 5)) * 0.04, sq: 1 + Math.sin(t * 10) * 0.02 }),
+    squeeze: () => ({ sL: -1.1, sR: -1.1, aL: 0.12 + Math.sin(t * 6) * 0.16, aR: -0.12 - Math.sin(t * 6) * 0.16, roll: Math.sin(t * 3) * 0.08, hy: Math.sin(t * 3) * 0.2, y: Math.abs(Math.sin(t * 6)) * 0.03, sq: 1 }),
+    shake: () => ({ sL: -1.9 + Math.sin(t * 15) * 0.35, sR: -1.9 - Math.sin(t * 15) * 0.35, aL: 0.4, aR: -0.4, y: Math.abs(Math.sin(t * 7.5)) * 0.1, hy: Math.sin(t * 4) * 0.25, roll: Math.sin(t * 7.5) * 0.06, sq: 1 }),
     duck: () => ({ aL: 0.9, aR: -0.9, sL: -1.8, sR: -1.8, y: -0.2, lean: 0.35, hx: 0.35, sq: 0.8 }),
     sit: () => ({ sL: -1.15, sR: -1.15, aL: 0.1, aR: -0.1, lL: -1.4, lR: -1.4, hy: Math.sin(t * 0.8) * 0.18, y: 0, sq: 1 + Math.sin(t * 3) * 0.01 }),
   };
   root.kind = kind;
+  root.arms = [L.armL, L.armR];
   root.pose = (n) => { name = n; };
   root.tick = (dt) => {
     t += dt;
@@ -155,14 +163,15 @@ const RIDES = {
   kart: (c) => ({ body: weld(put(box(1.9, 0.3, 0.95, 0.12), c, [0, 0.36, 0]), put(box(0.7, 0.26, 0.7, 0.11), c, [0.78, 0.5, 0]), put(box(0.16, 0.6, 0.8, 0.07), '#ffffff', [-0.62, 0.72, 0]), put(box(0.5, 0.05, 0.98, 0.02), '#ffffff', [0.75, 0.52, 0]), put(box(0.2, 0.2, 1.2, 0.06), '#262b3f', [-0.95, 0.75, 0]), put(ring(0.16), '#262b3f', [0.4, 0.85, 0], 0.17, [0, 1.57, 0.4]), both((k) => put(sph(12, 8), '#fff3a8', [1.1, 0.52, k * 0.24], [0.06, 0.1, 0.1]))), wheels: [[-0.62, 0.3, 0.56], [0.66, 0.26, 0.54], [-0.62, 0.3, -0.56], [0.66, 0.26, -0.54]], seat: [-0.22, 0.28, 0], pet: [0.84, 0.58, 0.02] }),
   rocket: (c) => ({ body: weld(put(lathe([[0, 1.25], [0.2, 1.05], [0.42, 0.55], [0.5, 0], [0.46, -0.55], [0.3, -0.85], [0, -0.85]]), '#f4f6fc', [0, 0.75, 0], [1.05, 1.05, 1.05], [0, 0, -1.57]), put(lathe([[0, 1.27], [0.21, 1.06], [0.4, 0.72]]), c, [0, 0.75, 0], 1.07, [0, 0, -1.57]), put(cyl(1, 1, 20), c, [-0.62, 0.75, 0], [0.49, 0.14, 0.49], [0, 0, 1.57]), [0, 2.1, 4.2].map((a) => put(flat([[0, 0], [-0.55, 0], [-0.75, 0.5], [-0.4, 0.45]], 0.08), c, [-0.4, 0.75 + Math.cos(a) * 0.4, Math.sin(a) * 0.4], 1, [a, 0, 0])), put(cyl(0.7, 1, 14), '#55607d', [-1, 0.75, 0], [0.3, 0.2, 0.3], [0, 0, -1.57])), seat: [0.05, 0.62, 0], pet: [0.7, 0.86, 0], fly: 0.5, flame: [-1.2, 0.75] }),
   train: (c) => ({ body: weld(put(box(2.1, 0.22, 0.95, 0.06), '#33415f', [0, 0.42, 0]), put(cyl(1, 1, 22), c, [0.42, 0.92, 0], [0.42, 1.15, 0.42], [0, 0, 1.57]), put(cyl(1, 1, 22), '#ffd84a', [0.98, 0.92, 0], [0.44, 0.1, 0.44], [0, 0, 1.57]), put(box(0.8, 0.62, 0.95, 0.06), c, [-0.6, 0.84, 0]), put(cyl(1.3, 0.85, 16), '#33415f', [0.66, 1.5, 0], [0.13, 0.46, 0.13]), put(sph(14, 8), '#ffd84a', [0.22, 1.36, 0], 0.14), put(cone(4), '#e5383b', [1.18, 0.34, 0], [0.4, 0.42, 0.5], [0, 0.78, -1.9])), wheels: [[-0.7, 0.27, 0.5], [0, 0.27, 0.5], [0.66, 0.27, 0.5], [-0.7, 0.27, -0.5], [0, 0.27, -0.5], [0.66, 0.27, -0.5]], seat: [-0.6, 0.62, 0], pet: [0.42, 1.28, 0], smoke: [0.66, 1.75] }),
+  craft: (c) => ({ body: weld(craft(c)), seat: [0, 1.26, 0.02], pet: [1.06, 0.5, 0.3], flame: [0, -0.1], up: true }),
   boat: (c) => ({ body: weld(put(flat([[-1, 0.52], [-0.78, 0], [0.7, 0], [1.25, 0.6]], 0.78, 0.09), '#b9713f', [0, 0.1, 0]), put(box(1.9, 0.1, 1, 0.04), '#ffe0ad', [-0.03, 0.62, 0]), put(cyl(1, 1, 10), '#8a5638', [0.28, 1.5, 0], [0.05, 1.9, 0.05]), put(flat([[0, 0], [0, 1.45], [0.85, 0.1]], 0.04), '#ffffff', [0.36, 0.88, 0]), put(flat([[0, 0], [0, 1.1], [-0.62, 0.05]], 0.04), c, [0.2, 1.05, 0]), put(flat([[0, 0], [0, 0.2], [-0.36, 0.1]], 0.02, 0.01), '#e5383b', [0.27, 2.28, 0])), seat: [-0.52, 0.5, 0], pet: [0.62, 0.62, 0.05], fly: 0.22, foam: true }),
 };
 export function makeRide(kind, color, hero) {
   const R = RIDES[kind](color), body = group(mesh(shade(R.body, 0.7), MAT.shiny)), wheels = (R.wheels ?? []).map(([x, y, z]) => at(mesh(wheel(y)), x, y, z));
-  hero.pose('sit'); at(hero, R.seat[0], R.seat[1] - 0.24, R.seat[2]); hero.scale.setScalar(0.86); hero.rotation.y = 1.15;
+  hero.pose('sit'); at(hero, R.seat[0], R.seat[1] - 0.24, R.seat[2]); hero.scale.setScalar(R.up ? 0.92 : 0.86); hero.rotation.y = R.up ? 0.3 : 1.15;
   body.add(hero);
   let flame = null;
-  if (R.flame) { flame = new T.Mesh(weld(put(cone(12), '#ff8a1f', [0, 0, 0], [0.24, 0.9, 0.24], [0, 0, 1.57]), put(cone(12), '#fff07a', [0.1, 0, 0], [0.14, 0.55, 0.14], [0, 0, 1.57])), MAT.glow); body.add(at(flame, R.flame[0] - 0.35, R.flame[1], 0)); }
+  if (R.flame) { flame = new T.Mesh(weld(put(cone(12), '#ff8a1f', [0, 0, 0], [0.24, 0.9, 0.24], [0, 0, 1.57]), put(cone(12), '#fff07a', [0.1, 0, 0], [0.14, 0.55, 0.14], [0, 0, 1.57])), MAT.glow); body.add(at(flame, R.flame[0] - (R.up ? 0 : 0.35), R.flame[1], 0)); if (R.up) flame.rotation.z = 1.57; }
   const root = group(body, wheels); let t = 0;
   root.hero = hero; root.body = body; root.petAt = R.pet; root.ride = kind; root.speed = 0; root.smoke = R.smoke;
   root.tick = (dt) => {

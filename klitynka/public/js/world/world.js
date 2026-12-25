@@ -6,6 +6,7 @@ import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
 import { makePet } from './pets.js';
 import { makeBoss } from './boss.js';
 import { PLOTS, STRIDE } from './plots.js';
+import { SHOWS } from './shows.js';
 export { quality };
 
 const FOV = 30, STEP = 7, FEET = 0.42;
@@ -93,10 +94,10 @@ export class World {
     this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); this.flock = new T.Group(); this.flock.add(...this.pets); scene.add(this.flock);
     this.sparks();
     // Герой: свій у учня, інакше той, кого обрав учитель.
-    if (hero) { const h = makeHero(hero); const on = { race: ride ?? 'kart', train: 'train', climb: null, garden: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
-      if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { p.scale.setScalar(0.74); p.rotation.y = 1.15; at(p, ...this.hero.petAt); this.hero.body.add(p); } else scene.add(p); } }
+    if (hero) { const h = makeHero(hero); const on = { race: ride ?? 'kart', train: 'train', flight: 'craft', climb: null, garden: null, band: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
+      if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { const up = this.hero.ride === 'craft'; p.scale.setScalar(0.74); p.rotation.y = up ? 0.2 : 1.15; at(p, ...this.hero.petAt); if (up && p.air) p.position.y += 0.6; this.hero.body.add(p); } else scene.add(p); } }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
-    (this[`plot_${game}`] ?? PLOTS[game])?.call(this);
+    (this[`plot_${game}`] ?? PLOTS[game] ?? SHOWS[game])?.call(this);
   }
   /** Небо малює відеокарта: перехід кольорів, сонце з ореолом і тоненькі хмаринки, що пливуть. */
   sky(th) {
@@ -127,6 +128,8 @@ export class World {
       for (let i = 0; i < n; i++) {
         const x = lerp(this.X0, this.X1, (i + (o.even ? 0.5 : R())) / n); let z = R(Math.min(z0, z1), Math.max(z0, z1));
         if (z > -2 && z1 > 0) z = o.avoid && z < edge + 0.4 ? (z < 0.1 ? -edge - 0.35 - R(0, 2) : edge + 0.3 + R(0, 1)) : Math.max(z, race ? 2.75 : z); else if (race && z > -3.2) z = -3.2 - R(0, 1.4);
+        // Де стоїть сцена, там нічого не росте.
+        if (this.game === 'band' && Math.abs(x) < 7.4 && z < -0.3 && z > -4.6) z = z > -1.4 ? 1.5 + R(0, 0.9) : -4.8 - R(0, 1.6);
         const s = R(s0, s1); e3.position.set(x, this.height(x, z) + (o.lift ?? 0) * s - 0.02, z); e3.rotation.set(0, o.yaw === undefined ? R(0, TAU) : R(-o.yaw, o.yaw), 0); if (z1 > 0 && o.yaw === undefined) e3.rotation.y = R(-0.6, 0.6); e3.scale.setScalar(s); e3.updateMatrix();
         if (!far && m !== 'grass' && !o.lift) { geo.boundingBox ?? geo.computeBoundingBox(); const b = geo.boundingBox; spots.push([x, this.height(x, z), z, s * Math.max(0.12, Math.min(1.25, (b.max.x - b.min.x) * 0.55))]); }
         const k = Math.floor(x / C); bins.set(k, [...(bins.get(k) ?? []), e3.matrix.clone()]);
@@ -209,8 +212,8 @@ export class World {
     const fx = cx + e * this.W * 1.5 + (this.zoom < 1 ? (this.eye ?? 0) * (1 - this.zoom) : 0), rise = this.rise = lerp(this.rise, this.floor ?? 0, 1 - Math.exp(-dt * 4)), fy = cy - low + e * this.V * 0.35 + rise;
     c.position.set(fx + Math.sin(this.t * 0.22) * 0.12 + sx, fy + Math.sin(tilt + e * 0.16) * d + sy, Math.cos(tilt + e * 0.16) * d); c.lookAt(fx + sx * 0.5, fy + sy * 0.5, 0);
     if (this.dome) this.dome.material.uniforms.ar.value = c.aspect;
-    if (this.stains && this.hero) { const i = this.stains.count - 1, fl = this.floor ?? 0, y = this.hero.position.y - fl; e3.position.set(this.hero.position.x, fl + 0.035, this.hero.position.z + 0.04); e3.rotation.set(0, 0, 0); const r = (this.riding ? 1.15 : 0.62) * Math.max(0.35, 1 - y * 0.35); e3.scale.set(r, 1, r * 0.62); e3.updateMatrix(); this.stains.setMatrixAt(i, e3.matrix); this.stains.instanceMatrix.needsUpdate = true; }
-    this.sun.position.set(cx - 7, 13 + rise, 9); this.sun.target.position.set(cx, 1 + rise, -1); this.far.position.y = rise * 0.86; this.air.position.y = rise; this.flock.position.y = rise;
+    if (this.stains && this.hero) { const i = this.stains.count - 1, fl = this.groundY ?? this.floor ?? 0, y = this.hero.position.y - fl; e3.position.set(this.hero.position.x, fl + 0.035, this.hero.position.z + 0.04); e3.rotation.set(0, 0, 0); const r = (this.riding ? 1.15 : 0.62) * Math.max(0.35, 1 - y * 0.35); e3.scale.set(r, 1, r * 0.62); e3.updateMatrix(); this.stains.setMatrixAt(i, e3.matrix); this.stains.instanceMatrix.needsUpdate = true; }
+    this.sun.position.set(cx - 7, 13 + rise, 9); this.sun.target.position.set(cx, 1 + rise, -1); this.far.position.y = rise * (this.farK ?? 0.86); this.air.position.y = rise; this.flock.position.y = rise;
     this.far.position.x = cx * 0.86; this.air.material.uniforms.cx.value = cx; this.air.material.uniforms.px.value = this.px; if (this.starry) this.starry.material.uniforms.px.value = this.px;
     this.clouds?.forEach((m, i) => { m.position.x += dt * (0.18 + i * 0.03); if (m.position.x > 32) m.position.x = -32; });
     for (const p of this.pets) p.tick(this.t, cx);
@@ -226,7 +229,7 @@ export class World {
   }
   /** Відновлює розпочату вправу без анімації. */
   restore(list) { for (const ok of list) { this.skip?.(ok, this.n); this.n++; if (ok) this.right++; } this.camX = this.aim(); this.rise = this.floor ?? 0; }
-  finish() { if (this.over) return this.chain; this.over = true; return this.act(async () => { await this.end?.(); this.pose('cheer'); this.pal?.joy(); this.face(0.3); this.eye = 0; this.zoomTo = this.hero ? 0.74 : 0.92; this.ring(this.hero?.position.x ?? this.camX, 1 + (this.floor ?? 0), 0.4, '#ffffff', 4); this.party(); }); }
+  finish() { if (this.over) return this.chain; this.over = true; return this.act(async () => { await this.end?.(); this.pose('cheer'); this.pal?.joy(); this.face(0.3); this.eye = 0; this.zoomTo = this.close ?? (this.hero ? 0.74 : 0.92); this.ring(this.hero?.position.x ?? this.camX, 1 + (this.floor ?? 0), 0.4, '#ffffff', 4); this.party(); }); }
   party() { const go = (i) => { if (i > 7 || this.gone) return; this.burst(this.camX + (Math.random() * 2 - 1) * this.W * 0.8, 1.2 + (this.floor ?? 0) + Math.random() * Math.min(4.5, this.V * 0.5), -0.6, { n: 16, wide: 3.4, up: 3.4, size: 0.2, life: 1.3 }); this.run(0.38, () => {}).then(() => go(i + 1)); }; go(0); }
   async nod(ok) { if (!this.hero) { this.burst(0, 1, 0); return; } this.pose(ok ? 'cheer' : 'wave'); if (ok) this.pal?.joy(); if (ok) this.burst(this.hero.position.x, 1.8, 0.2); await this.run(1.2, () => {}); this.pose('idle'); }
 

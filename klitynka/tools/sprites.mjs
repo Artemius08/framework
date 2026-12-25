@@ -1,5 +1,5 @@
 // Малює картинки героїв, речей, чудовиськ і споруд для шкільної смужки гри та «Мого героя» з тих самих 3D-моделей.
-// Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear big pet kart boss build thing arcade], частину картинок можна назвати так: arcade:chest або wear:w-owl,w-lion
+// Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear big pet show kart boss build thing arcade], частину картинок можна назвати так: arcade:chest або wear:w-owl,w-lion
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -61,6 +61,12 @@ const out = await page.evaluate(async ([only, samples]) => {
     [0, 1, 2].forEach((k) => { shot(`yum-${k}`, () => A.yum(k), { size: 3.7, y: 0.2, px: 300 }); shot(`ghost-${k}`, () => A.ghost(k), { size: 2.35, y: 0.06, px: 110 }); });
   }
   if (want('paint')) { const A = await import('/arcade.js'); for (let i = 0; i < 8; i++) shot(`pot-${i}`, () => A.pot(i), { size: 3.0, y: 0.34, px: 220 }); shot('brush', () => A.brush(), { size: 2.7, x: 0.3, y: 0.42, px: 180 }); }
+  // Концерт і політ: інструменти малюємо поверх лиса, щоб вони збіглися з будь-яким героєм.
+  if (want('show')) { const W = await import('/js/world/shows.js');
+    W.TUNES.forEach((n, i) => shot(`band-${i}`, () => { const parts = W.BAND[n][1](); const o = parts.length ? mesh(shade(weld(parts), 0.5), MAT.shiny) : new T.Group(); if (!parts.length) [-1, 1].forEach((k) => { const m = mesh(W.maraca(k < 0 ? '#4cc38a' : '#ff9f43'), MAT.shiny); m.rotation.z = Math.PI - k * 0.25; m.position.set(k * 0.46, 0.42, 0.3); o.add(m); }); o.rotation.y = 0.62; return o; }, { hold: pose(makeHero({ kind: 'fox' }), 0.62) }));
+    shot('mic', () => mesh(W.mic(), MAT.shiny), { w: 0.5, size: 1.5, y: 0.62, px: 110 }); [0, 1, 2].forEach((i) => shot(`note-${i}`, () => mesh(W.NOTE(), new T.MeshStandardMaterial({ color: ['#ff5d73', '#ffd84a', '#4aa8ff'][i], roughness: 0.4 })), { size: 0.78, y: 0.16, px: 60 }));
+    shot('craft', () => { const o = makeRide('craft', '#e5383b', makeHero()); o.hero.visible = false; o.speed = 5; o.tick(0.05); o.rotation.y = 0.35; return o; }, { size: 3.4, y: 1.35, px: 200 }); W.PLANETS.forEach((f, i) => shot(`planet-${i}`, () => { const o = mesh(shade(weld(f()), 0.6), MAT.solid); o.rotation.y = 0.2; return o; }, { size: [3.9, 2.3, 2.3, 3.2, 3.4, 3][i], y: 0, px: 130 }));
+    shot('moon', () => { const o = new T.Group(), m = mesh(W.moon(), MAT.solid), b = mesh(P.banner(), MAT.solid); m.scale.set(2, 0.85, 1.4); m.position.y = -0.85; b.position.set(1.12, -0.2, 0); o.add(m, b); return o; }, { w: 1.3, size: 3.6, y: 0.2, px: 170 }); }
   if (want('pet')) { const { makePet, PET_NAMES } = await import('/js/world/pets.js'); for (const k of PET_NAMES) shot(`pet-${k}`, () => { const o = makePet(k); o.tick(0.25); o.rotation.y = 0.45; return o; }, { size: k === 'crab' ? 1.36 : 1.12, y: k === 'crab' ? 0.36 : 0.4, px: 180 }); }
   Math.random = still; return pics;
 }, [only.filter((x) => !/^\d/.test(x)), Number(only.find((x) => /^\d/.test(x)) ?? 24)]);

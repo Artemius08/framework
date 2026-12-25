@@ -8,7 +8,7 @@ import { makeHero, KIND_NAMES } from './hero.js';
 export const STRIDE = { climb: 2.7, garden: 3.3, train: 6.2 };
 const RISE = 1.3, e3 = new T.Object3D(), spin = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
 /** Під водою замість хмаринок пливуть медузи. */
-const jelly = () => weld(put(sph(20, 14), '#ff9fd0', [0, 0.3, 0], [0.52, 0.42, 0.5]), spin(9, (a) => put(sph(10, 8), '#ffc4e4', [Math.cos(a) * 0.4, 0.1, Math.sin(a) * 0.4], [0.17, 0.12, 0.17])), spin(6, (a, i) => Array.from({ length: 6 }, (_, j) => put(sph(8, 6), j % 2 ? '#ffb5dc' : '#ff9fd0', [Math.cos(a) * 0.26 + Math.sin(j * 1.3 + i) * 0.06, -0.02 - j * 0.14, Math.sin(a) * 0.26], [0.06 - j * 0.006, 0.09, 0.05]))), [-1, 1].map((k) => put(sph(10, 8), '#3b2350', [k * 0.16, 0.24, 0.47], [0.05, 0.065, 0.03])));
+export const jelly = () => weld(put(sph(20, 14), '#ff9fd0', [0, 0.3, 0], [0.52, 0.42, 0.5]), spin(9, (a) => put(sph(10, 8), '#ffc4e4', [Math.cos(a) * 0.4, 0.1, Math.sin(a) * 0.4], [0.17, 0.12, 0.17])), spin(6, (a, i) => Array.from({ length: 6 }, (_, j) => put(sph(8, 6), j % 2 ? '#ffb5dc' : '#ff9fd0', [Math.cos(a) * 0.26 + Math.sin(j * 1.3 + i) * 0.06, -0.02 - j * 0.14, Math.sin(a) * 0.26], [0.06 - j * 0.006, 0.09, 0.05]))), [-1, 1].map((k) => put(sph(10, 8), '#3b2350', [k * 0.16, 0.24, 0.47], [0.05, 0.065, 0.03])));
 
 // ── Що росте в саду: у кожному світі своє ──
 const GROW = {
