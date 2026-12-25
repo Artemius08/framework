@@ -103,6 +103,8 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
 }
 
 /** Друзі, що чекають на станціях: у випадковому, але сталому для вправи порядку. */
+/** Земля й трава на зрізі для кожного світу. */
+const EARTH = { meadow: ['#a8693f', '#7fce4f'], school: ['#a8693f', '#7fce4f'], farm: ['#a8693f', '#8fce4a'], forest: ['#8f5f3c', '#5fb557'], jungle: ['#8f5a35', '#4faf4a'], autumn: ['#9c6238', '#e8a23c'], castle: ['#8d7f8f', '#7cc95a'], winter: ['#7f93b8', '#ffffff'], space: ['#5b45b0', '#9d86ef'], city: ['#6d5a86', '#5b7a86'], candy: ['#a05a35', '#ffb7d6'], desert: ['#c98a4a', '#ffdf8f'], sea: ['#c79a5e', '#f3dda4'], rainbow: ['#d18ab8', '#ffffff'], zoshyt: ['#b58a58', '#ffd257'] };
 const palsFor = (me, n, seed) => { const l = Object.keys(CHARS).filter((k) => k !== me), out = []; let a = seed * 7 + 3; while (out.length < n) { if (out.length && out.length % l.length === 0) a++; const rest = l.filter((k) => !out.slice(-l.length + 1).includes(k)); a = (a * 31 + 17) % 9973; out.push(rest[a % rest.length]); } return out; };
 // ── Смужка гри для школи (і запасний варіант для дошкільнят) ──
 const RACERS = ['panda', 'dino', 'cat', 'penguin', 'monkey', 'lion', 'frog', 'hedgehog', 'koala', 'dragon'];
@@ -153,6 +155,13 @@ export function strip(look, total) {
     el.append(h('span', { class: 's-stage' }, h('i', { class: 's-lamps' }, lamps), men), hero); hero.append(img('mic', 's-mic'));
     react = (ok) => { const m = men[share(n - 1)]; lamps[n - 1]?.classList.add(ok ? 'lit' : 'out'); if (ok) { m.classList.add('on'); men.filter((x) => x.classList.contains('on')).forEach(note); } again(hero, ok ? 'jump' : 'trip'); };
     end = () => { lamps.forEach((b) => { b.className = 'lit'; }); men.forEach((m, i) => setTimeout(() => { m.classList.add('on'); note(m); }, i * 110)); again(hero, 'win'); };
+  } else if (game === 'dig') {
+    // Зріз землі: герой у тунелі, скарби попереду під’їжджають до нього.
+    const X = 104, [earth, turf] = EARTH[look.bg] ?? EARTH.meadow, spots = Array.from({ length: total }, (_, k) => h('span', { style: `left:${k * X}px` }, img(`dig-${k % 6}`))), way = h('div', { class: 's-way' }, h('i', { class: 's-rock' }), spots, h('span', { class: 's-goal', style: `left:${total * X + 4}px` }, img('chest-1')));
+    el.style.setProperty('--e', earth); el.style.setProperty('--t', turf); el.append(h('i', { class: 's-earth' }), way, h('i', { class: 's-hole' }), hero); hero.append(img('spade', 's-spade'), img('worm', 's-worm')); let p = 0;
+    draw = () => { way.style.transform = `translateX(${-p * X}px)`; };
+    react = (ok) => { if (ok) spots[p++]?.classList.add('got'); again(hero, ok ? 'dig' : 'trip'); };
+    end = () => { p = total; spots.forEach((s) => s.classList.add('got')); draw(); again(hero, 'win'); };
   } else if (game === 'flight') {
     // Що вище, то темніше небо: спершу хмаринки, далі планети, наприкінці місяць.
     const X = 128, Y = 15, up = (k) => `left:${k * X}px;bottom:${k * Y}px`, spots = Array.from({ length: total }, (_, k) => h('span', { style: up(k + 1), class: k < total * 0.4 ? 'cl' : '' }, img(k < total * 0.4 ? 'cloud-0' : `planet-${k % 6}`), h('b'))), way = h('div', { class: 's-way' }, spots, h('span', { class: 's-moon', style: up(total + 1) }, img('moon')));
@@ -179,5 +188,5 @@ export function strip(look, total) {
     end = () => { real.style.clipPath = 'inset(0)'; again(hero, 'win'); };
   }
   draw();
-  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (['race', 'quest', 'climb', 'garden', 'train', 'band', 'flight'].includes(game)) react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
+  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (['race', 'quest', 'climb', 'garden', 'train', 'band', 'flight', 'dig'].includes(game)) react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
 }

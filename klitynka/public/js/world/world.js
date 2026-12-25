@@ -94,7 +94,7 @@ export class World {
     this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); this.flock = new T.Group(); this.flock.add(...this.pets); scene.add(this.flock);
     this.sparks();
     // Герой: свій у учня, інакше той, кого обрав учитель.
-    if (hero) { const h = makeHero(hero); const on = { race: ride ?? 'kart', train: 'train', flight: 'craft', climb: null, garden: null, band: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
+    if (hero) { const h = makeHero(hero); const on = { race: ride ?? 'kart', train: 'train', flight: 'craft', climb: null, garden: null, band: null, dig: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
       if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { const up = this.hero.ride === 'craft'; p.scale.setScalar(0.74); p.rotation.y = up ? 0.2 : 1.15; at(p, ...this.hero.petAt); if (up && p.air) p.position.y += 0.6; this.hero.body.add(p); } else scene.add(p); } }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
     (this[`plot_${game}`] ?? PLOTS[game] ?? SHOWS[game])?.call(this);
@@ -117,6 +117,8 @@ export class World {
     const p = g.attributes.position; if (!th.own) for (let i = 0; i < p.count; i++) p.setY(i, this.height(p.getX(i), p.getZ(i)));
     // Під власним фоном лишається вузька смужка землі, а малюнок видно повністю.
     if (th.own) for (let i = 0; i < p.count; i++) p.setZ(i, lerp(-5, 9, (p.getZ(i) + 39) / 48));
+    // Для розкопок передній край землі зрізано: далі видно, що під нею.
+    if (this.game === 'dig') for (let i = 0; i < p.count; i++) if (p.getZ(i) > -0.55) { p.setZ(i, -0.55); p.setY(i, 0); }
     g.computeVertexNormals(); this.ground = new T.Mesh(g, groundMaterial(th, race)); this.ground.receiveShadow = true; this.scene.add(this.ground);
   }
   /** Розсипає рослини шматками по 36 кроків: камера малює лише ті, що видно. */
@@ -130,6 +132,7 @@ export class World {
         if (z > -2 && z1 > 0) z = o.avoid && z < edge + 0.4 ? (z < 0.1 ? -edge - 0.35 - R(0, 2) : edge + 0.3 + R(0, 1)) : Math.max(z, race ? 2.75 : z); else if (race && z > -3.2) z = -3.2 - R(0, 1.4);
         // Де стоїть сцена, там нічого не росте.
         if (this.game === 'band' && Math.abs(x) < 7.4 && z < -0.3 && z > -4.6) z = z > -1.4 ? 1.5 + R(0, 0.9) : -4.8 - R(0, 1.6);
+        if (this.game === 'dig' && z > -1.1) z = -1.2 - R(0, 2.6);
         const s = R(s0, s1); e3.position.set(x, this.height(x, z) + (o.lift ?? 0) * s - 0.02, z); e3.rotation.set(0, o.yaw === undefined ? R(0, TAU) : R(-o.yaw, o.yaw), 0); if (z1 > 0 && o.yaw === undefined) e3.rotation.y = R(-0.6, 0.6); e3.scale.setScalar(s); e3.updateMatrix();
         if (!far && m !== 'grass' && !o.lift) { geo.boundingBox ?? geo.computeBoundingBox(); const b = geo.boundingBox; spots.push([x, this.height(x, z), z, s * Math.max(0.12, Math.min(1.25, (b.max.x - b.min.x) * 0.55))]); }
         const k = Math.floor(x / C); bins.set(k, [...(bins.get(k) ?? []), e3.matrix.clone()]);

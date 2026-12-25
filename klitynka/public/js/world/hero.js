@@ -1,5 +1,6 @@
 // Герої: один скелет, різні вушка, хвости й кольори. Речі з «Мого героя» кріпляться до тих самих місць.
 import { craft } from './shows.js';
+import { friends } from './friends.js';
 import { T, TAU, put, move, weld, shade, patch, sph, cyl, cone, cap, ring, box, flat, star, lathe, mesh, group, at, MAT, lerp } from './kit.js';
 
 const INK = '#1b2140';
@@ -38,6 +39,7 @@ const KINDS = {
   alien: { c: '#a98bff', b: '#e6dcff', d: '#5f3fc0', nose: false, third: true, add: () => [both((k) => [put(cap(0.026, 0.24), '#5f3fc0', [k * 0.24, 0.56, 0], 1, [0, 0, -k * 0.35]), put(sph(14, 10), '#7dffcf', [k * 0.31, 0.75, 0], 0.095)]), [[-0.4, 0.22, 0.14], [0.42, 0.26, 0.02], [0.3, 0.36, -0.2], [-0.3, 0.3, -0.28]].map(([x, y, z], i) => put(sph(10, 8), '#8463ea', [x, y, z], [0.09, 0.08, 0.08 + i * 0.01]))], tail: () => [-0.13, 0.13].map((x) => put(sph(10, 8), '#8463ea', [x, 0.1 - x, -0.27], [0.08, 0.08, 0.05])) },
   kozak: { brow: '#5a331d', c: '#ffd7b5', b: '#ffe9d4', d: '#a92430', body: '#ffffff', legs: '#2d63d8', nose: [0.06, 0.05, 0.055, '#f7b48e'], face: () => [put(sph(20, 14), '#ffd7b5', [0, -0.14, 0.3], [0.25, 0.18, 0.2]), CHEEKS(), both((k) => [put(cap(0.042, 0.13), '#5a331d', [k * 0.1, -0.135, 0.505], 1, [0, k * 0.35, k * 1.25]), put(cap(0.032, 0.1), '#5a331d', [k * 0.21, -0.215, 0.44], 1, [0, 0, k * 0.35])])], mouth: [-0.245, 0.472], add: () => [both((k) => put(sph(14, 10), '#ffcaa3', [k * 0.53, -0.01, 0], [0.08, 0.12, 0.07])), put(sph(16, 12), '#5a331d', [0.02, 0.48, 0.0], [0.17, 0.09, 0.17]), [[0.13, 0.53, 0.1, 0.1], [0.24, 0.5, 0.17, 0.088], [0.33, 0.42, 0.22, 0.076], [0.39, 0.32, 0.24, 0.062], [0.42, 0.22, 0.24, 0.046]].map(([x, y, z, q]) => put(sph(12, 8), '#5a331d', [x, y, z], q))], tail: () => [EMBROIDERY(), put(ring(0.2), '#e0353f', [0, -0.17, 0], [0.33, 0.31, 0.34], [1.57, 0, 0]), put(box(0.12, 0.28, 0.05, 0.02), '#e0353f', [0.2, -0.3, 0.27], 1, [-0.1, 0, 0.12])] },
   kozachka: { brow: '#7a3f1c', c: '#ffd9bb', b: '#ffeadb', d: '#b3262f', body: '#ffffff', nose: [0.045, 0.038, 0.045, '#f7b48e'], hat: 0.1, face: () => [put(sph(20, 14), '#ffd9bb', [0, -0.15, 0.3], [0.23, 0.16, 0.18]), CHEEKS('#ff8fa6')], add: () => [put(new T.SphereGeometry(1, 26, 16, 0, 7, 0, 1.5), '#8b4a22', [0, 0.05, -0.05], [0.565, 0.51, 0.53], [-0.36, 0, 0]), both((k) => put(sph(18, 12), '#8b4a22', [k * 0.26, 0.36, 0.28], [0.27, 0.12, 0.13], [0.35, k * 0.4, -k * 0.45])), both((k) => [[0.5, -0.2, 0.1, 0.12], [0.52, -0.34, 0.16, 0.11], [0.5, -0.47, 0.22, 0.1], [0.46, -0.59, 0.27, 0.09]].map(([x, y, z, q]) => put(sph(12, 10), '#8b4a22', [k * x, y, z], q)).concat(put(sph(10, 8), '#e0353f', [k * 0.45, -0.66, 0.3], [0.075, 0.05, 0.075]), put(sph(10, 8), '#8b4a22', [k * 0.44, -0.74, 0.3], [0.06, 0.09, 0.06]))), WREATH()], tail: () => [EMBROIDERY(), put(new T.CylinderGeometry(0.3, 0.47, 0.34, 26, 1, true), '#d92f3c', [0, -0.24, 0]), put(ring(0.05), '#ffd23f', [0, -0.4, 0], [0.47, 0.47, 0.5], [1.57, 0, 0]), put(ring(0.13), '#2d63d8', [0, -0.1, 0], [0.315, 0.3, 0.3], [1.57, 0, 0])] },
+  ...friends({ ear, BEAK, CHEEKS }),
 };
 export const KIND_NAMES = Object.keys(KINDS);
 
@@ -89,7 +91,7 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
   // Обличчя живе окремо: очі кліпають, брови рухаються, рот відкривається від радості.
   const face = {};
   if (!bare) {
-    face.eyes = at(group(mesh(weld(eyes(K.robot, IRIS[kind] ?? '#4aa8ff'), K.third && move(weld(eyes(false, '#ff8f3d')[1]), [-0.192, 0.235, -0.045])), MAT.shiny, false)), 0, K.eyes?.[0] ?? 0.035, K.robot ? 0.435 : K.eyes?.[1] ?? 0.442);
+    face.eyes = at(group(mesh(weld(eyes(K.robot, K.iris ?? IRIS[kind] ?? '#4aa8ff'), K.third && move(weld(eyes(false, '#ff8f3d')[1]), [-0.192, 0.235, -0.045])), MAT.shiny, false)), 0, K.eyes?.[0] ?? 0.035, K.robot ? 0.435 : K.eyes?.[1] ?? 0.442);
     face.open = at(group(mesh(weld(put(sph(18, 12), '#7a2340', [0, 0, 0], [0.095, 0.085, 0.04]), put(sph(14, 10), '#ff7e9a', [0, -0.042, 0.016], [0.062, 0.04, 0.032]), K.robot ? null : put(box(0.09, 0.03, 0.02, 0.008), '#ffffff', [0, 0.058, 0.03])), MAT.solid, false)), 0, K.robot ? -0.24 : (K.mouth?.[0] ?? -0.165) - 0.035, K.robot ? 0.42 : (K.mouth?.[1] ?? 0.5) - 0.018);
     face.smile = at(group(mesh(K.robot ? put(cap(0.025, 0.18), '#17345f', [0, 0, 0], 1, [0, 0, 1.57]) : put(ring(0.15, Math.PI), INK, [0, 0, 0], [0.078, 0.058, 0.1], [0.25, 0, Math.PI]), MAT.solid, false)), 0, K.robot ? -0.24 : K.mouth?.[0] ?? -0.165, K.robot ? 0.42 : K.mouth?.[1] ?? 0.5);
     if (K.mouth?.[2]) face.smile.children[0].scale.set(K.mouth[2], 1.1, 1);

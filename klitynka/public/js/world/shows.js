@@ -43,6 +43,23 @@ export const PLANETS = [
 export const moon = () => shade(weld(put(sph(40, 28), '#f3e6bd', [0, 0, 0], [1, 1, 0.72]), [[-0.42, 0.72, 0.35, 0.13], [0.5, 0.62, 0.38, 0.17], [0.08, 0.5, 0.58, 0.12], [-0.6, 0.35, 0.48, 0.18], [0.72, 0.2, 0.42, 0.13], [0.3, 0.22, 0.64, 0.17], [-0.18, 0.15, 0.68, 0.11]].map(([x, y, z, r]) => [put(sph(18, 12), '#dcc994', [x, y, z], [r, r * 0.86, r * 0.5]), put(sph(16, 10), '#c9b47c', [x, y, z + 0.02], [r * 0.7, r * 0.6, r * 0.46])])), 0.5);
 const sat = () => shade(weld(put(box(0.5, 0.5, 0.5, 0.06), '#e8edf8', [0, 0, 0]), both((k) => [put(box(0.85, 0.5, 0.05, 0.02), '#2f63e0', [k * 0.78, 0, 0]), row(3, (i) => put(box(0.02, 0.5, 0.06, 0.005), '#9cc4ff', [k * (0.55 + i * 0.22), 0, 0]))]), put(cone(20), '#ffffff', [0, 0.42, 0], [0.28, 0.22, 0.28], [Math.PI, 0, 0]), put(cap(0.02, 0.2), '#ff5d73', [0, 0.5, 0])), 0.5);
 
+// ── Розкопки: земля, скарби, скриня й лопата ──
+const SOIL = { winter: '#7f93b8', space: '#5b45b0', candy: '#a05a35', desert: '#c98a4a', sea: '#c79a5e', city: '#6d5a86', castle: '#8d7f8f', rainbow: '#d18ab8', zoshyt: '#b58a58' };
+const row2crack = () => weld([[0, 0, 0.5, 0.3], [0.12, -0.3, 0.42, -0.5], [-0.1, -0.52, 0.36, 0.45], [0.3, 0.12, 0.3, 1.15], [-0.28, 0.06, 0.32, -1.05]].map(([x, y, l, a]) => put(box(0.055, l, 0.03, 0.01), '#2b1d2e', [x, y, 0], 1, [0, 0, a])));
+export const WORM = () => [row(6, (i) => put(sph(14, 10), i % 2 ? '#ff9db8' : '#f77f9f', [Math.sin(i * 0.7) * 0.06, i * 0.14, 0], 0.125)), both((s) => [put(sph(10, 8), '#ffffff', [s * 0.055 + 0.03, 0.76, 0.1], 0.045), put(sph(8, 6), '#1b2140', [s * 0.055 + 0.03, 0.76, 0.137], 0.025)])];
+export const SPADE = () => [put(cap(0.03, 0.72), '#c98d5a', [0, -0.2, 0.16], 1, [-0.5, 0, 0]), put(box(0.2, 0.05, 0.05, 0.02), '#e5383b', [0, 0.14, -0.03], 1, [-0.5, 0, 0]), put(flat([[-0.14, 0.16], [0.14, 0.16], [0.15, -0.06], [0, -0.22], [-0.15, -0.06]], 0.035, 0.015), '#b9c4dc', [0, -0.66, 0.42], 1, [-0.5, 0, 0])];
+const CHEST = () => [put(box(1.25, 0.62, 0.8, 0.06), '#a5632e', [0, 0.31, 0]), both((k) => put(box(0.14, 0.66, 0.84, 0.03), '#ffc93d', [k * 0.42, 0.31, 0])), put(box(1.28, 0.09, 0.84, 0.03), '#ffc93d', [0, 0.58, 0]), put(box(1.05, 0.05, 0.6, 0.01), '#ffd84a', [0, 0.625, 0]), row(9, (i) => put(sph(10, 8), ['#ffd84a', '#ff5d73', '#7fd4ff', '#ffb52e', '#4cc38a'][i % 5], [-0.4 + (i % 5) * 0.2, 0.66, i > 4 ? 0.14 : -0.1], 0.115)), put(box(0.2, 0.24, 0.06, 0.03), '#fff3a8', [0, 0.46, 0.42])];
+const LID = () => [put(box(1.22, 0.04, 0.78, 0.01), '#7a4420', [0, 0.01, 0.4]), put(box(1.0, 0.02, 0.58, 0.005), '#e8476a', [0, -0.015, 0.4]), put(new T.CylinderGeometry(1, 1, 1, 24, 1, false, 0, Math.PI), '#b9713a', [0, 0, 0.4], [0.41, 1.25, 0.41], [0, 0, 1.57]), both((k) => put(new T.CylinderGeometry(1, 1, 1, 24, 1, false, 0, Math.PI), '#ffc93d', [k * 0.42, 0, 0.4], [0.435, 0.14, 0.435], [0, 0, 1.57]))];
+/** Скарби в брилах: монети, самоцвіт, корона, глек, амоніт і ключ. */
+export const LOOT = [
+  () => [put(cyl(1, 1, 28), '#ffc93d', [0, 0, 0], [0.4, 0.12, 0.4], [1.57, 0, 0]), put(ring(0.12), '#ffe58a', [0, 0, 0.05], [0.33, 0.33, 0.33]), put(star(0.2, 0.08), '#fff3a8', [0, 0, 0.06])],
+  () => [put(new T.CylinderGeometry(0.62, 1, 0.42, 8), '#5ad1ff', [0, 0.17, 0], [0.38, 0.5, 0.3]), put(cone(8), '#2f9cf0', [0, -0.17, 0], [0.38, 0.46, 0.3], [Math.PI, 0, 0]), put(cone(4), '#c9f2ff', [-0.1, 0.12, 0.24], [0.08, 0.16, 0.04], [0, 0, 0.3])],
+  () => [put(cyl(1, 0.92, 24), '#ffc93d', [0, -0.12, 0], [0.38, 0.24, 0.26]), row(5, (i) => [put(cone(4), '#ffc93d', [-0.32 + i * 0.16, 0.12, 0.1], [0.1, 0.32, 0.08]), put(sph(10, 8), ['#ff5d73', '#4aa8ff', '#4cc38a', '#4aa8ff', '#ff5d73'][i], [-0.32 + i * 0.16, 0.3, 0.1], 0.05)]), put(sph(12, 8), '#ff5d73', [0, -0.11, 0.26], [0.08, 0.08, 0.04])],
+  () => [put(lathe(smooth([[0.12, -0.42], [0.2, -0.38], [0.36, -0.08], [0.33, 0.14], [0.15, 0.27], [0.13, 0.36], [0.2, 0.42]], 5), 28), '#e2843a', [0, 0, 0]), [0.04, -0.12].map((y, i) => put(ring(0.05), '#ffe0ad', [0, y, 0], [0.36 - i * 0.015, 0.36 - i * 0.015, 0.4], [1.57, 0, 0])), both((k) => put(ring(0.14, Math.PI), '#c96a28', [k * 0.23, 0.22, 0], [0.11, 0.13, 0.13], [0, 0, -k * 1.57]))],
+  () => row(20, (i) => { const a = i * 0.52, r = 0.05 + i * 0.0165; return put(sph(12, 10), i % 2 ? '#ffe0b8' : '#e2ac6c', [Math.cos(a) * r, Math.sin(a) * r, 0], [0.05 + i * 0.0055, 0.05 + i * 0.0055, 0.07 + i * 0.003]); }),
+  () => [put(ring(0.22), '#ffc93d', [0, 0.24, 0], [0.19, 0.19, 0.26]), put(box(0.1, 0.56, 0.09, 0.03), '#ffc93d', [0, -0.16, 0]), [-0.22, -0.38].map((y, i) => put(box(0.2 - i * 0.03, 0.09, 0.08, 0.02), '#ffc93d', [0.12, y, 0])), put(sph(10, 8), '#ff5d73', [0, 0.05, 0.05], 0.06)],
+];
+
 export const SHOWS = {
   /** Концерт: на сцені стає дедалі більше музикантів, а гірлянда рахує правильні відповіді. */
   band() {
@@ -123,5 +140,57 @@ export const SHOWS = {
       this.pose('idle');
     };
     this.end = async () => { const a = y; this.cues('boost'); this.pose('jump'); if (h) h.speed = 9; let k = this.P; await this.run(Math.min(3, 1.3 + (n - this.P) * 0.25), (p) => { place(lerp(a, Y + 0.9, ease(p))); while (k < n && y > at1(k + 1) + 0.8) take(k++); }); if (h) h.speed = 2; await this.run(0.75, (p) => { deep = lerp(0.3, -2.1, ease(p)); y = lerp(Y + 0.9, Y, p * p); this.floor = Y; }); y = Y; if (h) h.speed = 0; this.burst(this.hx, Y + 0.1, -1.4, { dust: true, n: 16, colors: ['#ffffff', '#f3e6bd'], up: 1, wide: 3, size: 0.24, life: 0.8 }); pal.pose('cheer'); this.cues('win'); };
+  },
+
+  /** Розкопки: зріз землі з шарами. Кожна правильна відповідь розбиває брилу зі скарбом, і герой спускається нижче. */
+  dig() {
+    const h = this.hero, n = this.total, H = 2.35, R = dice(13), low = this.low, base = new T.Color(SOIL[this.bg] ?? '#a8693f'), deep = new T.Color('#41305f'), tone = (k, d = 0) => `#${base.clone().lerp(deep, clamp((k / (n + 2)) * 0.8)).offsetHSL(0, 0, d).getHexString()}`, [, grass] = this.th.ground, Y = -(n + 1) * H;
+    this.groundY = undefined; this.farK = 0.25;
+    // Задня стінка темніша, з боків — шари землі з камінням, кістками й корінням.
+    const wall = [], WX = 30, back = (k) => put(box(WX * 2, H + 0.02, 0.3, 0.01), tone(k, k < n ? -0.13 : 0.03), [0, -(k + 0.5) * H - (k ? 0 : 0.14), -0.86]);
+    for (let k = 0; k <= n + 2; k++) wall.push(back(k)); this.scene.add(mesh(weld(wall), MAT.solid));
+    const stone = (x, y, z, r, c) => put(sph(9, 7), c, [x, y, z], [r * 1.25, r * 0.85, r * 0.5], [0, 0, R(-0.6, 0.6)]);
+    const bone = (x, y, a) => move(weld(put(cap(0.05, 0.42), '#fff3dc', [0, 0, 0], 1, [0, 0, 1.57]), both((s) => both((q) => put(sph(10, 8), '#fff3dc', [s * 0.27, q * 0.055, 0], 0.075)))), [x, y, 0.66], 1, [0, 0, a]);
+    const shell = (x, y, r) => row(9, (i) => put(sph(10, 8), i % 2 ? '#e8c79a' : '#d0a878', [x + Math.cos(i * 0.8) * r * (0.15 + i * 0.1), y + Math.sin(i * 0.8) * r * (0.15 + i * 0.1), 0.64], [r * (0.16 + i * 0.035), r * (0.16 + i * 0.035), 0.05]));
+    const gems = []; for (let k = 0; k <= n + 1; k++) for (const s of [-1, 1]) {
+      const cave = k === n, from = cave ? 4.3 : k > n ? 0 : 1.26, w = WX - from, y = -(k + 0.5) * H, X = Math.min(7.5, WX), bits = [put(box(w, H + 0.01, 1.3, 0.05), tone(k), [s * (from + w / 2), y, 0]), put(box(w, 0.09, 1.31, 0.02), tone(k, 0.05), [s * (from + w / 2), y + H * 0.28, 0])];
+      for (let i = 0; i < (low ? 5 : 9); i++) bits.push(stone(s * R(from + 0.35, X), y + R(-0.95, 0.95), 0.62, R(0.07, 0.2), tone(k, R(0, 1) > 0.5 ? 0.1 : -0.07)));
+      if ((k + (s > 0 ? 1 : 0)) % 3 === 1 && k < n) bits.push(bone(s * R(from + 0.8, 3.6), y + R(-0.4, 0.4), R(-0.7, 0.7))); if ((k + (s > 0 ? 2 : 0)) % 4 === 2 && k < n) bits.push(shell(s * R(from + 0.9, 3.8), y - 0.2, 0.42));
+      if (k === 0) { bits.push(put(box(w, 0.2, 1.42, 0.08), grass, [s * (from + w / 2), -0.08, 0]), row(26, (i) => put(cone(5), i % 2 ? grass : this.th.ground[0], [s * (from + 0.12 + i * 0.28), -0.17, 0.7], [0.1, 0.2 + (i % 3) * 0.07, 0.05], [Math.PI, 0, 0])), row(4, (i) => put(cap(0.03, 0.4 + (i % 2) * 0.35), '#c79a6b', [s * (from + 0.5 + i * 1.35), -0.5, 0.64], 1, [0, 0, R(-0.5, 0.5)]))); }
+      if (k > 0 && (k + (s > 0 ? 1 : 0)) % 2 === 0) { const c = RAINBOW[(k * 2 + (s > 0 ? 1 : 0)) % 6], x = s * (cave ? 4.0 : from + 0.55); [-0.5, 0, 0.45].forEach((a, i) => gems.push(put(cone(5), c, [x + a * 0.36, y - 0.35 + (i === 1 ? 0.14 : 0), 0.7], [0.11, 0.46 + (i === 1 ? 0.22 : 0), 0.11], [0.35, 0, -a * 1.1]))); }
+      this.scene.add(mesh(shade(weld(bits), 0.25), MAT.solid));
+    }
+    if (gems.length) this.scene.add(mesh(weld(gems), MAT.lamp, false));
+    // Брили в колодязі. Скарб трохи визирає.
+    const loot = LOOT.map((f) => shade(weld(f()), 0.5)); this.blocks = row(n, (k) => {
+      const g = group(mesh(shade(weld(put(box(2.44, H - 0.03, 1.22, 0.14), tone(k, 0.045), [0, -H / 2, 0]), row(7, (i) => stone(R(-1, 1), -H / 2 + R(-0.95, 0.95), 0.6, R(0.06, 0.15), tone(k, i % 2 ? 0.13 : -0.05))), k === 0 && [put(box(2.46, 0.2, 1.34, 0.08), grass, [0, -0.08, 0]), row(9, (i) => put(cone(5), i % 2 ? grass : this.th.ground[0], [-1.08 + i * 0.27, -0.18, 0.66], [0.1, 0.22 + (i % 3) * 0.06, 0.05], [Math.PI, 0, 0]))]), 0.4), MAT.solid)), t = mesh(loot[k % loot.length], MAT.shiny);
+      const crack = mesh(row2crack(), MAT.solid, false); crack.visible = false; this.scene.add(at(g, 0, -k * H, 0)); g.add(at(t, 0, -H / 2, 0.66), at(crack, 0, -0.75, 0.625)); g.loot = t; g.crack = crack; return g; });
+    // Печера внизу: гора золота, скриня й кристали.
+    const lid = group(mesh(shade(weld(LID()), 0.5), MAT.shiny)), box0 = group(mesh(shade(weld(CHEST()), 0.5), MAT.shiny), at(lid, 0, 0.62, -0.38)), pile = row(low ? 46 : 90, (i) => { const a = R(0, TAU), r = Math.sqrt(R(0, 1)); return put(cyl(1, 1, 12), i % 4 ? '#ffd23f' : '#ffb52e', [Math.cos(a) * r * 1.5, (1 - r) * 0.55 + 0.03, Math.sin(a) * r * 0.42], [0.13, 0.04, 0.13], [R(-0.6, 0.6), 0, R(-0.6, 0.6)]); });
+    const heap = mesh(weld(put(sph(20, 10), '#f2a92c', [0, 0, 0], [1.45, 0.5, 0.42]), pile), MAT.shiny), glow = mesh(weld([-3.2, -2.5, 3.0, 3.6].map((x, j) => [-0.4, 0, 0.4].map((a, i) => put(cone(5), RAINBOW[(j + 3) % 6], [x + a * 0.42, 0.3 + (i === 1 ? 0.12 : 0), -0.42], [0.14, 0.62 + (i === 1 ? 0.4 : 0), 0.14], [0, 0, -a * 0.9])))), MAT.lamp, false), under = mesh(put(box(9, 0.3, 1.5, 0.05), tone(n + 1, 0.06), [0, -0.14, 0]), MAT.solid);
+    this.scene.add(at(under, 0, Y, 0), at(glow, 0, Y, 0), at(heap, 1.5, Y, -0.12), at(box0, 1.5, Y + 0.26, -0.05)); box0.scale.setScalar(0.92);
+    const worm = mesh(shade(weld(WORM()), 0.5), MAT.shiny); worm.visible = false; this.scene.add(worm);
+    let spade = null; if (h?.arms) { spade = mesh(shade(weld(SPADE()), 0.4), MAT.shiny); h.arms[1].add(at(spade, 0, -0.33, 0.04)); }
+    this.P = 0; const place = (y) => { this.floor = y - 0.62; h?.position.set(-0.12, y, 0.14); }; place(0); if (this.pal) { this.pal.at = [-0.92, 0]; this.heel = (dt) => { const p = this.pal, y = this.floor + 0.62 + (p.air ? 0.75 : 0); p.position.set(-0.86, lerp(p.position.y, y, 1 - Math.exp(-dt * 6)), 0.34); p.rotation.y = 0.5; p.tick(dt, 0); }; }
+    this.layout = () => {}; this.step = () => { this.flock.visible = this.rise > -1.2; this.blocks.forEach((g, k) => { g.loot.rotation.y = Math.sin(this.t * 1.3 + k) * 0.35; }); };
+    const smash = (k) => { const g = this.blocks[k]; if (!g.visible) return; g.visible = false; const y = -k * H; this.burst(0, y - 0.9, 0.7, { dust: true, n: 15, colors: [tone(k, 0.02), tone(k, 0.1), tone(k, 0.16)], up: 1.6, wide: 3.4, size: 0.2, life: 0.6 }); };
+    const prize = (k) => { const m = new T.Group(), o = mesh(loot[k % loot.length], MAT.shiny); m.add(o); this.scene.add(at(m, 0.55, -(k + 0.5) * H, 0.75)); this.run(1.15, (p) => { m.position.y = lerp(-(k + 0.5) * H, -k * H + 1.0, bounce(Math.min(1, p * 1.5))); m.position.x = lerp(0.55, 0.85, p); m.rotation.y = p * 7; m.scale.setScalar(1.15 * (p > 0.8 ? (1 - p) * 5 : Math.min(1, p * 5)) + 0.001); }).then(() => { this.cues('coin'); this.burst(0.85, -k * H + 1, 0.8, { n: 12, colors: ['#ffd84a', '#fff3a8', '#ffffff'], up: 2.4, wide: 2.2, size: 0.16, life: 0.7 }); this.scene.remove(m); }); };
+    const drop = async (from, to, sec = 0.42) => { this.pose('jump'); await this.run(sec, (p) => { place(lerp(from, to, p * p)); }); place(to); this.burst(0, to + 0.1, 0.4, { dust: true, n: 6, colors: ['#e9d2b0', '#ffffff'], up: 0.9, wide: 1.8, size: 0.18, life: 0.5 }); };
+    this.skip = (ok) => { if (!ok) return; this.blocks[this.P++].visible = false; place(-this.P * H); };
+    this.play = async (ok) => {
+      const k = this.P, g = this.blocks[k], y = -k * H; this.face(0.55); this.pose('work'); g.crack.visible = true; let s = 0;
+      await this.run(ok ? 0.8 : 0.55, (p, dt) => { g.crack.scale.setScalar(ok ? 0.4 + p * 1.1 : 0.4); g.rotation.z = Math.sin(p * 40) * 0.012; if ((s += dt) > 0.2) { s = 0; this.cues('hit'); this.burst(0.5, y + 0.1, 0.6, { dust: true, n: 4, colors: [tone(k, 0.1), '#e9d2b0'], up: 2, wide: 1.6, size: 0.17, life: 0.5 }); } }); g.rotation.z = 0;
+      if (ok) { this.P++; smash(k); this.cues('jump'); prize(k); await drop(y, y - H); this.pose('cheer'); this.face(0.4); await this.run(0.6, () => {}); }
+      else {
+        // Замість скарбу визирнув черв’ячок.
+        g.crack.visible = false; this.cues('bump'); worm.visible = true; this.pose('dizzy'); this.face(0.6); this.burst(0.7, y + 0.15, 0.5, { n: 6, colors: ['#ffffff', '#ffd84a'], up: 2, wide: 1.6, size: 0.13, life: 0.5 });
+        await this.run(1.1, (p) => { const q = Math.sin(Math.min(1, p * 1.05) * Math.PI); worm.position.set(0.78, y - 0.85 + 0.88 * Math.min(1, q * 2.2), 0.36); worm.rotation.z = Math.sin(p * 16) * 0.16; worm.rotation.y = -0.3; }); worm.visible = false;
+      }
+      this.pose('idle'); this.face(0.4);
+    };
+    this.end = async () => {
+      const left = n - this.P, sec = Math.max(0.16, Math.min(0.4, 2.2 / Math.max(1, left))); if (left) { this.cues('boost'); while (this.P < n) { const k = this.P++; smash(k); await drop(-k * H, -(k + 1) * H, sec); } }
+      if (spade) spade.visible = false; await drop(-n * H, Y, 0.45); this.face(0.9); this.cues('hit'); await this.run(0.6, (p) => { lid.rotation.x = -1.9 * bounce(p); }); this.cues('win'); this.burst(1.5, Y + 1.1, 0.2, { n: 26, colors: ['#ffd84a', '#ffb52e', '#fff3a8', '#7fd4ff', '#ff8fc4'], up: 5, wide: 2.6, size: 0.2, life: 1.2 });
+    };
   },
 };
