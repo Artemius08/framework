@@ -28,7 +28,7 @@ const kids = [['Бондар Софія', .93, 0], ['Гнатюк Марко', .
 // У кабінеті має бути стільки вправ, скільки їх буває насправді: перші з добірки, нові види, вправи для 7 класу, кілька англійських і дошкільні.
 const school = LIBRARY.filter((a) => !isKid(a.type)), NEW = ['Події історії України', 'Склади прислів’я', 'Вгадай тварину', 'Множення на картках'];
 const mine = [...new Set([...school.slice(0, 12), ...school.filter((a) => NEW.includes(a.title)), ...school.filter((a) => a.lang === 'uk' && /7 клас/.test(a.title)).slice(0, 9), ...school.filter((a) => a.lang === 'en').slice(0, 3)])];
-const acts = [...mine.map((a) => ({ ...a, school: true })), ...LIBRARY.filter((a) => isKid(a.type)).slice(0, 5)].map(({ title, subject, type, content: c, look: l, lang, school }, i) => {
+const acts = [...mine.map((a) => ({ ...a, school: true })), ...LIBRARY.filter((a) => isKid(a.type)).slice(0, 5), LIBRARY.find((a) => a.type === 'puzzle')].map(({ title, subject, type, content: c, look: l, lang, school }, i) => {
   const content = JSON.stringify(c), look = l ? JSON.stringify(l) : null;
   return { title, subject, type, content, look, school, id: db.insert('INSERT INTO activities (title,subject,type,content,look,lang,lib,teacher_id,updated) VALUES (?,?,?,?,?,?,1,?,?)', title, subject, type, content, look, lang, teacher, now - (40 - i) * DAY) };
 });
@@ -43,7 +43,7 @@ function wrong(type, items, i, content) {
   return others[Math.floor(rnd() * others.length)];
 }
 const SAID = { 0: 'Софіє, чудово! Дніпро й Карпати вже знаєш напевно.', 1: 'Марку, переглянь ще раз річки на карті. Вийде!', 3: 'Артеме, підійди завтра, розберемо разом.' };
-for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...acts.filter((x) => !x.school).map((a, i) => [i + 2, a])]) for (const c of a.school ? cls.slice(0, 2) : cls.slice(2)) {
+for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...acts.filter((x) => !x.school && x.type !== 'puzzle').map((a, i) => [i + 2, a])]) for (const c of a.school ? cls.slice(0, 2) : cls.slice(2)) {
   const created = now - (36 - n * 5.5) * DAY, due = created + 6 * DAY;
   const asg = db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     c, a.id, a.title, a.subject, a.type, a.content, due, 2, null, 1, created, a.look);
