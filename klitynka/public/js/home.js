@@ -76,8 +76,10 @@ const school = (library) => {
     const list = all.filter((a) => !a.kid), grades = new Map(), subjects = new Map();
     for (const a of list) { const c = categoryOf(a); for (const g of gradesIn(a)) grades.set(g, (grades.get(g) ?? 0) + 1); subjects.set(c.key, { ...c, n: (subjects.get(c.key)?.n ?? 0) + 1 }); }
     if (!list.length) return;
+    const nmt = list.filter((a) => a.title.startsWith('НМТ')).length;
     el.append(h('div', { class: 'in' }, h('div', { class: 'sch-top' }, h('h2', null, $('Готові вправи для школи')), h('p', { class: 'lead' }, grades.size ? $('Оберіть клас або предмет. Вправа відкривається одразу, без реєстрації.') : $('Оберіть предмет. Вправа відкривається одразу, без реєстрації.'))),
       grades.size > 0 && h('nav', { class: 'sch-grades', 'aria-label': $('Клас') }, [...grades].sort((a, b) => a[0] - b[0]).map(([g, n]) => h('a', { href: listPath({ grade: g }), 'aria-label': `${$`${g} клас`}, ${pl(n, $('вправа'), $('вправи'), $('вправ'))}` }, h('b', null, String(g)), h('span', null, pl(n, $('вправа'), $('вправи'), $('вправ')))))),
+      nmt > 0 && h('a', { class: 'sch-exam', href: listPath({ q: 'НМТ' }) }, picture('🎓', '', ''), h('span', null, h('b', null, $('Підготовка до НМТ')), h('small', null, $('Українська, математика, історія та англійська'))), h('i', null, pl(nmt, $('вправа'), $('вправи'), $('вправ')))),
       h('nav', { class: 'sch-subjects', 'aria-label': $('Шкільні предмети') }, [...subjects.values()].sort((a, b) => b.n - a.n).map((c) => h('a', { href: listPath({ cat: c.key }) }, picture(c.icon, '', ''), h('span', null, c.name), h('b', null, String(c.n)))))));
     el.hidden = false;
   }).catch(() => {});
