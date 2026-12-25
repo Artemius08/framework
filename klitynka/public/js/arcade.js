@@ -4,6 +4,7 @@ import { $ } from './i18n.js';
 import { h } from './ui.js';
 import { isMine } from './looks.js';
 import { pilot } from './game.js';
+import { chase } from './chase.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TONES = [['#2368dd', '#1a4fae'], ['#c25a00', '#8a3f00'], ['#157f42', '#0d5c2f'], ['#c92f7d', '#8f1d57'], ['#7040dd', '#4c26a3'], ['#0b7f8e', '#075a66']];
@@ -23,6 +24,10 @@ const PROPS = {
   eggs: (k) => [img(`egg-${k}`, 'shut'), img(`hatch-${k}`, 'gold'), img('shell', 'bare'), bits()],
   rocks: (k) => [img(`rock-${k}`, 'rock'), img('gem', 'gem'), bits(12)],
   potion: (k) => [img(`potion-${k}`)],
+  doors: (k, { shift }) => [img('porch-0', 'gold'), img('porch-1', 'bare'), h('s', null, img(`h-${FRIENDS[(k * 3 + shift * 5 + 2) % FRIENDS.length]}`, 'who')), img(`door-${k}`, 'leaf'), bits()],
+  claw: (k) => [img(`caps-${k}`), bits()],
+  feed: (k, { shift }) => [img(`food-${(k + shift) % 6}`)],
+  chase: () => [],
 };
 
 /** Хто діє внизу: воротар і м’яч, ракета, казан. box — клас поля з варіантами, wait — скільки триває дія до відповіді. */
@@ -30,10 +35,12 @@ const ACTORS = {
   goal: { box: 'a-goalbox', wait: 500, low: (look, shift) => h('div', { class: 'pitch' }, h('div', { class: 'kicker' }, pilot(look)), h('div', { class: 'keeper' }, img(`h-${FRIENDS[(shift * 5 + 5) % FRIENDS.length]}`)), h('div', { class: 'a-ball' }, img('ball')), h('b', { class: 'shout' }, $('Гол!'))) },
   rocks: { box: 'sky', wait: 420, low: (look) => h('div', { class: 'a-pad' }, h('i', { class: 'beam' }), h('div', { class: 'a-ship' }, img('ship'), h('span', { class: 'a-port' }, pilot(look)))) },
   potion: { box: 'a-shelf', wait: 680, low: () => h('div', { class: 'brew' }, img('cauldron-0', 'boil'), img('cauldron-1', 'ok'), img('cauldron-2', 'bad')) },
+  claw: { box: 'sky', wait: 900, top: () => h('div', { class: 'a-crane' }, h('i'), h('div', { class: 'a-arm' }, h('i'), img('claw-0', 'open'), img('claw-1', 'shut'))), low: () => h('div', { class: 'a-panel' }, img('panel')) },
+  feed: { box: 'a-shelf', wait: 640, low: () => h('div', { class: 'a-yum' }, img('yum-0', 'boil'), img('yum-1', 'ok'), img('yum-2', 'bad')) },
 };
 /** Режими, де щось летить від дійової особи до варіанта або навпаки. */
 function staged(mode, cls, { look, buttons, shift }) {
-  const A = ACTORS[mode], low = A.low(look, shift), el = h('div', { class: cls }, h('div', { class: A.box }, buttons), low); low.setAttribute('aria-hidden', 'true');
+  const A = ACTORS[mode], low = A.low(look, shift), top = A.top?.(), el = h('div', { class: cls }, top, h('div', { class: A.box }, buttons), low); [low, top].forEach((x) => x?.setAttribute('aria-hidden', 'true'));
   // Відстань між серединами в пікселях самої вправи: сцена може бути зменшена.
   const way = (a, b, up = 0.5) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), z = p.width / a.offsetWidth || 1; return [(q.left + q.width / 2 - p.left - p.width / 2) / z, (q.top + q.height * up - p.top - p.height / 2) / z]; };
   const vars = (e, o) => { for (const [k, v] of Object.entries(o)) e.style.setProperty(k, v); };
@@ -44,6 +51,8 @@ function staged(mode, cls, { look, buttons, shift }) {
       if (mode === 'goal') { const [x, y] = way(low.querySelector('.a-ball'), prop), [kx, ky] = way(low.querySelector('.keeper'), prop); vars(low, { '--x': px(x), '--y': px(y), '--kx': px(kx), '--ky': px(ky), '--side': x > 0 ? -1 : 1 }); }
       if (mode === 'rocks') { const [x, y] = way(low.querySelector('.a-ship'), prop); vars(low, { '--ang': `${Math.round(Math.atan2(x, -y) * 57.3)}deg`, '--len': px(Math.hypot(x, y) - 30) }); }
       if (mode === 'potion') { const [x, y] = way(prop, low, 0.02); vars(b, { '--x': px(x), '--y': px(y), '--tilt': x > 0 ? '118deg' : '-118deg' }); }
+      if (mode === 'claw') { const [x, y] = way(top.querySelector('.open'), prop, 0.02); vars(el, { '--x': px(x), '--y': px(y) }); }
+      if (mode === 'feed') { const [x, y] = way(prop, low, 0.56); vars(b, { '--x': px(x), '--y': px(y) }); }
       el.classList.add('act'); await new Promise((ok) => { setTimeout(ok, A.wait); });
     },
     back: (k) => { buttons[k].classList.remove('hit'); el.classList.remove('act'); },
@@ -54,7 +63,7 @@ function staged(mode, cls, { look, buttons, shift }) {
  * buttons — готові кнопки з підписами .lab; short — підписи короткі, тож уміщаються просто на кульці.
  * Повертає {el, go}: go(k) показує, як гравець дістається до варіанта, і завершується, коли можна показати відповідь.
  */
-export function arcade(mode, { look, buttons, short = false, wordy = false, long = false, bulky = false, shift = 0 }) {
+export function arcade(mode, { look, buttons, kid = false, short = false, wordy = false, long = false, bulky = false, shift = 0 }) {
   const bg = isMine(look.bg) ? 'my' : look.bg;
   buttons.forEach((b, k) => {
     const [tone, dk] = TONES[k % TONES.length];
@@ -62,6 +71,7 @@ export function arcade(mode, { look, buttons, short = false, wordy = false, long
     b.prepend(h('i', { class: 'prop', 'aria-hidden': 'true' }, PROPS[mode](k % 6, { bg, shift })));
   });
   const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : ''}`;
+  if (mode === 'chase') return chase({ look, buttons, kid, cls });
   if (ACTORS[mode]) return staged(mode, cls, { look, buttons, shift });
   if (mode !== 'plane') return { el: h('div', { class: cls }, buttons), go: async (k) => { buttons[k].classList.add('hit'); }, back: (k) => buttons[k].classList.remove('hit') };
 

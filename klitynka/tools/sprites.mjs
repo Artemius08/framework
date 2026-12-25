@@ -55,6 +55,11 @@ const out = await page.evaluate(async ([only, samples]) => {
     shot('shell', () => A.shell(), { w: 0.9, size: 3, y: 0.92, px: 200 }); shot('ball', () => A.ball(), { size: 2.2, y: 0, px: 160 }); shot('gem', () => A.gem(), { size: 2.5, y: 0.1, px: 170 }); shot('ship', () => A.ship(), { w: 0.85, size: 3.9, y: 0.08, px: 260 });
     [0, 1, 2].forEach((k) => shot(`cauldron-${k}`, () => A.cauldron(k), { size: 3.9, y: 0.66, px: 230 }));
   }
+  if (want('arc2')) {
+    const A = await import('/arcade.js'); [0, 1].forEach((k) => shot(`porch-${k}`, () => A.porch(k), A.DOOR_SHOT)); [0, 1].forEach((k) => shot(`claw-${k}`, () => A.claw(k), { size: 2.7, y: -0.24, px: 150 })); shot('panel', () => A.panel(), { w: 2.1, size: 1.75, y: 0.42, px: 110 });
+    A.TONES.forEach((_, i) => { shot(`door-${i}`, () => A.door(i), A.DOOR_SHOT); shot(`caps-${i}`, () => { const b = makeHero({ kind: ['bunny', 'cat', 'bear', 'unicorn', 'penguin', 'panda'][i] }); b.pose('cheer'); for (let n = 0; n < 5; n++) b.tick(0.05); return A.capsule(i, b); }, { size: 2.35, y: 0, px: 190 }); shot(`food-${i}`, () => A.food(i, NEW), { size: 2.5, y: 0, px: 170 }); });
+    [0, 1, 2].forEach((k) => { shot(`yum-${k}`, () => A.yum(k), { size: 3.7, y: 0.2, px: 300 }); shot(`ghost-${k}`, () => A.ghost(k), { size: 2.35, y: 0.06, px: 110 }); });
+  }
   Math.random = still; return pics;
 }, [only.filter((x) => !/^\d/.test(x)), Number(only.find((x) => /^\d/.test(x)) ?? 24)]);
 mkdirSync(`${pub}/game`, { recursive: true });

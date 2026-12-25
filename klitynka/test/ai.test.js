@@ -23,6 +23,14 @@ test('готові вправи: правильна відповідь завж�
   }
 });
 
+test('гонитва: до кожного куточка є дорога, що не чіпає інших', async () => {
+  const { layout, route } = await import('../public/js/chase.js');
+  for (const [C, R] of [[17, 7], [9, 7]]) for (let n = 2; n < 7; n++) for (let k = 0; k < 40; k++) {
+    const m = layout(C, R, n); assert.equal(new Set([m.start, ...m.zones]).size, n + 1);
+    for (const z of m.zones) { const way = route(m, m.start, z); assert.ok(way?.length, `${C}×${R}, ${n}`); assert.ok(way.every((c) => !m.wall[c])); assert.ok(way.slice(0, -1).every((c) => !m.zones.includes(c))); }
+  }
+});
+
 test('дошкільні шаблони відхиляють хибний вміст', () => {
   assert.throws(() => cleanContent('count', { counts: [{ pic: '<b>', n: 2 }] }), /картинку/);
   assert.throws(() => cleanContent('count', { counts: [{ pic: '🍎', n: 11 }] }), /від 1 до 10/);
