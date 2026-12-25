@@ -24,7 +24,7 @@ const later = (load) => new Proxy({}, { get: (_, name) => async (...a) => {
   return part[name](...a);
 } });
 const G = later(() => import('./live.js')), H = later(() => import('./share.js')), board = later(() => import('./teams.js'));
-const T = later(() => import('./teacher.js')), home = later(() => import('./home.js')), print = later(() => import('./print.js')), parents = later(() => import('./parents.js')), cards = later(() => import('./classlist.js')), own = later(() => import('./site.js')), dip = later(() => import('./diploma.js')), info = later(() => import('./info.js'));
+const T = later(() => import('./teacher.js')), home = later(() => import('./home.js')), lesson = later(() => import('./lesson.js')), print = later(() => import('./print.js')), parents = later(() => import('./parents.js')), cards = later(() => import('./classlist.js')), own = later(() => import('./site.js')), dip = later(() => import('./diploma.js')), info = later(() => import('./info.js'));
 
 const sky = document.getElementById('sky'), main = document.getElementById('main'), top = document.getElementById('top');
 // Колись адреси починалися з «#». Старі посилання й надруковані коди мають працювати далі.
@@ -37,7 +37,7 @@ let user = null, turn = 0, shown = here();
 const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
 
 // Відкриті всім: вправа за посиланням і гра з класом. Гість не повинен мати облікового запису.
-const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parents.parentPage(k)], ['/pricing', () => info.pricing(user)], ['/help', () => info.help(user)], ['/privacy', () => info.privacy(user)], ['/terms', () => info.terms(user)], ['/training', L.training], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id)]];
+const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parents.parentPage(k)], ['/pricing', () => info.pricing(user)], ['/help', () => info.help(user)], ['/privacy', () => info.privacy(user)], ['/terms', () => info.terms(user)], ['/training', L.training], ['/tools(?:/(groups|timer|dice))?', ([k]) => lesson.tools(user, k)], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id)]];
 /** Картку відкрили там, де вже хтось увійшов: на спільному планшеті це звична річ. */
 const already = () => h('div', { class: 'page' }, empty($`Зараз відкрито кабінет: ${user.name}`, $('Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.'), h('div', { class: 'row' }, btn($('Вийти й увійти за карткою'), async () => { await post('/logout'); setUser(null); refresh(); }, 'main'), link($('Залишитися'), '/', 'btn'))));
 const ROUTES = {
@@ -50,7 +50,7 @@ const ROUTES = {
 };
 const NAV = {
   teacher: [['/', $('Огляд'), '📊'], ['/library', $('Готові вправи'), '📚', $('Готові')], ['/activities', $('Мої вправи'), '🎨', $('Мої')], ['/assignments', $('Задані завдання'), '📝', $('Задані')], ['/classes', $('Класи й учні'), '🎓', $('Класи')]],
-  student: [['/', $('Завдання'), '📝'], ['/training', $('Тренування'), '🎲'], ['/g', $('Гра'), '🎮'], ['/progress', $('Прогрес'), '⭐'], ['/hero', $('Мій герой'), '🎁', $('Герой')]], guest: [['/training', $('Вправи'), '🎲'], ['/g', $('Гра з класом'), '🎮']],
+  student: [['/', $('Завдання'), '📝'], ['/training', $('Тренування'), '🎲'], ['/g', $('Гра'), '🎮'], ['/progress', $('Прогрес'), '⭐'], ['/hero', $('Мій герой'), '🎁', $('Герой')]], guest: [['/training', $('Вправи'), '🎲'], ['/tools', $('Для уроку'), '⏰'], ['/g', $('Гра з класом'), '🎮']],
 };
 
 const tune = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M4 7h9m5 0h2M4 17h2m5 0h9' }), s('circle', { cx: 15.5, cy: 7, r: 2.5 }), s('circle', { cx: 8.5, cy: 17, r: 2.5 }));
@@ -62,7 +62,7 @@ function header(path) {
   top.replaceChildren(h('div', { class: 'bar' },
     h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
     h('nav', { 'aria-label': $('Розділи') }, nav.map(([p, t, icon, short]) => h('a', { href: p, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
-    h('div', { class: 'who' }, user ? [role === 'teacher' && h('a', { class: 'me-help', href: '/help', 'aria-current': path === '/help' ? 'page' : null }, $('Довідка')), user.hero ? h('a', { class: 'me', href: '/hero', 'aria-label': $`${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
+    h('div', { class: 'who' }, user ? [role === 'teacher' && h('a', { class: 'me-help', href: '/tools', 'aria-current': path.startsWith('/tools') ? 'page' : null }, $('Для уроку')), role === 'teacher' && h('a', { class: 'me-help', href: '/help', 'aria-current': path === '/help' ? 'page' : null }, $('Довідка')), user.hero ? h('a', { class: 'me', href: '/hero', 'aria-label': $`${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
 }
 
 // Натиснули на клітинку – її світ розростається до цілої вправи.

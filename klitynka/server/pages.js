@@ -1,7 +1,7 @@
 // Оболонка сторінки. Вміст малює браузер, а сервер додає те, що читають пошуковики й месенджери: назву, опис і картинку для перегляду посилання.
 import { readFileSync } from 'node:fs';
 import { $, lang } from '../public/js/i18n.js';
-import { TYPES, KID_TYPES } from '../public/js/types.js';
+import { TYPES, KID_TYPES, TOOLS, toolPath } from '../public/js/types.js';
 import { BGS } from '../public/js/looks.js';
 import { itemsOf } from './content.js';
 import { inLang } from './lang.js';
@@ -14,7 +14,7 @@ const kind = (type) => { const [name, text] = (TYPES[type] ?? KID_TYPES[type]); 
 /** Адреси кабінетів. Їхній вміст бачить лише той, хто увійшов, тому пошуковикам вони не потрібні. */
 const CABINET = /^\/(account|site|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/teams)?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|hero|login|forgot|register\/student|reset|p|r|gp)$/;
 /** Відкриті сторінки, які варто знаходити через пошук. */
-export const FOUND = ['/', '/training', '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...LIBRARY.map((_, i) => `/try/${i}`)];
+export const FOUND = ['/', '/training', '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
 
 /** Що відомо про сторінку за її адресою. share — функція, що знаходить вправу за кодом посилання. */
 function about(path, share) {
@@ -25,6 +25,8 @@ function about(path, share) {
   const info = { '/pricing': [$('Тарифи'), $('Що безкоштовно, а що дає повний тариф. Готові вправи відкриті всім, учні не платять ніколи.')], '/help': [$('Довідка'), $('Відповіді для вчителів, учнів і батьків: як почати, задати вправу, провести гру й відновити пароль.')],
     '/privacy': [$('Приватність'), $('Які дані зберігає сайт, навіщо вони потрібні, скільки лежать і як їх видалити.')], '/terms': [$('Умови користування'), $('Прості правила для вчителів, учнів і батьків.')] }[path];
   if (info) return { title: `${info[0]} – ${site}`, text: info[1], open: true };
+  const tool = Object.keys(TOOLS).find((k) => toolPath(k) === path);
+  if (tool) return { title: `${$(TOOLS[tool][0])} ${$('онлайн для уроку')} – ${site}`, text: `${$(TOOLS[tool][1])} ${$('Безкоштовно й без реєстрації.')}`, open: true };
   const ready = /^\/try\/(\d{1,6})$/.exec(path), a = ready && LIBRARY[Number(ready[1])];
   if (a) {
     return inLang(a.lang, () => {

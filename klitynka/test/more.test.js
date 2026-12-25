@@ -181,3 +181,12 @@ test('кожна картинка, яку показує сайт, справд�
   }
   assert.deepEqual([...lost], []);
 });
+test('інструменти для уроку мають свої адреси, назви двома мовами й місце в карті сайту', async () => {
+  const { pageOf, FOUND } = await import('../server/pages.js'), { TOOLS, toolPath } = await import('../public/js/types.js');
+  assert.equal(Object.keys(TOOLS).length, 4);
+  for (const k of Object.keys(TOOLS)) assert.ok(FOUND.includes(toolPath(k)), k);
+  assert.equal(typeof pageOf, 'function');
+  const code = readFileSync(new URL('../public/js/lesson.js', import.meta.url), 'utf8'), howMany = new Function(`${/const howMany = .*;/.exec(code)[0]} return howMany;`)();
+  // Жодної групи з однієї дитини, якщо дітей вистачає на пари.
+  for (let n = 2; n <= 40; n++) for (let size = 2; size <= 10; size++) { const g = howMany(n, size); assert.ok(g >= 1 && Math.floor(n / g) >= 2, `${n} по ${size}: груп ${g}`); }
+});

@@ -38,3 +38,11 @@ export const KID_TYPES = {
 /** Види для командної гри на дошці. У SPOKEN команда відповідає вголос, а зараховує вчитель. */
 export const SPOKEN = ['match', 'twins', 'guess', 'anagram', 'typing', 'crossword', 'flash', 'rank', 'phrase'];
 export const canTeams = (type) => ['quiz', 'truefalse', 'wheel', 'groups', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', ...SPOKEN].includes(type);
+/** Інструменти для уроку: назва, опис, картинка. Адреса кожного потрібна й серверу. */
+export const TOOLS = {
+  wheel: [$('Колесо імен'), $('Хто відповідає наступним? Колесо обере чесно й без образ.'), '🎡'],
+  groups: [$('Поділ на групи'), $('Впишіть імена, і клас поділиться на рівні групи або пари.'), '🎒'],
+  timer: [$('Таймер'), $('Великий відлік для дошки: видно з останньої парти, наприкінці лунає сигнал.'), '⏰'],
+  dice: [$('Гральні кубики'), $('Від одного до шести кубиків із сумою для усної лічби та ігор.'), '🎲'],
+};
+export const toolPath = (k) => (k === 'wheel' ? '/tools' : `/tools/${k}`);

@@ -15,6 +15,7 @@ import { liveDialog } from './live.js';
 import { gradeLine, levelBars, shade, bars } from './charts.js';
 import { IMPORTS, parseList, readFile } from './import.js';
 import { canTeams } from './types.js';
+import { toolStrip } from './foot.js';
 import { statBlocks, mistakesList } from './student.js';
 import { withFolders, moveDialog, openFolder } from './folders.js';
 import { publishDialog, publishTag } from './shared.js';
@@ -35,10 +36,11 @@ export async function overview(q, user) {
   const nav = (k) => (e) => { const n = new URLSearchParams({ class: cls, days }); n.set(k, e.target.value); go(`/?${n}`); };
   const select = (label, k, val, opts) => h('select', { 'aria-label': label, style: 'width:auto', onchange: nav(k) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === val }, t)));
   const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
-  if (!r.start.results) return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Чотири кроки, і тут з’явиться аналіз робіт'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn')), firstSteps(r));
+  if (!r.start.results) return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Чотири кроки, і тут з’явиться аналіз робіт'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn')), firstSteps(r), toolStrip());
   return h('div', { class: 'page' },
     head($`Вітаємо, ${user.name}`, r.active ? $`Зараз триває ${pl(r.active, $('завдання'), $('завдання'), $('завдань'))}` : $('Активних завдань немає'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn main')),
     running.length > 0 && h('section', { class: 'ongoing', 'aria-label': $('Активні завдання') }, h('ul', null, running.slice(0, 3).map(runCard)), running.length > 3 && link($`Усі активні: ${running.length}`, '/assignments')),
+    toolStrip(),
     h('div', { class: 'head sub' }, h('h2', null, $('Огляд')), h('div', { class: 'row' }, select($('Клас'), 'class', cls, [['', $('Усі класи')], ...r.classes.map((c) => [c.id, c.name])]),
       select($('Період'), 'days', days, [[7, $('Останні 7 днів')], [30, $('Останні 30 днів')], [90, $('Останні 90 днів')], [0, $('Увесь час')]]))),
     h('div', { class: 'kpis' }, kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(String(r.submitted), $('зданих робіт')), kpi(String(r.active), $('активних завдань')), kpi(String(r.students), $('учнів'))),

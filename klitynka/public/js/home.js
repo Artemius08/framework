@@ -1,6 +1,7 @@
 // Головна для гостя: аркуш у клітинку, де кожна клітинка – окремий світ. Далі можна зіграти, побачити три уроки, почути голос і зазирнути в журнал.
 import { $, lang } from './i18n.js';
 import { h, s, link, get, go, toast, TYPES, KID_TYPES, picture } from './ui.js';
+import { TOOLS, toolPath } from './types.js';
 import { practice, kidShelf } from './library.js';
 import { BGS, bgStyle } from './looks.js';
 import { airOf } from './stage.js';
@@ -82,6 +83,9 @@ const kinds = () => {
     h('ul', { class: 'sheetgrid' }, Object.values(TYPES).map(cell('')), Object.values(KID_TYPES).map(cell('k')))));
 };
 
+const extras = () => h('section', { class: 'h-tools' }, h('div', { class: 'in' }, h('h2', null, $('Інструменти для уроку')), h('p', { class: 'lead' }, $('Відкрийте на дошці просто зараз: безкоштовно й без реєстрації.')),
+  h('ul', null, Object.entries(TOOLS).map(([k, [n, d, pic]]) => h('li', null, h('a', { href: toolPath(k) }, picture(pic, '', ''), h('b', null, n), h('span', null, d)))))));
+
 const last = () => h('section', { class: 'h-last' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Перша вправа готова за кілька хвилин')), h('p', { class: 'lead' }, $('Почати можна безкоштовно. Учням не потрібна електронна пошта.')), h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Спершу подивитися вправи'), '/training', 'btn big'))),
   h('div', { class: 'h-tiles', 'aria-hidden': 'true' }, ['zoshyt', 'school'].map((n) => h('img', { src: `/bg/tile-${n}.webp`, alt: '', loading: 'lazy', width: 640, height: 640 })))));
 
@@ -91,5 +95,5 @@ export async function landing() {
     h('section', { class: 'h-hero' }, h('div', { class: 'in' }, h('div', { class: 'h-pitch' }, h('h1', null, $('Вправи, у які діти хочуть гратися ще раз')),
       h('p', { class: 'lead' }, $('Створіть завдання за кілька хвилин, оберіть для нього світ і проведіть урок: на дошці, за посиланням або на папері.')),
       h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Я учень'), '/register/student', 'btn big')), codeForm())), board(play.pick)),
-    play.el, lessons(), kids(library), teacher(), kinds(), last(), foot());
+    play.el, lessons(), kids(library), teacher(), kinds(), extras(), last(), foot());
 }
