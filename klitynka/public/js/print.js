@@ -24,7 +24,7 @@ function foundGrid(v) {
 const line = (cls = '') => h('i', { class: `p-line ${cls}` });
 const ABC = $('АБВГДЕ');
 const opt = (o, k) => h('li', null, h('b', null, `${ABC[k]}) `), o.pics ? o.pics.map((p) => picture(p, '', '')) : o.pic ? picture(o.pic) : rich(o.text ?? o.v ?? o));
-const scene = (x) => x && h('div', { class: 'p-scene' }, x.shadow ? picture(x.shadow, 'shadow', $('Тінь')) : x.sum ? [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, x.sum.op === '-' ? `− ${x.sum.b}` : '+'), x.sum.op === '+' && Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', '')), h('b', null, '='), h('i', { class: 'p-box' })] : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('i', { class: 'p-box' })]);
+const scene = (x) => x?.peek ? h('div', { class: 'p-scene p-peek' }, h('div', null, x.peek.map((p) => picture(p, '', ''))), h('b', null, '→'), h('div', null, x.peek.map((p, i) => (i === x.out ? h('i', { class: 'p-box' }) : picture(p, '', ''))))) : x && h('div', { class: 'p-scene' }, x.shadow ? picture(x.shadow, 'shadow', $('Тінь')) : x.sum ? [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, x.sum.op === '-' ? `− ${x.sum.b}` : '+'), x.sum.op === '+' && Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', '')), h('b', null, '='), h('i', { class: 'p-box' })] : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('i', { class: 'p-box' })]);
 function mazeSvg({ size: n, cells, hero, goal }) {
   const U = 60, walls = [];
   for (let i = 0; i < n * n; i++) { const x = (i % n) * U, y = Math.floor(i / n) * U; if (!(cells[i] & 1) && i % n < n - 1) walls.push(`M${x + U} ${y}v${U}`); if (!(cells[i] & 2) && i < n * (n - 1)) walls.push(`M${x} ${y + U}h${U}`); }

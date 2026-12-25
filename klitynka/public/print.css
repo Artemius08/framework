@@ -83,3 +83,4 @@
 .p-dotted{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px}.p-dotted>div{break-inside:avoid}.p-dots{width:100%;border:1px solid #bbb;border-radius:14px}.p-dots .dt-hit{fill:none}.p-dots .dt-dot{fill:#000;stroke:none;filter:none}.p-dots text{font:700 5px/1 sans-serif;fill:#000}
 
 .p-spots>div{break-inside:avoid;margin-bottom:26px}.p-spots>div>div{display:grid;grid-template-columns:1fr 1fr;gap:18px}.p-spot{width:100%;border:1.5px solid #888;border-radius:10px}.p-spot .df-bg{opacity:.35}
+.p-peek>div{display:flex;gap:6px;align-items:center;border:1.5px solid #888;border-radius:10px;padding:6px 10px}.p-peek .pic{width:44px;height:44px}

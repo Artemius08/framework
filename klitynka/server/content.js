@@ -215,6 +215,19 @@ export const KID_TYPES = {
       return { i, prompt: $('Що буде далі?'), scene: { row: x.seq }, options: choices(x.next, others, 3, rng).map(picOpt) };
     }) }),
   },
+  // «Що зникло?»: місця картинок щоразу інші, а серед варіантів лише одна справді була на столі.
+  peek: {
+    clean: (c) => ({ peeks: list(c.peeks, $('Набори картинок'), 1, 20).map((x, i) => {
+      const w = $`Набір ${i + 1}`, pics = list(x?.pics, $`${w}, картинки`, 3, 6).map((p) => pic(p, w));
+      if (new Set(pics).size !== pics.length) bad($`${w}: картинки повторюються`);
+      return { pics, out: int(x.out, $`${w}, яка зникне`, 0, pics.length - 1) };
+    }) }),
+    items: (c) => c.peeks.map((x) => ({ prompt: $`Що зникло? ${x.pics.join(' ')}`, answer: x.pics[x.out] })),
+    view: (c, rng) => ({ items: c.peeks.map((x, i) => {
+      const pics = shuffle(x.pics, rng), near = [...new Set(c.peeks.flatMap((y) => y.pics))].filter((p) => !x.pics.includes(p)), spare = shuffle(Object.keys(PICS).filter((p) => !x.pics.includes(p) && !near.includes(p)), rng).slice(0, 2);
+      return { i, prompt: $('Запам’ятай картинки. Що зникло?'), scene: { peek: pics, out: pics.indexOf(x.pics[x.out]) }, options: choices(x.pics[x.out], near.length > 1 ? near : [...near, ...spare], 3, rng).map(picOpt) };
+    }) }),
+  },
   shadow: {
     clean: (c) => {
       const shadows = list(c.shadows, $('Картинки'), 3, 20).map((p, i) => pic(p, $`Картинка ${i + 1}`));
@@ -498,7 +511,7 @@ export function hintFor(type, content, item, options) {
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Де у вмісті лежить список, кожен елемент якого — один пункт. У решти видів пункти пов’язані між собою, тож частину взяти не можна. */
-const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'dots', 'scenes', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
+const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'dots', 'scenes', 'peeks', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
 /**
  * Нова вправа з частини пунктів. order — номери пунктів, найпотрібніші спершу; беремо перші n, а якщо для цього виду замало, то й наступні.
  * null, якщо вправу так поділити не можна.

@@ -397,3 +397,21 @@ export function spot(item, answer, sound) {
   idle = setTimeout(call, 22000);
   return box;
 }
+
+// ── Що зникло? ──
+/** Картинки лежать на сцені, завіса закривається, а коли відкриється — однієї бракує. state(true) — час вибирати. */
+export function peek({ peek: pics, out }, state, sound) {
+  const slots = pics.map((p, i) => h('span', { class: 'pk-it', style: `--k:${i}` }, picture(p))), bar = h('i', { class: 'pk-bar' }), look = 1800 + pics.length * 700;
+  let turn = 0;
+  const later = (fn, ms, my) => setTimeout(() => { if (my === turn && el.isConnected) fn(); }, ms);
+  const run = () => {
+    const my = ++turn; state(false); again.hidden = true; el.classList.remove('shut', 'asks'); slots[out].classList.remove('lost'); bar.style.animationDuration = `${look}ms`; el.classList.remove('count'); void el.offsetWidth; el.classList.add('count');
+    later(() => { sound('tap'); el.classList.add('shut'); }, look, my);
+    later(() => { slots[out].classList.add('lost'); slots[out].firstChild.setAttribute('aria-hidden', 'true'); }, look + 700, my);
+    later(() => { sound('jump'); el.classList.remove('shut', 'count'); el.classList.add('asks'); again.hidden = false; state(true); }, look + 1050, my);
+  };
+  const again = h('button', { type: 'button', class: 'btn pk-again', hidden: true, onclick: run }, picture('👁', '', ''), $('Показати ще раз')), stage = h('div', { class: 'pk-stage' }, slots, h('i', { class: 'pk-c l' }), h('i', { class: 'pk-c r' }), bar), el = h('div', { class: `pk-box n${pics.length}` }, stage, again);
+  el.reveal = () => { turn++; again.hidden = true; slots[out].classList.remove('lost'); slots[out].firstChild.removeAttribute('aria-hidden'); slots[out].classList.add('back'); };
+  setTimeout(run, 0); state(false);
+  return el;
+}

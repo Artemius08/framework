@@ -83,7 +83,7 @@ export const kindOf = (t) => ALL[t];
 
 /** Напрями підготовки до школи: для добору вправ і для звіту вчителя. */
 export const SKILLS = {
-  count: [$('Лічба'), '🔢', ['count', 'compare', 'sums', 'dots']], logic: [$('Логіка'), '🧩', ['pattern', 'sort', 'order', 'puzzle']], focus: [$('Увага й пам’ять'), '🔍', ['shadow', 'memory', 'maze', 'diff']],
+  count: [$('Лічба'), '🔢', ['count', 'compare', 'sums', 'dots']], logic: [$('Логіка'), '🧩', ['pattern', 'sort', 'order', 'puzzle']], focus: [$('Увага й пам’ять'), '🔍', ['shadow', 'memory', 'maze', 'diff', 'peek']],
   write: [$('Літери й письмо'), '✏', ['letter', 'trace']], world: [$('Світ навколо'), '🌻', ['pics', 'links']],
 };
 /** Шкільні шаблони за тим, що робить учень. */

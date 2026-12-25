@@ -6,7 +6,8 @@ import { canDrill, isLoose, drillItem } from './drill.js';
 
 const MAX_PLAYERS = 200, LIFE = 3 * 36e5;
 /** Для гри підходять вправи, кожен пункт яких можна поставити окремим запитанням. */
-export const canLive = (type) => canDrill(type);
+/** «Що зникло?» потребує часу, щоб запам’ятати, а в грі з класом відлік починається одразу. */
+export const canLive = (type) => canDrill(type) && type !== 'peek';
 /** Запитання однієї гри, не більше ніж limit. Порядок варіантів у кожного свій, щоб правильний не стояв завжди на тому самому місці. */
 export function liveView(type, content, seed, limit = 0) {
   const view = viewOf(type, content, seed), rng = seeded(seed), order = isLoose(type) ? shuffle(itemsOf(type, content).map((_, i) => i), rng) : view.items.map((x) => x.i);

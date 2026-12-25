@@ -460,6 +460,17 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 @keyframes df-pop{40%{fill:#fffd}}@keyframes df-miss{25%{translate:-6px 0}50%{translate:6px 0}75%{translate:-3px 0}}@keyframes df-call{50%{opacity:.25}}@keyframes df-star{0%{scale:.3}60%{scale:1.4}}
 @container(max-width:640px){.df-two{grid-template-columns:minmax(0,min(400px,34svh));gap:20px}.df-one{border-radius:18px}}
 @media(prefers-reduced-motion:reduce){.df-it.miss .df-pic,.df-it.call .df-hit,.df-it.found .df-hit,.df-tally i.on,.df-box.ok .df-one{animation:none}.df-it.found .df-ring{transition:none}}
+
+/* Що зникло? Сцена з оксамитовою завісою */
+.pk-box{display:grid;justify-items:center;gap:26px;margin:0 auto 18px}.pk-stage{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:18px 26px 22px;max-width:100%;border-radius:26px;overflow:hidden;background:radial-gradient(circle at 50% 0,#fff,#ffeec2);box-shadow:0 0 0 7px #d99a2b,0 9px 0 7px #9a661a,0 22px 34px #0b153a47}
+.pk-it{position:relative;width:clamp(74px,15vw,112px);aspect-ratio:1;font-size:clamp(60px,12vw,92px);display:grid;place-items:center}.pk-it .pic{width:100%;height:100%;filter:drop-shadow(0 6px 4px #6b4b0040);animation:thing .5s calc(var(--k) * .09s) cubic-bezier(.2,1.6,.4,1) backwards}.pk-it.lost .pic{opacity:0}
+.pk-it.lost::after{content:'?';position:absolute;inset:8%;width:84%;height:84%;box-sizing:border-box;display:grid;place-items:center;border-radius:24px;border:4px dashed #b97b16;color:#8a5a0c;font:800 .56em/1 Geologica,sans-serif;background:#fff8}.pk-it.back .pic{animation:thing .6s cubic-bezier(.2,1.6,.4,1)}.pk-it.back::before{content:'';position:absolute;inset:0;border-radius:24px;background:#ffd84a80}
+.pk-c{position:absolute;z-index:2;top:0;bottom:0;width:51%;background:repeating-linear-gradient(90deg,#b51f3a 0 9px,#d8324e 13px 20px,#e8566e 24px,#d8324e 28px 32px,#b51f3a 38px);transition:transform .6s cubic-bezier(.5,0,.3,1);box-shadow:inset 0 -12px 0 #ffc93d,inset 0 -15px 0 #0b153a26}.pk-c.l{left:0;transform:translateX(-101%)}.pk-c.r{right:0;transform:translateX(101%)}.shut .pk-c{transform:none}
+.pk-bar{position:absolute;left:0;bottom:0;height:7px;width:100%;background:#2447d8;transform-origin:0 50%;scale:0 1}.count .pk-bar{animation:pk-bar linear forwards}@keyframes pk-bar{from{scale:1 1}to{scale:0 1}}
+.pk-again{display:flex;align-items:center;gap:8px;min-height:44px}.pk-again .pic,.pk-again img{width:26px;height:26px}.pk-again[hidden]{display:none}.pk-wait{visibility:hidden}.pk-box:not(.asks) .pk-again{display:none}
+.pk-slot{display:grid;justify-items:center;gap:4px;font-size:.84rem}.pk-slot label{display:flex;gap:5px;align-items:center;cursor:pointer;min-height:28px}
+@media(max-width:560px){.pk-stage{padding:12px 12px 18px;gap:6px}.pk-it{width:21vw;font-size:18vw}.n3 .pk-it,.n5 .pk-it,.n6 .pk-it{width:24vw;font-size:20vw}.n4 .pk-stage{max-width:calc(42vw + 34px)}}
+@media(prefers-reduced-motion:reduce){.pk-it .pic,.pk-it.back .pic{animation:none}.pk-c{transition:none}}
 @media(max-width:560px){.slots li{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:8px}.airy .slots .p{padding:11px 9px;font-size:.94rem;letter-spacing:-.01em}}
 
 /* ── Об’ємні шкільні ігри ── */

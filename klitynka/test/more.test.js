@@ -295,3 +295,16 @@ test('кожна річ намальована на кожному героєв�
   const need = [...Object.keys(CHARS).flatMap((k) => [`h-${k}`, `big-${k}`, `rear-${k}`, ...Object.keys(ITEMS).map((w) => `w-${k}-${w}`)]), ...Object.keys(PETS).map((k) => `pet-${k}`)];
   assert.deepEqual(need.filter((n) => !has(n)), []);
 });
+
+test('що зникло: рівно одна картинка зі столу серед варіантів, місця перемішані, гра з класом вимкнена', async () => {
+  const { canLive } = await import('../server/live.js'); assert.equal(canLive('peek'), false); assert.equal(canLive('quiz'), true);
+  const c = cleanContent('peek', { peeks: [{ pics: ['🐶', '🐱', '🐰'], out: 1 }, { pics: ['🍎', '🍌', '🍇', '🍓'], out: 3 }] }), right = itemsOf('peek', c).map((x) => x.answer), seen = new Set();
+  assert.deepEqual(right, ['🐱', '🍓']);
+  for (let seed = 1; seed < 40; seed++) for (const it of viewOf('peek', c, seed).items) {
+    assert.equal(it.scene.peek[it.scene.out], right[it.i]); assert.deepEqual([...it.scene.peek].sort(), [...c.peeks[it.i].pics].sort());
+    assert.equal(it.options.length, 3); assert.deepEqual(it.options.map((o) => o.v).filter((p) => it.scene.peek.includes(p)), [right[it.i]]);
+    seen.add(it.scene.out);
+  }
+  assert.ok(seen.size > 2);
+  for (const bad of [{ pics: ['🐶', '🐶', '🐰'], out: 0 }, { pics: ['🐶', '🐱'], out: 0 }, { pics: ['🐶', '🐱', '🐰'], out: 3 }]) assert.throws(() => cleanContent('peek', { peeks: [bad] }));
+});
