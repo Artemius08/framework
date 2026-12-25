@@ -6,6 +6,7 @@ import { gradeLine, bars } from './charts.js';
 import { sendAnswer, sendFinish, withQueue } from './offline.js';
 import { coins } from './hero.js';
 import { mistakesCard } from './mistakes.js';
+import { weekCard, badgeBoard, newBadges } from './path.js';
 
 function joinDialog() {
   const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
@@ -26,7 +27,7 @@ const trail = (list, hero, notes) => h('ol', { class: 'trail' }, list.map((a, i)
 export const savedNote = () => h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, $('Роботу збережено на цьому пристрої.')), $(' Щойно з’явиться інтернет, вона надішлеться сама, і ти побачиш результат. Не виходь зі свого кабінету.')));
 let justDone = null;
 export async function tasks(user) {
-  const [{ classes, assignments }, wrong] = await Promise.all([get('/my'), get('/my/mistakes').catch(() => null)]);
+  const [{ classes, assignments }, wrong, path] = await Promise.all([get('/my'), get('/my/mistakes').catch(() => null), get('/my/path').catch(() => null)]);
   const now = Date.now();
   const canPlay = (a) => (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
   const todo = assignments.filter((a) => a.open || (!a.best && canPlay(a))).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
@@ -34,7 +35,7 @@ export async function tasks(user) {
   const due = (a) => a.due && h('p', { class: 'small' }, h('span', { class: a.due - now < 864e5 ? 'tag warn' : 'soft' }, $`Здати до ${dateTime(a.due)}`));
   const limit = (a) => a.time_limit && h('p', { class: 'small soft' }, $`${a.time_limit / 60} хв на виконання`);
   return h('div', { class: 'page' },
-    banner($`Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? $`Чекає ${pl(todo.length, $('завдання'), $('завдання'), $('завдань'))}` : $('Усі завдання виконано')}. ${classes.map((c) => c.name).join(', ')}` : $('Приєднайся до класу, щоб побачити завдання'), classes.length > 0 && btn($('Приєднатися до класу'), joinDialog)),
+    h('div', { class: 'hello-row' }, banner($`Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? $`Чекає ${pl(todo.length, $('завдання'), $('завдання'), $('завдань'))}` : $('Усі завдання виконано')}. ${classes.map((c) => c.name).join(', ')}` : $('Приєднайся до класу, щоб побачити завдання'), classes.length > 0 && btn($('Приєднатися до класу'), joinDialog)), path && classes.length > 0 && weekCard(path)),
     !classes.length ? empty($('Почніть із коду класу'), $('Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.'), btn($('Ввести код'), joinDialog, 'main big'))
       : [h('h2', { class: 'sr' }, $('Треба зробити')),
         todo.length ? trail(todo, user.hero, (a) => [due(a), limit(a)])
@@ -51,8 +52,8 @@ export async function play(id, alive) {
   const root = h('div', { class: 'page' }, link($('До завдань'), '/', 'back'), h('div', { class: 'head' }, h('h1', null, a.title)));
   if (a.state === 'done') {
     const fresh = justDone?.id === id, game = fresh ? justDone.game : null; justDone = null;
-    if (fresh && a.coins) window.dispatchEvent(new Event('klitynka-coins'));
-    root.append(resultView({ ...a, fresh, game, prize: fresh && a.coins > 0 && coins(a.coins, 'prize') }, a.canRepeat && link($('Повторити помилки'), `/repeat/${id}`, 'btn'), a.again && btn($('Ще спроба'), start(a.assignment)), link($('До завдань'), '/', 'btn main')));
+    if (fresh && (a.coins || a.gift)) window.dispatchEvent(new Event('klitynka-coins'));
+    root.append(resultView({ ...a, fresh, game, prize: fresh && [a.coins > 0 && coins(a.coins, 'prize'), newBadges(a)] }, a.canRepeat && link($('Повторити помилки'), `/repeat/${id}`, 'btn'), a.again && btn($('Ще спроба'), start(a.assignment)), link($('До завдань'), '/', 'btn main')));
     return root;
   }
   if (a.waiting) { root.append(savedNote()); return root; }
@@ -90,14 +91,14 @@ export function statBlocks(r, { mistakesTitle, resultHref }) {
 
 const STICKERS = ['🐱', '🐶', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐙', '🦋', '🐢', '🐧', '🦉', '🐬', '🦒', '🚀', '🚂', '⛵', '🎈', '🎁'];
 export async function progress() {
-  const [r, wrong] = await Promise.all([get('/my/stats'), get('/my/mistakes')]);
+  const [r, wrong, path] = await Promise.all([get('/my/stats'), get('/my/mistakes'), get('/my/path')]);
   if (r.done && r.results.every((x) => isKid(x.type))) {
     const sum = r.results.reduce((n, x) => n + starsOf(x.grade), 0);
     return h('div', { class: 'page' }, head($('Мої зірочки')), h('div', { class: 'jar' }, picture('⭐', '', ''), h('b', null, String(sum)), h('span', null, $`за ${pl(r.done, $('виконане завдання'), $('виконані завдання'), $('виконаних завдань'))}`)),
       h('section', { class: 'sheet stickers' }, h('h2', null, $('Мої наліпки')), h('p', { class: 'soft small' }, sum >= STICKERS.length * 2 ? $('Зібрано всю колекцію!') : $('Кожні дві зірочки відкривають нову наліпку')),
-        h('ul', null, STICKERS.map((p, i) => h('li', { class: sum >= (i + 1) * 2 ? 'got' : '' }, sum >= (i + 1) * 2 ? picture(p) : h('span', { 'aria-label': $('Ще закрита') }, '?'))))),
+        h('ul', null, STICKERS.map((p, i) => h('li', { class: sum >= (i + 1) * 2 ? 'got' : '' }, sum >= (i + 1) * 2 ? picture(p) : h('span', { 'aria-label': $('Ще закрита') }, '?'))))), badgeBoard(path),
       h('div', { class: 'sheet' }, h('ul', { class: 'list' }, r.results.map((x) => h('li', { class: 'keep' }, h('span', { class: 't' }, x.title), stars(x.grade))))));
   }
-  return h('div', { class: 'page' }, head($('Мій прогрес'), $('Враховується найкраща спроба кожного завдання')), mistakesCard(wrong),
+  return h('div', { class: 'page' }, head($('Мій прогрес'), $('Враховується найкраща спроба кожного завдання')), mistakesCard(wrong), r.done > 0 && badgeBoard(path),
     r.done ? statBlocks(r, { mistakesTitle: $('Варто повторити') }) : empty($('Поки немає результатів'), $('Виконайте перше завдання, і тут з’являться оцінки та графік.'), link($('До завдань'), '/', 'btn main')));
 }

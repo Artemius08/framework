@@ -133,3 +133,35 @@ test('кожен вид вправи дає окреме запитання, я�
   });
   assert.ok(seen.size >= 16, [...seen].join());
 });
+test('ціль тижня й нагороди: три дні дають монети один раз, минуле зараховується без них, повтор нічого не множить', async () => {
+  const { award, pathOf, mondayOf } = await import('../server/path.js'), { GIFT } = await import('../public/js/badges.js'), DAY = 864e5;
+  assert.equal(mondayOf('2026-12-27'), '2026-12-21', 'неділя належить до тижня, що почався в понеділок'); assert.equal(mondayOf('2026-12-28'), '2026-12-28');
+  const t = await person('teacher'), s = await person('student'), cls = (await t('POST', '/api/classes', { name: 'Тиждень' })).body; await s('POST', '/api/join', { code: cls.code });
+  const work = async () => {
+    const id = await act(t), r = await t('POST', '/api/assignments', { activity: id, class: cls.id }); assert.equal(r.status, 200, r.body.error);
+    const a = (await s('GET', '/api/my')).body.assignments.find((x) => !x.best && !x.open), run = (await s('POST', `/api/my/assignments/${a.id}/start`)).body.id;
+    assert.equal((await s('POST', `/api/my/attempts/${run}/answer`, { item: 0, answer: '4' })).body.correct, true);
+    await s('POST', `/api/my/attempts/${run}/finish`); return { run, done: (await s('GET', `/api/my/attempts/${run}`)).body };
+  };
+  const one = await work();
+  assert.deepEqual(one.done.badges, ['first', 'clean1']); assert.equal(one.done.gift, 0);
+  const path = (await s('GET', '/api/my/path')).body;
+  assert.equal(path.week.length, 7); assert.equal(path.done, 1); assert.equal(path.met, false); assert.equal(path.week.filter((d) => d.today && d.on).length, 1);
+  assert.equal(path.badges.find((b) => b.id === 'works10').have, 1);
+  const two = await work(), three = await work(), purse = () => db.get('SELECT coins FROM users WHERE id = ?', s.id).coins;
+  // Середа о дванадцятій: понеділок, вівторок і середа цього тижня.
+  const wed = Date.parse('2026-12-23T12:00:00Z'); db.run('DELETE FROM weeks WHERE user_id = ?', s.id);
+  for (const [x, at] of [[one, wed - 2 * DAY], [two, wed - DAY], [three, wed]]) db.run('UPDATE attempts SET finished = ? WHERE id = ?', at, x.run);
+  const before = purse(); award(db, s.id, three.run, wed); assert.equal(purse(), before + GIFT); award(db, s.id, three.run, wed); assert.equal(purse(), before + GIFT, 'удруге монет немає');
+  assert.equal((await s('GET', `/api/my/attempts/${three.run}`)).body.gift, GIFT);
+  const now = pathOf(db, s.id, wed); assert.equal(now.met, true); assert.equal(now.row, 1); assert.ok(now.badges.find((b) => b.id === 'week1').at);
+  // Через тиждень ціль ще попереду, але тижні поспіль не згоріли; через два — лічба з нуля, нагорода лишається.
+  assert.equal(pathOf(db, s.id, wed + 7 * DAY).row, 1); const later = pathOf(db, s.id, wed + 14 * DAY); assert.equal(later.row, 0); assert.ok(later.badges.find((b) => b.id === 'week1').at);
+  db.run('DELETE FROM weeks WHERE user_id = ?', s.id); award(db, s.id, null, wed + 14 * DAY); assert.equal(purse(), before + GIFT, 'за минулий тиждень монет не додано'); assert.equal(db.get('SELECT COUNT(*) n FROM weeks WHERE user_id = ?', s.id).n, 1);
+  assert.equal((await t('GET', '/api/my/path')).status, 403);
+});
+test('день рахується за годинником пристрою, а невідомий пояс не ламає запит', async () => {
+  const { inRequest, dayOf } = await import('../server/lang.js'), late = Date.parse('2026-12-24T23:30:00Z');
+  assert.equal(inRequest('uk', () => dayOf(late), 'Europe/Kyiv'), '2026-12-25'); assert.equal(inRequest('uk', () => dayOf(late), 'America/New_York'), '2026-12-24');
+  assert.equal(inRequest('uk', () => dayOf(late), 'Марс/Олімп'), '2026-12-25'); assert.equal(inRequest('uk', () => dayOf(late), undefined), '2026-12-25');
+});

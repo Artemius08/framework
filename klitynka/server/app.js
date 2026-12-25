@@ -18,6 +18,7 @@ import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
 import { createProblems } from './problems.js';
+import { award, earned, pathOf } from './path.js';
 import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
 import { grade, overview, classReport, assignmentReport, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
@@ -613,6 +614,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const old = db.get('SELECT MAX(score) s FROM attempts WHERE assignment_id = ? AND user_id = ? AND finished IS NOT NULL AND id <> ?', t.assignment_id, t.user_id, t.id).s;
     const coins = t.score ? Math.max(0, reward(t.score, true) - (old ? reward(old, true) : 0)) : 0;
     db.run('UPDATE attempts SET coins = ? WHERE id = ?', coins, t.id); db.run('UPDATE users SET coins = coins + ? WHERE id = ?', coins, t.user_id);
+    award(db, t.user_id, t.id, at);
   };
   // Спроби, час яких минув, закриваються самі, навіть якщо учень закрив вкладку.
   const settle = () => {
@@ -646,6 +648,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       }),
     };
   });
+  on('student', 'GET', '/api/my/path', (ctx) => pathOf(db, ctx.user.id));
   on('student', 'GET', '/api/my/stats', (ctx) => studentReport(db, ctx.user.id, null));
   on('student', 'POST', '/api/my/assignments/:id/start', (ctx, id) => {
     const a = db.get(`SELECT a.* FROM assignments a JOIN members m ON m.class_id = a.class_id AND m.user_id = ? WHERE a.id = ?`, ctx.user.id, Number(id)) ?? missing();
@@ -677,7 +680,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
         answered: given.map((g) => ({ item: g.item, given: g.answer, correct: !!g.correct, ...(show && { answer: items[g.item].answer }) })) };
     }
     const used = db.get('SELECT COUNT(*) n FROM attempts WHERE assignment_id = ? AND user_id = ?', a.id, ctx.user.id).n;
-    return { state: 'done', title: a.title, look: lookOf(a), kid: isKid(a.type), names: content.names, coins: t.coins ?? 0, assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
+    return { state: 'done', title: a.title, look: lookOf(a), kid: isKid(a.type), names: content.names, coins: t.coins ?? 0, ...earned(db, t.id), assignment: a.id, score: t.score, max: t.max, grade: grade(t.score, t.max), duration: t.finished - t.started,
       canRepeat: show && items.some((it, i) => !given.find((x) => x.item === i)?.correct) && !!onlyItems(viewOf(a.type, content, t.id), new Set()),
       again: (!a.due || a.due > Date.now()) && (!a.max_attempts || used < a.max_attempts), showAnswers: show,
       review: items.map((it, i) => {
@@ -725,7 +728,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const x = mistakesOf(db, ctx.user.id).find((m) => m.key === ctx.body.item) ?? missing(), given = answerOf(ctx.body), correct = isCorrect(x.type, x.answer, given);
     // Правильна відповідь зараховується, лише коли настав час: повторити двічі поспіль за хвилину — не те саме, що пам’ятати.
     if (!correct || x.state === 'now') db.run('INSERT OR REPLACE INTO drills VALUES (?,?,?,?,?)', ctx.user.id, x.assignment, x.item, correct ? Math.min(ENOUGH, x.streak + 1) : 0, Date.now());
-    return { correct, answer: x.answer, why: x.why };
+    const news = correct && award(db, ctx.user.id);
+    return { correct, answer: x.answer, why: x.why, ...(news && (news.gift || news.badges.length) && { news: { badges: news.badges, gift: news.gift } }) };
   });
 
   // ── Свій герой: монети лише за виконані завдання, справжніх грошей тут немає ──
@@ -811,7 +815,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     try {
       if (url.pathname.startsWith('/api/')) {
         // Мову надсилає сайт. Потокові адреси (гра, файли) відкриває сам браузер, тож там беремо мову з адреси.
-        const v = await inRequest(req.headers['x-lang'] ?? url.searchParams.get('lang'), () => api(req, res, url));
+        const v = await inRequest(req.headers['x-lang'] ?? url.searchParams.get('lang'), () => api(req, res, url), req.headers['x-zone']);
         if (!res.headersSent) await json(200, v);
       }
       else if (req.method === 'GET' || req.method === 'HEAD') await (/\.\w+$/.test(url.pathname) && !/^\/(robots\.txt|sitemap\.xml)$/.test(url.pathname) ? serveStatic(req, res, url.pathname) : servePage(req, res, url));

@@ -66,6 +66,14 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS resets (
       token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS badges (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, at INTEGER NOT NULL,
+      attempt_id INTEGER REFERENCES attempts(id) ON DELETE SET NULL, PRIMARY KEY (user_id, id));
+    CREATE TABLE IF NOT EXISTS weeks (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, week TEXT NOT NULL, at INTEGER NOT NULL,
+      attempt_id INTEGER REFERENCES attempts(id) ON DELETE SET NULL, PRIMARY KEY (user_id, week));
+    CREATE INDEX IF NOT EXISTS i_badges ON badges(attempt_id);
+    CREATE INDEX IF NOT EXISTS i_weeks ON weeks(attempt_id);
     CREATE TABLE IF NOT EXISTS problems (id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, place TEXT NOT NULL, agent TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS i_folders ON folders(teacher_id);
     CREATE INDEX IF NOT EXISTS i_sessions ON sessions(user_id);

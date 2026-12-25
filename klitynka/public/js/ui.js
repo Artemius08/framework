@@ -6,6 +6,8 @@ import { TYPES, KID_TYPES } from './types.js';
 export { TYPES, KID_TYPES };
 
 const NS = 'http://www.w3.org/2000/svg';
+/** Часовий пояс пристрою: за ним сервер розуміє, який зараз день. */
+const ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''; } catch { return ''; } })();
 function build(el, props, kids) {
   for (const [k, v] of Object.entries(props ?? {})) {
     if (v === undefined || v === null || v === false) continue;
@@ -25,7 +27,7 @@ export class ApiError extends Error { constructor(status, m) { super(m); this.st
 export async function api(method, path, body) {
   let r;
   try {
-    r = await fetch(`/api${path}`, method === 'GET' ? { headers: { 'X-Lang': lang() } } : { method, headers: { 'Content-Type': 'application/json', 'X-Lang': lang() }, body: JSON.stringify(body ?? {}) });
+    r = await fetch(`/api${path}`, method === 'GET' ? { headers: { 'X-Lang': lang(), 'X-Zone': ZONE } } : { method, headers: { 'Content-Type': 'application/json', 'X-Lang': lang(), 'X-Zone': ZONE }, body: JSON.stringify(body ?? {}) });
   } catch { throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')); }
   const v = await r.json().catch(() => ({}));
   if (!r.ok) throw new ApiError(r.status, v?.error ?? $('Щось пішло не так. Спробуйте ще раз'));

@@ -1,6 +1,7 @@
 // Робота над помилками: коротке тренування з того, де учень помилився в різних вправах.
 import { $, quoted } from './i18n.js';
 import { h, link, btn, get, post, picture, pl, day, banner, empty } from './ui.js';
+import { newBadges } from './path.js';
 import { player, resultView } from './player.js';
 import { gradeOf } from './scale.js';
 
@@ -18,12 +19,13 @@ export async function mistakes() {
         empty(m.later ? $('На сьогодні все') : $('Помилок для повторення немає'), m.later ? $`Повернися ${day(m.next)}: перевіримо, чи запам’яталося.` : $('Коли в якійсь вправі буде помилка, завдання з’явиться тут.'), link($('До завдань'), '/', 'btn main')));
       return;
     }
-    const v = await get('/my/mistakes/preview');
+    const v = await get('/my/mistakes/preview'), news = { gift: 0, badges: [] };
     root.replaceChildren(back(), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Робота над помилками')), h('p', { class: 'soft' }, $`${tasks(v.items.length)}${m.now > v.items.length ? $` з ${m.now}` : ''}. На оцінки це не впливає`))), player(v, {
-      check: (item, answer) => post('/my/mistakes/check', { item, answer }),
+      check: async (item, answer) => { const r = await post('/my/mistakes/check', { item, answer }); if (r.news) { news.gift += r.news.gift; news.badges.push(...r.news.badges); } return r; },
       finish: async (res, game) => {
         const list = [...res.values()], score = list.filter((r) => r.correct).length, max = v.items.length, now = await get('/my/mistakes');
-        root.lastChild.replaceWith(resultView({ kid: v.kid, look: v.look, fresh: true, grade: gradeOf(score, max), score, max, game, names: v.names, lang: v.items[0].lang }, now.now > 0 && btn($`Далі: ще ${tasks(now.now)}`, start, 'main'), link($('До завдань'), '/', now.now ? 'btn' : 'btn main')));
+        root.lastChild.replaceWith(resultView({ kid: v.kid, look: v.look, fresh: true, grade: gradeOf(score, max), score, max, game, names: v.names, lang: v.items[0].lang, prize: newBadges(news) }, now.now > 0 && btn($`Далі: ще ${tasks(now.now)}`, start, 'main'), link($('До завдань'), '/', now.now ? 'btn' : 'btn main')));
+        if (news.gift) window.dispatchEvent(new Event('klitynka-coins'));
         root.append(facts(now), h('p', { class: 'small mist-note' }, $('Помилка вважається виправленою, коли на завдання двічі відповіли правильно з перервою у два дні.')));
       },
     }));
