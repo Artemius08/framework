@@ -66,8 +66,18 @@ function body(v) {
 export async function sheetPage(id) {
   const r = await get(`/activities/${id}/print`);
   learnNames(r.view.names);
-  const key = h('section', { class: 'paper answers' }, h('h2', null, $`Відповіді: ${r.title}`), r.view.type === 'wordsearch' && foundGrid(r.view), h('ol', null, r.items.map((x) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(r.view.type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, rich(x.answer)), x.why && h('span', { class: 'soft' }, `. ${x.why}`)))));
-  const box = h('input', { type: 'checkbox', checked: !['maze', 'puzzle'].includes(r.view.type), onchange: () => { key.hidden = !box.checked; } }); key.hidden = !box.checked;
-  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До вправи'), `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Друк вправи')), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, h('label', { class: 'check' }, box, $('Окремий аркуш із відповідями')), btn($('Друкувати'), () => { window.print(); }, 'main')))),
-    h('section', { class: `paper ${isKid(r.view.type) ? 'p-kid' : ''}` }, h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title), body(r.view)), key);
+  // Буква правильного варіанта: за нею перевіряти швидше, ніж за текстом.
+  const letter = (x, q) => { const k = isKid(r.view.type) ? -1 : (q?.options ?? []).findIndex((o) => (o.v ?? o) === x.answer); return k < 0 ? '' : `${ABC[k]}) `; };
+  const type = r.view.type, answer = (x, q) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, letter(x, q), rich(x.answer)), x.why && h('span', { class: 'soft' }, `. ${x.why}`));
+  const key = h('section', { class: 'paper answers' }), box = h('input', { type: 'checkbox', checked: !['maze', 'puzzle'].includes(type), onchange: () => draw() }), pair = r.second && h('input', { type: 'checkbox', onchange: () => draw() });
+  const sheet = (v, n) => h('section', { class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 ? 'p-next' : ''}` }, h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v));
+  const out = h('div');
+  const draw = () => {
+    const both = !!pair?.checked;
+    key.hidden = !box.checked;
+    key.replaceChildren(...[h('h2', null, $`Відповіді: ${r.title}`), type === 'wordsearch' && foundGrid(r.view), both && h('h3', null, $`Варіант ${1}`), h('ol', null, r.items.map((x, i) => answer(x, r.view.items?.find((q) => q.i === i)))), both && h('h3', null, $`Варіант ${2}`), both && h('ol', null, r.second.items.map((q) => answer(r.items[q.i], q)))].filter(Boolean));
+    out.replaceChildren(...(both ? [sheet(r.view, 1), sheet(r.second, 2)] : [sheet(r.view, 0)]), key);
+  };
+  draw();
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До вправи'), `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Друк вправи')), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, pair && h('label', { class: 'check' }, pair, $('Два варіанти')), h('label', { class: 'check' }, box, $('Окремий аркуш із відповідями')), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
 }

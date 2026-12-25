@@ -303,7 +303,10 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   // Для друку: вправа та правильні відповіді.
   on('teacher', 'GET', '/api/activities/:id/print', (ctx, id) => {
     const a = ownActivity(ctx, id), content = JSON.parse(a.content);
-    return { title: a.title, subject: a.subject, view: viewOf(a.type, content, a.id), items: itemsOf(a.type, content) };
+    const view = viewOf(a.type, content, a.id), first = String(view.items?.map((x) => x.i));
+    // Другий варіант аркуша: ті самі запитання в іншому порядку, варіанти відповідей теж переставлено.
+    let second; for (let k = 1; canOrder(a.type) && view.items.length > 1 && !second && k < 50; k++) { const v = inOrder(viewOf(a.type, content, a.id + k * 1000), { order: 'mix' }, a.id + k); if (String(v.items.map((x) => x.i)) !== first) second = v; }
+    return { title: a.title, subject: a.subject, view, items: itemsOf(a.type, content), ...(second && { second }) };
   });
 
   // ── Спільна бібліотека вчителів ──

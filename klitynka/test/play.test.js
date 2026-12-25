@@ -161,6 +161,7 @@ test('друк: аркуш учителя має відповіді, чужом�
   const t = await person('teacher'), other = await person('teacher'), s = await person('student'), id = await make(t);
   const p = (await t('GET', `/api/activities/${id}/print`)).body;
   assert.deepEqual(p.items.map((x) => x.answer), ['4', '6']);
+  if (p.second) { const o = p.second.items.map((x) => x.i); assert.notDeepEqual(o, p.view.items.map((x) => x.i)); assert.deepEqual([...o].sort((a, b) => a - b), p.view.items.map((x) => x.i)); }
   assert.equal((await other('GET', `/api/activities/${id}/print`)).status, 404);
   assert.equal((await s('GET', `/api/activities/${id}/print`)).status, 403);
 });

@@ -300,6 +300,8 @@ test('порядок запитань: у кожного учня свій, оц
   for (const [k, o] of orders.entries()) { assert.deepEqual([...o].sort((a, b) => a - b), plain); assert.deepEqual(views[k].items.map((x) => x.prompt), o.map((i) => `Запитання ${i}`)); }
   assert.ok(new Set(orders.map(String)).size > 3);
   assert.deepEqual((await seen(mixed)).map((v) => v.items.map((x) => x.i)), orders, 'після оновлення сторінки порядок той самий');
+  const paper = (await t('GET', `/api/activities/${(await t('GET', '/api/activities')).body[0].id}/print`)).body, second = paper.second.items.map((x) => x.i);
+  assert.notDeepEqual(second, plain); assert.deepEqual([...second].sort((a, b) => a - b), plain); assert.ok(paper.second.items.every((x) => x.prompt === `Запитання ${x.i}`));
   for (const v of await seen(await give('same'))) assert.deepEqual(v.items.map((x) => x.i), plain);
   await solve(pupils[0], mixed, plain.map((i) => `так ${i}`));
   assert.equal((await t('GET', `/api/assignments/${mixed}/answers`)).body[0].students[0].answers.every(([ok]) => ok), true);
