@@ -70,7 +70,7 @@ export async function teams(path, back) {
         return h('button', { type: 'button', class: `t-tile ${free ? '' : 'used'} ${mine === null ? '' : 'mine'}`, disabled: !free, style: mine === null ? null : `--tone:${COLORS[mine]}`, 'aria-label': free ? String(k + 1) : mine === null ? $`${k + 1}: без відповіді` : `${k + 1}: ${team[mine].name}`, onclick: () => { sfx(mode === 'boxes' ? 'chest' : 'tap'); gone.add(k); step(n, k); } },
           mode === 'boxes' && h('img', { src: `/game/chest-${free ? 0 : 1}.webp`, alt: '' }), mine !== null && heroPic({ kind: team[mine].kind, wear: [] }), (mode === 'field' ? mine === null : free) && h('b', null, String(k + 1)));
       });
-      box.replaceChildren(h('div', { class: 'l-top' }, h('span', null, $`${n + 1} з ${total}`), say, h('button', { type: 'button', class: 'btn quiet', onclick: toggleZen }, $('На весь екран'))), h('div', { class: `t-wall ${mode}`, style: `--cols:${cols};--rows:${Math.ceil(total / cols)}` }, tiles), h('div', { class: 'l-bar' }, btn($('Завершити гру'), () => finale(team), 'quiet')));
+      box.replaceChildren(h('div', { class: 'l-top' }, h('span', null, $`${n + 1} з ${total}`), say, h('button', { type: 'button', class: 'btn quiet', onclick: toggleZen }, $('На весь екран'))), h('div', { class: 't-fit', style: `--cols:${cols};--rows:${Math.ceil(total / cols)}` }, h('div', { class: `t-wall ${mode}` }, tiles)), h('div', { class: 'l-bar' }, btn($('Завершити гру'), () => finale(team), 'quiet')));
       if (n) tiles.find((b) => !b.disabled)?.focus({ preventScroll: true });
     };
     const on = (n) => (mode === 'race' ? step(n) : wall(n));
