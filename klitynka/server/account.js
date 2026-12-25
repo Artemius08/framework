@@ -24,7 +24,7 @@ export function newReset(db, userId, hours) {
 export const isPro = (u) => u.plan === 'pro' && !(u.plan_until && u.plan_until < Date.now());
 export const setting = (db, key) => db.get('SELECT value FROM settings WHERE key = ?', key)?.value ?? null;
 
-export function mountAccount({ on, db, fail, throttle, ipOf, password, publicUser, mail, base }) {
+export function mountAccount({ on, db, fail, throttle, trial, ipOf, password, publicUser, mail, base }) {
   const emailInput = (v) => {
     const e = String(v ?? '').trim().toLowerCase();
     if (e && (e.length > 120 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(e))) fail(400, $('Перевірте адресу електронної пошти'));
@@ -32,8 +32,9 @@ export function mountAccount({ on, db, fail, throttle, ipOf, password, publicUse
   };
   /** Дії, які не можна відмінити або які відкривають доступ, підтверджуємо паролем. */
   const confirm = async (ctx) => {
-    const miss = throttle(`confirm|${ctx.user.id}`, 10);
-    if (!(await checkPassword(String(ctx.body.old ?? '').slice(0, 100), ctx.user.pass))) { miss(); fail(403, $('Поточний пароль неправильний')); }
+    const back = trial(`confirm|${ctx.user.id}`, 10);
+    if (!(await checkPassword(String(ctx.body.old ?? '').slice(0, 100), ctx.user.pass))) fail(403, $('Поточний пароль неправильний'));
+    back();
   };
   const limits = (u) => {
     if (u.role !== 'teacher') return null;

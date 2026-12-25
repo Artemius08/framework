@@ -108,6 +108,9 @@ test('захист: підбір пароля, тип запиту, вихід �
   let last;
   for (let i = 0; i < 11; i++) last = await c('POST', '/api/login', { login, password: 'nope' });
   assert.equal(last.status, 429);
+  // Одночасні спроби рахуються так само: пароль ще перевіряється, а місце вже зайнято.
+  const many = await Promise.all(Array.from({ length: 40 }, (_, i) => fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'odnochasno', password: `x${i}` }) }).then((r) => r.status)));
+  assert.equal(many.filter((s) => s === 401).length, 10); assert.equal(many.filter((s) => s === 429).length, 30);
   assert.equal((await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
   assert.equal((await fetch(`${base}/%2e%2e%2fserver%2fapp.js`)).status, 404);
   assert.equal((await fetch(`${base}/%zz`)).status, 404);

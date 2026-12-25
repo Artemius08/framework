@@ -66,6 +66,10 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (f && f.until > now && f.n >= limit) fail(429, $('Забагато спроб. Зачекайте 10 хвилин'));
     return () => fails.set(key, f && f.until > now ? { n: f.n + 1, until: f.until } : { n: 1, until: now + 6e5 });
   };
+  /** Проходжень за посиланням з однієї адреси за 10 хвилин. Уся школа виходить в інтернет з однієї, тож межа щедра. */
+  const SHARE_LIMIT = 900;
+  /** Пароль перевіряється довго. Тож спробу рахуємо наперед, а після вдалої повертаємо: інакше сотня одночасних спроб пройшла б повз лічильник. */
+  const trial = (key, limit) => { throttle(key, limit)(); return () => { const f = fails.get(key); if (f) f.n--; }; };
 
   const ipOf = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim()) || req.socket.remoteAddress;
   const live = createLive(fail), problems = createProblems(db);
@@ -89,7 +93,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return p;
   };
 
-  const { room, emailInput } = mountAccount({ on, db, fail, throttle, ipOf, password, publicUser: (u) => publicUser(u), mail, base });
+  const { room, emailInput } = mountAccount({ on, db, fail, throttle, trial, ipOf, password, publicUser: (u) => publicUser(u), mail, base });
 
   on(null, 'POST', '/api/register', async (ctx) => {
     const { role, name, login, password: p } = ctx.body;
@@ -108,9 +112,10 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on(null, 'POST', '/api/login', async (ctx) => {
     const l = String(ctx.body.login ?? '').trim().toLowerCase().slice(0, 60);
-    const one = throttle(`${ipOf(ctx.req)}|${l}`, 10), all = throttle(`login|${ipOf(ctx.req)}`, 200), miss = () => { one(); all(); };
+    const back = [trial(`${ipOf(ctx.req)}|${l}`, 10), trial(`login|${ipOf(ctx.req)}`, 200)];
     const u = db.get('SELECT * FROM users WHERE login = ?', l);
-    if (!(await checkPassword(String(ctx.body.password ?? '').slice(0, 100), u?.pass))) { miss(); fail(401, $('Неправильний логін або пароль')); }
+    if (!(await checkPassword(String(ctx.body.password ?? '').slice(0, 100), u?.pass))) fail(401, $('Неправильний логін або пароль'));
+    for (const f of back) f();
     if (u.blocked) fail(403, $('Цей обліковий запис заблоковано'));
     startSession(ctx, u.id);
     return publicUser(u);
@@ -454,7 +459,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on(null, 'POST', '/api/share/:share/start', (ctx, code) => {
     const a = shared(code), name = cleanText(ctx.body.name, $('Ім’я'), 60);
     // Межа велика: цілий клас може виходити в інтернет з однієї адреси.
-    throttle(`share|${ipOf(ctx.req)}`, 300)();
+    throttle(`share|${ipOf(ctx.req)}`, SHARE_LIMIT)();
     if (db.get('SELECT COUNT(*) n FROM runs WHERE activity_id = ?', a.id).n >= 3000) fail(409, $('За цим посиланням уже забагато проходжень'));
     return { token: newRun(a, name) };
   });
@@ -498,7 +503,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on(null, 'POST', '/api/kit/:share/start', (ctx, code) => {
     const f = kitOf(code), a = db.get('SELECT * FROM activities WHERE id = ? AND folder = ?', Number(ctx.body.activity), f.id) ?? fail(404, $('Цієї вправи в добірці вже немає'));
     const asked = visitOf(ctx.body.visit), first = asked && db.get('SELECT name FROM runs WHERE kit = ? AND visit = ? LIMIT 1', f.id, asked), visit = first ? asked : newFileId(), name = first ? first.name : cleanText(ctx.body.name, $('Ім’я'), 60);
-    throttle(`share|${ipOf(ctx.req)}`, 300)();
+    throttle(`share|${ipOf(ctx.req)}`, SHARE_LIMIT)();
     const open = first && db.get('SELECT token FROM runs WHERE kit = ? AND visit = ? AND activity_id = ? AND finished IS NULL ORDER BY started DESC', f.id, visit, a.id);
     if (open) return { token: open.token, visit };
     if (db.get('SELECT COUNT(*) n FROM runs WHERE activity_id = ?', a.id).n >= 3000) fail(409, $('За цим посиланням уже забагато проходжень'));
