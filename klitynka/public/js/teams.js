@@ -106,7 +106,7 @@ export async function teams(path, back) {
     stopTimers(); stopMusic(); sfx('end'); effect(root, 'confetti');
     const order = team.map((t, i) => ({ ...t, i })).sort((a, b) => b.score - a.score), place = (t) => order.filter((x) => x.score > t.score).length + 1, winners = order.filter((t) => place(t) === 1);
     inner.replaceChildren(h('h1', { class: 'l-title' }, winners.length > 1 ? $('Нічия! Перемогла дружба') : $`Перемогли ${winners[0].name}`),
-      h('div', { class: 't-end' }, [order[1], order[0], ...order.slice(2)].map((t) => h('div', { class: `t-win p${place(t)}`, style: `--tone:${COLORS[t.i]}` }, heroPic({ kind: t.kind, wear: place(t) === 1 ? ['crown'] : [] }), h('div', { class: 't-step' }, h('b', null, t.name), h('span', null, pl(t.score, $('бал'), $('бали'), $('балів'))))))),
+      h('div', { class: 't-end' }, h('i', { class: 'rays', 'aria-hidden': 'true' }), ...[order[1], order[0], ...order.slice(2)].map((t) => h('div', { class: `t-win p${place(t)}`, style: `--tone:${COLORS[t.i]}` }, heroPic({ kind: t.kind, wear: place(t) === 1 ? ['crown'] : [] }), h('div', { class: 't-step' }, h('b', null, t.name), h('span', null, pl(t.score, $('бал'), $('бали'), $('балів'))))))),
       h('div', { class: 'l-bar' }, btn($('Зіграти ще раз'), async () => { Object.assign(view, await get(`${path}/preview`)); setup(); }, 'big'), btn($('До вправи'), () => go(back), 'main big')));
   }
   setup();
