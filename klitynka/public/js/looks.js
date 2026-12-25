@@ -18,7 +18,7 @@ const TALES = {
 export const HEROES = { ...TALES, ...Object.fromEntries(Object.entries(CHARS).filter(([k]) => !Object.hasOwn(TALES, k)).map(([k, [name]]) => [k, [name]])) };
 export const isTale = (k) => Object.hasOwn(TALES, k);
 /** Хто живе у світі: у вправі без власного героя учня бігає хтось із цих двох. */
-const LOCALS = { meadow: ['fox', 'bunny'], school: ['owl', 'cat'], forest: ['hedgehog', 'bear'], rainbow: ['unicorn', 'fairy'], autumn: ['raccoon', 'hedgehog'], winter: ['penguin', 'snowman'], space: ['astronaut', 'alien'], sea: ['mermaid', 'shark'], zoshyt: ['cat', 'panda'], jungle: ['monkey', 'tiger'], desert: ['giraffe', 'lion'], candy: ['axolotl', 'panda'], city: ['ninja', 'robot'], farm: ['stork', 'kozachka'], castle: ['knight', 'unicorn'], dino: ['dino', 'turtle'], mountains: ['kozak', 'deer'], toys: ['bear', 'elephant'] };
+const LOCALS = { meadow: ['fox', 'bunny'], school: ['owl', 'cat'], forest: ['hedgehog', 'bear'], rainbow: ['unicorn', 'fairy'], autumn: ['raccoon', 'hedgehog'], winter: ['penguin', 'snowman'], space: ['astronaut', 'alien'], sea: ['mermaid', 'shark'], zoshyt: ['cat', 'panda'], jungle: ['monkey', 'tiger'], desert: ['giraffe', 'lion'], candy: ['axolotl', 'panda'], city: ['ninja', 'robot'], farm: ['cow', 'pig'], castle: ['knight', 'princess'], dino: ['dino', 'croc'], mountains: ['kozak', 'deer'], toys: ['bear', 'elephant'] };
 /** Герой вправи: той, кого обрав учитель, або мешканець світу. Для тієї самої вправи завжди однаковий. */
 export const residentOf = (look) => (Object.hasOwn(CHARS, look.hero) ? look.hero : (LOCALS[look.bg] ?? LOCALS.meadow)[`${look.game}${look.music}${look.fx}`.length % 2]);
 export const FX = { none: $('Без ефекту'), confetti: $('Конфеті'), stars: $('Зорепад'), balloons: $('Кульки') };
