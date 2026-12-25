@@ -285,9 +285,11 @@ export function linkBoard(view, { send, results, after }) {
     return b;
   });
   const right = view.pool.map((p) => h('button', { type: 'button', class: 'card', 'data-drop': p, 'aria-label': nameOf(p), onclick: () => join(p) }, picture(p, '', '')));
-  const spot = (el, side) => [el.offsetLeft + (side ? el.offsetWidth : 0), el.offsetTop + el.offsetHeight / 2];
+  // На широкому екрані картки лежать двома рядами (лінії йдуть згори вниз), на вузькому — двома стовпцями.
+  const flat = () => getComputedStyle(box).flexDirection === 'column';
+  const spot = (el, side) => (flat() ? [el.offsetLeft + el.offsetWidth / 2, el.offsetTop + (side ? el.offsetHeight : 0)] : [el.offsetLeft + (side ? el.offsetWidth : 0), el.offsetTop + el.offsetHeight / 2]);
   function wires(free) {
-    const line = (a, b, cls) => s('path', { d: `M${a[0]} ${a[1]}C${(a[0] + b[0]) / 2} ${a[1]} ${(a[0] + b[0]) / 2} ${b[1]} ${b[0]} ${b[1]}`, class: cls });
+    const line = (a, b, cls) => { const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2; return s('path', { d: `M${a[0]} ${a[1]}C${flat() ? `${a[0]} ${y} ${b[0]} ${y}` : `${x} ${a[1]} ${x} ${b[1]}`} ${b[0]} ${b[1]}`, class: cls }); };
     svg.replaceChildren(...view.items.flatMap((x, k) => {
       const r = results.get(x.i), to = r && (r.correct ? r.given : r.answer), at = to ? right[view.pool.indexOf(to)] : null;
       return at ? [line(spot(left[k], 1), spot(at, 0), r.correct ? 'y' : 'n')] : [];
