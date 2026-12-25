@@ -7,6 +7,7 @@ import { cleanLook } from './looks.js';
 import { playMusic, stopMusic, sfx, isMuted, setMuted } from './audio.js';
 import { stageOf, track, effect, burst, toggleZen } from './stage.js';
 import { live, strip, has3d } from './game.js';
+import { arcade } from './arcade.js';
 import { learnNames, isPic, isOwn, picsSpeak } from './pics.js';
 import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { trace, maze, order, memory, sortBoard, linkBoard } from './kidplay.js';
@@ -206,15 +207,32 @@ export function player(view, { check, finish, hint = null, left = null, answered
     : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('span', { class: 'next', 'aria-label': $('Що далі?') }, '?')]);
   function options(item, answer) {
     const opts = item.options.map((o) => (typeof o === 'string' ? { v: o } : o));
-    const buttons = opts.map((o, n) => h('button', { class: `opt ${o.pics ? 'many' : ''}`, type: 'button', 'aria-label': o.pics ? o.v : null, onclick: () => answer(o.v, (r) => {
-      buttons.forEach((b, k) => {
-        b.disabled = true;
-        const state = opts[k].v === o.v ? (r.saved ? 's' : r.correct ? 'y' : 'n') : opts[k].v === r.answer ? 'y' : '';
-        if (state) b.classList.add(state);
-        if (state && state !== 's' && !view.kid) b.firstChild.textContent = state === 'y' ? '✓' : '✗';
+    const play = look.pick !== 'cards', drawn = (o) => o.pic || isPic(o.v) || isOwn(o.v);
+    let game = null, going = false;
+    const choose = async (o, n) => {
+      if (going) return;
+      going = true; let done = false;
+      if (game && loud && !quiet) sfx(look.pick);
+      await game?.go(n);
+      await answer(o.v, (r) => {
+        done = true;
+        buttons.forEach((b, k) => {
+          b.disabled = true;
+          const state = opts[k].v === o.v ? (r.saved ? 's' : r.correct ? 'y' : 'n') : opts[k].v === r.answer ? 'y' : '';
+          if (state) b.classList.add(state);
+          if (state && state !== 's' && !view.kid) b.querySelector('kbd').textContent = state === 'y' ? '✓' : '✗';
+        });
       });
-    }) }, !view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : o.pic || isPic(o.v) || isOwn(o.v) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v)));
-    const el = h('div', { class: `opts ${opts.length === 4 ? 'four' : ''} ${!view.kid && opts.some((o) => isPic(o.v) || isOwn(o.v)) ? 'pictured' : ''}` }, buttons);
+      // Відповідь не дійшла: варіант можна обрати ще раз.
+      if (!done) { going = false; game?.back(n); }
+    };
+    const buttons = opts.map((o, n) => {
+      const face = [!view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : drawn(o) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v)];
+      return h('button', { class: play ? 'aop' : `opt ${o.pics ? 'many' : ''}`, type: 'button', 'aria-label': o.pics ? o.v : null, onclick: () => choose(o, n) }, play ? h('span', { class: `lab ${o.pics ? 'many' : ''}` }, face) : face);
+    });
+    const size = (o) => (drawn(o) ? 0 : o.pics ? 99 : String(o.text ?? o.v).length);
+    if (play) game = arcade(look.pick, { look, buttons, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), long: opts.some((o) => !o.pics && size(o) > 48) });
+    const el = game?.el ?? h('div', { class: `opts ${opts.length === 4 ? 'four' : ''} ${!view.kid && opts.some((o) => isPic(o.v) || isOwn(o.v)) ? 'pictured' : ''}` }, buttons);
     el.drop = (gone) => buttons.forEach((b, k) => { if (gone.includes(opts[k].v)) { b.disabled = true; b.classList.add('gone-opt'); } });
     el.lock = (r) => buttons.forEach((b, k) => { b.disabled = true; if (opts[k].v === r.answer) b.classList.add('y'); });
     return el;
@@ -224,7 +242,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const onKey = (e) => {
     if (!root.isConnected) return document.removeEventListener('keydown', onKey);
     if (e.target.matches?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    if (/^[1-6]$/.test(e.key)) root.querySelectorAll('.opt')[e.key - 1]?.click();
+    if (/^[1-6]$/.test(e.key)) root.querySelectorAll('.opt,.aop')[e.key - 1]?.click();
   };
   document.addEventListener('keydown', onKey);
 

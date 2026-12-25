@@ -1,5 +1,5 @@
 // Малює картинки героїв, речей, чудовиськ і споруд для шкільної смужки гри та «Мого героя» з тих самих 3D-моделей.
-// Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear big kart boss build thing]
+// Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear big kart boss build thing arcade], частину картинок можна назвати так: arcade:chest
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -7,14 +7,15 @@ const { chromium } = createRequire(process.env.RENDER_LIBS ? `${process.env.REND
 const pub = fileURLToPath(new URL('../public', import.meta.url)), only = process.argv.slice(2);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage();
 page.on('pageerror', (e) => console.error(e.stack));
-await page.route('http://sprites/**', (r) => { const p = new URL(r.request().url()).pathname; return p === '/' ? r.fulfill({ contentType: 'text/html', body: '<body></body>' }) : r.fulfill({ contentType: 'text/javascript', body: readFileSync(p === '/soft.js' ? fileURLToPath(new URL('./soft.js', import.meta.url)) : pub + p) }); });
+await page.route('http://sprites/**', (r) => { const p = new URL(r.request().url()).pathname; return p === '/' ? r.fulfill({ contentType: 'text/html', body: '<body></body>' }) : r.fulfill({ contentType: 'text/javascript', body: readFileSync(['/soft.js', '/arcade.js'].includes(p) ? fileURLToPath(new URL(`.${p}`, import.meta.url)) : pub + p) }); });
 await page.goto('http://sprites/');
 const out = await page.evaluate(async ([only, samples]) => {
   const { softShot } = await import('/soft.js');
   const { makeHero, makeRide, WEAR, KIND_NAMES } = await import('/js/world/hero.js'), { T, weld, mesh, MAT, shade, studio } = await import('/js/world/kit.js'), { makeBoss, COIN } = await import('/js/world/world.js'), { blueprint, THEMES } = await import('/js/world/themes.js');
   const S = 960, r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; const env = studio(r, '#a9d2ff', '#e6dcec', '#fff2dc');
-  const pics = {}, want = (k) => !only.length || only.includes(k);
+  const pics = {}, part = only.find((x) => x.includes(':'))?.split(':')[1], want = (k) => !only.length || only.some((x) => x.split(':')[0] === k);
   const shot = (name, obj, { w = 1, h = 1, size = 3, y = 1.28, px = 240, hold } = {}) => {
+    if (part && !name.startsWith(part)) return;
     const s = new T.Scene(), c = new T.PerspectiveCamera(16, w / h, 0.1, 60), d = size / 2 / Math.tan(Math.PI / 22.5), sun = new T.DirectionalLight('#fff0dc', 2.5); r.setSize(S * w, S * h, false); s.environment = env.texture; s.environmentIntensity = 0.5; sun.target.position.set(0, y, 0); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -size * 0.8, right: size * 0.8, top: size * 0.8, bottom: -size * 0.8, near: 1, far: 26 });
     s.add(new T.HemisphereLight('#eef5ff', '#d5cbe0', 0.5), sun, sun.target, obj); sun.position.set(-4, 7, 8); c.position.set(0, y + 0.5, d); c.lookAt(0, y, 0);
     // Речі: сам герой лише закриває їх собою, кольору не лишає.
@@ -33,6 +34,13 @@ const out = await page.evaluate(async ([only, samples]) => {
   if (want('boss')) for (const bg of Object.keys(THEMES)) if (bg !== 'my') { const o = makeBoss(bg); o.tick(0.4); o.rotation.y = -0.4; shot(`boss-${bg}`, o, { size: 2.9, y: 1.15 }); }
   if (want('build')) for (const k of ['castle', 'town', 'rocket']) { const o = mesh(shade(weld(blueprint(k)), 0.7), MAT.solid); o.rotation.y = -0.25; shot(`build-${k}`, o, { size: 5, y: 2.25, px: 300 }); }
   if (want('thing')) { const o = mesh(COIN()); o.rotation.y = 0.5; shot('coin', o, { size: 0.62, y: 0, px: 96 }); const T0 = THEMES.meadow(), T1 = THEMES.school(); [T0.obstacle[0], T0.obstacle[1], T1.obstacle[0]].forEach((g, i) => { const o = mesh(shade(g, 0.7)); o.rotation.y = 0.5; shot(`ob-${i}`, o, { size: 1.7, y: 0.36, px: 130 }); }); }
+  if (want('arcade')) {
+    const A = await import('/arcade.js');
+    A.TONES.forEach((_, i) => { shot(`balloon-${i}`, A.balloon(i), { size: 3, y: -0.2, h: 1.2, px: 200 }); shot(`fish-${i}`, A.fish(i), { w: 1.3, size: 2.66, y: 0.02, px: 200 }); });
+    shot('plane', A.plane(), { w: 1.5, size: 2.9, y: 0.62, px: 250 }); shot('saucer', A.saucer(), { w: 1.6, size: 2.3, y: 0.5, px: 230 });
+    [0, 1].forEach((d) => shot(`cloud-${d}`, A.cloudy(d), { w: 1.7, size: 2, y: d ? -0.06 : 0.12, px: 200 })); [0, 1, 2].forEach((k) => shot(`chest-${k}`, A.chest(k), { w: 1.1, size: 2.5, y: 0.78, px: 210 }));
+    for (const n of A.SOILS) for (const f of [0, 1]) shot(`hole-${n}-${f}`, A.burrow(n, !!f), { w: 2.2, size: 1.62, y: 0.14, px: 140 });
+  }
   Math.random = still; return pics;
 }, [only.filter((x) => !/^\d/.test(x)), Number(only.find((x) => /^\d/.test(x)) ?? 24)]);
 mkdirSync(`${pub}/game`, { recursive: true });

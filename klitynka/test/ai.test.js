@@ -79,7 +79,11 @@ test('нові дошкільні шаблони: межі, лабіринт і 
     while (queue.length) { const c = queue.pop(); for (const [to, ok] of [[c + 1, cells[c] & 1], [c - 1, c % n && cells[c - 1] & 1], [c + n, cells[c] & 2], [c - n, cells[c - n] & 2]]) if (ok && !seen.has(to)) { seen.add(to); queue.push(to); } }
     assert.equal(seen.size, n * n, 'до кожної клітинки є шлях');
   }
-  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', game: 'quest', fx: 'confetti', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto', wait: '1.5', waitBad: '3.5' });
+  assert.deepEqual(cleanLook({ bg: 'toString', music: 'calm', hero: 5 }, true), { bg: 'meadow', music: 'calm', hero: 'fox', game: 'quest', pick: 'cards', fx: 'confetti', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'auto', wait: '1.5', waitBad: '3.5' });
+  // Спосіб відповідати: невідомий стає звичайними картками, а кожен відомий має намальовані картинки.
+  const { PICKS, canPick } = await import('../public/js/looks.js');
+  assert.deepEqual([cleanLook({ pick: 'fish' }, false).pick, cleanLook({ pick: 'guns' }, true).pick, canPick('quiz'), canPick('crossword')], ['fish', 'cards', true, false]);
+  for (const f of [...Object.values(PICKS).map((x) => x[2]).filter(Boolean), ...[0, 1, 2, 3, 4, 5].flatMap((k) => [`balloon-${k}`, `fish-${k}`]), ...['meadow', 'winter', 'space', 'sea', 'autumn', 'rainbow'].flatMap((x) => [`hole-${x}-0`, `hole-${x}-1`]), 'chest-0', 'chest-1', 'chest-2', 'cloud-0', 'cloud-1', 'plane', 'saucer']) assert.ok(existsSync(new URL(`../public/game/${f}.webp`, import.meta.url)), f);
   const waits = (l) => { const { pace, wait, waitBad } = cleanLook(l, true); return [pace, wait, waitBad]; };
   assert.deepEqual(waits({ wait: '99', waitBad: '-4' }), ['auto', '20', '0.5']);
   assert.deepEqual(waits({ wait: 2.6, waitBad: 'abc' }), ['auto', '2.5', '3.5']);

@@ -1,7 +1,7 @@
 // Запасні копії для роботи без інтернету. Спершу завжди мережа, копія лише тоді, коли її немає.
-const SHELL = 'klitynka-6', DATA = 'klitynka-data';
-const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'roster', 'classlist', 'folders', 'shared', 'mistakes', 'import', 'i18n', 'en', 'scale', 'pics-en', 'lines', 'voice', 'account', 'site', 'world/kit', 'world/world', 'world/themes', 'world/hero', 'world/post', 'world/cells', 'home', 'board'];
-const FILES = ['/', '/style.css', '/play.css', '/home.css', '/print.css', '/icon.svg', '/fonts/geologica-cyrillic.woff2', '/vendor/three-188.js', ...JS.map((n) => `/js/${n}.js`)];
+const SHELL = 'klitynka-7', DATA = 'klitynka-data';
+const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'roster', 'classlist', 'folders', 'shared', 'mistakes', 'import', 'i18n', 'en', 'scale', 'pics-en', 'lines', 'voice', 'account', 'site', 'world/kit', 'world/world', 'world/themes', 'world/hero', 'world/post', 'world/cells', 'home', 'board', 'arcade'];
+const FILES = ['/', '/style.css', '/play.css', '/arcade.css', '/home.css', '/print.css', '/icon.svg', '/fonts/geologica-cyrillic.woff2', '/vendor/three-188.js', ...JS.map((n) => `/js/${n}.js`)];
 /** Що з даних потрібно, аби доробити відкриту вправу. */
 const KEEP = /^\/api\/(me|my|my\/attempts\/\d+|run\/[a-f0-9]{32}|files\/[a-f0-9]{32})$/;
 

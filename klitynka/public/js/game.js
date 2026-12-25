@@ -12,6 +12,8 @@ const heroOf = (look) => mine ?? { kind: { bee: 'bee', turtle: 'turtle' }[look.h
 
 /** Герой із картинок: речі лежать шарами. */
 export const heroPic = (x, cls = '') => h('span', { class: `h-pic ${cls}`, 'aria-hidden': 'true' }, h('img', { src: `/game/h-${x.kind}.webp`, alt: '' }), (x.wear ?? []).filter((w) => ITEMS[w]).map((w) => h('img', { src: `/game/w-${x.kind}-${w}.webp`, alt: '' })));
+/** Хто сидить за кермом у «Польоті». */
+export const pilot = (look) => heroPic(heroOf(look));
 const img = (n, cls = '') => h('img', { src: `/game/${n}.webp`, alt: '', class: cls });
 
 // ── Якість: спершу повна з сяйвом і глибиною різкості, далі без них, далі без тіней, а якщо й так повільно — звичайна картинка. ──

@@ -14,6 +14,11 @@ export const FX = { none: $('Без ефекту'), confetti: $('Конфеті'
 /** Що відбувається у світі, коли учень відповідає: назва, пояснення, картинка з /game. */
 export const GAMES = { quest: [$('Пригода'), $('Герой біжить, стрибає й збирає монети'), 'h-fox'], race: [$('Перегони'), $('Правильна відповідь додає швидкості'), 'kart-a'], boss: [$('Битва з босом'), $('Кожна відповідь забирає силу чудовиська'), 'boss-meadow'], build: [$('Будівництво'), $('За відповіді росте замок, місто чи ракета'), 'build-castle'], none: [$('Без гри'), $('Лише вправа'), null] };
 
+/** Як учень обирає варіант: назва, пояснення, картинка з /game. Перевірка однакова, змінюється лише вигляд. */
+export const PICKS = { cards: [$('Картки'), $('Звичайні кнопки з варіантами'), null], balloons: [$('Кульки'), $('Лусни кульку з відповіддю'), 'balloon-3'], fish: [$('Рибки'), $('Злови рибку з відповіддю'), 'fish-1'], plane: [$('Політ'), $('Влети в правильну хмаринку'), 'plane'], moles: [$('Схованки'), $('Знайди, хто тримає відповідь'), 'h-bunny'], chest: [$('Скриньки'), $('Відчини скриньку зі скарбом'), 'chest-1'] };
+/** Шаблони, де відповідь обирають із варіантів. Лише для них є кульки, рибки та інше. */
+export const canPick = (type) => ['quiz', 'truefalse', 'wheel', 'count', 'pics', 'compare', 'pattern', 'shadow', 'letter', 'sums'].includes(type);
+
 /** Власний файл учителя записано як my:номер. */
 export const isMine = (v) => typeof v === 'string' && /^my:[a-f0-9]{32}$/.test(v);
 export const fileUrl = (v) => `/api/files/${v.slice(3)}`;
@@ -34,10 +39,10 @@ export const LIVES = { none: $('Без обмежень'), 3: $('3 життя'),
 export const POINTS = { off: $('Без балів'), on: $('Бали й серії') };
 export const HINT = { off: $('Без підказок'), on: $('З підказками') };
 
-const PLAY = { motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off' };
+const PLAY = { pick: 'cards', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off' };
 export const KID_LOOK = { bg: 'meadow', music: 'happy', hero: 'fox', game: 'quest', fx: 'confetti', ...PLAY, pace: 'auto', wait: '1.5', waitBad: '3.5' };
 export const SCHOOL_LOOK = { bg: 'zoshyt', music: 'none', hero: 'none', game: 'none', fx: 'confetti', ...PLAY, pace: 'hand', wait: '2', waitBad: '5' };
-const SETS = { bg: BGS, music: MUSIC, hero: HEROES, game: GAMES, fx: FX, motion: MOTION, timer: TIMER, lives: LIVES, points: POINTS, hint: HINT, pace: PACE };
+const SETS = { bg: BGS, music: MUSIC, hero: HEROES, game: GAMES, pick: PICKS, fx: FX, motion: MOTION, timer: TIMER, lives: LIVES, points: POINTS, hint: HINT, pace: PACE };
 /** Невідомі значення замінює типовими, тож старі вправи теж мають оформлення. */
 export function cleanLook(v, kid) {
   const base = kid ? KID_LOOK : SCHOOL_LOOK, from = v && typeof v === 'object' ? v : {};

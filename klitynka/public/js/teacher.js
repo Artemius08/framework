@@ -1,7 +1,7 @@
 import { $, lang, LANGS } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell } from './ui.js';
 import { player } from './player.js';
-import { BGS, MUSIC, HEROES, GAMES, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
+import { BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
@@ -103,9 +103,9 @@ export async function activities() {
       : empty($('Тут будуть ваші вправи'), $('Візьміть готову або створіть свою: вручну чи за допомогою ШІ.'), h('div', { class: 'row' }, link($('Обрати готову'), '/library', 'btn main big'), link($('Створити вправу'), '/activities/new', 'btn big'))));
 }
 export async function preview(id) {
-  const [{ title, stage }, { live, type }] = await Promise.all([practice(`/activities/${id}`), get(`/activities/${id}/runs`)]);
+  const [{ title, stage, switcher }, { live, type }] = await Promise.all([practice(`/activities/${id}`), get(`/activities/${id}/runs`)]);
   return h('div', { class: 'page' }, link($('До вправ'), '/activities', 'back'),
-    head(title, $('Так вправу бачить учень. Результат перегляду не зберігається.'), link($('Редагувати'), `/activities/${id}/edit`, 'btn quiet'), link($('Друкувати'), `/activities/${id}/print`, 'btn quiet'), btn($('Посилання'), () => shareDialog({ id, title }), 'btn'), canTeams(type) && link($('Командна гра'), `/activities/${id}/teams`, 'btn'), live && btn($('Гра з класом'), () => { liveDialog({ id: Number(id), title }); }), btn($('Задати класу'), () => assignDialog({ id: Number(id), title }), 'main')), stage);
+    head(title, $('Так вправу бачить учень. Результат перегляду не зберігається.'), link($('Редагувати'), `/activities/${id}/edit`, 'btn quiet'), link($('Друкувати'), `/activities/${id}/print`, 'btn quiet'), btn($('Посилання'), () => shareDialog({ id, title }), 'btn'), canTeams(type) && link($('Командна гра'), `/activities/${id}/teams`, 'btn'), live && btn($('Гра з класом'), () => { liveDialog({ id: Number(id), title }); }), btn($('Задати класу'), () => assignDialog({ id: Number(id), title }), 'main')), switcher, stage);
 }
 
 // ── Редактор ──
@@ -406,6 +406,7 @@ export async function editor(id) {
       adder('bg', $('Завантажити свій фон'), $('JPG, PNG або WebP. Найкраще горизонтальне зображення')),
       group($('Музика'), 'music', { ...MUSIC, ...own('music') }, 'chips', (v, n) => [h('span', null, n), isMine(v) && remove(v, n)]),
       adder('music', $('Завантажити свою музику'), $('MP3, M4A, OGG або WAV до 15 МБ. Грає по колу')), look.music !== 'none' && h('div', { class: 'row listen' }, listen(look.music), h('span', { class: 'small soft' }, $('Учень може вимкнути звук кнопкою у вправі'))),
+      canPick(type) && group($('Як учень обирає відповідь'), 'pick', PICKS, 'games', (v, [n, about, art]) => [h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : h('span', { class: 'cardlets' }, h('b'), h('b'), h('b'), h('b'))), h('b', null, n), h('small', null, about)]),
       group($('Що відбувається у грі'), 'game', GAMES, 'games', (v, [n, about, art]) => [h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : picture('📝', '', '')), h('b', null, n), h('small', null, about)]),
       h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах герой біжить унизу екрана, а фон лишається спокійним.')),
       group($('Герой вправи'), 'hero', HEROES, 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : null, n]),

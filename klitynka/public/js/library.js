@@ -5,15 +5,29 @@ import { player, resultView } from './player.js';
 import { canTeams } from './teams.js';
 import { libraryTabs } from './shared.js';
 import { gradeOf } from './scale.js';
+import { PICKS, canPick } from './looks.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
 const SOLID = ['gaps', 'memory', 'crossword', 'wordsearch', 'labels'];
+/** Обраний спосіб гри діє, доки людина ходить від вправи до вправи. */
+let way = null;
+/** «Грати інакше»: та сама вправа кульками, рибками чи скриньками. */
+function ways(now, pick) {
+  const row = h('div', { class: 'playways', role: 'group', 'aria-label': $('Грати інакше') }, h('span', { 'aria-hidden': 'true' }, $('Грати інакше')), Object.entries(PICKS).map(([k, [name, , art]]) => h('button', { type: 'button', 'data-k': k, title: name, 'aria-label': name, 'aria-pressed': String(k === now), onclick: () => {
+    row.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); pick(k);
+  } }, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : h('i', null, h('b'), h('b'), h('b'), h('b')))));
+  return row;
+}
 /** Програвач без збереження результату: готові вправи та перегляд учителем. */
 export async function practice(path, { quiet = false, look, host } = {}, ...extra) {
   const load = async () => { const x = await get(`${path}/preview`); return look ? { ...x, look } : x; };
-  const v = await load();
+  const v = await load(), free = !look && !host && canPick(v.type), ready = path.startsWith('/library/');
+  // У готових вправах обраний спосіб лишається, а власну вправу вчитель спершу бачить такою, якою її отримає клас.
+  let chosen = ready ? way : null;
+  const dress = (view) => (free && chosen ? { ...view, look: { ...view.look, pick: chosen } } : view);
   const stage = h('div', { class: 'holder' });
-  const play = (view) => stage.replaceChildren(player(view, {
+  let now = v;
+  const play = (view) => { now = view; return stage.replaceChildren(player(dress(view), {
     quiet, host,
     check: (item, answer) => post(`${path}/check`, { item, answer }),
     hint: (item, options) => post(`${path}/hint`, { item, options }),
@@ -24,9 +38,9 @@ export async function practice(path, { quiet = false, look, host } = {}, ...extr
         wrong.length > 0 && !SOLID.includes(view.type) && btn($('Повторити помилки'), () => play({ ...view, items: view.items.filter((x) => wrong.includes(x.i)) }), 'main'),
         btn($('Пройти ще раз'), async () => play(await load()), extra.length || (wrong.length && !SOLID.includes(view.type)) ? '' : 'main'), ...extra));
     },
-  }));
+  })); };
   play(v);
-  return { title: v.title, type: v.type, author: v.author, mine: v.mine, stage };
+  return { title: v.title, type: v.type, author: v.author, mine: v.mine, stage, switcher: free ? ways(chosen ?? v.look?.pick ?? 'cards', (k) => { chosen = k; if (ready) way = k; play(now); }) : null };
 }
 const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast($('Додано до ваших вправ')); go(`/activities/${r.id}/preview`); };
 
@@ -64,8 +78,8 @@ export async function library() {
     await byLang('library', (a) => ({ href: `/library/${a.id}`, actions: btn($('Додати до моїх'), add(a.id)) })));
 }
 export async function libraryItem(id) {
-  const { title, type, stage } = await practice(`/library/${id}`);
-  return h('div', { class: 'page' }, link($('До готових вправ'), '/library', 'back'), head(title, null, canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, 'btn'), btn($('Додати до моїх'), add(id), 'main')), stage);
+  const { title, type, stage, switcher } = await practice(`/library/${id}`);
+  return h('div', { class: 'page slim' }, link($('До готових вправ'), '/library', 'back'), head(title, null, canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, 'btn'), btn($('Додати до моїх'), add(id), 'main')), switcher, stage);
 }
 /** Повторення помилок після здачі. Оцінку не змінює. */
 export async function repeat(id) {
@@ -73,6 +87,6 @@ export async function repeat(id) {
   return h('div', { class: 'page' }, link($('До результату'), `/play/${id}`, 'back'), head(title, $('Лише те, де були помилки. На оцінку це не впливає.')), stage);
 }
 export async function tryItem(id) {
-  const { title, stage } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn main'));
-  return h('div', { class: 'page' }, link($('До вправ'), '/training', 'back'), head(title), stage);
+  const { title, stage, switcher } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn main'));
+  return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title), switcher, stage);
 }
