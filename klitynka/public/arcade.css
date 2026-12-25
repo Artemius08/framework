@@ -1,7 +1,7 @@
 /* Ігрові способи відповідати: кульки, рибки, політ, схованки, скриньки. Розміри залежать від ширини аркуша, тож і в перегляді конструктора все на місці. */
 .enter:has(>.arc){container-type:inline-size}
 .arc{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:16px;--w:196px;--p:150px;margin-top:4px}
-.arc.n4{--w:calc(25% - 13px)}.arc.n5,.arc.n6{--w:calc(33.3% - 14px)}.arc.n2,.arc.n3{--w:230px;--p:182px}.arc.long{--w:calc(50% - 10px)}.arc.long .aop,.arc.wordy .aop{font-size:1.06rem;font-weight:600}.arc.long .lab{width:100%}.arc.long,.arc.n5,.arc.n6{--p:132px;row-gap:12px}
+.arc.n4{--w:calc(25% - 13px)}.arc.n5,.arc.n6{--w:calc(33.3% - 14px)}.arc.n2,.arc.n3{--w:230px;--p:182px}.arc.long{--w:calc(50% - 10px)}.arc.long .aop,.arc.wordy .aop{font-size:1.06rem;font-weight:600}.arc.long .lab{width:100%}.arc.bulky .aop{font-size:1rem}.arc.bulky .lab{padding-inline:10px;gap:7px;letter-spacing:-.01em}.arc.long,.arc.n5,.arc.n6{--p:132px;row-gap:12px}
 .aop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:0 1 var(--w);min-width:0;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-family:inherit;font-size:1.3rem;font-weight:650;line-height:1.28;text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .aop:focus-visible{outline:0}.aop:focus-visible .lab{outline:4px solid var(--pen);outline-offset:4px}
 .aop .prop{position:relative;z-index:1;display:block;width:var(--p);max-width:100%;pointer-events:none}.aop .prop img{display:block;width:100%;height:auto}
@@ -99,3 +99,4 @@
 .cardlets{grid-template-columns:30px 30px;gap:7px}.cardlets b{height:26px;border-radius:8px}
 @media(min-width:1000px){.page.slim:has(>.playways){grid-template-columns:auto minmax(0,1fr) auto!important}.page.slim>.back+.head+.playways{grid-column:3!important;grid-row:1;margin-bottom:12px}}
 @media(max-width:640px){.playways{margin-bottom:8px;width:100%;padding:5px 6px;justify-content:space-between}.playways>span{display:none}.playways button{width:15%;height:44px}}
+@media(max-width:640px){.arc.bulky .aop .lab{font-size:.88rem;padding-inline:7px;gap:5px}}

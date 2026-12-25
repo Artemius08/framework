@@ -231,7 +231,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       return h('button', { class: play ? 'aop' : `opt ${o.pics ? 'many' : ''}`, type: 'button', 'aria-label': o.pics ? o.v : null, onclick: () => choose(o, n) }, play ? h('span', { class: `lab ${o.pics ? 'many' : ''}` }, face) : face);
     });
     const size = (o) => (drawn(o) ? 0 : o.pics ? 99 : String(o.text ?? o.v).length);
-    if (play) game = arcade(look.pick, { look, buttons, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), long: opts.some((o) => !o.pics && size(o) > 48) });
+    if (play) game = arcade(look.pick, { look, buttons, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), bulky: !view.kid && opts.some((o) => size(o) && size(o) < 99 && String(o.text ?? o.v).split(/[\s-]+/).some((w) => w.length > 9)), long: opts.some((o) => !o.pics && size(o) > 48) });
     const el = game?.el ?? h('div', { class: `opts ${opts.length === 4 ? 'four' : ''} ${!view.kid && opts.some((o) => isPic(o.v) || isOwn(o.v)) ? 'pictured' : ''}` }, buttons);
     el.drop = (gone) => buttons.forEach((b, k) => { if (gone.includes(opts[k].v)) { b.disabled = true; b.classList.add('gone-opt'); } });
     el.lock = (r) => buttons.forEach((b, k) => { b.disabled = true; if (opts[k].v === r.answer) b.classList.add('y'); });

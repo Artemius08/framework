@@ -24,14 +24,14 @@ const PROPS = {
  * buttons — готові кнопки з підписами .lab; short — підписи короткі, тож уміщаються просто на кульці.
  * Повертає {el, go}: go(k) показує, як гравець дістається до варіанта, і завершується, коли можна показати відповідь.
  */
-export function arcade(mode, { look, buttons, short = false, wordy = false, long = false, shift = 0 }) {
+export function arcade(mode, { look, buttons, short = false, wordy = false, long = false, bulky = false, shift = 0 }) {
   const bg = isMine(look.bg) ? 'my' : look.bg;
   buttons.forEach((b, k) => {
     const [tone, dk] = TONES[k % TONES.length];
     b.setAttribute('style', `--i:${k};--tone:${tone};--dk:${dk}`);
     b.prepend(h('i', { class: 'prop', 'aria-hidden': 'true' }, PROPS[mode](k % 6, { bg, shift })));
   });
-  const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''}`;
+  const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : ''}`;
   if (mode !== 'plane') return { el: h('div', { class: cls }, buttons), go: async (k) => { buttons[k].classList.add('hit'); }, back: (k) => buttons[k].classList.remove('hit') };
 
   // Політ: літак тримається висоти хмаринки, на яку показують, а після вибору влітає в неї.

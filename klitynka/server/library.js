@@ -2,6 +2,7 @@
 import { cleanContent } from './content.js';
 import { MORE } from './library-more.js';
 import { english } from './library-en.js';
+import { NEXT_UK, NEXT_EN } from './library-next.js';
 
 const P = (...rows) => ({ pairs: rows.map(([a, b]) => ({ a, b })) });
 const Q = (...rows) => ({ questions: rows.map(([q, ...options]) => ({ q, options, correct: 0 })) });
@@ -64,5 +65,6 @@ const SCHOOL_LOOKS = { 'Дії з дробами': { hint: 'on', bg: 'space', ga
 const WAYS = { 2: 'fish', 3: 'moles', 4: 'balloons', 18: 'chest', 27: 'plane', 31: 'chest', 37: 'balloons', 38: 'plane', 39: 'chest', 41: 'balloons', 43: 'fish', 45: 'moles', 51: 'plane', 56: 'moles', 57: 'fish', 62: 'balloons', 65: 'moles', 66: 'balloons', 67: 'fish', 70: 'chest', 72: 'balloons', 76: 'plane', 86: 'plane', 93: 'moles', 96: 'chest', 99: 'plane' };
 const UK = [...KIDS, ...SCHOOL, ...MORE].map(([title, subject, type, raw, own], i) => ({ title, subject, type, raw, look: WAYS[i] ? { ...(own ?? LOOKS[i] ?? SCHOOL_LOOKS[title]), pick: WAYS[i] } : own ?? LOOKS[i] ?? SCHOOL_LOOKS[title] }));
 const made = (lang) => ({ title, subject, type, raw, look }) => { const content = cleanContent(type, raw); return { title, subject, type, look, lang, content: lang === 'uk' ? content : { ...content, lang } }; };
-// Англійські йдуть після українських, щоб давні посилання /try/N не змінилися.
-export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en'))];
+const plain = ([title, subject, type, raw, look]) => ({ title, subject, type, raw, look });
+// Адреса вправи — її номер у цьому списку, тож нове додаємо лише в самий кінець.
+export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en')), ...NEXT_UK.map(plain).map(made('uk')), ...NEXT_EN.map(plain).map(made('en'))];
