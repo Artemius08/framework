@@ -177,6 +177,66 @@ export function puzzle(item, answer, sound) {
   return box;
 }
 
+// ── З’єднай крапки ──
+const TUNE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+/** Куди поставити напис: назовні від контуру, щоб лінія його не перекреслила. */
+function beside(at, i) {
+  const n = at.length, [x, y] = at[i], [ax, ay] = at[(i + n - 1) % n], [bx, by] = at[(i + 1) % n];
+  const la = Math.hypot(ax - x, ay - y) || 1, lb = Math.hypot(bx - x, by - y) || 1;
+  // Нормалі обох сторін дивляться назовні (контур іде за годинниковою стрілкою).
+  let dx = (y - ay) / la + (by - y) / lb, dy = (ax - x) / la + (x - bx) / lb;
+  const l = Math.hypot(dx, dy);
+  if (l < 0.15) { dx = (x - ax) / la + (x - bx) / lb; dy = (y - ay) / la + (y - by) / lb; }
+  const m = Math.hypot(dx, dy) || 1;
+  return [x + (dx / m) * 6.6, y + (dy / m) * 6.6];
+}
+/** Аркуш із крапками: для гри й для друку. */
+const dotsSheet = ({ pic, at, names }, attrs, ...inside) => s('svg', { viewBox: '-13 -13 126 126', ...attrs }, ...inside, at.map(([x, y], i) => { const [tx, ty] = beside(at, i); return s('g', { class: 'dt', 'data-i': i }, s('circle', { cx: x, cy: y, r: 5.4, class: 'dt-hit' }), s('circle', { cx: x, cy: y, r: 2.3, class: 'dt-dot' }), s('text', { x: tx, y: ty, 'text-anchor': 'middle', 'dominant-baseline': 'central', class: names[i].length > 2 ? 'long' : null }, names[i])); }));
+export const dotsPaper = (d) => dotsSheet(d, { class: 'p-dots' });
+export function dots(item, answer, sound) {
+  const { pic, at, names, done } = item.dots, n = at.length, path = (list) => list.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('');
+  let next = 0, over = false, last = null, slips = 0;
+  const lines = ['shade', 'side', 'top'].map((c) => s('path', { class: `dt-line ${c}` })), rope = s('path', { class: 'dt-line rope' });
+  const fill = s('path', { d: `${path(at)}Z`, class: 'dt-fill' }), art = s('image', { href: picUrl(pic), x: 0, y: 0, width: 100, height: 100, class: 'dt-art' });
+  const svg = dotsSheet(item.dots, { class: 'dt-board', role: 'group', 'aria-label': $('Крапки. Натискайте їх по порядку') }, fill, art, ...lines, rope), marks = [...svg.querySelectorAll('.dt')];
+  const help = () => marks.forEach((m, i) => { m.classList.toggle('next', i === next && (next === 0 || slips > 1)); m.classList.toggle('on', i < next); });
+  const go = (i) => {
+    if (over || i < next) return;
+    if (i !== next) {
+      slips++; sound('no'); const m = marks[i]; m.classList.remove('miss'); void m.getBoundingClientRect(); m.classList.add('miss'); help(); return;
+    }
+    next++; slips = 0; sound(4 + TUNE[(next - 1) % TUNE.length] + (next > TUNE.length ? 5 : 0));
+    const d = path(at.slice(0, next)) + (next === n ? 'Z' : '');
+    for (const l of lines) l.setAttribute('d', d);
+    help(); said.textContent = next < n ? $`Далі: ${names[next]}` : nameOf(pic);
+    if (next < n) return;
+    over = true; last = null; rope.removeAttribute('d'); box.classList.add('ok');
+    setTimeout(() => { if (box.isConnected) sound('coin'); }, 350);
+    setTimeout(() => answer(done, () => {}), 1300);
+  };
+  const pos = (e) => { const b = svg.getBoundingClientRect(), f = 126 / b.width; return [(e.clientX - b.left) * f - 13, (e.clientY - b.top) * f - 13]; };
+  const closest = ([x, y], r) => { let best = -1, far = r; at.forEach(([a, b], i) => { const d = Math.hypot(a - x, b - y); if (d < far) { far = d; best = i; } }); return best; };
+  svg.addEventListener('pointerdown', (e) => {
+    if (over || e.button) return;
+    const p = pos(e), i = closest(p, 8.5);
+    svg.setPointerCapture(e.pointerId); last = p;
+    if (i >= 0 && i !== next - 1) go(i);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!last || over) return;
+    last = pos(e);
+    // Дорогою палець торкається й чужих крапок: зараховуємо лише потрібну, без докору за решту.
+    if (closest(last, 5.6) === next) go(next);
+    if (next && !over) rope.setAttribute('d', `M${at[next - 1].join(' ')}L${last.join(' ')}`);
+  });
+  const up = () => { last = null; rope.removeAttribute('d'); };
+  svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
+  marks.forEach((m, i) => { m.setAttribute('role', 'button'); m.setAttribute('tabindex', '0'); m.setAttribute('aria-label', names[i]); m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(i); marks[next]?.focus(); } }); });
+  const said = h('span', { class: 'sr', role: 'status' }), box = h('div', { class: 'dt-box' }, svg, said);
+  help();
+  return box;
+}
+
 // ── Що спочатку ──
 export function order(item, answer) {
   const n = item.cards.length;

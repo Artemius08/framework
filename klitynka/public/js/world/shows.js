@@ -2,7 +2,8 @@
 import { T, TAU, put, weld, move, shade, sph, cyl, cone, cap, ring, box, flat, star, lathe, smooth, mesh, group, at, MAT, lerp, clamp, ease, bounce, dice, clockU } from './kit.js';
 import { MODELS as M } from './themes.js';
 import { makeHero } from './hero.js';
-import { pals, banner, jelly } from './plots.js';
+import { pals, banner, jelly, balloons } from './plots.js';
+import { TASTE } from '../looks.js';
 
 const e3 = new T.Object3D(), row = (n, f) => Array.from({ length: n }, (_, i) => f(i)), both = (f) => [f(-1), f(1)], RAINBOW = ['#ff5d73', '#ff9f43', '#ffd84a', '#4cc38a', '#4aa8ff', '#9b7bf0'];
 
@@ -59,6 +60,29 @@ export const LOOT = [
   () => row(20, (i) => { const a = i * 0.52, r = 0.05 + i * 0.0165; return put(sph(12, 10), i % 2 ? '#ffe0b8' : '#e2ac6c', [Math.cos(a) * r, Math.sin(a) * r, 0], [0.05 + i * 0.0055, 0.05 + i * 0.0055, 0.07 + i * 0.003]); }),
   () => [put(ring(0.22), '#ffc93d', [0, 0.24, 0], [0.19, 0.19, 0.26]), put(box(0.1, 0.56, 0.09, 0.03), '#ffc93d', [0, -0.16, 0]), [-0.22, -0.38].map((y, i) => put(box(0.2 - i * 0.03, 0.09, 0.08, 0.02), '#ffc93d', [0.12, y, 0])), put(sph(10, 8), '#ff5d73', [0, 0.05, 0.05], 0.06)],
 ];
+
+// ── Велетенський торт: вісім шарів знизу вгору. Кожен малюється й окремо, для смужки гри. ──
+const CREAM = { berry: ['#fff3dc', '#ff7fa8', '#ffc2d6', '#e5324f', '#ffffff'], choco: ['#8a4b2a', '#fff1d8', '#b06a3c', '#e5324f', '#ffd84a'], mint: ['#d9f5d2', '#5cc78a', '#fff3dc', '#ff5d8f', '#ffffff'], sky: ['#dfeaff', '#7a8cf5', '#c9b8ff', '#ffd84a', '#ffffff'] };
+const TIERS = [[0.98, 0.46, 0.06], [0.7, 0.4, 0.52], [0.43, 0.34, 0.92]], round = (n, r, f, from = 0) => row(n, (i) => { const a = (i / n) * TAU + from; return f(Math.cos(a) * r, Math.sin(a) * r, i, a); });
+const layer = ([r, hh, y], c, stripe) => [put(lathe(smooth([[r - 0.03, 0], [r, 0.03], [r, hh - 0.09], [r - 0.03, hh - 0.025], [r - 0.1, hh]], 4), 44), c, [0, y, 0]), put(cyl(1, 1, 44), c, [0, y + hh - 0.02, 0], [r - 0.09, 0.04, r - 0.09]), put(ring(0.035, TAU, 44), stripe, [0, y + hh * 0.36, 0], [r, r, 1], [1.57, 0, 0])];
+const glaze = ([r, hh, y], c, n) => [put(cyl(1, 1, 44), c, [0, y + hh, 0], [r - 0.05, 0.05, r - 0.05]), put(ring(0.075, TAU, 44), c, [0, y + hh - 0.035, 0], [r - 0.03, r - 0.03, 1], [1.57, 0, 0]), round(n, r + 0.012, (x, z, i) => { const l = [0.2, 0.1, 0.27, 0.14, 0.22, 0.08][i % 6] * (hh / 0.46); return put(cap(0.062, l), c, [x, y + hh - 0.05 - l / 2, z]); })];
+const dollop = (x, y, z, c, s = 1) => [[0.1, 0.05], [0.075, 0.12], [0.045, 0.18]].map(([r, d]) => put(sph(14, 10), c, [x, y + d * s, z], [r * s, r * 0.72 * s, r * s]));
+const berry = (x, y, z, c, a = 0) => c === '#ffd84a' ? put(star(0.105, 0.06), c, [x, y + 0.1, z], 1, [0, Math.PI / 2 - a, 0]) : [put(sph(16, 12), c, [x, y + 0.085, z], [0.095, 0.11, 0.095]), put(cone(5), '#4cb35a', [x, y + 0.2, z], [0.075, 0.045, 0.075]), row(4, (i) => put(sph(6, 5), '#ffe9a8', [x + Math.cos(a + (i - 1.5) * 0.5) * 0.09, y + 0.07 + (i % 2) * 0.05, z + Math.sin(a + (i - 1.5) * 0.5) * 0.09], 0.012))];
+const RIMS = [[0.84, 12, 0.52], [0.56, 9, 0.92]], ledge = (k, [, c2, , c4, c5]) => { const [r, n, y] = RIMS[k]; return round(n, r, (x, z, i, a) => (i % 2 ? dollop(x, y, z, k ? c2 : c5, 0.95) : berry(x, y, z, c4, a)), 0.35); };
+const pearls = ([r, , y], c, n) => round(n, r + 0.02, (x, z) => put(sph(10, 8), c, [x, y + 0.045, z], 0.045));
+export const CANDLES = 5, WICK = (i) => { const a = (i / CANDLES) * TAU + 0.31; return [Math.cos(a) * 0.29, 1.62, Math.sin(a) * 0.29]; };
+/** Частини торта за смаком: корж, глазур, ягоди — і так тричі, а нагорі зірка зі свічками. */
+export const CAKE = (taste) => { const c = CREAM[taste] ?? CREAM.berry, [c1, c2, c3, , c5] = c; return [
+  () => [layer(TIERS[0], c1, c3), pearls(TIERS[0], c5, 30)], () => glaze(TIERS[0], c2, 24), () => ledge(0, c),
+  () => [layer(TIERS[1], c3, c1), pearls(TIERS[1], c5, 24)], () => glaze(TIERS[1], taste === 'choco' ? '#6d3518' : c1 === '#d9f5d2' ? '#5cc78a' : c5, 18), () => ledge(1, c),
+  () => [layer(TIERS[2], c1, c3), pearls(TIERS[2], c5, 16), glaze(TIERS[2], c2, 12)],
+  () => [put(star(0.24, 0.12), '#ffc93d', [0, 1.58, 0]), row(CANDLES, (i) => { const [x, y, z] = WICK(i); return [put(cyl(1, 1, 12), RAINBOW[i], [x, y - 0.21, z], [0.035, 0.3, 0.035]), put(ring(0.3), '#ffffff', [x, y - 0.17, z], [0.034, 0.034, 0.04], [1.3, 0, 0]), put(cyl(1, 1, 6), '#4a3b34', [x, y - 0.04, z], [0.008, 0.05, 0.008])]; })],
+]; };
+export const FIRE = () => row(CANDLES, (i) => { const [x, y, z] = WICK(i); return put(sph(12, 10), '#ffb52e', [x, y + 0.05, z], [0.045, 0.085, 0.045]); });
+/** Стіл зі скатертиною й тарілка. */
+export const TABLE = (hh = 0.62) => [put(cyl(1, 1, 40), '#ffffff', [0, hh + 0.03, 0], [1.16, 0.06, 1.16]), put(ring(0.045, TAU, 40), '#ffd84a', [0, hh + 0.05, 0], [1.15, 1.15, 1], [1.57, 0, 0]), put(cyl(1, 1, 40), '#ffffff', [0, hh - 0.02, 0], [1.42, 0.07, 1.42]), round(26, 1.36, (x, z, i) => put(cap(0.13, hh * 0.52), i % 2 ? '#ff7d95' : '#ffffff', [x, hh - 0.09 - hh * 0.2, z])), round(26, 1.42, (x, z, i) => put(sph(10, 8), '#ffd84a', [x, hh * 0.36, z], 0.04)), put(cyl(1, 1.25, 20), '#c98d5a', [0, hh * 0.3, 0], [0.5, hh * 0.6, 0.5])];
+export const WHISK = () => [put(cap(0.035, 0.28), '#e5383b', [0, 0, 0]), put(cyl(1, 1, 10), '#cfd7e8', [0, -0.19, 0], [0.04, 0.06, 0.04]), row(3, (i) => put(ring(0.1), '#cfd7e8', [0, -0.4, 0], [0.115, 0.21, 0.13], [0, (i * Math.PI) / 3, 0]))];
+const FLAGS = (w) => { const at2 = (u) => 2.72 - Math.sin(u * Math.PI) * 0.42; return [both((k) => [put(cyl(1, 1, 12), '#ffffff', [k * w, 1.38, 0], [0.05, 2.76, 0.05]), put(sph(14, 10), '#ffd84a', [k * w, 2.8, 0], 0.1)]), row(16, (i) => { const u = (i + 0.5) / 16; return put(sph(6, 5), '#ffffff', [(u * 2 - 1) * w, at2(u), 0], [w / 15, 0.018, 0.018], [0, 0, (at2(u + 0.03) - at2(u - 0.03)) / (0.12 * w)]); }), row(9, (i) => { const u = (i + 0.5) / 9; return put(flat([[-0.13, 0], [0.13, 0], [0, -0.3]], 0.03, 0.01), RAINBOW[i % 6], [(u * 2 - 1) * w, at2(u) - 0.02, 0.02]); })]; };
 
 export const SHOWS = {
   /** Концерт: на сцені стає дедалі більше музикантів, а гірлянда рахує правильні відповіді. */
@@ -191,6 +215,41 @@ export const SHOWS = {
     this.end = async () => {
       const left = n - this.P, sec = Math.max(0.16, Math.min(0.4, 2.2 / Math.max(1, left))); if (left) { this.cues('boost'); while (this.P < n) { const k = this.P++; smash(k); await drop(-k * H, -(k + 1) * H, sec); } }
       if (spade) spade.visible = false; await drop(-n * H, Y, 0.45); this.face(0.9); this.cues('hit'); await this.run(0.6, (p) => { lid.rotation.x = -1.9 * bounce(p); }); this.cues('win'); this.burst(1.5, Y + 1.1, 0.2, { n: 26, colors: ['#ffd84a', '#ffb52e', '#fff3a8', '#7fd4ff', '#ff8fc4'], up: 5, wide: 2.6, size: 0.2, life: 1.2 });
+    };
+  },
+  /** Торт: шари падають згори один за одним, а наприкінці запалюються свічки й приходять гості. */
+  cake() {
+    const h = this.hero, n = this.total, taste = TASTE[this.bg] ?? 'berry', HI = 0.68, stage = new T.Group(), top = new T.Group(), L = CAKE(taste).map((f) => { const m = mesh(shade(weld(f()), 0.35), MAT.shiny); m.visible = false; top.add(m); return m; }), upto = (r) => Math.floor((r * L.length) / n);
+    const fire = new T.Mesh(weld(FIRE()), new T.MeshBasicMaterial({ color: '#ffd25a', fog: false })), flags = mesh(weld(FLAGS(2.05)), MAT.solid), puffs = both(() => mesh(balloons(), MAT.shiny)), guests = pals(h?.kind, 4, n + 3).map((kind) => { const g = makeHero({ kind, wear: ['party'] }); g.visible = false; this.scene.add(g); return g; });
+    fire.visible = false; top.add(fire); top.position.y = HI; top.rotation.y = 0.2; stage.add(mesh(shade(weld(TABLE()), 0.3), MAT.solid), top, at(flags, 0, 0, -1.75)); puffs.forEach((m, i) => { m.scale.setScalar(0.62); m.side = i ? 1 : -1; stage.add(m); }); this.scene.add(stage);
+    if (h?.arms) { const w = mesh(shade(weld(WHISK()), 0.4), MAT.shiny); w.rotation.x = -0.9; h.arms[1].add(at(w, 0, -0.36, 0.1)); this.whisk = w; }
+    this.R = 0; let cx = 0, squash = 0;
+    this.layout = () => {
+      const W = this.W * 0.97; cx = h ? Math.min(1.05, Math.max(0.1, W - 1.4)) : 0; stage.position.set(cx, 0, -0.35); const s = Math.min(1, W / 1.55); stage.scale.setScalar(s); puffs.forEach((m) => m.position.set(m.side * 2.05, 2.0, -1.8)); h?.position.set(Math.max(-W + 0.55, cx - 2.15), 0, 0.5); if (h && !this.riding) h.rotation.y = this.turn = 0.7;
+      const seats = W > 2.9 ? [[-1.0, -1.5], [1.72, -0.75], [2.6, -0.2], [-3.2, -0.9]] : [[-0.95, -1.35], [0.95, -1.35], [1.7, -1.5], [-1.7, -1.5]]; guests.forEach((g, i) => { g.home = [cx + seats[i][0] * s, seats[i][1]]; g.scale.setScalar(0.86 * s); g.rotation.y = seats[i][0] > 0 ? -0.4 : 0.4; if (g.visible && !g.fly) g.position.set(g.home[0], 0, g.home[1]); });
+    };
+    this.step = (dt) => {
+      if (squash > 0) { squash = Math.max(0, squash - dt * 2.6); const q = Math.sin(squash * 12) * squash * 0.11; top.scale.set(1 + q, 1 - q, 1 + q); }
+      puffs.forEach((m, i) => { m.position.y = 2 + Math.sin(this.t * 1.4 + i * 2) * 0.09; m.rotation.z = Math.sin(this.t * 1.1 + i) * 0.07; }); if (fire.visible) fire.scale.y = 1 + Math.sin(this.t * 17) * 0.02;
+      guests.forEach((g, i) => { if (!g.visible) return; g.tick(dt); if (!g.fly) g.position.y = Math.abs(Math.sin(this.t * 5 + i)) * 0.14; });
+    };
+    const cream = CREAM[taste], tall = (k) => HI + [0.5, 0.55, 0.72, 0.95, 1, 1.15, 1.3, 1.75][k] * stage.scale.x;
+    const drop = async (k, sec = 0.42) => { const m = L[k]; if (m.visible) return; m.visible = true; this.cues('jump'); await this.run(sec, (p) => { m.position.y = 2.1 * (1 - p * p); m.rotation.y = (1 - p) * 1.4; m.scale.setScalar(Math.min(1, 0.4 + p * 1.2)); }); m.position.y = m.rotation.y = 0; m.scale.setScalar(1); squash = 0.55; this.cues('hit'); this.burst(cx, tall(k), 0.5, { n: this.low ? 8 : 16, colors: [cream[1], cream[2], '#ffffff', cream[3]], up: 2.4, wide: 3, size: 0.15, life: 0.7 }); };
+    this.skip = (ok) => { if (!ok) return; this.R++; for (let k = 0; k < upto(this.R); k++) L[k].visible = true; };
+    this.play = async (ok) => {
+      this.pose('work'); let s = 0; await this.run(ok ? 0.55 : 0.4, (p, dt) => { if (this.whisk) this.whisk.rotation.z = Math.sin(p * 30) * 0.4; if ((s += dt) > 0.13) { s = 0; this.burst((h?.position.x ?? cx - 1.4) + 0.6, 0.9, 0.7, { dust: true, n: 3, colors: ['#ffffff', cream[2]], up: 1.2, wide: 1, size: 0.17, life: 0.6 }); } });
+      if (ok) {
+        const a = upto(this.R), b = upto(++this.R); for (let k = a; k < b; k++) await drop(k, b - a > 2 ? 0.3 : 0.42);
+        // Коли пунктів більше, ніж шарів, на торт сиплються цукерки.
+        if (a === b) { this.cues('hit'); squash = 0.4; this.burst(cx, HI + 2.1, 0.2, { n: 24, colors: RAINBOW, up: 1, wide: 1.6, size: 0.13, life: 1 }); }
+        this.cues('coin'); this.pose('cheer'); await this.run(0.55, () => {});
+      } else { this.cues('bump'); this.pose('dizzy'); this.burst((h?.position.x ?? cx) + 0.2, 1.5, 0.7, { dust: true, n: 16, colors: ['#ffffff', '#fff3dc', '#eef2fb'], up: 1.8, wide: 2, size: 0.3, life: 0.9 }); await this.run(0.95, (p) => { top.rotation.z = Math.sin(p * 18) * 0.06 * (1 - p); }); top.rotation.z = 0; }
+      this.pose('idle');
+    };
+    this.end = async () => {
+      this.cues('boost'); for (let k = 0; k < L.length; k++) if (!L[k].visible) await drop(k, 0.24); if (this.whisk) this.whisk.visible = false; fire.visible = true; this.cues('coin'); this.ring(cx, HI + 1.75 * stage.scale.x, 0.4, '#ffd84a', 1.2); this.pose('cheer');
+      const come = guests.slice(0, this.W > 2 ? 4 : 2); await Promise.all(come.map(async (g, i) => { await this.run(0.05 + i * 0.16, () => {}); g.visible = g.fly = true; g.pose('jump'); const [x, z] = g.home, from = x + (x > cx ? 1.8 : -1.8); await this.run(0.6, (p) => { g.position.set(lerp(from, x, p), Math.sin(p * Math.PI) * 0.9, z); }); g.fly = false; g.pose('cheer'); }));
+      this.cues('win'); this.burst(cx, HI + 2, 0.3, { n: 40, colors: RAINBOW, up: 4.4, wide: 4, size: 0.18, life: 1.5 });
     };
   },
 };

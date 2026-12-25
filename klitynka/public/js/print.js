@@ -2,7 +2,7 @@
 import { $ } from './i18n.js';
 import { h, s, link, btn, get, picture, rich, isKid } from './ui.js';
 import { learnNames } from './pics.js';
-import { puzzlePart, wholePuzzle } from './kidplay.js';
+import { puzzlePart, wholePuzzle, dotsPaper } from './kidplay.js';
 import { canvas } from './paint.js';
 import { PAINTS } from './arts.js';
 
@@ -65,6 +65,7 @@ function body(v) {
     case 'labels': return [h('p', { class: 'p-task' }, $('Підпиши позначки на малюнку.')), h('div', { class: 'p-pic' }, picture(v.pic), v.items.map((x, k) => h('b', { style: `left:${x.x}%;top:${x.y}%` }, String(k + 1)))), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, x))), h('ol', { class: 'p-names' }, v.items.map(() => h('li', null, line())))];
     case 'trace': return [h('p', { class: 'p-task' }, $('Обведи олівцем.')), h('div', { class: 'p-trace' }, v.items.map((x) => s('svg', { viewBox: '0 0 460 120' }, [60, 175, 290, 405].map((cx, k) => s('text', { x: cx, y: 100, 'text-anchor': 'middle', class: k ? 'dash' : 'full' }, x.glyph)))))];
     case 'puzzle': return [h('p', { class: 'p-task' }, $('Розріж по лініях і склади картинку.')), v.items.map(({ puzzle: p }) => h('div', { class: 'p-puzzle' }, h('div', { class: 'p-parts', style: `--c:${p.cols}` }, p.parts.map((k) => puzzlePart(p, k))), wholePuzzle(p, 'p-whole')))];
+    case 'dots': return [h('div', { class: 'p-dotted' }, v.items.map((x) => h('div', null, h('p', { class: 'p-task' }, `${x.prompt}.`), dotsPaper(x.dots))))];
     case 'maze': return [h('p', { class: 'p-task' }, $('Проведи героя до мети.')), h('div', { class: 'p-mazes' }, v.items.map((x) => mazeSvg(x.maze)))];
     case 'memory': return [h('p', { class: 'p-task' }, $('Розріж картки, поклади малюнком донизу й шукай пари.')), cards(v.cards.map((p) => picture(p)))];
     case 'sort': return [h('p', { class: 'p-task' }, v.ask ?? $('Розклади по кошиках: проведи лінії.')), h('p', { class: 'p-pics' }, v.items.map((x) => picture(x.pic))), h('div', { class: 'p-groups' }, v.baskets.map((g) => h('div', null, h('h3', null, g))))];
@@ -79,7 +80,7 @@ export async function sheetPage(id) {
   // Буква правильного варіанта: за нею перевіряти швидше, ніж за текстом.
   const letter = (x, q) => { const k = isKid(r.view.type) ? -1 : (q?.options ?? []).findIndex((o) => (o.v ?? o) === x.answer); return k < 0 ? '' : `${ABC[k]}) `; };
   const type = r.view.type, answer = (x, q) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, letter(x, q), rich(x.answer)), x.why && h('span', { class: 'soft' }, `. ${x.why}`));
-  const key = h('section', { class: 'paper answers' }), box = h('input', { type: 'checkbox', checked: !['maze', 'puzzle'].includes(type), onchange: () => draw() }), pair = r.second && h('input', { type: 'checkbox', onchange: () => draw() });
+  const key = h('section', { class: 'paper answers' }), box = h('input', { type: 'checkbox', checked: !['maze', 'puzzle', 'dots'].includes(type), onchange: () => draw() }), pair = r.second && h('input', { type: 'checkbox', onchange: () => draw() });
   const sheet = (v, n) => h('section', { class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 ? 'p-next' : ''}` }, h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v));
   const out = h('div');
   const draw = () => {

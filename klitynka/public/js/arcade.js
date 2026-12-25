@@ -5,6 +5,7 @@ import { h } from './ui.js';
 import { isMine } from './looks.js';
 import { pilot } from './game.js';
 import { chase } from './chase.js';
+import { road } from './road.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TONES = [['#2368dd', '#1a4fae'], ['#c25a00', '#8a3f00'], ['#157f42', '#0d5c2f'], ['#c92f7d', '#8f1d57'], ['#7040dd', '#4c26a3'], ['#0b7f8e', '#075a66']];
@@ -28,6 +29,7 @@ const PROPS = {
   claw: (k) => [img(`caps-${k}`), bits()],
   feed: (k, { shift }) => [img(`food-${(k + shift) % 6}`)],
   chase: () => [],
+  road: () => [],
 };
 
 /** Хто діє внизу: воротар і м’яч, ракета, казан. box — клас поля з варіантами, wait — скільки триває дія до відповіді. */
@@ -72,6 +74,7 @@ export function arcade(mode, { look, buttons, kid = false, short = false, wordy 
   });
   const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : ''}`;
   if (mode === 'chase') return chase({ look, buttons, kid, cls });
+  if (mode === 'road') return road({ look, buttons, cls });
   if (ACTORS[mode]) return staged(mode, cls, { look, buttons, shift });
   if (mode !== 'plane') return { el: h('div', { class: cls }, buttons), go: async (k) => { buttons[k].classList.add('hit'); }, back: (k) => buttons[k].classList.remove('hit') };
 

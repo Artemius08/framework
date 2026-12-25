@@ -4,6 +4,7 @@ import { $, lang } from '../public/js/i18n.js';
 import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
 import { PUZZLE_BGS } from '../public/js/looks.js';
 import { artFor, shares } from '../public/js/arts.js';
+import { SHAPES, DOTS_BY, ringOf } from '../public/js/dots-by.js';
 import { inLang } from './lang.js';
 import { crossword, wordsearch } from './grids.js';
 
@@ -131,6 +132,15 @@ export const KID_TYPES = {
       do mixed = shuffle(first, rng); while (mixed.join() === first.join());
       return { i, prompt: $('Склади картинку'), puzzle: { pic: x.pic, bg: x.bg, cols, rows, parts: mixed, done: DONE() } };
     }) }),
+  },
+  // Крапки: контур і написи складає сервер, а сама лінія, як і лабіринт, підтверджує себе в браузері.
+  dots: {
+    clean: (c) => ({ dots: list(c.dots, $('Картинки для крапок'), 1, 10).map((x, i) => {
+      if (!Object.hasOwn(SHAPES, x?.pic ?? '')) bad($`Картинка ${i + 1}: оберіть картинку, яку можна обвести крапками`);
+      return { pic: x.pic, n: int(x.n, $`Картинка ${i + 1}, скільки крапок`, 6, 20), by: Object.hasOwn(DOTS_BY, x.by) ? x.by : 'one' };
+    }) }),
+    items: (c) => c.dots.map((x) => ({ prompt: $`Крапки: ${picName(x.pic)} ${x.pic}`, answer: DONE() })),
+    view: (c) => ({ items: c.dots.map((x, i) => { const at = ringOf(x.pic, x.n); return { i, prompt: DOTS_BY[x.by].ask(), dots: { pic: x.pic, at, names: DOTS_BY[x.by].names(at.length, c.lang), done: DONE() } }; }) }),
   },
   memory: {
     clean: (c) => ({ memory: distinct(c.memory, $('Пари'), 2, 10) }),
@@ -480,7 +490,7 @@ export function hintFor(type, content, item, options) {
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Де у вмісті лежить список, кожен елемент якого — один пункт. У решти видів пункти пов’язані між собою, тож частину взяти не можна. */
-const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
+const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'dots', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
 /**
  * Нова вправа з частини пунктів. order — номери пунктів, найпотрібніші спершу; беремо перші n, а якщо для цього виду замало, то й наступні.
  * null, якщо вправу так поділити не можна.

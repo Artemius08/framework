@@ -208,6 +208,29 @@ test('клас із назви вправи: один, діапазон або �
   assert.equal(listPath(), '/training'); assert.equal(listPath({ grade: 5, cat: 'school:math' }), '/training?s=math&g=5'); assert.equal(listPath({ cat: 'kid:count', q: ' ' }), '/training?s=kid%3Acount');
 });
 
+test('крапки: контур не перетинає себе, написи не злипаються, порядок лічби правильний в обох мовах', async () => {
+  const { SHAPES, DOTS_BY, sizesOf, ringOf } = await import('../public/js/dots-by.js'), { isPic } = await import('../public/js/pics.js');
+  const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+  for (const pic of Object.keys(SHAPES)) {
+    assert.ok(isPic(pic), pic); assert.ok(sizesOf(pic).length >= 3, pic);
+    for (const n of sizesOf(pic)) {
+      const at = ringOf(pic, n); assert.equal(at.length, n, pic);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        assert.ok(Math.hypot(at[i][0] - at[j][0], at[i][1] - at[j][1]) >= 8.9, `${pic}: крапки ${i + 1} і ${j + 1} заблизько одна до одної`);
+        const [a, b, c, d] = [at[i], at[(i + 1) % n], at[j], at[(j + 1) % n]];
+        if (n === 10 || n === at.length) assert.ok(j === i + 1 || (i === 0 && j === n - 1) || !(side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0), `${pic} ${n}: лінія перетинає себе`);
+      }
+    }
+  }
+  const c = cleanContent('dots', { dots: [{ pic: '🐟', n: 10, by: 'two' }, { pic: '🐳', n: 8, by: 'хтозна' }, { pic: '🐐', n: 8, by: 'back' }].slice(0, 2) });
+  assert.deepEqual(c.dots.map((x) => x.by), ['two', 'one']);
+  assert.throws(() => cleanContent('dots', { dots: [{ pic: '🐐', n: 8, by: 'one' }] })); assert.throws(() => cleanContent('dots', { dots: [{ pic: '🐟', n: 99, by: 'one' }] })); assert.throws(() => cleanContent('dots', { dots: [{ pic: 'toString', n: 8, by: 'one' }] }));
+  assert.deepEqual(viewOf('dots', c, 1).items[0].dots.names, ['2', '4', '6', '8', '10', '12', '14', '16', '18', '20']);
+  assert.deepEqual(DOTS_BY.back.names(4), ['4', '3', '2', '1']); assert.equal(DOTS_BY.abc.names(20, 'uk').length, 20); assert.equal(DOTS_BY.abc.names(20, 'en').at(-1), 'T');
+  const v = viewOf('dots', { ...c, lang: 'en' }, 1); assert.equal(v.items[0].prompt, 'Connect the dots, count in twos');
+  assert.equal(isCorrect('dots', itemsOf('dots', c)[0].answer, viewOf('dots', c, 1).items[0].dots.done), true);
+});
+
 test('пазли: частини перемішано, розмір і тло перевіряються, відповіді на друк немає', () => {
   const c = cleanContent('puzzle', { puzzles: [{ pic: '🐱', bg: 'sea', size: 9 }, { pic: '🐶', bg: 'хтозна', size: 5 }, { pic: '🦁', size: 6 }] });
   assert.deepEqual(c.puzzles.map((x) => [x.bg, x.size]), [['sea', 9], ['meadow', 4], ['meadow', 6]]);

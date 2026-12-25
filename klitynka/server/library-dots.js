@@ -1,0 +1,8 @@
+// Готові вправи «З’єднай крапки»: лічба до 20, навпаки, двійками, десятками й за абеткою.
+const D = (list, by = 'one') => ({ dots: list.split(' ').map((x) => { const [pic, n] = x.split(':'); return { pic, n: Number(n), by }; }) });
+const SEA = D('🐟:8 🐳:10 🐢:10 🐬:12'), MEADOW = D('🦆:8 🐌:10 🦔:10 🐰:12 🦋:15'), RIDES = D('🚗:10 🚀:10 🚜:12 🚂:12 ✈:15'), TWENTY = D('🐻:15 🦉:15 🌵:18 🐓:20 🌳:20');
+const TWOS = D('🌲:10 🍄:10 🏠:12 🐿:12', 'two'), TENS = D('🔑:10 🎁:10 👒:10 🧸:10', 'ten'), BACK = D('🚀:10 ⭐:10 💡:10 🌙:12', 'back'), ABC = D('🍎:10 🍦:10 🎈:12 🧸:12 🐘:15', 'abc');
+const LOOKS = [{ bg: 'sea', music: 'calm', hero: 'boat', game: 'quest' }, { bg: 'meadow', music: 'happy', hero: 'bee', game: 'garden' }, { bg: 'toys', music: 'happy', hero: 'train', game: 'race' }, { bg: 'forest', music: 'calm', hero: 'fox', game: 'climb' }, { bg: 'mountains', music: 'calm', hero: 'fox', game: 'quest' }, { bg: 'castle', music: 'march', hero: 'fox', game: 'dig' }, { bg: 'space', music: 'dream', hero: 'rocket', game: 'flight' }, { bg: 'school', music: 'happy', hero: 'bee', game: 'band' }];
+const set = (names, count, letters) => [SEA, MEADOW, RIDES, TWENTY, TWOS, TENS, BACK, ABC].map((c, i) => [names[i], i === 7 ? letters : count, 'dots', c, LOOKS[i]]);
+export const DOTS_UK = set(['Крапки: морські друзі', 'Крапки: на галявині', 'Крапки: що їздить і літає', 'Крапки: лічимо до двадцяти', 'Крапки двійками', 'Крапки десятками', 'Крапки: лічимо назад', 'Крапки за абеткою'], 'Лічба', 'Літери');
+export const DOTS_EN = set(['Dots: sea friends', 'Dots: in the meadow', 'Dots: things that go', 'Dots: counting to twenty', 'Dots: counting in twos', 'Dots: counting in tens', 'Dots: counting back', 'Dots: the alphabet'], 'Counting', 'Letters');
