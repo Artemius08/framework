@@ -1,5 +1,6 @@
 // Ігрові способи відповідати: замість карток варіанти тримають кульки, рибки, хмаринки, звірята або скриньки.
 // Кожен варіант лишається звичайною кнопкою, тож клавіатура, екранний диктор і перевірка працюють так само.
+import { $ } from './i18n.js';
 import { h } from './ui.js';
 import { isMine } from './looks.js';
 import { pilot } from './game.js';
@@ -18,7 +19,36 @@ const PROPS = {
   moles: (k, { bg, shift }) => { const hole = HOLES[bg] ?? 'meadow'; return [img(`hole-${hole}-0`, 'back'), h('s', null, img(`h-${FRIENDS[(k + shift * 3) % FRIENDS.length]}`, 'who')), img(`hole-${hole}-1`, 'front')]; },
   chest: () => [img('chest-0', 'shut'), img('chest-1', 'gold'), img('chest-2', 'bare'), bits()],
   plane: () => [img('cloud-0', 'day'), img('cloud-1', 'storm')],
+  goal: (k) => [img(`target-${k}`), bits()],
+  eggs: (k) => [img(`egg-${k}`, 'shut'), img(`hatch-${k}`, 'gold'), img('shell', 'bare'), bits()],
+  rocks: (k) => [img(`rock-${k}`, 'rock'), img('gem', 'gem'), bits(12)],
+  potion: (k) => [img(`potion-${k}`)],
 };
+
+/** Хто діє внизу: воротар і м’яч, ракета, казан. box — клас поля з варіантами, wait — скільки триває дія до відповіді. */
+const ACTORS = {
+  goal: { box: 'a-goalbox', wait: 500, low: (look, shift) => h('div', { class: 'pitch' }, h('div', { class: 'kicker' }, pilot(look)), h('div', { class: 'keeper' }, img(`h-${FRIENDS[(shift * 5 + 5) % FRIENDS.length]}`)), h('div', { class: 'a-ball' }, img('ball')), h('b', { class: 'shout' }, $('Гол!'))) },
+  rocks: { box: 'sky', wait: 420, low: (look) => h('div', { class: 'a-pad' }, h('i', { class: 'beam' }), h('div', { class: 'a-ship' }, img('ship'), h('span', { class: 'a-port' }, pilot(look)))) },
+  potion: { box: 'a-shelf', wait: 680, low: () => h('div', { class: 'brew' }, img('cauldron-0', 'boil'), img('cauldron-1', 'ok'), img('cauldron-2', 'bad')) },
+};
+/** Режими, де щось летить від дійової особи до варіанта або навпаки. */
+function staged(mode, cls, { look, buttons, shift }) {
+  const A = ACTORS[mode], low = A.low(look, shift), el = h('div', { class: cls }, h('div', { class: A.box }, buttons), low); low.setAttribute('aria-hidden', 'true');
+  // Відстань між серединами в пікселях самої вправи: сцена може бути зменшена.
+  const way = (a, b, up = 0.5) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(), z = p.width / a.offsetWidth || 1; return [(q.left + q.width / 2 - p.left - p.width / 2) / z, (q.top + q.height * up - p.top - p.height / 2) / z]; };
+  const vars = (e, o) => { for (const [k, v] of Object.entries(o)) e.style.setProperty(k, v); };
+  return {
+    el,
+    go: async (k) => {
+      const b = buttons[k], prop = b.querySelector('.prop'), px = (n) => `${Math.round(n)}px`; b.classList.add('hit'); if (calm()) return;
+      if (mode === 'goal') { const [x, y] = way(low.querySelector('.a-ball'), prop), [kx, ky] = way(low.querySelector('.keeper'), prop); vars(low, { '--x': px(x), '--y': px(y), '--kx': px(kx), '--ky': px(ky), '--side': x > 0 ? -1 : 1 }); }
+      if (mode === 'rocks') { const [x, y] = way(low.querySelector('.a-ship'), prop); vars(low, { '--ang': `${Math.round(Math.atan2(x, -y) * 57.3)}deg`, '--len': px(Math.hypot(x, y) - 30) }); }
+      if (mode === 'potion') { const [x, y] = way(prop, low, 0.02); vars(b, { '--x': px(x), '--y': px(y), '--tilt': x > 0 ? '118deg' : '-118deg' }); }
+      el.classList.add('act'); await new Promise((ok) => { setTimeout(ok, A.wait); });
+    },
+    back: (k) => { buttons[k].classList.remove('hit'); el.classList.remove('act'); },
+  };
+}
 
 /**
  * buttons — готові кнопки з підписами .lab; short — підписи короткі, тож уміщаються просто на кульці.
@@ -32,6 +62,7 @@ export function arcade(mode, { look, buttons, short = false, wordy = false, long
     b.prepend(h('i', { class: 'prop', 'aria-hidden': 'true' }, PROPS[mode](k % 6, { bg, shift })));
   });
   const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : ''}`;
+  if (ACTORS[mode]) return staged(mode, cls, { look, buttons, shift });
   if (mode !== 'plane') return { el: h('div', { class: cls }, buttons), go: async (k) => { buttons[k].classList.add('hit'); }, back: (k) => buttons[k].classList.remove('hit') };
 
   // Політ: літак тримається висоти хмаринки, на яку показують, а після вибору влітає в неї.

@@ -40,6 +40,10 @@ const out = await page.evaluate(async ([only, samples]) => {
     shot('plane', A.plane(), { w: 1.5, size: 2.9, y: 0.62, px: 250 }); shot('saucer', A.saucer(), { w: 1.6, size: 2.3, y: 0.5, px: 230 });
     [0, 1].forEach((d) => shot(`cloud-${d}`, A.cloudy(d), { w: 1.7, size: 2, y: d ? -0.06 : 0.12, px: 200 })); [0, 1, 2].forEach((k) => shot(`chest-${k}`, A.chest(k), { w: 1.1, size: 2.5, y: 0.78, px: 210 }));
     for (const n of A.SOILS) for (const f of [0, 1]) shot(`hole-${n}-${f}`, A.burrow(n, !!f), { w: 2.2, size: 1.62, y: 0.14, px: 140 });
+    A.TONES.forEach((_, i) => { shot(`target-${i}`, () => A.target(i), { size: 2.5, y: 0, px: 190 }); shot(`egg-${i}`, () => A.egg(i), { w: 0.9, size: 3, y: 0.92, px: 200 }); shot(`rock-${i}`, () => A.asteroid(i), { w: 1.1, size: 2.45, y: 0, px: 190 }); shot(`potion-${i}`, () => A.potion(i), { w: 0.8, size: 2.95, y: 0.28, px: 220 }); });
+    ['dino', 'dragon', 'turtle', 'penguin', 'owl', 'dino'].forEach((kind, i) => shot(`hatch-${i}`, () => { const b = makeHero({ kind }); b.pose('cheer'); for (let n = 0; n < 5; n++) b.tick(0.05); return A.hatch(i, b); }, { w: 0.9, size: 3, y: 0.92, px: 200 }));
+    shot('shell', () => A.shell(), { w: 0.9, size: 3, y: 0.92, px: 200 }); shot('ball', () => A.ball(), { size: 2.2, y: 0, px: 160 }); shot('gem', () => A.gem(), { size: 2.5, y: 0.1, px: 170 }); shot('ship', () => A.ship(), { w: 0.85, size: 3.9, y: 0.08, px: 260 });
+    [0, 1, 2].forEach((k) => shot(`cauldron-${k}`, () => A.cauldron(k), { size: 3.9, y: 0.66, px: 230 }));
   }
   Math.random = still; return pics;
 }, [only.filter((x) => !/^\d/.test(x)), Number(only.find((x) => /^\d/.test(x)) ?? 24)]);

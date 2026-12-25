@@ -112,3 +112,101 @@ export function chest(state) {
   if (state === 1) { for (let i = 0; i < 46; i++) loot.push(put(cyl(1, 1, 20), i % 3 ? '#ffd23f' : '#ffb81f', [r(-0.76, 0.76), 0.66 + r(0, 0.26) * (1 - Math.abs(r(-0.6, 0.6))), r(-0.36, 0.42)], [0.17, 0.05, 0.17], [r(-0.7, 0.7), 0, r(-0.7, 0.7)])); loot.push(put(cyl(1, 1, 6), '#ff4f7b', [-0.36, 1.0, 0.2], [0.17, 0.2, 0.17], [0.3, 0, 0.3]), put(cone(6), '#ff4f7b', [-0.41, 1.17, 0.24], [0.17, 0.12, 0.17], [0.3, 0, 0.3]), put(cone(6), '#37d3ff', [0.4, 1.06, 0.18], [0.16, 0.3, 0.16], [0.2, 0, -0.4]), put(star(0.24, 0.1), '#fff3a8', [0.02, 1.14, 0.26], 1, [-0.2, 0, 0.2]), put(sph(16, 12), '#ffffff', [0.68, 0.92, 0.34], 0.1), put(sph(16, 12), '#ffffff', [-0.7, 0.9, 0.34], 0.1)); }
   const o = group(mesh(shade(weld(parts, l, extra), 0.65), MAT.shiny), loot.length && mesh(weld(loot), MAT.shiny)); o.rotation.y = -0.38; o.rotation.x = 0.12; return o;
 }
+
+// ── Футбол, яйця, астероїди, зілля ──
+const paint = (geo, f) => { const p = geo.attributes.position, col = new Float32Array(p.count * 3), v = new T.Vector3(), q = new T.Color(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); f(v, q); col.set([q.r, q.g, q.b], i * 3); } geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.deleteAttribute('uv'); return geo; };
+/** М’яч: чорні п’ятикутники й шви між шестикутниками. */
+export function ball() {
+  const g = (1 + Math.sqrt(5)) / 2, V = [], F = [];
+  for (const a of [-1, 1]) for (const b of [-g, g]) V.push([0, a, b], [a, b, 0], [b, 0, a]);
+  const pent = V.map((x) => new T.Vector3(...x).normalize());
+  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) for (let k = j + 1; k < 12; k++) if (pent[i].dot(pent[j]) > 0.4 && pent[j].dot(pent[k]) > 0.4 && pent[i].dot(pent[k]) > 0.4) F.push(new T.Vector3().add(pent[i]).add(pent[j]).add(pent[k]).normalize());
+  const w = new T.Color('#ffffff'), k = new T.Color('#1d2443'), s = new T.Color('#9aa6c4'), n = new T.Vector3();
+  const o = paint(sph(220, 160).clone(), (v, q) => {
+    n.copy(v).normalize(); const faces = F.map((f) => f.dot(n)).sort((a, b) => b - a), best = Math.max(...pent.map((x) => x.dot(n)));
+    // П’ятикутник — там, де вершина ікосаедра ближча за площину зрізу.
+    const p = soft(best * 1.0 - faces[0] * 0.18, 0.755, 0.765), seam = 1 - soft(faces[0] - faces[1], 0.006, 0.014);
+    q.copy(w).lerp(s, seam * (1 - p)).lerp(k, p);
+  });
+  const m = group(mesh(shade(o, 0.35), gloss)); m.rotation.set(0.35, 0.5, 0.2); return m;
+}
+/** Мішень у воротах. */
+export function target(i) {
+  const c = TONES[i], disc = (r, z, q) => put(cyl(1, 1, 64), q, [0, 0, z], [r, 0.1, r], [1.5708, 0, 0]);
+  const o = group(mesh(shade(weld(disc(1.12, -0.05, '#ffffff'), disc(1.0, 0.0, c), disc(0.72, 0.04, '#ffffff'), disc(0.46, 0.08, c), put(ring(0.07, TAU, 64), '#dfe7f6', [0, 0, 0.0], [1.12, 1.12, 1.1])), 0.4), gloss), mesh(put(star(0.3, 0.1), '#ffd23f', [0, 0, 0.17]), MAT.shiny));
+  o.rotation.y = -0.22; o.rotation.x = -0.06; return o;
+}
+
+const EGG = (y) => (y > 0 ? 1.28 : 0.98), SHELL = [['#fff3d9', '#2f7ff0'], ['#fff3d9', '#f07a12'], ['#fff6e6', '#22a85c'], ['#ffeef6', '#e0479a'], ['#f6f0ff', '#8257ea'], ['#e9fbfa', '#12a0b2']];
+const eggTint = (i) => { const [base, dots] = SHELL[i], a = new T.Color(base), b = new T.Color(dots), c = new T.Color(LIGHT[i]), r = dice(i + 3), spots = Array.from({ length: 17 }, () => { const t = r(0, TAU), y = r(-0.85, 0.9), s = Math.sqrt(1 - y * y); return [new T.Vector3(Math.cos(t) * s, y, Math.sin(t) * s), r(0.17, 0.33)]; }), n = new T.Vector3();
+  return (x, y, z, q) => { n.set(x, y, z).normalize(); const t = Math.atan2(z, x); q.copy(a);
+    if (i % 3 === 0) for (const [s, w] of spots) q.lerp(b, soft(w - n.angleTo(s), -0.012, 0.012));
+    if (i % 3 === 1) { const zig = Math.abs(((t / TAU * 11) % 1 + 1) % 1 - 0.5) * 0.3; for (const m of [-0.5, 0.02, 0.52]) q.lerp(m ? b : c, soft(0.095 - Math.abs(n.y - m - zig + 0.08), -0.01, 0.01)); }
+    if (i % 3 === 2) { q.lerp(c, soft(Math.sin(n.y * 9 + 0.6), -0.05, 0.05)); for (const [s, w] of spots.slice(0, 9)) q.lerp(b, soft(w * 0.72 - n.angleTo(s), -0.012, 0.012)); } }; };
+/** Гніздечко з гілочок. */
+const nest = () => { const r = dice(4), out = []; for (let i = 0; i < 130; i++) { const a = r(0, TAU), q = r(0.86, 1.16), y = r(-0.1, 0.24) - Math.abs(q - 1) * 0.5; out.push(put(cyl(1, 1, 6), ['#b98247', '#d6a468', '#94632f', '#e2bb7e'][i % 4], [Math.cos(a) * q, y, Math.sin(a) * q * 0.86], [0.03, r(0.5, 0.95), 0.03], [1.5708 + r(-0.3, 0.3), 0, a + r(-0.35, 0.35)].map((v, k) => (k === 2 ? 0 : v)))); out.push(put(cyl(1, 1, 6), ['#b98247', '#d6a468', '#94632f'][i % 3], [Math.cos(a) * q, y, Math.sin(a) * q * 0.86], [0.032, r(0.45, 0.8), 0.032], [1.5708, -a + r(-0.3, 0.3), 0])); } return mesh(shade(weld(out, put(sph(30, 14), '#8a5a2c', [0, -0.05, 0], [1.0, 0.24, 0.86])), 0.8)); };
+export function egg(i) {
+  const tint = eggTint(i), g = sph(160, 120).clone(), p = g.attributes.position;
+  paint(g, (v, q) => tint(v.x, v.y, v.z, q)); for (let k = 0; k < p.count; k++) { const y = p.getY(k), w = y > 0 ? 1 - 0.1 * y * y : 1; p.setXYZ(k, p.getX(k) * 0.86 * w, y * EGG(y), p.getZ(k) * 0.86 * w); } g.computeVertexNormals();
+  const e = mesh(shade(g, 0.4), gloss); e.position.y = 0.95; e.rotation.z = [0.06, -0.07, 0.05, -0.05, 0.08, -0.06][i]; return group(e, nest());
+}
+/** Розбита шкаралупа: нижня половинка із зубчастим краєм або верхня шапочка. */
+const crackedShell = (i, top) => { const tint = eggTint(i), N = 260, M = 90, pos = [], col = [], idx = [], q = new T.Color(); const rim = (t) => (top ? 0.42 : 0.08) + (Math.abs(((t / TAU * 9) % 1 + 1) % 1 - 0.5) - 0.25) * 0.42 + Math.sin(t * 3) * 0.04;
+  for (let a = 0; a <= N; a++) for (let m = 0; m <= M; m++) { const t = (a / N) * TAU, l = rim(t), y = top ? 1 - (1 - l) * (m / M) : -1 + (l + 1) * (m / M), yy = Math.max(-1, Math.min(1, y)), s = Math.sqrt(1 - yy * yy), w = yy > 0 ? 1 - 0.1 * yy * yy : 1, x = Math.cos(t) * s, z = Math.sin(t) * s; pos.push(x * 0.86 * w, yy * EGG(yy), z * 0.86 * w); tint(x, yy, z, q); col.push(q.r, q.g, q.b); if (a < N && m < M) { const k = a * (M + 1) + m; idx.push(k, k + 1, k + M + 1, k + 1, k + M + 2, k + M + 1); } }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: T.DoubleSide })); };
+/** Малюк вилупився: сидить у шкаралупі, ще одна половинка на голові. */
+export function hatch(i, baby) {
+  const low = crackedShell(i, false), hat = crackedShell(i, true); low.position.y = 0.95; baby.scale.multiplyScalar(0.96); baby.rotation.y = 0; baby.position.set(0, -0.3, 0.05);
+  hat.scale.setScalar(0.66); hat.position.set(0.09, 1.62, 0.0); hat.rotation.z = -0.24; return group(low, baby, hat, nest());
+}
+export function shell() { const low = crackedShell(0, false), top = crackedShell(0, true); low.position.y = 0.95; top.position.set(0.3, 0.3, 0.92); top.rotation.set(0.3, 0.4, -1.9); top.scale.setScalar(0.8); return group(low, nest(), top, mesh(put(sph(30, 20), '#3b2a22', [0, 0.72, 0], [0.7, 0.36, 0.7]))); }
+
+/** Астероїд із кратерами; усередині світиться колір відповіді. */
+export function asteroid(i) {
+  const c = TONES[i], r = dice(i * 7 + 2), pits = Array.from({ length: 13 }, () => { const t = r(0, TAU), y = r(-0.9, 0.9), s = Math.sqrt(1 - y * y); return [new T.Vector3(Math.cos(t) * s, y, Math.sin(t) * s), r(0.2, 0.42)]; });
+  const g = sph(150, 110).clone(), p = g.attributes.position, n = new T.Vector3(), a = new T.Color('#8d7f9e'), b = new T.Color('#b7a7c4'), d = new T.Color('#5f5273'), glow = new T.Color(c), q = new T.Color(), col = new Float32Array(p.count * 3);
+  for (let k = 0; k < p.count; k++) {
+    n.fromBufferAttribute(p, k); let h = 1 + 0.07 * Math.sin(n.x * 3 + i) * Math.sin(n.y * 4 + i * 2) + 0.05 * Math.sin(n.z * 6 + n.x * 5 + i) + 0.02 * Math.sin(n.x * 14 + n.y * 11), deep = 0, lip = 0;
+    for (const [v, w] of pits) { const x = n.angleTo(v) / w; if (x < 1) deep = Math.max(deep, 1 - x * x); else if (x < 1.35) lip = Math.max(lip, Math.sin((x - 1) / 0.35 * Math.PI)); }
+    h += -0.13 * Math.pow(deep, 0.7) + 0.035 * lip; q.copy(a).lerp(b, soft(n.y + n.x * 0.3, -0.6, 0.8)).lerp(b, lip * 0.6).lerp(d, Math.min(1, deep * 1.4)).lerp(glow, soft(deep, 0.42, 0.75) * 0.9);
+    p.setXYZ(k, n.x * h * [1.1, 1.0, 1.16, 1.02, 1.12, 1.04][i], n.y * h * [0.94, 1.02, 0.9, 1, 0.95, 0.98][i], n.z * h); col.set([q.r, q.g, q.b], k * 3);
+  }
+  g.computeVertexNormals(); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.deleteAttribute('uv'); const o = mesh(shade(g, 0.7), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })); return group(o);
+}
+/** Кристал, що лишається від розбитого астероїда. */
+export function gem() { const c = (k, p, s, r) => put(weld(put(cyl(0.72, 1, 6), k, [0, 0, 0], [1, 1.1, 1]), put(cone(6), k, [0, 0.82, 0], [0.72, 0.54, 0.72]), put(cone(6), k, [0, -0.7, 0], [1, 0.3, 1], [Math.PI, 0, 0])), k, p, s, r); const o = group(mesh(shade(weld(c('#5ef2d6', [0, 0.15, 0], 0.62, [0, 0.3, 0.06]), c('#ffd23f', [-0.62, -0.18, 0.1], 0.4, [0, 0.2, 0.5]), c('#ff8ac6', [0.62, -0.16, 0.12], 0.42, [0, 0.5, -0.48])), 0.3), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, flatShading: true, envMapIntensity: 1.6 })), mesh(put(star(0.24, 0.08), '#fff3a8', [0.02, 0.2, 0.72]), MAT.shiny)); return o; }
+/** Ракета носом угору; в ілюмінатор браузер домальовує героя. */
+export function ship() {
+  const hull = lathe(round([[0.0001, -1.15], [0.42, -1.15], [0.72, -0.5], [0.8, 0.15], [0.68, 0.85], [0.4, 1.4], [0.0001, 1.85]], 3, false), 60), p = hull.attributes.position, w = new T.Color('#f6f8ff'), red = new T.Color('#ee4256'), blue = new T.Color('#2f6fe0');
+  paint(hull, (v, q) => q.copy(w).lerp(red, soft(v.y, 0.95, 0.97)).lerp(blue, soft(0.05 - Math.abs(v.y + 0.62), -0.006, 0.006)).lerp(red, soft(-0.86 - v.y, -0.006, 0.006)));
+  const fin = (a) => { const g = flat(round([[0.5, -0.35], [1.22, -1.0], [1.3, -1.52], [0.86, -1.34], [0.4, -1.1]], 2), 0.12, 0.05); return put(g, '#ee4256', [0, 0, 0], 1, [0, a, 0]); };
+  const o = group(mesh(shade(hull, 0.45), gloss), mesh(shade(weld(fin(0), fin(Math.PI), fin(-Math.PI / 2), put(cyl(0.8, 1, 30), '#4a5577', [0, -1.26, 0], [0.4, 0.26, 0.4]), put(ring(0.15, TAU, 48), '#ffd23f', [0, 0.18, 0.8], [0.46, 0.46, 0.5]), put(cyl(1, 1, 40), '#bfe6ff', [0, 0.18, 0.76], [0.44, 0.12, 0.44], [1.5708, 0, 0])), 0.5), gloss)); void p; return o;
+}
+
+const FLASK = [
+  [[0.0001, -0.98], [0.52, -0.96], [0.92, -0.62], [1.0, -0.12], [0.8, 0.36], [0.36, 0.62], [0.3, 0.8], [0.3, 1.18]],
+  [[0.0001, -0.98], [0.86, -0.98], [1.02, -0.8], [0.72, 0.0], [0.36, 0.62], [0.3, 0.82], [0.3, 1.18]],
+  [[0.0001, -0.98], [0.6, -0.98], [0.68, -0.84], [0.68, 0.3], [0.52, 0.6], [0.3, 0.76], [0.3, 1.2]],
+  [[0.0001, -0.98], [0.44, -0.96], [0.78, -0.72], [0.6, -0.28], [0.72, 0.1], [0.58, 0.46], [0.3, 0.66], [0.3, 1.18]],
+  [[0.0001, -0.96], [0.34, -0.92], [0.62, -0.62], [0.98, 0.0], [0.82, 0.4], [0.36, 0.62], [0.3, 0.8], [0.3, 1.16]],
+  [[0.0001, -0.98], [0.78, -0.96], [0.86, -0.76], [0.84, -0.3], [0.62, 0.1], [0.42, 0.5], [0.3, 0.72], [0.3, 1.2]],
+];
+/** Пляшечка із зіллям: форма й колір свої для кожного варіанта. */
+export function potion(i) {
+  const c = new T.Color(TONES[i]), l = new T.Color(LIGHT[i]), glass = new T.Color('#eaf6ff'), top = [0.2, -0.05, 0.2, 0.15, 0.2, 0][i];
+  const line = round(FLASK[i], 3, false), fine = line.flatMap((a, k) => (k ? Array.from({ length: 8 }, (_, n) => [0, 1].map((q) => line[k - 1][q] + (a[q] - line[k - 1][q]) * (n + 1) / 8)) : [a])), g = lathe(fine, 120); paint(g, (v, q) => { const wave = top + 0.05 * Math.sin(Math.atan2(v.z, v.x) * 2 + 0.6); q.copy(c).lerp(l, 0.45 * soft(v.y, -0.9, 0.6)).lerp(l, 0.7 * soft(0.05 - Math.abs(v.y - wave + 0.05), -0.008, 0.008)).lerp(glass, soft(v.y - wave, -0.008, 0.008) * 0.86); });
+  const r = dice(i + 1), bubbles = Array.from({ length: 7 }, () => { const a = r(0.5, 2.6), y = r(-0.7, top - 0.25); return put(sph(14, 10), LIGHT[i], [Math.cos(a) * 0.55, y, Math.sin(a) * 0.62 + 0.12], r(0.05, 0.11)); });
+  const o = group(mesh(shade(g, 0.4), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, envMapIntensity: 1.9 })), mesh(weld(bubbles), MAT.shiny), mesh(shade(weld(put(ring(0.2, TAU, 36), '#dcecf8', [0, 1.14, 0], [0.31, 0.31, 0.34], [1.5708, 0, 0]), put(cyl(0.86, 1, 24), '#b9804c', [0, 1.36, 0], [0.27, 0.42, 0.27]), put(cyl(1, 1, 24), '#d29c66', [0, 1.57, 0], [0.24, 0.04, 0.24]), put(ring(0.12, TAU, 30), '#ffd23f', [0, 0.72, 0], [0.33, 0.33, 0.4], [1.5708, 0, 0])), 0.5)), mesh(put(star(0.17, 0.05), '#ffd23f', [0.2, 0.56, 0.32], 1, [0, 0, 0.2]), MAT.shiny));
+  o.rotation.z = [0.05, -0.05, 0.04, -0.04, 0.05, -0.05][i]; return o;
+}
+/** Казан: 0 — вариться, 1 — вдалося, 2 — задимів. */
+export function cauldron(state) {
+  const pot = lathe(round([[0.0001, -0.9], [0.6, -0.86], [1.12, -0.46], [1.26, 0.05], [1.12, 0.5], [0.98, 0.66], [1.12, 0.82], [1.06, 0.86], [0.9, 0.7]], 2, false), 72), c = ['#58d368', '#ff8ac6', '#7a8b52'][state], l = ['#c9ffb8', '#ffe0f2', '#a9b77c'][state], r = dice(9 + state);
+  const o = group(mesh(shade(put(pot, '#3c4263'), 0.8), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.15 })), mesh(put(cyl(1, 1, 60), c, [0, 0.62, 0], [0.98, 0.1, 0.98]), MAT.shiny), mesh(shade(weld([-1, 1].map((k) => put(ring(0.16, TAU, 30), '#ffc93c', [k * 1.24, 0.2, 0], [0.24, 0.28, 0.26], [0, 1.2, 0])), [[-0.6, 0.45], [0.6, 0.45], [0, -0.7]].map(([x, z]) => put(cap2(), '#2a2f4d', [x, -0.94, z], [0.16, 0.24, 0.16])), put(ring(0.08, TAU, 60), '#59618c', [0, 0.84, 0], [1.08, 1.08, 1.2], [1.5708, 0, 0])), 0.6)),
+    mesh(weld(Array.from({ length: 16 }, (_, k) => { const a = r(0, TAU), q = r(0.1, 0.78); return put(sph(20, 14), k % 3 ? c : l, [Math.cos(a) * q, 0.68 + r(0, 0.12), Math.sin(a) * q], r(0.08, 0.24)); }), Array.from({ length: 5 }, (_, k) => put(sph(16, 12), k % 2 ? l : c, [r(-0.6, 0.6), 1.05 + k * 0.17, r(-0.2, 0.4)], r(0.06, 0.13)))), MAT.shiny));
+  if (state === 1) o.add(mesh(weld([[-0.62, 1.55, 0.3, '#ffd23f'], [0.1, 1.95, 0.24, '#ffffff'], [0.66, 1.5, 0.32, '#ffd23f'], [-0.2, 1.36, 0.2, '#8fd3ff']].map(([x, y, s, q], k) => put(star(s, s * 0.35), q, [x, y, 0.1], 1, [0, 0, k * 0.5]))), MAT.shiny));
+  if (state === 2) o.add(mesh(shade(puff([[-0.45, 1.25, 0.42], [0.35, 1.35, 0.5], [-0.1, 1.72, 0.5], [0.5, 1.92, 0.36], [-0.42, 2.02, 0.36], [0.08, 2.28, 0.3]].map(([x, y, q], k) => put(sph(26, 20), k % 2 ? '#8f9a72' : '#a3ad86', [x, y, 0], q)), 0.6), 0.5)));
+  o.rotation.x = 0.1; return o;
+}
+function cap2() { return sph(18, 14); }
