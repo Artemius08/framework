@@ -74,8 +74,8 @@ export function catalog(name, list, card, { simple = false, url = false, l = '' 
     const shown = all.filter((c) => inWho(c) && size(c)), part = (kid, title) => { const x = shown.filter((c) => c.kid === kid); return x.length ? [both && !f.who && h('h3', null, title), x.map((c) => item(c.key, c.name, c.icon, size(c)))] : []; };
     side.replaceChildren(...[item('', $('Усі категорії'), '🗂', shown.reduce((n, c) => n + size(c), 0)), part(true, $('Підготовка до школи')), part(false, $('Шкільні предмети'))].flat(4).filter(Boolean));
     const types = [...new Set(list.filter((a) => !f.who || isKid(a.type) === (f.who === 'kid')).map((a) => a.type))].sort((a, b) => typeName(a).localeCompare(typeName(b), locale()));
-    kind.replaceChildren(h('option', { value: '' }, $('Будь-який вид вправи')), ...types.map((t) => h('option', { value: t, selected: t === f.type }, typeName(t))));
-    if (grade) { grade.replaceChildren(...[0, ...grades].map((g) => h('option', { value: g, selected: g === f.grade }, g ? $`${g} клас` : $('Будь-який клас')))); grade.hidden = f.who === 'kid'; if (grade.hidden) f.grade = 0; }
+    kind.replaceChildren(h('option', { value: '' }, $('Усі види вправ')), ...types.map((t) => h('option', { value: t, selected: t === f.type }, typeName(t))));
+    if (grade) { grade.replaceChildren(...[0, ...grades].map((g) => h('option', { value: g, selected: g === f.grade }, g ? $`${g} клас` : $('Усі класи')))); grade.hidden = f.who === 'kid'; if (grade.hidden) f.grade = 0; }
     show();
   };
   draw();

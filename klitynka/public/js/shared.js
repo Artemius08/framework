@@ -23,7 +23,7 @@ export async function sharedLibrary() {
     if (my !== turn) return;
     seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === f.who)));
     const types = { ...(f.who !== 'school' && KID_TYPES), ...(f.who !== 'kid' && TYPES) };
-    kind.replaceChildren(h('option', { value: '' }, $('Будь-який вид вправи')), ...Object.entries(types).map(([k, [n]]) => h('option', { value: k, selected: k === f.type }, n)));
+    kind.replaceChildren(h('option', { value: '' }, $('Усі види вправ')), ...Object.entries(types).map(([k, [n]]) => h('option', { value: k, selected: k === f.type }, n)));
     side.hidden = f.who === 'kid' || !r.subjects.length;
     side.replaceChildren(h('option', { value: '' }, $('Усі предмети')), ...r.subjects.map((x) => h('option', { value: x.name, selected: x.name.toLowerCase() === f.subject.toLowerCase() }, x.name)));
     const card = (a) => ({ href: `/library/shared/${a.id}`,

@@ -75,8 +75,7 @@ export async function training() {
 }
 
 export async function library() {
-  return h('div', { class: 'page wide' }, head($('Готові вправи'), $('Додайте вправу до своїх, за потреби змініть і задайте класу')), libraryTabs('/library'),
-    await byLang('library', (a) => ({ href: `/library/${a.id}`, actions: btn($('Додати до моїх'), add(a.id)) })));
+  return h('div', { class: 'page wide' }, head($('Готові вправи'), $('Додайте вправу до своїх, за потреби змініть і задайте класу')), ...((list) => [h('div', { class: 'lib-row' }, libraryTabs('/library'), list[0]), list[1]])(await byLang('library', (a) => ({ href: `/library/${a.id}`, actions: btn($('Додати до моїх'), add(a.id)) }))));
 }
 export async function libraryItem(id) {
   const { title, type, stage, switcher } = await practice(`/library/${id}`);

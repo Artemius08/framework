@@ -377,3 +377,5 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 .wt-list{list-style:none;margin:0;padding:0;max-height:min(56vh,520px);overflow:auto}.wt-list li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--cell);overflow-wrap:anywhere}.wt-list li:last-child{border:0}.wt-ask{font-weight:550}
 .wt-top{display:flex;align-items:center;gap:12px}
 .wt-box{margin-bottom:20px}.wt-box h3{margin:18px 0 8px}
+@media(min-width:1000px){.teacher .cat-top input+select:not(:last-child){flex-basis:176px}.teacher .cat-top select:last-child{flex-basis:196px}.teacher .cat-top input{flex-basis:120px}.teacher .cat-top{gap:10px}.teacher .cat-top .seg button{padding-inline:13px}}
+.lib-row{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;margin-bottom:20px}.lib-row .lib-tabs,.lib-row .langrow{margin:0}@media(max-width:700px){.lib-row .langrow{width:100%;gap:6px}}
