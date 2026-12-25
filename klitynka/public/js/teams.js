@@ -3,7 +3,7 @@ import { $ } from './i18n.js';
 import { h, link, btn, get, post, field, toast, go, onLeave, picture, rich, pl, empty } from './ui.js';
 import { speak } from './voice.js';
 import { learnNames } from './pics.js';
-import { shape, SHAPES, optionBody, sceneOf, backdrop, timer } from './live.js';
+import { shape, SHAPES, optionBody, sceneOf, backdrop, timer, leadOf, partsOf } from './live.js';
 import { effect, toggleZen } from './stage.js';
 import { heroPic } from './game.js';
 import { sfx, playMusic, stopMusic } from './audio.js';
@@ -94,10 +94,10 @@ export async function teams(path, back) {
         const ans = h('p', { class: 'l-why', hidden: true });
         foot.replaceChildren(ans, btn($('Показати відповідь'), async (e) => { const b = e.currentTarget, t = await reveal(); stopTimers(); clockBox.replaceChildren(); ans.hidden = false; ans.replaceChildren(h('b', null, rich(t.answer))); b.remove(); }), btn($('Правильно'), () => judge(true), 'main big'), btn($('Неправильно'), () => judge(false), 'big'));
       };
-      const lead = { groups: $('До якої групи належить?'), match: $('Що це означає?'), crossword: $('Яке це слово?'), anagram: $('Яке це слово?'), rank: $('Який порядок правильний?'), phrase: $('Складіть речення') }[view.type];
+      const lead = view.type === 'groups' ? $('До якої групи належить?') : view.type === 'typing' ? null : leadOf(view.type);
       box.replaceChildren(...[h('div', { class: 'l-top' }, h('span', null, $`${n + 1} з ${total}`), say, h('button', { type: 'button', class: 'btn quiet', onclick: toggleZen }, $('На весь екран'))),
         h('div', { class: 'l-q' }, h('div', null, lead && h('p', { class: 'l-lead' }, lead), h('h1', null, rich(q.prompt))), clockBox), q.pic && h('div', { class: 'l-pic' }, picture(q.pic)), sceneOf(q.scene),
-        q.letters && h('div', { class: 't-letters' }, q.letters.map((c) => h('span', null, c.toUpperCase()))), (q.steps ?? q.words) && h('div', { class: `t-words ${q.steps ? 'rows' : ''}` }, (q.steps ?? q.words).map((w) => h('span', null, rich(w)))), grid, foot].filter(Boolean));
+        partsOf(q), grid, foot].filter(Boolean));
       foot.replaceChildren(btn($('Завершити гру'), () => finale(team), 'quiet'));
       turnText(); if (!options) spoken(); startClock(); if (view.kid) speak(q.prompt, { lang: view.lang });
     };

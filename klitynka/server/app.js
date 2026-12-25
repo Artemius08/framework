@@ -240,7 +240,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   };
   on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used, (SELECT COUNT(*) FROM reports WHERE activity_id = a.id) reports
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
-    .map(({ content, teacher_id, variants, reports, ...a }) => ({ ...a, hidden: reports >= MAX_REPORTS && !a.vetted, levels: variants ? Object.keys(JSON.parse(variants)) : [], look: lookOf(a), live: canLive(a.type, JSON.parse(content)), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
+    .map(({ content, teacher_id, variants, reports, ...a }) => ({ ...a, hidden: reports >= MAX_REPORTS && !a.vetted, levels: variants ? Object.keys(JSON.parse(variants)) : [], look: lookOf(a), live: canLive(a.type), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
   const ownFolder = (ctx, id) => db.get('SELECT * FROM folders WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? fail(404, $('Такої папки вже немає'));
   const folderInput = (ctx, v) => (v === null || v === undefined || v === '' ? null : ownFolder(ctx, v).id);
   const toFolder = (id, folder) => { if (folder) db.run('UPDATE activities SET folder = ? WHERE id = ?', folder, id); return { id }; };
@@ -442,7 +442,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on('teacher', 'GET', '/api/activities/:id/runs', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    return { title: a.title, type: a.type, share: a.share, live: canLive(a.type, JSON.parse(a.content)),
+    return { title: a.title, type: a.type, share: a.share, live: canLive(a.type),
       runs: db.all('SELECT token, name, started, finished, score, max, answers, type, content FROM runs WHERE activity_id = ? ORDER BY started DESC', a.id).map(({ answers, content, ...r }) => {
         const given = JSON.parse(answers);
         return { ...r, grade: r.finished ? grade(r.score, r.max) : null, wrong: r.finished ? itemsOf(r.type, JSON.parse(content)).map((it, i) => ({ prompt: it.prompt, answer: it.answer, given: given[i]?.answer ?? null, ok: given[i]?.correct })).filter((x) => !x.ok) : [] };
@@ -496,13 +496,15 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
 
   // ── Жива гра з класом ──
   on('teacher', 'POST', '/api/live', (ctx) => {
-    const a = ownActivity(ctx, ctx.body.activity), content = JSON.parse(a.content), { seconds } = ctx.body;
-    if (!canLive(a.type, content)) fail(400, $('Для гри з класом підходять лише вправи з варіантами відповіді'));
+    const a = ownActivity(ctx, ctx.body.activity), content = JSON.parse(a.content), { seconds, limit = 0 } = ctx.body;
+    if (!canLive(a.type)) fail(400, $('Ця вправа не підходить для гри з класом'));
+    if (![0, 5, 10, 15, 20].includes(limit)) fail(400, $('Оберіть, скільки буде запитань'));
     if (![10, 20, 30, 60].includes(seconds)) fail(400, $('Оберіть час на відповідь'));
-    return live.create(ctx.user, { title: a.title, type: a.type, content, look: lookOf(a) }, seconds);
+    return live.create(ctx.user, { title: a.title, type: a.type, content, look: lookOf(a) }, seconds, limit);
   });
   on('teacher', 'GET', '/api/live/:id/host', (ctx, code) => { live.host(ctx, code); });
   on('teacher', 'POST', '/api/live/:id/next', (ctx, code) => { live.next(code, ctx.user.id); return {}; });
+  on('teacher', 'POST', '/api/live/:id/again', (ctx, code) => { live.again(code, ctx.user.id); return {}; });
   on('teacher', 'POST', '/api/live/:id/kick', (ctx, code) => { live.kick(code, ctx.user.id, ctx.body.player); return {}; });
   on('teacher', 'DELETE', '/api/live/:id', (ctx, code) => { live.stop(code, ctx.user.id); return {}; });
   on(null, 'POST', '/api/live/join', (ctx) => {

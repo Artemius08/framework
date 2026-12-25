@@ -1,5 +1,5 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
 import { BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
@@ -522,13 +522,7 @@ export async function classes() {
     h('div', { class: 'row' }, h('span', { class: 'soft small' }, $('Код')), h('span', { class: 'code' }, c.code)))))
     : empty($('Створіть перший клас'), $('Кожен клас отримує код. Учні вводять його у своєму кабінеті й одразу бачать ваші завдання.'), btn($('Створити клас'), create, 'main big')));
 }
-function csv(r) {
-  const cell = (v) => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = `'${x}`; return `"${x.replace(/"/g, '""')}"`; };
-  const rows = [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g === null ? '' : gradeText(g))), gradeText(s.avg, true).replace('–', '')])];
-  const url = URL.createObjectURL(new Blob([`\ufeff${rows.map((x) => x.map(cell).join(';')).join('\r\n')}`], { type: 'text/csv' }));
-  h('a', { href: url, download: $`Журнал ${r.name}.csv` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+const csv = (r) => saveCsv($`Журнал ${r.name}`, [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g === null ? '' : gradeText(g))), gradeText(s.avg, true).replace('–', '')])]);
 export async function classPage(id) {
   const r = await get(`/classes/${id}`);
   const manage = (s) => {

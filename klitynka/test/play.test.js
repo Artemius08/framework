@@ -8,6 +8,7 @@ import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { cleanContent, itemsOf, viewOf, hintFor } from '../server/content.js';
 import { LIBRARY } from '../server/library.js';
+import { canLive, liveView } from '../server/live.js';
 
 const server = createApp(openDb(':memory:'));
 await new Promise((r) => server.listen(0, r));
@@ -109,8 +110,8 @@ test('своя картинка: гостю видно лише в спільн�
 
 test('жива гра: код, відповіді з телефонів, бали за швидкість, п’єдестал', async () => {
   const t = await person('teacher'), other = await person('teacher'), a = client(), b = client(), id = await make(t);
-  const bad = await make(t, { type: 'typing', content: { pairs: [{ a: 'один', b: 'one' }, { a: 'два', b: 'two' }, { a: 'три', b: 'three' }] } });
-  assert.equal((await t('POST', '/api/live', { activity: bad, seconds: 20 })).status, 400);
+  const bad = await make(t, { type: 'wordsearch', content: { find: ['сонце', 'місяць', 'зоря'] } });
+  assert.equal((await t('POST', '/api/live', { activity: bad, seconds: 20 })).status, 400); assert.equal((await t('POST', '/api/live', { activity: id, seconds: 20, limit: 7 })).status, 400);
   const { code } = (await t('POST', '/api/live', { activity: id, seconds: 20 })).body;
   assert.match(code, /^\d{6}$/);
   assert.equal((await t('POST', `/api/live/${code}/next`)).status, 409, 'без учнів не почати');
@@ -216,4 +217,30 @@ test('перші кроки: огляд каже, що вже зроблено',
   assert.deepEqual(await start(), { students: false, activities: false, assignments: false, results: false });
   const id = await make(t), cls = (await t('POST', '/api/classes', { name: '1-А' })).body; await t('POST', `/api/classes/${cls.id}/students`, { names: ['Бондар Софія'] });
   await t('POST', '/api/assignments', { activity: id, class: cls.id }); assert.deepEqual(await start(), { students: true, activities: true, assignments: true, results: false });
+});
+
+test('жива гра без варіантів: впиши слово, порядок, підсумок учителя й ще одна гра з тими самими учнями', async () => {
+  const t = await person('teacher'), a = client(), b = client();
+  const id = await make(t, { type: 'typing', content: { pairs: [{ a: 'cat', b: 'кіт' }, { a: 'dog', b: 'пес' }] } }), { code } = (await t('POST', '/api/live', { activity: id, seconds: 20 })).body, right = { кіт: 'cat', пес: 'dog' };
+  const [ka, kb] = [(await a('POST', '/api/live/join', { code, name: 'Аня' })).body.token, (await b('POST', '/api/live/join', { code, name: 'Боря' })).body.token];
+  const host = await listen(t, `/api/live/${code}/host`), pa = await listen(a, `/api/live/play/${ka}`), pb = await listen(b, `/api/live/play/${kb}`); await host.next((v) => v.players.every((p) => p.on));
+  assert.equal((await t('POST', `/api/live/${code}/again`)).status, 409, 'гра ще не закінчилася');
+  for (const k of [0, 1]) {
+    await t('POST', `/api/live/${code}/next`); const q = await pa.next((v) => v.phase === 'ask' && v.at === k); assert.ok(!q.question.options && !JSON.stringify(q).includes(right[q.question.prompt]), 'відповіді не видно');
+    assert.equal((await a('POST', `/api/live/play/${ka}`, { answer: '' })).status, 400); await a('POST', `/api/live/play/${ka}`, { answer: ` ${right[q.question.prompt].toUpperCase()} ` }); await b('POST', `/api/live/play/${kb}`, { answer: 'bird' });
+    const done = await host.next((v) => v.phase === 'reveal' && v.at === k); assert.deepEqual([done.right, done.answer], [1, right[q.question.prompt]]);
+  }
+  await t('POST', `/api/live/${code}/next`); const { report } = await host.next((v) => v.phase === 'end');
+  assert.deepEqual(report.asks.map((x) => [x.right, x.of, x.trap]), [[1, 2, undefined], [1, 2, undefined]]); assert.deepEqual(report.players.map((p) => [p.name, p.marks.map((m) => m.ok)]), [['Аня', [true, true]], ['Боря', [false, false]]]);
+  assert.ok(!('report' in (await pb.next((v) => v.phase === 'end'))), 'учні підсумку не бачать');
+  await t('POST', `/api/live/${code}/again`); const lobby = await host.next((v) => v.phase === 'lobby' && v.at === -1); assert.deepEqual(lobby.players.map((p) => p.score), [0, 0]);
+  await t('DELETE', `/api/live/${code}`);
+});
+test('жива гра: кожен придатний вид дає запитання, а правильний варіант не стоїть на одному місці', () => {
+  for (const x of LIBRARY.filter((v) => canLive(v.type))) {
+    const v = liveView(x.type, x.content, 11), items = itemsOf(x.type, x.content); assert.equal(v.items.length, items.length, x.title);
+    for (const q of v.items) if (q.options) { const o = q.options.map((y) => y.v ?? y); assert.ok(o.length <= 6 && o.includes(items[q.i].answer), `${x.title}: ${q.prompt}`); }
+  }
+  const pairs = LIBRARY.find((x) => x.type === 'match' && x.content.pairs.length > 5), spots = new Set(liveView('match', pairs.content, 5).items.map((q) => q.options.indexOf(itemsOf('match', pairs.content)[q.i].answer))); assert.ok(spots.size > 1);
+  const long = LIBRARY.find((x) => itemsOf(x.type, x.content).length > 5 && x.type === 'quiz'); assert.deepEqual([liveView('quiz', long.content, 3, 5).items.length, new Set(liveView('quiz', long.content, 3, 5).items.map((q) => q.i)).size], [5, 5]);
 });

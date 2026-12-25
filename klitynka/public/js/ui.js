@@ -37,6 +37,13 @@ export const get = (p) => api('GET', p);
 export const post = (p, b) => api('POST', p, b);
 
 let timer;
+/** Таблиця для Excel: крапка з комою, мітка UTF-8, а клітинка, схожа на формулу, стає текстом. */
+export function saveCsv(name, rows) {
+  const cell = (v) => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = `'${x}`; return `"${x.replace(/"/g, '""')}"`; };
+  const url = URL.createObjectURL(new Blob([`\ufeff${rows.map((x) => x.map(cell).join(';')).join('\r\n')}`], { type: 'text/csv' }));
+  h('a', { href: url, download: `${name}.csv` }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 export function toast(m) {
   const t = document.getElementById('toast');
   t.textContent = m; t.className = 'on';
