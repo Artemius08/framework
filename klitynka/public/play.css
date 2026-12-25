@@ -369,3 +369,5 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 .easy .stage{font-family:var(--read);letter-spacing:.04em;word-spacing:.14em;line-height:1.65}.easy .stage :is(button,input,textarea,select){font-family:inherit;letter-spacing:inherit;word-spacing:inherit}
 .easy .stage .air,.easy .stage .fx{display:none}
 .easy :is(.page,main) :is(p,li,td,dd,label){font-family:var(--read);letter-spacing:.02em;word-spacing:.1em;line-height:1.65}
+
+.jour-top{display:flex;flex-wrap:wrap;gap:10px 20px;justify-content:space-between;align-items:start;margin-bottom:12px}.jour-top select{width:auto}.list+.more{margin-top:18px;text-align:center}

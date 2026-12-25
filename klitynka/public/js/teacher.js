@@ -1,4 +1,4 @@
-import { $, lang, LANGS } from './i18n.js';
+import { $, lang, LANGS, locale } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
@@ -530,8 +530,12 @@ export async function classes() {
     : empty($('Створіть перший клас'), $('Кожен клас отримує код. Учні вводять його у своєму кабінеті й одразу бачать ваші завдання.'), btn($('Створити клас'), create, 'main big')));
 }
 const csv = (r) => saveCsv($`Журнал ${r.name}`, [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g === null ? '' : gradeText(g))), gradeText(s.avg, true).replace('–', '')])]);
+let journalOrder = 'name';
 export async function classPage(id) {
   const r = await get(`/classes/${id}`);
+  const ORDER = { name: [$('За прізвищем'), (a, b) => a.name.localeCompare(b.name, 'uk')], low: [$('Спершу нижчі оцінки'), (a, b) => (a.avg ?? 99) - (b.avg ?? 99)], high: [$('Спершу вищі оцінки'), (a, b) => (b.avg ?? -1) - (a.avg ?? -1)] };
+  const body = h('tbody'), box = h('div', { class: 'scroll' }), into = (t) => { box.append(t); return box; }, order = h('select', { 'aria-label': $('Порядок учнів'), onchange: () => { journalOrder = order.value; sortRows(); } }, Object.entries(ORDER).map(([k, [n]]) => h('option', { value: k, selected: k === journalOrder }, n)));
+  const sortRows = () => body.replaceChildren(...[...r.students].sort(ORDER[journalOrder][1]).map(studentRow));
   const manage = (s) => {
     const d = modal(s.name, h('div', { class: 'stack' }, h('p', { class: 'soft' }, $`Логін: ${s.login}`),
       s.own && btn($('Виправити ім’я'), () => { d.close(); const n = h('input', { value: s.name, maxlength: 80 }); modal($('Ім’я учня'), field($('Прізвище та ім’я'), n, $('Логін залишиться той самий')), { onok: async () => { await api('PATCH', `/classes/${id}/students/${s.id}`, { name: n.value }); refresh(); } }); }),
@@ -542,26 +546,51 @@ export async function classPage(id) {
       btn($('Прибрати з класу'), () => { d.close(); ask($('Прибрати учня з класу?'), $`${s.name} більше не бачитиме завдань класу. Якщо приєднається знову, результати повернуться.`, $('Прибрати'), async () => { await api('DELETE', `/classes/${id}/students/${s.id}`); refresh(); }); }, s.own ? '' : 'danger'),
       s.own && btn($('Видалити кабінет учня'), () => { d.close(); ask($('Видалити кабінет учня назавжди?'), $`${s.name}: зникнуть логін, усі результати, герой і нагороди. Відновити їх буде неможливо.`, $('Видалити назавжди'), async () => { await post(`/classes/${id}/students/${s.id}/delete`); refresh(); }); }, 'danger')), { ok: $('Закрити'), cancel: null });
   };
+  const studentRow = (s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`)), s.grades.map((g, i) => h('td', { class: 'g num' }, g !== null ? isKid(r.assignments[i].type) ? stars(g) : h('span', { style: shade(g) }, gradeText(g))
+          : h('span', { class: 'soft', title: r.assignments[i].due && r.assignments[i].due < Date.now() ? $('Не здано') : $('Ще не здано') }, '–'))), h('td', { class: 'r num' }, h('b', null, gradeText(s.avg, true))), h('td', { class: 'r' }, btn($('Керувати'), () => manage(s), 'quiet', { 'aria-label': $`Керувати: ${s.name}` })));
+  if (r.students.length) sortRows();
+  // Журнал довгий: спершу видно найновіші завдання, старіші — ліворуч. На широкому екрані вміщається й середня оцінка.
+  requestAnimationFrame(() => requestAnimationFrame(() => { const last = [...box.querySelectorAll('th.a')].at(-1); if (last) box.scrollLeft = box.clientWidth < 600 ? last.offsetLeft + last.offsetWidth - box.clientWidth : box.scrollWidth; }));
   const rename = () => { const n = h('input', { value: r.name, maxlength: 60 }); modal($('Перейменувати клас'), field($('Назва'), n), { onok: async () => { await api('PATCH', `/classes/${id}`, { name: n.value }); refresh(); } }); };
   return h('div', { class: 'page' }, link($('До класів'), '/classes', 'back'),
     head(r.name, h('span', null, $('Код для учнів '), h('span', { class: 'code' }, r.code)),
       btn($('Додати учнів'), () => rosterDialog(r, r.students), 'main'), r.students.length > 0 && btn($('Картки для входу'), () => cardsDialog(r, r.students)), r.students.length > 0 && r.assignments.length > 0 && btn($('Завантажити CSV'), () => csv(r), 'quiet'), r.students.length > 0 && link($('Грамоти'), `/classes/${id}/diplomas`, 'btn quiet'), btn($('Перейменувати'), rename, 'quiet'),
       btn($('Видалити клас'), () => ask($('Видалити клас?'), $`Разом із класом «${r.name}» назавжди зникнуть його завдання та всі результати.`, $('Видалити клас'), async () => { await api('DELETE', `/classes/${id}`); go('/classes'); }), 'quiet danger')),
     !r.students.length ? empty($('У класі ще немає учнів'), $`Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn($('Додати учнів списком'), () => rosterDialog(r, r.students), 'main big'))
-      : h('section', { class: 'sheet' }, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.')), h('div', { class: 'scroll' }, h('table', { class: 'grid' },
+      : h('section', { class: 'sheet' }, h('div', { class: 'jour-top' }, h('div', null, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.'))), r.students.length > 2 && order), into(h('table', { class: 'grid' },
         h('thead', null, h('tr', null, h('th', null, $('Учень')), r.assignments.map((a) => h('th', { class: 'a' }, h('a', { href: `/assignments/${a.id}`, title: a.title }, a.title))), h('th', { class: 'r' }, $('Середня')), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
-        h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`)), s.grades.map((g, i) => h('td', { class: 'g num' }, g !== null ? isKid(r.assignments[i].type) ? stars(g) : h('span', { style: shade(g) }, gradeText(g))
-          : h('span', { class: 'soft', title: r.assignments[i].due && r.assignments[i].due < Date.now() ? $('Не здано') : $('Ще не здано') }, '–'))), h('td', { class: 'r num' }, h('b', null, gradeText(s.avg, true))), h('td', { class: 'r' }, btn($('Керувати'), () => manage(s), 'quiet', { 'aria-label': $`Керувати: ${s.name}` })))))))));
+        body))));
 }
 
 // ── Завдання ──
 const status = (a) => opensTag(a) || (a.due && a.due < Date.now() ? h('span', { class: 'tag' }, $`Завершено ${day(a.due)}`) : h('span', { class: 'tag good' }, a.due ? $`Триває до ${dateTime(a.due)}` : $('Без терміну')));
+/** Вибір пам’ятається, доки сайт відкрито: після перегляду завдання вчитель повертається до того самого списку. */
+const sift = { cls: '', state: '', q: '' }, PAGE = 40;
+const over = (a) => !!a.due && a.due < Date.now();
 export async function assignments() {
   const list = await get('/assignments');
-  return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), link($('Задати вправу'), '/activities', 'btn main')), list.length ? h('div', { class: 'sheet' }, h('ul', { class: 'list pictured' }, list.map((a) => h('li', null, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
-    h('div', null, link(a.title, `/assignments/${a.id}`, 't'), h('div', { class: 'meta' }, h('span', null, a.class_name), h('span', null, typeName(a.type)), h('span', null, $`Задано ${day(a.created)}`), status(a))),
-    h('div', { style: 'min-width:130px' }, h('span', { class: 'small num' }, $`Здали ${a.done} з ${a.students}`), h('div', { class: 'meter', style: 'margin-top:4px' }, h('i', { style: `width:${a.students ? (a.done / a.students) * 100 : 0}%` })))))))
+  return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), link($('Задати вправу'), '/activities', 'btn main')), list.length ? assignmentList(list)
     : empty($('Ще нічого не задано'), $('Відкрийте вправу й натисніть «Задати класу».'), link($('До вправ'), '/activities', 'btn main big')));
+}
+function assignmentList(list) {
+  const row = (a) => h('li', null, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
+    h('div', null, link(a.title, `/assignments/${a.id}`, 't'), h('div', { class: 'meta' }, h('span', null, a.class_name), h('span', null, typeName(a.type)), h('span', null, $`Задано ${day(a.created)}`), status(a))),
+    h('div', { style: 'min-width:130px' }, h('span', { class: 'small num' }, $`Здали ${a.done} з ${a.students}`), h('div', { class: 'meter', style: 'margin-top:4px' }, h('i', { style: `width:${a.students ? (a.done / a.students) * 100 : 0}%` }))));
+  const out = h('div'), classes = [...new Set(list.map((a) => a.class_name))].sort((a, b) => a.localeCompare(b, locale(), { numeric: true }));
+  if (list.length < 9) { Object.assign(sift, { cls: '', state: '', q: '' }); return h('div', { class: 'sheet' }, h('ul', { class: 'list pictured' }, list.map(row))); }
+  if (!classes.includes(sift.cls)) sift.cls = '';
+  let most = PAGE;
+  const STATES = [['', $('Усі')], ['now', $('Тривають')], ['over', $('Завершені')]], seg = h('div', { class: 'seg', role: 'group', 'aria-label': $('Стан завдання') });
+  const draw = () => {
+    const q = sift.q.trim().toLowerCase(), near = list.filter((a) => (!sift.cls || a.class_name === sift.cls) && (!q || `${a.title} ${a.subject ?? ''} ${typeName(a.type)}`.toLowerCase().includes(q))), found = near.filter((a) => !sift.state || over(a) === (sift.state === 'over'));
+    seg.replaceChildren(...STATES.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(sift.state === k), onclick: (e) => { sift.state = k; most = PAGE; draw(); seg.children[STATES.findIndex(([x]) => x === k)].focus(); } }, n, ' ', h('span', { class: 'num' }, String(near.filter((a) => !k || over(a) === (k === 'over')).length)))));
+    out.replaceChildren(found.length ? h('div', { class: 'sheet' }, h('ul', { class: 'list pictured' }, found.slice(0, most).map(row)), found.length > most && h('p', { class: 'more' }, btn($`Показати ще ${Math.min(PAGE, found.length - most)}`, () => { most += PAGE; draw(); })))
+      : h('div', { class: 'empty' }, h('h2', null, $('Нічого не знайдено')), btn($('Показати всі завдання'), () => { Object.assign(sift, { cls: '', state: '', q: '' }); search.value = ''; pick.value = ''; draw(); }, 'main')));
+  };
+  const search = h('input', { type: 'search', value: sift.q, placeholder: $('Пошук за назвою або темою'), 'aria-label': $('Пошук завдань'), oninput: () => { sift.q = search.value; most = PAGE; draw(); } });
+  const pick = h('select', { 'aria-label': $('Клас'), onchange: () => { sift.cls = pick.value; most = PAGE; draw(); } }, h('option', { value: '' }, $('Усі класи')), classes.map((c) => h('option', { value: c, selected: c === sift.cls }, c)));
+  draw();
+  return h('div', null, h('div', { class: 'cat-top' }, seg, search, classes.length > 1 && pick), out);
 }
 export async function assignmentPage(id) {
   const r = await get(`/assignments/${id}`);
