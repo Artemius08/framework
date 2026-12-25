@@ -35,7 +35,7 @@ function about(path, share) {
   return { title: site, text: '', status: CABINET.test(path) ? 200 : 404 };
 }
 
-export function pageOf(url, origin, share) {
+export function pageOf(url, origin, share, { v, first }) {
   const asked = url.searchParams.get('lang');
   return inLang(asked, () => {
     const p = about(url.pathname, share), l = p.only ?? lang(), at = (x) => `${origin}${url.pathname}${x ? `?lang=${x}` : ''}`;
@@ -49,7 +49,9 @@ export function pageOf(url, origin, share) {
       tag('og:image', pic), tag('og:image:width', 1200), tag('og:image:height', 630), tag('twitter:card', 'summary_large_image', 'name'),
       p.lesson && `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'LearningResource', ...p.lesson, inLanguage: l, isAccessibleForFree: true, interactivityType: 'active', url: at(null), image: pic }).replace(/</g, '\\u003c')}</script>`,
     ].filter(Boolean).join('\n');
-    const html = SHELL.replace('<html lang="uk">', `<html lang="${l}">`)
+    const html = SHELL.replace(/(href|src)="(\/(?:js\/)?\w+\.(?:css|js))"/g, `$1="/v/${v}$2"`)
+      .replace('</head>', () => `${first.map((n) => `<link rel="modulepreload" href="/v/${v}/js/${n}.js">`).join('\n')}\n</head>`)
+      .replace('<html lang="uk">', `<html lang="${l}">`)
       .replace(/<title>.*?<\/title>/, () => `<title>${esc(p.title)}</title>`)
       .replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + esc(p.text))
       .replace('</head>', () => `${head}\n</head>`);

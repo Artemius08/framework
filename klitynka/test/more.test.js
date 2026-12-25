@@ -78,11 +78,17 @@ test('імпорт: приклади кожного шаблону стають 
   assert.equal(readCsv('a;"b;c";"d ""e"""\n'), 'a\tb;c\td "e"\n');
 });
 test('файли сайту стискаються, повторно не надсилаються, список для роботи без інтернету повний', async () => {
-  const r = await fetch(`${base}/js/main.js`), tag = r.headers.get('etag'); assert.equal(r.headers.get('content-encoding'), 'gzip'); assert.ok(tag);
-  await r.text(); assert.equal((await fetch(`${base}/js/main.js`, { headers: { 'If-None-Match': tag } })).status, 304);
-  const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), all = [...readdirSync(new URL('../public/js', import.meta.url)).filter((f) => f.endsWith('.js')), ...readdirSync(new URL('../public/js/world', import.meta.url)).map((f) => `world/${f}`)];
+  const as = (path, headers) => fetch(base + path, { headers }), main = /src="(\/v\/[a-f0-9]{10}\/js\/main\.js)"/.exec(await (await as('/')).text())[1];
+  const r = await as(main, { 'accept-encoding': 'gzip' }), tag = r.headers.get('etag'); assert.equal(r.headers.get('content-encoding'), 'gzip'); assert.ok(tag); assert.match(r.headers.get('cache-control'), /immutable/); await r.text();
+  assert.equal((await as(main, { 'accept-encoding': 'gzip, br' })).headers.get('content-encoding'), 'br'); assert.equal((await as(main, { 'If-None-Match': tag })).status, 304);
+  // Адресу старої версії відкривають вкладки, що пережили оновлення: файл є, але на рік його не зберігаємо.
+  const old = await as('/v/0123456789/js/main.js'); assert.equal(old.status, 200); assert.equal(old.headers.get('cache-control'), 'no-cache'); await old.text();
+  for (const bad of ['/v/0123456789/js/../../../server/app.js', '/v/0123456789/js/%2e%2e/%2e%2e/%2e%2e/server/app.js', '/v/0123456789/sw.js', '/index.html', '/js/nosuch.js']) assert.equal((await as(bad)).status, 404, bad);
+  const pic = await as('/bg/meadow.webp', { accept: 'image/avif,image/webp' }), plain = await as('/bg/meadow.webp', { accept: 'image/webp' }); assert.equal(pic.headers.get('content-type'), 'image/avif'); assert.match(pic.headers.get('vary'), /Accept\b/); assert.equal(plain.headers.get('content-type'), 'image/webp'); assert.ok((await pic.arrayBuffer()).byteLength < (await plain.arrayBuffer()).byteLength);
+  const sw = await (await as('/sw.js')).text(), all = [...readdirSync(new URL('../public/js', import.meta.url)).filter((f) => f.endsWith('.js')), ...readdirSync(new URL('../public/js/world', import.meta.url)).map((f) => `world/${f}`)];
   for (const f of all) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f);
-  for (const f of [...sw.match(/FILES = \[(.*?)\.\.\.JS/s)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])) assert.equal((await fetch(base + f)).status, 200, f);
+  const files = new Function('self', `${sw.slice(0, sw.indexOf('/** Що з даних'))}; return { FILES, SHELL };`)({}); assert.match(files.SHELL, /^klitynka-[a-f0-9]{10}$/); assert.ok(files.FILES.length > 60);
+  for (const f of files.FILES) assert.equal((await as(f)).status, 200, f);
 });
 test('сторінки мають свої адреси: назва й опис для пошуковиків, картинка для месенджерів, закрите не показуємо', async () => {
   const page = async (path) => { const r = await fetch(base + path), html = await r.text(); return { status: r.status, html, title: /<title>(.*?)<\/title>/.exec(html)?.[1], has: (x) => html.includes(x) }; };

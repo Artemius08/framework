@@ -5,6 +5,7 @@ import { openDb } from './db.js';
 import { createApp } from './app.js';
 import { createBackups } from './backup.js';
 import { createVoice } from './voice.js';
+import { warm } from './assets.js';
 
 export const DB_FILE = process.env.DB_FILE || fileURLToPath(new URL('../data/klitynka.db', import.meta.url));
 const port = Number(process.env.PORT) || 3000;
@@ -20,4 +21,4 @@ const db = openDb(DB_FILE), data = dirname(DB_FILE);
 const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups')), voice = createVoice(join(data, 'voice'));
 backups.daily(); voice.catchUp(db);
 createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice })
-  .listen(port, process.env.HOST || undefined, () => console.log(`Клітинка працює: http://localhost:${port}`));
+  .listen(port, process.env.HOST || undefined, () => { console.log(`Клітинка працює: http://localhost:${port}`); warm().catch(() => {}); });

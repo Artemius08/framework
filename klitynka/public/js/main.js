@@ -1,29 +1,31 @@
 import { $, lang, setLang, LANGS } from './i18n.js';
 import { setScale } from './scale.js';
 import { picsSpeak } from './pics.js';
-import { h, s, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, refresh, picture, runLeave } from './ui.js';
+import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, refresh, picture, runLeave } from './ui.js';
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
-import { landing } from './home.js';
-import * as T from './teacher.js';
 import * as S from './student.js';
 import * as L from './library.js';
 import * as G from './live.js';
 import * as H from './share.js';
-import { sheetPage } from './print.js';
 import { leaveZen, airOf } from './stage.js';
 import { teams } from './teams.js';
-import { month, parentPage } from './parents.js';
 import { heroPage, coins } from './hero.js';
 import { heroPic, setMine } from './game.js';
-import { cardsPage } from './classlist.js';
 import { sharedLibrary, sharedItem } from './shared.js';
 import { mistakes } from './mistakes.js';
 import { account, forgot, reset } from './account.js';
-import { site } from './site.js';
 import { startOffline, flush, forget } from './offline.js';
 import './install.js';
+
+/** Частини сайту, потрібні не всім: завантажуємо, коли їх відкривають. Учень не чекає на код учителя. */
+const later = (load) => new Proxy({}, { get: (_, name) => async (...a) => {
+  let part;
+  try { part = await load(); } catch { throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')); }
+  return part[name](...a);
+} });
+const T = later(() => import('./teacher.js')), home = later(() => import('./home.js')), print = later(() => import('./print.js')), parents = later(() => import('./parents.js')), cards = later(() => import('./classlist.js')), own = later(() => import('./site.js'));
 
 const sky = document.getElementById('sky'), main = document.getElementById('main'), top = document.getElementById('top');
 // Колись адреси починалися з «#». Старі посилання й надруковані коди мають працювати далі.
@@ -34,16 +36,16 @@ let user = null, turn = 0, shown = here();
 const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
 
 // Відкриті всім: вправа за посиланням і гра з класом. Гість не повинен мати облікового запису.
-const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parentPage(k)], ['/training', L.training], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id)]];
+const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parents.parentPage(k)], ['/training', L.training], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id)]];
 /** Картку відкрили там, де вже хтось увійшов: на спільному планшеті це звична річ. */
 const already = () => h('div', { class: 'page' }, empty($`Зараз відкрито кабінет: ${user.name}`, $('Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.'), h('div', { class: 'row' }, btn($('Вийти й увійти за карткою'), async () => { await post('/logout'); setUser(null); refresh(); }, 'main'), link($('Залишитися'), '/', 'btn'))));
 const ROUTES = {
-  teacher: [['/', (_, q) => T.overview(q, user)], ['/account', () => account(setUser)], ['/site', site], ['/activities', T.activities], ['/activities/new', () => T.editor(null)], ['/activities/(\\d+)/edit', ([id]) => T.editor(id)],
-    ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/activities/(\\d+)/print', ([id]) => sheetPage(id)], ['/activities/(\\d+)/runs', ([id]) => H.runs(id)], ['/activities/(\\d+)/teams', ([id]) => teams(`/activities/${id}`, `/activities/${id}/preview`)], ['/library/(\\d+)/teams', ([id]) => teams(`/library/${id}`, `/library/${id}`)], ['/students/(\\d+)/month', ([id]) => month(id)], ['/live/(\\d{6})', ([c]) => G.host(c)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)],
+  teacher: [['/', (_, q) => T.overview(q, user)], ['/account', () => account(setUser)], ['/site', own.site], ['/activities', T.activities], ['/activities/new', () => T.editor(null)], ['/activities/(\\d+)/edit', ([id]) => T.editor(id)],
+    ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/activities/(\\d+)/print', ([id]) => print.sheetPage(id)], ['/activities/(\\d+)/runs', ([id]) => H.runs(id)], ['/activities/(\\d+)/teams', ([id]) => teams(`/activities/${id}`, `/activities/${id}/preview`)], ['/library/(\\d+)/teams', ([id]) => teams(`/library/${id}`, `/library/${id}`)], ['/students/(\\d+)/month', ([id]) => parents.month(id)], ['/live/(\\d{6})', ([c]) => G.host(c)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)],
     ['/library', L.library], ['/library/(\\d+)', ([id]) => L.libraryItem(id)], ['/library/shared', sharedLibrary], ['/library/shared/(\\d+)', ([id]) => sharedItem(id)],
-    ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/classes/(\\d+)/cards', ([id]) => cardsPage(id)], ['/login', () => already()], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
+    ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/classes/(\\d+)/cards', ([id]) => cards.cardsPage(id)], ['/login', () => already()], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
   student: [['/', () => S.tasks(user)], ['/account', () => account(setUser)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress], ['/mistakes', mistakes], ['/login', () => already()], ['/hero', () => heroPage(user, () => header('/hero'))]],
-  guest: [['/', landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
+  guest: [['/', home.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
 };
 const NAV = {
   teacher: [['/', $('Огляд'), '📊'], ['/library', $('Готові вправи'), '📚', $('Готові')], ['/activities', $('Мої вправи'), '🎨', $('Мої')], ['/assignments', $('Задані завдання'), '📝', $('Задані')], ['/classes', $('Класи й учні'), '🎓', $('Класи')]],

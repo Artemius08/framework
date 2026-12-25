@@ -19,7 +19,7 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 function demo(library) {
   const spot = h('div', { class: 'demo' }), world = h('div', { class: 'worldview' }), sky = h('div');
-  const tabs = WORLDS.map(([bg], i) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => open(i) }, h('img', { src: `/bg/tile-${bg}.webp`, alt: '', loading: 'lazy' }), h('span', null, BGS[bg])));
+  const tabs = WORLDS.map(([bg], i) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => open(i) }, h('img', { src: `/bg/tile-${bg}-s.webp`, alt: '', loading: 'lazy', width: 280, height: 280 }), h('span', null, BGS[bg])));
   let my = 0;
   const open = async (i) => {
     const turn = ++my, [bg, type] = WORLDS[i]; started = true;
@@ -82,7 +82,7 @@ const kinds = () => {
 };
 
 const last = () => h('section', { class: 'h-last' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Перша вправа готова за кілька хвилин')), h('p', { class: 'lead' }, $('Почати можна безкоштовно. Учням не потрібна електронна пошта.')), h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Спершу подивитися вправи'), '/training', 'btn big'))),
-  h('div', { class: 'h-tiles', 'aria-hidden': 'true' }, ['zoshyt', 'school'].map((n) => h('img', { src: `/bg/tile-${n}.webp`, alt: '', width: 640, height: 640 })))));
+  h('div', { class: 'h-tiles', 'aria-hidden': 'true' }, ['zoshyt', 'school'].map((n) => h('img', { src: `/bg/tile-${n}.webp`, alt: '', loading: 'lazy', width: 640, height: 640 })))));
 
 const foot = () => h('footer', { class: 'h-foot' }, h('div', { class: 'in' },
   h('div', null, h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')), h('p', null, $('Інтерактивні вправи для школи й підготовки до неї.'))),

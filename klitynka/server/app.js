@@ -1,10 +1,6 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
-import { gzip } from 'node:zlib';
-import { promisify } from 'node:util';
-import { join, extname, normalize, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
+import { extname } from 'node:path';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, KID_TYPES } from './content.js';
 import { cleanLook, isMine } from '../public/js/looks.js';
@@ -18,15 +14,13 @@ import { createMail } from './mail.js';
 import { LIMITS, sniff, range, newFileId } from './files.js';
 import { LIBRARY } from './library.js';
 import { pageOf, robots, sitemap } from './pages.js';
+import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
 import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
 import { grade, overview, classReport, assignmentReport, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
 
-const gzipAsync = promisify(gzip);
-const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.xml': 'application/xml; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 const SESSION_MS = 30 * 864e5;
 const COOKIE = 'klitynka';
 
@@ -744,10 +738,12 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
 
   // ── HTTP ──
+  const signedIn = (req) => {
+    const token = /(?:^|;\s*)klitynka=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1], hash = token && tokenHash(token);
+    return { hash, user: hash && db.get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?', hash, Date.now()) };
+  };
   async function api(req, res, url) {
-    const token = /(?:^|;\s*)klitynka=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
-    const hash = token && tokenHash(token);
-    const user = hash && db.get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires > ?', hash, Date.now());
+    const { hash, user } = signedIn(req);
     const ctx = { req, res, user, token: hash, query: url.searchParams };
     if (user) knowScale(scaleOf(user));
     for (const r of routes) {
@@ -771,33 +767,23 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   /** Адреса сайту для посилань у коді сторінки: із налаштувань, а коли їх немає, то та, за якою відкрили. */
   const originOf = (req) => base ?? `${secure(req) ? 'https' : 'http'}://${/^[\w.:[\]-]{1,255}$/.test(req.headers.host ?? '') ? req.headers.host : 'localhost'}`;
   const byShare = (code) => { const a = db.get('SELECT title, type, look FROM activities WHERE share = ?', code); return a && { title: a.title, type: a.type, bg: lookOf(a).bg }; };
-  async function send(req, res, { status = 200, type, body, cache = 'no-cache', small = null, tag = `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"` }) {
-    res.setHeader('Content-Type', type); res.setHeader('Cache-Control', cache); res.setHeader('ETag', tag); res.setHeader('Vary', 'Accept-Encoding');
+  async function send(req, res, { status = 200, type, body, cache = 'no-cache', small = null, vary = null, tag = tagOf(body) }) {
+    res.setHeader('Content-Type', type); res.setHeader('Cache-Control', cache); res.setHeader('ETag', tag); res.setHeader('Vary', ['Accept-Encoding', vary].filter(Boolean).join(', '));
     if (status === 200 && req.headers['if-none-match']?.includes(tag)) { res.writeHead(304).end(); return; }
-    const zip = small && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
-    if (zip) res.setHeader('Content-Encoding', 'gzip');
-    res.writeHead(status); res.end(zip ? small : body);
+    const how = small && ways(req);
+    if (how) res.setHeader('Content-Encoding', how);
+    res.writeHead(status); res.end(how ? small[how] : body);
   }
   async function servePage(req, res, url) {
-    if (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') { const x = extname(url.pathname), body = (x === '.txt' ? robots : sitemap)(originOf(req)); return send(req, res, { type: MIME[x], body, small: await gzipAsync(body) }); }
-    const { status, html } = pageOf(url, originOf(req), byShare);
-    return send(req, res, { status, type: MIME['.html'], body: html, small: await gzipAsync(html) });
+    if (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') { const x = extname(url.pathname), body = (x === '.txt' ? robots : sitemap)(originOf(req)); return send(req, res, { type: MIME[x], body, small: await pack(body) }); }
+    const { v, first } = await release(), { user } = signedIn(req);
+    const { status, html } = pageOf(url, originOf(req), byShare, { v, first: user?.role === 'teacher' ? first.teacher : !user && url.pathname === '/' ? first.home : first.all });
+    return send(req, res, { status, type: MIME['.html'], body: html, small: await pack(html) });
   }
   async function serveStatic(req, res, pathname) {
-    const spoken = /^\/voice\/(uk|en)\/([a-f0-9]{16})\.mp3$/.exec(pathname);
-    if (spoken && !(await stat(join(PUBLIC, pathname)).catch(() => null))) return serveVoice(req, res, spoken[1], spoken[2]);
-    let path;
-    try { path = normalize(join(PUBLIC, decodeURIComponent(pathname))); } catch { missing(); }
-    if (!path.startsWith(PUBLIC + sep) || !MIME[extname(path)]) missing();
-    const ext = extname(path), at = (await stat(path).catch(missing)).mtimeMs;
-    let f = served.get(path);
-    if (f?.at !== at) {
-      const body = await readFile(path).catch(missing);
-      f = { at, body, tag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`, small: /^\.(js|css|svg|webmanifest)$/.test(ext) && body.length > 900 ? await gzipAsync(body) : null };
-      served.set(path, f);
-    }
-    // Шрифти й бібліотека мають версію в назві файлу. Решту браузер перепитує і, якщо нічого не змінилося, не завантажує знову.
-    return send(req, res, { type: MIME[ext], body: f.body, small: f.small, tag: f.tag, cache: ext === '.woff2' || path.includes(`${sep}vendor${sep}`) ? 'public, max-age=31536000' : ext === '.mp3' ? 'public, max-age=604800' : 'no-cache' });
+    const f = await asset(req, pathname), spoken = !f && /^\/voice\/(uk|en)\/([a-f0-9]{16})\.mp3$/.exec(pathname);
+    if (spoken) return serveVoice(req, res, spoken[1], spoken[2]);
+    return send(req, res, f ?? missing());
   }
 
   return createServer(async (req, res) => {

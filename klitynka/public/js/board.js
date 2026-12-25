@@ -8,7 +8,7 @@ const KEY = 'klitynka-board', skip = () => { try { return sessionStorage.getItem
 /** onpick(bg) викликається, коли натиснули на клітинку й герой до неї дострибнув. */
 export function board(onpick) {
   const tag = h('span', { class: 'b-tag', hidden: true, 'aria-hidden': 'true' });
-  const box = h('div', { class: 'board' }, h('img', { src: '/bg/board.webp', width: 1800, height: 1500, alt: $('Аркуш у клітинку, на якому кожна клітинка – маленький світ: замок на галявині, ракета в космосі, острів у морі, зимова хатинка, осінь, ліс і веселка') }), tag);
+  const box = h('div', { class: 'board' }, h('img', { src: '/bg/board.webp', srcset: '/bg/board-s.webp 1000w, /bg/board.webp 1800w', sizes: '(min-width:1000px) 66vw, 124vw', fetchpriority: 'high', width: 1800, height: 1500, alt: $('Аркуш у клітинку, на якому кожна клітинка – маленький світ: замок на галявині, ракета в космосі, острів у морі, зимова хатинка, осінь, ліс і веселка') }), tag);
   if (rich3d() && !skip()) (window.requestIdleCallback ?? ((f) => setTimeout(f, 400)))(() => alive(box, tag, onpick).catch(() => {}), { timeout: 1500 });
   return box;
 }
