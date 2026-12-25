@@ -38,7 +38,7 @@ function namesBox(user, changed) {
 // ── Колесо імен ──
 function wheel(user) {
   const out = new Set(); let turn = 0, busy = false, list = [];
-  const say = h('p', { class: 't-say', 'aria-live': 'assertive' }), box = h('div', { class: 't-disc' });
+  const say = h('p', { class: 'ls-say', 'aria-live': 'assertive' }), box = h('div', { class: 'ls-disc' });
   const once = h('input', { type: 'checkbox', checked: true, onchange: () => { out.clear(); draw(); } });
   const at = (a, r) => { const t = ((a - 90) * Math.PI) / 180; return [r * Math.cos(t), r * Math.sin(t)].map((v) => v.toFixed(2)); };
   const spin = btn($('Крутити'), () => roll(), 'main big');
@@ -76,7 +76,7 @@ function wheel(user) {
     busy = false; spin.disabled = false; spin.textContent = $('Крутити ще');
   }
   box.addEventListener('click', () => roll());
-  return { side: [...namesBox(user, () => { if (busy) return; out.clear(); say.classList.remove('on'); draw(); }), h('label', { class: 'check' }, once, $('Не повторювати: хто відповів, зникає з колеса, доки не відповідять усі'))], board: [h('div', { class: 't-wheel' }, box, h('div', { class: 't-talk' }, say, spin))], start: draw };
+  return { side: [...namesBox(user, () => { if (busy) return; out.clear(); say.classList.remove('on'); draw(); }), h('label', { class: 'check' }, once, $('Не повторювати: хто відповів, зникає з колеса, доки не відповідять усі'))], board: [h('div', { class: 'ls-wheel' }, box, h('div', { class: 'ls-talk' }, say, spin))], start: draw };
 }
 
 // ── Поділ на групи ──
@@ -84,14 +84,14 @@ const BEASTS = ['🦊', '🐻', '🐼', '🐸', '🦁', '🐰', '🐯', '🦉', 
 /** Скільки буде груп, коли задано розмір: нікого не лишаємо наодинці. */
 const howMany = (n, size) => { const up = Math.ceil(n / size); return Math.max(1, up > 1 && size > 1 && Math.floor(n / up) < 2 ? up - 1 : up); };
 function stepper(label, value, min, max, set) {
-  const out = h('output', { class: 't-num' }, String(value));
+  const out = h('output', { class: 'ls-num' }, String(value));
   const move = (d) => { value = Math.min(max, Math.max(min, value + d)); out.textContent = String(value); less.disabled = value <= min; plus.disabled = value >= max; set(value); };
   const less = h('button', { type: 'button', class: 'btn', 'aria-label': $('Менше'), disabled: value <= min, onclick: () => move(-1) }, '–'), plus = h('button', { type: 'button', class: 'btn', 'aria-label': $('Більше'), disabled: value >= max, onclick: () => move(1) }, '+');
-  return h('div', { class: 't-count', role: 'group', 'aria-label': label }, less, out, plus);
+  return h('div', { class: 'ls-count', role: 'group', 'aria-label': label }, less, out, plus);
 }
 const split = { by: 'count', count: 3, size: 4 };
 function groups(user) {
-  const table = h('ol', { class: 't-groups', 'aria-live': 'polite' }), steps = h('div'); let last = [];
+  const table = h('ol', { class: 'ls-groups', 'aria-live': 'polite' }), steps = h('div'); let last = [];
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': $('Як ділити') }, [['count', $('Скільки груп')], ['size', $('Скільки в групі')]].map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(split.by === k), onclick: (e) => { split.by = k; for (const b of seg.children) b.setAttribute('aria-pressed', String(b === e.currentTarget)); draw(); deal(); } }, t)));
   const draw = () => steps.replaceChildren(split.by === 'count' ? stepper($('Скільки груп'), split.count, 2, 15, (v) => { split.count = v; deal(); }) : stepper($('Скільки в групі'), split.size, 2, 10, (v) => { split.size = v; deal(); }));
   function deal(loud) {
@@ -103,7 +103,7 @@ function groups(user) {
     if (loud) sfx('boost');
   }
   const copy = btn($('Скопіювати'), async () => { try { await navigator.clipboard.writeText(last.map((g, k) => `${$`Група ${k + 1}`}: ${g.join(', ')}`).join('\n')); toast($('Скопійовано')); } catch { toast($('Не вдалося скопіювати')); } });
-  return { side: [seg, steps, ...namesBox(user, () => deal())], board: [table, h('div', { class: 't-acts' }, btn($('Перемішати'), () => deal(true), 'main big'), copy)], start: () => { draw(); deal(); } };
+  return { side: [seg, steps, ...namesBox(user, () => deal())], board: [table, h('div', { class: 'ls-acts' }, btn($('Перемішати'), () => deal(true), 'main big'), copy)], start: () => { draw(); deal(); } };
 }
 
 // ── Таймер. Іде далі, навіть коли вчитель відкрив вправу: тоді залишок видно в кутку. ──
@@ -115,8 +115,8 @@ async function awake(on) {
 function chip() {
   const show = time.end && !here().startsWith('/tools/timer');
   if (!show) { time.chip?.remove(); time.chip = null; return; }
-  if (!time.chip) { time.chip = link('', '/tools/timer', 't-chip'); time.chip.setAttribute('aria-label', $('Таймер')); document.body.append(time.chip); }
-  time.chip.textContent = clock(leftNow()); time.chip.classList.toggle('t-soon', leftNow() < 10500);
+  if (!time.chip) { time.chip = link('', '/tools/timer', 'ls-chip'); time.chip.setAttribute('aria-label', $('Таймер')); document.body.append(time.chip); }
+  time.chip.textContent = clock(leftNow()); time.chip.classList.toggle('ls-soon', leftNow() < 10500);
 }
 function beat() {
   const left = leftNow(), sec = Math.ceil(left / 1000);
@@ -134,20 +134,20 @@ function run() { time.over = false; if (time.left <= 0) time.left = time.total; 
 const setTime = (ms) => { halt(ms); time.total = ms; time.over = false; time.draw?.(); };
 function timer() {
   const R = 92, L = 2 * Math.PI * R, arc = s('circle', { r: R, class: 'on', 'stroke-dasharray': L, transform: 'rotate(-90)' }), text = h('b', { role: 'timer' }), note = h('span', { 'aria-live': 'assertive' });
-  const face = h('div', { class: 't-clock' }, s('svg', { viewBox: '-104 -104 208 208', 'aria-hidden': 'true' }, s('circle', { r: 103, class: 'plate' }), s('circle', { r: R, class: 'road' }), arc), h('div', null, text, note));
+  const face = h('div', { class: 'ls-clock' }, s('svg', { viewBox: '-104 -104 208 208', 'aria-hidden': 'true' }, s('circle', { r: 103, class: 'plate' }), s('circle', { r: R, class: 'road' }), arc), h('div', null, text, note));
   const go = btn('', () => { if (time.end) halt(leftNow()); else run(); draw(); }, 'main big'), again = btn($('Спочатку'), () => setTime(time.total));
   const add = btn($('+1 хвилина'), () => { if (time.end) { time.end += 60000; time.total = Math.max(time.total, leftNow()); } else { time.left += 60000; time.total = Math.max(time.total, time.left); time.over = false; } draw(); });
   const own = h('input', { type: 'number', min: 1, max: 180, inputmode: 'numeric', value: String(Math.round(time.total / 60000) || 1), oninput: () => { const v = Math.round(Number(own.value)); if (v >= 1 && v <= 180) setTime(v * 60000); mark(); } });
-  const ready = [1, 2, 3, 5, 10, 15, 20, 45], chips = h('div', { class: 't-mins', role: 'group', 'aria-label': $('Скільки хвилин') }, ready.map((m) => h('button', { type: 'button', class: 'btn', onclick: () => { own.value = String(m); setTime(m * 60000); mark(); } }, String(m))));
+  const ready = [1, 2, 3, 5, 10, 15, 20, 45], chips = h('div', { class: 'ls-mins', role: 'group', 'aria-label': $('Скільки хвилин') }, ready.map((m) => h('button', { type: 'button', class: 'btn', onclick: () => { own.value = String(m); setTime(m * 60000); mark(); } }, String(m))));
   const mark = () => ready.forEach((m, k) => chips.children[k].setAttribute('aria-pressed', String(time.total === m * 60000)));
   function draw() {
     const left = leftNow();
     text.textContent = clock(Math.ceil(left / 1000) * 1000); arc.setAttribute('stroke-dashoffset', String(L * (1 - Math.min(1, left / time.total))));
-    face.classList.toggle('t-soon', !!time.end && left < 10500); face.classList.toggle('t-over', time.over); note.textContent = time.over ? $('Час вийшов!') : '';
+    face.classList.toggle('ls-soon', !!time.end && left < 10500); face.classList.toggle('ls-over', time.over); note.textContent = time.over ? $('Час вийшов!') : '';
     go.textContent = time.end ? $('Пауза') : time.left < time.total && time.left > 0 ? $('Продовжити') : $('Почати');
   }
   onLeave(() => { time.draw = null; setTimeout(chip, 0); });
-  return { side: [h('p', { class: 'f-name' }, $('Скільки хвилин')), chips, field($('Свій час, хвилин'), own), h('p', { class: 'small soft' }, $('Таймер іде далі, навіть якщо відкрити вправу: залишок буде видно в кутку.'))], board: [face, h('div', { class: 't-acts' }, go, add, again)], start: () => { time.draw = draw; mark(); draw(); chip(); } };
+  return { side: [h('p', { class: 'f-name' }, $('Скільки хвилин')), chips, field($('Свій час, хвилин'), own), h('p', { class: 'small soft' }, $('Таймер іде далі, навіть якщо відкрити вправу: залишок буде видно в кутку.'))], board: [face, h('div', { class: 'ls-acts' }, go, add, again)], start: () => { time.draw = draw; mark(); draw(); chip(); } };
 }
 
 // ── Кубики ──
@@ -156,8 +156,8 @@ const SIDES = { 1: '', 2: 'rotateY(90deg)', 3: 'rotateX(90deg)', 4: 'rotateX(-90
 const TURN = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
 const cast = { n: 2 };
 function dice() {
-  const table = h('div', { class: 't-dice' }), sum = h('p', { class: 't-sum', 'aria-live': 'polite' }); let round = 0, busy = false;
-  const cube = () => h('div', { class: 't-die' }, h('div', { class: 'cube' }, Object.entries(SIDES).map(([v, t]) => h('div', { class: 'pipside', style: `transform:${t} translateZ(calc(var(--d) / 2))` }, PIPS[v].map((p) => h('i', { style: `grid-area:${Math.ceil(p / 3)}/${((p - 1) % 3) + 1}` }))))));
+  const table = h('div', { class: 'ls-dice' }), sum = h('p', { class: 'ls-sum', 'aria-live': 'polite' }); let round = 0, busy = false;
+  const cube = () => h('div', { class: 'ls-die' }, h('div', { class: 'cube' }, Object.entries(SIDES).map(([v, t]) => h('div', { class: 'pipside', style: `transform:${t} translateZ(calc(var(--d) / 2))` }, PIPS[v].map((p) => h('i', { style: `grid-area:${Math.ceil(p / 3)}/${((p - 1) % 3) + 1}` }))))));
   const put = () => { table.replaceChildren(...Array.from({ length: cast.n }, cube)); table.style.setProperty('--many', String(cast.n)); round = 0; };
   async function roll() {
     if (busy) return;
@@ -178,12 +178,12 @@ function dice() {
 const MAKE = { wheel, groups, timer, dice };
 export function tools(user, kind = 'wheel') {
   const t = MAKE[kind](user), [title, text] = TOOLS[kind];
-  const full = h('button', { type: 'button', class: 'tool t-full', 'aria-label': $('На весь екран'), title: $('На весь екран'), onclick: toggleZen }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' })));
-  const stage = stageOf({ bg: BG[kind], motion: 'on' }, false, full, h('div', { class: `t-board is-${kind}` }, t.board));
-  stage.classList.add('t-stage');
+  const full = h('button', { type: 'button', class: 'tool ls-full', 'aria-label': $('На весь екран'), title: $('На весь екран'), onclick: toggleZen }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5' })));
+  const stage = stageOf({ bg: BG[kind], motion: 'on' }, false, full, h('div', { class: `ls-board on-${kind}` }, t.board));
+  stage.classList.add('ls-stage');
   const view = h('div', { class: 'lesson' }, h('div', { class: 'page' }, h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', { class: 'soft' }, text))),
-    h('nav', { class: 't-tabs', 'aria-label': $('Інструменти для уроку') }, Object.entries(TOOLS).map(([k, [n, , pic]]) => h('a', { href: toolPath(k), 'aria-current': k === kind ? 'page' : null }, picture(pic, '', ''), n))),
-    h('div', { class: 't-cols' }, stage, h('section', { class: 'sheet t-side', 'aria-label': $('Налаштування') }, t.side))), !user && foot());
+    h('nav', { class: 'ls-tabs', 'aria-label': $('Інструменти для уроку') }, Object.entries(TOOLS).map(([k, [n, , pic]]) => h('a', { href: toolPath(k), 'aria-current': k === kind ? 'page' : null }, picture(pic, '', ''), n))),
+    h('div', { class: 'ls-cols' }, stage, h('section', { class: 'sheet ls-side', 'aria-label': $('Налаштування') }, t.side))), !user && foot());
   t.start();
   return view;
 }

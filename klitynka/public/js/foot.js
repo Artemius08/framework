@@ -11,4 +11,4 @@ export const foot = () => h('footer', { class: 'h-foot' }, h('div', { class: 'in
   h('div', { class: 'h-langs' }, h('b', null, $('Мова сайту')), Object.entries(LANGS).map(([k, n]) => h('button', { type: 'button', lang: k, 'aria-pressed': String(k === lang()), onclick: () => setLang(k) }, n))),
   h('p', { class: 'credits' }, $('Тривимірні моделі: Fluent Emoji, Microsoft, ліцензія MIT. Голос створено штучним інтелектом: Supertonic 3, ліцензія OpenRAIL-M'))));
 /** Чотири кнопки для кабінету вчителя. */
-export const toolStrip = () => h('section', { class: 't-strip', 'aria-label': $('Інструменти для уроку') }, h('h2', null, $('Інструменти для уроку')), h('div', { class: 't-tabs' }, Object.entries(TOOLS).map(([k, [n, , pic]]) => h('a', { href: toolPath(k) }, picture(pic, '', ''), n))));
+export const toolStrip = () => h('section', { class: 'ls-strip', 'aria-label': $('Інструменти для уроку') }, h('h2', null, $('Інструменти для уроку')), h('div', { class: 'ls-tabs' }, Object.entries(TOOLS).map(([k, [n, , pic]]) => h('a', { href: toolPath(k) }, picture(pic, '', ''), n))));

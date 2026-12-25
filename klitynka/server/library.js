@@ -3,6 +3,7 @@ import { cleanContent } from './content.js';
 import { MORE } from './library-more.js';
 import { english } from './library-en.js';
 import { NEXT_UK, NEXT_EN } from './library-next.js';
+import { PLUS_UK, PLUS_EN } from './library-plus.js';
 import { ORDER_UK, ORDER_EN, WORDS_UK, WORDS_EN } from './library-order.js';
 
 const P = (...rows) => ({ pairs: rows.map(([a, b]) => ({ a, b })) });
@@ -60,7 +61,7 @@ const LOOKS = `meadow happy fox confetti|school march train stars|rainbow dream 
 forest calm fox stars|meadow calm bee balloons|winter dream train confetti|school march fox confetti|meadow happy bee stars|space dream rocket stars|forest dream none confetti|autumn happy train confetti|meadow happy turtle balloons|
 meadow calm bee stars|meadow happy fox balloons|autumn happy train confetti|space dream rocket stars|space dream rocket stars|school march fox confetti|sea calm none balloons`
   .split('|').map((x, i) => { const [bg, music, hero, fx] = x.trim().split(' '); return { bg, music, hero, fx, game: PLOTS[i % 4] }; });
-const SCHOOL_LOOKS = { 'Дії з дробами': { hint: 'on', bg: 'space', game: 'boss' }, 'Козацька доба': { timer: '30', lives: '3', points: 'on', pace: 'auto', bg: 'meadow', game: 'race' }, 'Колесо знань': { bg: 'space', fx: 'stars', points: 'on' }, 'Будова рослини': { hint: 'on' }, 'Irregular verbs': { bg: 'autumn' }, 'Частини дому': { bg: 'meadow' } };
+const SCHOOL_LOOKS = { 'Частини мови': { bg: 'school' }, 'Animals': { bg: 'forest' }, 'Апостроф': { bg: 'autumn' }, 'Географія України': { bg: 'meadow' }, 'Клітина': { bg: 'space' }, 'Міста України': { bg: 'meadow' }, 'Дії з дробами': { hint: 'on', bg: 'space', game: 'boss' }, 'Козацька доба': { timer: '30', lives: '3', points: 'on', pace: 'auto', bg: 'meadow', game: 'race' }, 'Колесо знань': { bg: 'space', fx: 'stars', points: 'on' }, 'Будова рослини': { hint: 'on' }, 'Irregular verbs': { bg: 'autumn' }, 'Частини дому': { bg: 'meadow' } };
 
 /** Вправи, що одразу відкриваються кульками, рибками чи скриньками: номер у добірці й спосіб. */
 const WAYS = { 2: 'fish', 3: 'moles', 4: 'balloons', 18: 'chest', 27: 'plane', 31: 'chest', 37: 'balloons', 38: 'plane', 39: 'chest', 41: 'balloons', 43: 'fish', 45: 'moles', 51: 'plane', 56: 'moles', 57: 'fish', 62: 'balloons', 65: 'moles', 66: 'balloons', 67: 'fish', 70: 'chest', 72: 'balloons', 76: 'plane', 86: 'plane', 93: 'moles', 96: 'chest', 99: 'plane' };
@@ -68,4 +69,4 @@ const UK = [...KIDS, ...SCHOOL, ...MORE].map(([title, subject, type, raw, own], 
 const made = (lang) => ({ title, subject, type, raw, look }) => { const content = cleanContent(type, raw); return { title, subject, type, look, lang, content: lang === 'uk' ? content : { ...content, lang } }; };
 const plain = ([title, subject, type, raw, look]) => ({ title, subject, type, raw, look });
 // Адреса вправи — її номер у цьому списку, тож нове додаємо лише в самий кінець.
-export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en')), ...NEXT_UK.map(plain).map(made('uk')), ...NEXT_EN.map(plain).map(made('en')), ...ORDER_UK.map(plain).map(made('uk')), ...ORDER_EN.map(plain).map(made('en')), ...WORDS_UK.map(plain).map(made('uk')), ...WORDS_EN.map(plain).map(made('en'))];
+export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en')), ...NEXT_UK.map(plain).map(made('uk')), ...NEXT_EN.map(plain).map(made('en')), ...ORDER_UK.map(plain).map(made('uk')), ...ORDER_EN.map(plain).map(made('en')), ...WORDS_UK.map(plain).map(made('uk')), ...WORDS_EN.map(plain).map(made('en')), ...PLUS_UK.map(plain).map(made('uk')), ...PLUS_EN.map(plain).map(made('en'))];

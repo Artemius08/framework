@@ -190,3 +190,8 @@ test('інструменти для уроку мають свої адреси,
   // Жодної групи з однієї дитини, якщо дітей вистачає на пари.
   for (let n = 2; n <= 40; n++) for (let size = 2; size <= 10; size++) { const g = howMany(n, size); assert.ok(g >= 1 && Math.floor(n / g) >= 2, `${n} по ${size}: груп ${g}`); }
 });
+test('класи видів вправ (t-…) належать лише вправам: інші сторінки їх не чіпають', async () => {
+  // Гравець дає полю клас t-<вид>. Однойменний стиль з іншої сторінки ламає вправу.
+  const { TYPES, KID_TYPES } = await import('../public/js/types.js'), types = [...Object.keys(TYPES), ...Object.keys(KID_TYPES)].join('|');
+  for (const f of ['style', 'home', 'print']) { const css = readFileSync(new URL(`../public/${f}.css`, import.meta.url), 'utf8'); assert.deepEqual(css.match(new RegExp(`\\.t-(${types})\\b`, 'g')) ?? [], [], f); }
+});

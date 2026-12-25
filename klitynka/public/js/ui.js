@@ -87,7 +87,7 @@ export const SKILLS = {
 export const WAYS = {
   ask: [$('Запитання й відповіді'), '❓', ['quiz', 'truefalse', 'wheel', 'flash']], join: [$('З’єднати й розкласти'), '🧩', ['match', 'twins', 'groups', 'rank', 'gaps', 'labels']], spell: [$('Слова й літери'), '🔤', ['phrase', 'guess', 'anagram', 'typing', 'crossword', 'wordsearch']],
 };
-const SUBJECT_ICONS = [['матем|алгеб|геометр|math|algebr|geometr', '📐'], ['літерат|читан|literat|reading', '📚'], ['англ|німец|франц|польс|мова|english|language|vocabul|spelling|grammar', '📖'], ['істор|histor', '🏰'], ['географ|світ|geograph|general|world', '🌍'], ['біолог|природ|biolog|nature|science', '🌱'], ['фізик|хімі|physic|chemi', '🔬'], ['інформ|comput', '⌨'], ['музи|music', '🎵'], ['мистец|малюв|^art|drawing', '🎨'], ['здоров|безпек|health|safety', '❤'], ['фізкульт|спорт|sport|^pe$', '⚽']];
+const SUBJECT_ICONS = [['матем|алгеб|геометр|math|algebr|geometr', '📐'], ['літерат|читан|literat|reading', '📚'], ['англ|німец|франц|польс|мова|english|language|vocabul|spelling|grammar', '📖'], ['істор|histor', '🏰'], ['географ|світ|geograph|general|world', '🌍'], ['біолог|природ|biolog|nature|science', '🌱'], ['фізик|хімі|physic|chemi', '🔬'], ['інформ|comput', '⌨'], ['музи|music', '🎵'], ['мистец|малюв|^art|drawing', '🎨'], ['громад|право|civic|law', '⚖'], ['здоров|безпек|health|safety', '❤'], ['фізкульт|спорт|sport|^pe$', '⚽']];
 /** Категорія вправи: для дошкільнят це напрям розвитку, для школи — предмет. */
 export function categoryOf(a) {
   if (isKid(a.type)) { const k = skillOf(a.type); return { key: `kid:${k}`, name: SKILLS[k][0], icon: SKILLS[k][1], kid: true }; }
