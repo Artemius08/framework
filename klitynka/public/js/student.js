@@ -1,5 +1,5 @@
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell } from './ui.js';
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell, folded } from './ui.js';
 import { player, resultView } from './player.js';
 import { heroPic } from './game.js';
 import { gradeLine, bars } from './charts.js';
@@ -43,10 +43,10 @@ export async function tasks(user) {
           : h('div', { class: 'done-all' }, greeter(user.hero), picture('🎈', '', ''), h('p', null, h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
         soon.length > 0 && [h('h2', { class: 'part' }, $('Скоро')), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, soon.map((a) => h('li', null, h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type))), said(a.note)), opensTag(a)))))],
         wrong && mistakesCard(wrong),
-        rest.length > 0 && [h('h2', { class: 'part' }, $('Завершені')), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, rest.map((a) => h('li', null,
+        rest.length > 0 && [h('h2', { class: 'part' }, $('Завершені')), whole(h('ul', { class: 'list' }), rest.map((a) => h('li', { class: canPlay(a) ? null : 'keep' },
           h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type))), said(a.comment)),
           h('div', { class: 'row' }, a.best ? [canPlay(a) && btn($('Ще спроба'), start(a.id)), link(isKid(a.type) ? $('Зірочки') : $('Розбір'), `/play/${a.best.id}`, 'btn quiet'), mark(a.best.grade, a.type)]
-            : h('span', { class: 'tag bad' }, $('Не здано')))))))]]);
+            : h('span', { class: 'tag bad' }, $('Не здано'))))))]]);
 }
 
 export async function play(id, alive) {
@@ -69,13 +69,16 @@ export async function play(id, alive) {
   return root;
 }
 
-export const mistakesList = (list) => h('ul', { class: 'items' }, list.map((m) => h('li', null,
+/** Аркуш із довгим списком: решта рядків відкривається кнопкою. */
+const whole = (into, rows) => { const f = folded(into, rows); return h('div', { class: 'sheet' }, f.into, f.more); };
+export const mistakesList = (list) => { const f = folded(h('ul', { class: 'items' }), list.map((m) => h('li', null,
   h('div', { style: 'font-weight:550' }, rich(m.prompt)),
   h('div', { class: 'small' }, h('span', { class: 'err' }, m.given ? [$('Відповідь: '), rich(m.given)] : $('Без відповіді')), h('span', { style: 'color:var(--ok)' }, $(' Правильно: '), rich(m.answer))),
-  h('div', { class: 'small soft' }, m.title))));
+  h('div', { class: 'small soft' }, m.title))), 6); return h('div', null, f.into, f.more); };
 
 /** Спільні блоки статистики: їх бачить і учень, і вчитель на сторінці учня. */
 export function statBlocks(r, { mistakesTitle, resultHref }) {
+  const works = folded(h('tbody'), r.results.map((x) => h('tr', null, h('td', null, resultHref ? link(x.title, resultHref(x)) : x.title), h('td', { style: 'white-space:nowrap' }, day(x.finished)), h('td', { class: 'r num' }, clock(x.duration)), h('td', { class: 'r num' }, isKid(x.type) ? stars(x.grade) : h('b', null, gradeText(x.grade))))), 10);
   const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
   const avgBars = (rows, name) => bars(rows.map((x) => ({ label: name(x.key), value: x.avg, note: gradeText(x.avg, true), title: pl(x.n, $('завдання'), $('завдання'), $('завдань')) })), 12);
   return [
@@ -88,7 +91,7 @@ export function statBlocks(r, { mistakesTitle, resultHref }) {
       h('section', { class: 'sheet' }, h('h2', null, mistakesTitle), r.mistakes.length ? mistakesList(r.mistakes) : h('p', { class: 'soft' }, $('Помилок для повторення немає.'))),
       h('section', { class: 'sheet' }, h('h2', null, $('Здані завдання')), h('div', { class: 'scroll' }, h('table', null,
         h('thead', null, h('tr', null, h('th', null, $('Завдання')), h('th', null, $('Здано')), h('th', { class: 'r' }, $('Час')), h('th', { class: 'r' }, $('Оцінка')))),
-        h('tbody', null, r.results.map((x) => h('tr', null, h('td', null, resultHref ? link(x.title, resultHref(x)) : x.title), h('td', null, day(x.finished)), h('td', { class: 'r num' }, clock(x.duration)), h('td', { class: 'r num' }, isKid(x.type) ? stars(x.grade) : h('b', null, gradeText(x.grade)))))))))),
+        works.into)), works.more)),
   ];
 }
 

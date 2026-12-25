@@ -123,6 +123,12 @@ export const more = (label, ...items) => {
   return d;
 };
 
+/** Довгий список: спершу кілька рядків, решту відкриває кнопка more. into — список або тіло таблиці. */
+export function folded(into, rows, n = 8) {
+  const rest = rows.length > n + 2 ? rows.slice(n) : []; into.append(...rows.slice(0, rows.length - rest.length));
+  const more = rest.length > 0 && h('p', { class: 'unfold' }, btn($`Показати ще ${rest.length}`, () => { into.append(...rest); more.remove(); rest[0].querySelector('a,button')?.focus(); }));
+  return { into, more };
+}
 export const field = (label, input, hint) => h('label', { class: 'f' }, label, hint && h('small', null, hint), input);
 /** Оцінка у шкалі вчителя. average — середня з кількох робіт. */
 export const gradeText = (g, average = false) => { if (g === null || g === undefined) return '–'; const v = gradeView(g, average); return typeof v === 'number' ? fmt(v) : v; };
