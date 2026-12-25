@@ -9,6 +9,9 @@ const many = (n, fn) => Array.from({ length: n }, (_, k) => fn(k));
 // ── Рухомий фон: легкі картинки поверх малюнка. Рухаються лише transform та opacity, тож це не навантажує пристрій. ──
 const drop = (cls, kids, { x = [0, 100], t = [9, 18], size = [18, 34] } = {}) => { const time = rnd(...t); return h('i', { class: cls, style: `left:${rnd(...x)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s;--x:${rnd(-90, 90)}px` }, kids); };
 const across = (p, { y = [8, 60], t = [22, 40], size = [38, 60], back = false } = {}) => { const time = rnd(...t); return h('i', { class: `cross-by ${back ? 'back' : ''}`, style: `top:${rnd(...y)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('b', { class: p === '🚀' ? 'as-is' : null }, picture(p, '', ''))); };
+/** Птах чи звір із моделей гри: летить праворуч, а назад — віддзеркалений. */
+const flyer = (n, { y = [10, 38], t = [22, 32], size = [44, 60], back = false } = {}) => { const time = rnd(...t); return h('i', { class: `cross-by ${back ? 'back' : ''}`, style: `top:${rnd(...y)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('b', null, h('img', { class: 'flyer', src: `/game/fly-${n}.webp`, alt: '' }))); };
+const sweet = (n) => h('img', { class: 'flyer', src: `/game/fly-${n}.webp`, alt: '' });
 const cloud = () => { const time = rnd(70, 130); return h('i', { class: 'cross-by', style: `top:${rnd(2, 34)}%;font-size:${rnd(60, 130)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('img', { class: 'cloud', src: '/bg/cloud.webp', alt: '' })); };
 const spark = (y = 100) => h('i', { class: 'spark', style: `left:${rnd(0, 100)}%;top:${rnd(0, y)}%;font-size:${rnd(4, 11)}px;--t:${rnd(1.8, 4.5)}s;--d:${-rnd(0, 4)}s` });
 const AIR = {
@@ -20,6 +23,12 @@ const AIR = {
   winter: () => many(34, () => drop('fall', h('u', { class: 'flake' }), { t: [9, 20], size: [6, 17] })),
   autumn: () => [many(2, cloud), many(14, (k) => drop('fall', picture(k % 3 ? '🍂' : '🍁', '', ''), { t: [10, 20] }))],
   rainbow: () => [many(4, cloud), many(20, () => spark(80)), drop('rise', picture('🎈', '', ''), { t: [20, 30], size: [40, 60] })],
+  jungle: () => [many(8, () => drop('fall', picture('🍃', '', ''), { t: [12, 22] })), many(14, () => spark()), flyer('parrot'), flyer('parrot', { back: true, y: [30, 55], size: [34, 44] }), across('🦋', { y: [45, 75], back: true }), across('🦋', { y: [30, 60], size: [28, 38] })],
+  desert: () => [many(2, cloud), many(16, () => spark(90)), flyer('jay', { size: [28, 36], y: [8, 26] })],
+  candy: () => [many(3, cloud), many(9, (k) => drop('rise', sweet(['lolly', 'donut', 'cupcake'][k % 3]), { t: [16, 28], size: [32, 50] })), many(12, () => spark(80))],
+  city: () => [many(30, () => spark(55)), h('i', { class: 'comet' }, picture('☄', '', '')), across('🦉', { y: [16, 40], t: [26, 38], size: [40, 54] })],
+  farm: () => [many(3, cloud), across('🦋', { y: [35, 70] }), across('🐝', { y: [45, 80], back: true, t: [16, 24], size: [30, 40] }), flyer('jay', { back: true, size: [38, 50] })],
+  castle: () => [many(3, cloud), many(10, () => drop('fall', picture('🌸', '', ''), { t: [12, 22], size: [16, 26] })), flyer('dove'), flyer('dove', { y: [18, 44], size: [32, 42], t: [28, 38] }), across('🦋', { y: [45, 75], back: true })],
   // Свій фон: повільні вогники, щоб не заважати малюнкові.
   my: () => many(22, () => spark()),
 };

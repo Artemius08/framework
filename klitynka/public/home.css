@@ -24,10 +24,10 @@ body:has(.landing) .bar{position:relative;z-index:5}
 /* Світи, у яких можна зіграти */
 .h-demo{padding:clamp(36px,5vw,72px) 0 0;background:linear-gradient(#fff,#e9f1fd);scroll-margin-top:0}
 .h-head{text-align:center;display:grid;justify-items:center}.h-head .lead{max-width:46ch}
-.worldtabs{display:grid;grid-template-columns:repeat(7,minmax(0,150px));justify-content:center;gap:clamp(2px,1vw,14px);margin-top:26px}
+.worldtabs{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(2px,1vw,14px);margin-top:26px}.worldtabs button{flex:0 1 calc((100% - 6*clamp(2px,1vw,14px))/7);max-width:150px;min-width:0}
 .worldtabs button{border:0;background:none;padding:0 0 14px;cursor:pointer;font-weight:650;display:grid;justify-items:center;position:relative;border-radius:18px;color:var(--ink)}
-.worldtabs img{width:118%;margin:-14% -9% -8%;transition:transform .45s cubic-bezier(.3,1.7,.5,1);pointer-events:none}
-.worldtabs span{padding:4px 14px;border-radius:99px;transition:background .2s;white-space:nowrap}
+.worldtabs img{width:118%;height:auto;margin:-14% -9% -8%;transition:transform .45s cubic-bezier(.3,1.7,.5,1);pointer-events:none}
+.worldtabs span{padding:4px 14px;border-radius:18px;transition:background .2s;text-align:center;line-height:1.2;text-wrap:balance}
 .worldtabs button:hover img{transform:translateY(-7px)}.worldtabs [aria-pressed=true] img{transform:translateY(-10px) scale(1.09)}.worldtabs [aria-pressed=true] span{background:var(--ink);color:#fff}
 .h-screen{padding:6px clamp(8px,2.4vw,40px) 0}
 .landing .worldview{position:relative;overflow:hidden;max-width:1640px;margin:0 auto;min-height:clamp(560px,86svh,860px);border-radius:clamp(22px,3vw,44px);background:#141a52 center bottom/cover;display:grid;align-content:center;padding:clamp(14px,2.4vw,34px);transition:background-image .4s}
@@ -92,7 +92,7 @@ body:has(.landing) .bar{position:relative;z-index:5}
 @media(max-width:860px){
   .h-hero{min-height:0;padding:20px 0 0;align-items:start}.h-pitch{max-width:640px}.h-pitch h1{font-size:clamp(2.6rem,9.4vw,4.4rem)}
   .board{position:relative;right:auto;top:auto;translate:0 0;width:124vw;margin:-5vw 0 -4vw -11vw}
-  .worldtabs{display:flex;overflow-x:auto;justify-content:flex-start;scroll-snap-type:x proximity;margin-inline:-16px;padding:16px 16px 4px;scrollbar-width:none}.worldtabs button{flex:0 0 112px;scroll-snap-align:center}
+  .worldtabs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scroll-snap-type:x proximity;margin-inline:-16px;padding:16px 16px 4px;scrollbar-width:none}.worldtabs button{flex:0 0 112px;scroll-snap-align:center}
   .kids-top,.h-last .in{grid-template-columns:1fr}.h-tiles{height:230px}.h-tiles img{width:300px}.h-tiles img:first-child{right:-10px;bottom:-110px}.h-tiles img:last-child{right:auto;left:-20px;top:-20px}.h-last .in{padding-bottom:0}
   .sheetgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .h-foot .in{grid-template-columns:1fr 1fr}.h-foot .in>div:first-child{grid-column:1/-1}

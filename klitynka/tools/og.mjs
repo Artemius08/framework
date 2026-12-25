@@ -17,7 +17,7 @@ const world = (w) => `<style>${css}body{background:url(/bg/${w}.webp) center/cov
 const icon = (k) => `<style>*{margin:0}body{background:${k < 1 ? '#2447d8' : 'transparent'};width:100vw;height:100vh;display:grid;place-items:center}img{width:${k * 100}%}</style><img src="/icon.svg">`;
 const JOBS = {
   'og/uk.jpg': [main('Клітинка', 'Вправи, у які діти хочуть гратися ще раз'), 1200, 630], 'og/en.jpg': [main('Klitynka', 'Exercises children want to play again'), 1200, 630],
-  ...Object.fromEntries(['zoshyt', 'school', 'meadow', 'forest', 'space', 'sea', 'winter', 'autumn', 'rainbow'].map((w) => [`og/${w}.jpg`, [world(w), 1200, 630]])),
+  ...Object.fromEntries(['zoshyt', 'school', 'meadow', 'forest', 'space', 'sea', 'winter', 'autumn', 'rainbow', 'jungle', 'desert', 'candy', 'city', 'farm', 'castle'].map((w) => [`og/${w}.jpg`, [world(w), 1200, 630]])),
   'icons/192.png': [icon(1), 192, 192], 'icons/512.png': [icon(1), 512, 512], 'icons/mask.png': [icon(0.8), 512, 512], 'icons/touch.png': [icon(0.9), 180, 180],
 };
 const b = await chromium.launch(), page = await b.newPage();
@@ -27,7 +27,9 @@ await page.route('**/*', (r) => {
   try { return r.fulfill({ contentType: TYPE[extname(p)], body: readFileSync(PUBLIC + p) }); } catch { return r.abort(); }
 });
 let html;
+const only = process.argv.slice(2);
 for (const [file, [h, width, height]] of Object.entries(JOBS)) {
+  if (only.length && !only.some((w) => file.includes(w))) continue;
   html = `<!doctype html><meta charset="utf-8">${h}`;
   await page.setViewportSize({ width, height }); await page.goto('http://og.local/page'); await page.evaluate(() => document.fonts.ready);
   writeFileSync(`${PUBLIC}/${file}`, await page.screenshot(file.endsWith('jpg') ? { type: 'jpeg', quality: 82 } : { omitBackground: true }));

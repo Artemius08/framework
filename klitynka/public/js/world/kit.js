@@ -17,12 +17,15 @@ export const weld = (...parts) => T.mergeGeometries(parts.flat(9).filter(Boolean
 /** Переносить уже зварену модель. */
 export const move = (g, p = [0, 0, 0], s = 1, r = [0, 0, 0]) => { const x = g.clone(); x.scale(s, s, s); if (r[0]) x.rotateX(r[0]); if (r[1]) x.rotateY(r[1]); if (r[2]) x.rotateZ(r[2]); return x.translate(...p); };
 
-const memo = new Map(), once = (k, f) => memo.get(k) ?? (memo.set(k, f()), memo.get(k));
-export const sph = (a = 18, b = 14) => once(`s${a}${b}`, () => new T.SphereGeometry(1, a, b));
-export const cyl = (top = 1, bottom = 1, seg = 14) => once(`c${top}|${bottom}|${seg}`, () => new T.CylinderGeometry(top, bottom, 1, seg));
-export const cone = (seg = 14) => once(`k${seg}`, () => new T.ConeGeometry(1, 1, seg));
-export const cap = (r, l) => once(`p${r}|${l}`, () => new T.CapsuleGeometry(r, l, 5, 12));
-export const ring = (r, arc = TAU, seg = 28) => once(`t${r}${arc}${seg}`, () => new T.TorusGeometry(1, r, 8, seg, arc));
+/** Скільки граней у круглих форм: у грі k = 1, для намальованих фонів і картинок більше. */
+export const Q = { k: 1 };
+const fine = (n) => (n > 8 ? Math.round(n * Q.k) : n);
+const memo = new Map(), once = (key, f) => { const k = `${key}@${Q.k}`; return memo.get(k) ?? (memo.set(k, f()), memo.get(k)); };
+export const sph = (a = 18, b = 14) => once(`s${a}|${b}`, () => new T.SphereGeometry(1, Math.round(a * Q.k), Math.round(b * Q.k)));
+export const cyl = (top = 1, bottom = 1, seg = 14) => once(`c${top}|${bottom}|${seg}`, () => new T.CylinderGeometry(top, bottom, 1, fine(seg)));
+export const cone = (seg = 14) => once(`k${seg}`, () => new T.ConeGeometry(1, 1, fine(seg)));
+export const cap = (r, l) => once(`p${r}|${l}`, () => new T.CapsuleGeometry(r, l, Math.round(5 * Q.k), Math.round(12 * Q.k)));
+export const ring = (r, arc = TAU, seg = 28) => once(`t${r}|${arc}|${seg}`, () => new T.TorusGeometry(1, r, Math.round(8 * Q.k), fine(seg), arc));
 /** Брусок зі скошеними краями: на них лягає відблиск, і форма не здається картонною. */
 export function box(w, h, d, bevel = 0.05) {
   return once(`b${w}|${h}|${d}|${bevel}`, () => {
@@ -32,18 +35,50 @@ export function box(w, h, d, bevel = 0.05) {
 }
 export const flat = (pts, depth, bevel = 0.03) => new T.ExtrudeGeometry(new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y))), { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 }).translate(0, 0, -depth / 2);
 export const star = (r = 1, depth = 0.3) => once(`star${r}${depth}`, () => flat(Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 + Math.PI / 2, k = i % 2 ? r * 0.52 : r; return [Math.cos(a) * k, Math.sin(a) * k]; }), depth, 0.06 * r));
-export const lathe = (pts, seg = 20) => new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), seg);
+export const lathe = (pts, seg = 20) => new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), fine(seg));
 /** Нерівна куля для крон і каміння. */
 export function blob(r, seed = 1, amp = 0.12) {
   return once(`l${r}|${seed}|${amp}`, () => {
-    const g = new T.SphereGeometry(r, 16, 12), p = g.attributes.position;
+    const W = Math.round(16 * Q.k), H = Math.round(12 * Q.k), g = new T.SphereGeometry(r, W, H), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r, k = 1 + amp * (Math.sin(x * 4 + seed) * Math.sin(y * 4 + seed * 2) + Math.sin(z * 5 + seed * 3) * 0.6); p.setXYZ(i, x * r * k, y * r * k, z * r * k); }
     g.computeVertexNormals();
     // Перший і останній стовпчики сітки збігаються: спільна нормаль ховає шов.
-    const m = g.attributes.normal; for (let j = 0; j <= 12; j++) { const a = j * 17, b = a + 16, v = [m.getX(a) + m.getX(b), m.getY(a) + m.getY(b), m.getZ(a) + m.getZ(b)], l = Math.hypot(...v) || 1; for (const i of [a, b]) m.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); }
+    const m = g.attributes.normal; for (let j = 0; j <= H; j++) { const a = j * (W + 1), b = a + W, v = [m.getX(a) + m.getX(b), m.getY(a) + m.getY(b), m.getZ(a) + m.getZ(b)], l = Math.hypot(...v) || 1; for (const i of [a, b]) m.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); }
     return g;
   });
 }
+
+/** Плавний обрис для lathe з кількох точок. */
+export const smooth = (pts, n = 5) => new T.SplineCurve((pts[0][1] > pts.at(-1)[1] ? pts.toReversed() : pts).map(([x, y]) => new T.Vector2(x, y))).getPoints((pts.length - 1) * Math.round(n * Q.k)).map((p) => [Math.max(0, p.x), p.y]);
+/** Тіло обертання з ребрами: кактус, корзинка тістечка, шатро. */
+export function ribbed(pts, n, amp, per = 4) {
+  const S = n * Math.round(per * Q.k), g = new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), S), p = g.attributes.position, L = pts.length;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = 1 + amp * Math.cos(Math.atan2(z, x) * n); p.setX(i, x * k); p.setZ(i, z * k); }
+  g.computeVertexNormals(); const m = g.attributes.normal;
+  for (let j = 0; j < L; j++) { const b = S * L + j, v = [m.getX(j) + m.getX(b), m.getY(j) + m.getY(b), m.getZ(j) + m.getZ(b)], l = Math.hypot(...v) || 1; for (const i of [j, b]) m.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); }
+  return g;
+}
+/** Листок: вигнута пластина вздовж осі z. w — півширина, up — як круто росте, sag — як звисає, cut — глибина зубчиків, fold — згин уздовж прожилки. */
+export function leaf(len, w, sag = 0.6, { up = 0.5, cut = 0, fold = 0.3, n = 8, wide = 0.6 } = {}) {
+  const N = cut ? n : Math.round(n * Q.k), P = [], I = [];
+  for (const s of [0, 1]) {
+    const o = P.length / 3;
+    for (let i = 0; i <= N; i++) { const t = i / N, y = len * (up * t - (up + sag) * t * t) - s * 0.012, z = len * t * (1 - 0.16 * sag * t), k = w * Math.sin(Math.PI * Math.min(1, 0.04 + 0.96 * t ** wide)) ** 0.85 * (cut && i % 2 ? 1 - cut : 1); P.push(-k, y - fold * k, z - (cut && i % 2 ? 0 : cut * k * 0.4), 0, y, z, k, y - fold * k, z - (cut && i % 2 ? 0 : cut * k * 0.4)); }
+    for (let i = 0; i < N; i++) for (const c of [0, 1]) { const a = o + i * 3 + c, b = a + 1, d = a + 3, e = a + 4; if (s) I.push(a, b, d, b, e, d); else I.push(a, d, b, b, d, e); }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
+/** Трубка вздовж кривої f(t) → [x, y]; r — товщина, числом або функцією. */
+export function pipe(f, r, seg = 16, side = 9) {
+  const S = Math.round(seg * Q.k), D = Math.round(side * Q.k), R = typeof r === 'function' ? r : () => r, P = [], N = [], I = [];
+  for (let i = 0; i <= S; i++) {
+    const t = i / S, [x, y] = f(t), [a, b] = f(t - 0.004), [c, d] = f(t + 0.004), l = Math.hypot(c - a, d - b) || 1, nx = -(d - b) / l, ny = (c - a) / l, w = R(t);
+    for (let j = 0; j <= D; j++) { const u = (j / D) * TAU, k = Math.cos(u), s = Math.sin(u); P.push(x + nx * k * w, y + ny * k * w, s * w); N.push(nx * k, ny * k, s); if (i < S && j < D) { const q = i * (D + 1) + j; I.push(q, q + 1, q + D + 1, q + 1, q + D + 2, q + D + 1); } }
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setIndex(I); return g;
+}
+/** Яскравіше за білий: вікна й лампи світяться навіть уночі. */
+export const glow = (g, k = 2.2) => { const c = g.attributes.color; for (let i = 0; i < c.count * 3; i++) c.array[i] *= k; return g; };
 
 /**
  * Затемнює низ моделі й нижні грані, підсвічує верх: так м’яке світло неба лягає у вершини й нічого не коштує відеокарті.
@@ -71,7 +106,9 @@ export function puff(parts, mix = 0.5, y = null) {
 export const clockU = { value: 0 };
 /** Світло по контуру: колір бере світ, у якому стоїть модель. */
 export const rimU = { rim: { value: new T.Color('#dff0ff') }, rimK: { value: 0.5 } };
-const RIM = `float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.4);vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
+/** Колір, яскравіший за білий, світиться сам: вікна, ліхтарі, фари. */
+export const SHINE = `#ifdef USE_COLOR\nfloat gl=max(max(vColor.r,vColor.g),vColor.b);if(gl>1.02)outgoingLight+=vColor.rgb*(gl-1.)*.55;\n#endif\n`;
+const RIM = `${SHINE}float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.4);vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
   outgoingLight+=rim*fr*rimK*(.2+.8*clamp(dot(normal,upV)*.65+.45,0.,1.))*(.35+.65*diffuseColor.rgb);\n#include <opaque_fragment>`;
 export const patch = (m, key, code = '', more = {}, head = '') => { m.onBeforeCompile = (s) => {
   Object.assign(s.uniforms, { time: clockU }, rimU, more);

@@ -1,6 +1,7 @@
 // Світ навколо вправи: земля, рослини, повітря, камера й один із чотирьох сюжетів.
 import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, lerp, clamp, ease, bounce, dice, TAU } from './kit.js';
 import { THEMES, MODELS, blueprint } from './themes.js';
+import { LANDS } from './lands.js';
 import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
 import { makeBoss } from './boss.js';
 export { quality };
@@ -51,12 +52,12 @@ function air([kind, color, n], low) {
 
 const wing = (c, d) => weld(put(sph(10, 8), c, [0.17, 0.1, 0], [0.18, 0.17, 0.012]), put(sph(10, 8), d, [0.13, -0.09, 0], [0.12, 0.11, 0.012]));
 /** Живність: літає довкола й не заважає. */
-function critter(kind, i) {
+function critter(kind, i, cols) {
   const C = ['#ff7eb0', '#ffb52e', '#7fd0ff', '#b388ff', '#ff6b57'][i % 5], g = new T.Group(), R = dice(i * 77 + 5), y0 = R(1.6, 4.6), z0 = R(-6, -1), sp = R(0.25, 0.6) * (i % 2 ? 1 : -1), ph = R(0, 9), span = 26;
   if (kind === 'butterfly' || kind === 'bird') {
-    const bird = kind === 'bird', w = bird ? weld(put(sph(10, 8), '#ffffff', [0.2, 0, 0], [0.24, 0.02, 0.1])) : wing(C, '#fff3b0');
+    const bird = kind === 'bird', B = cols?.[i % cols.length] ?? '#5a9be8', w = bird ? weld(put(sph(10, 8), '#ffffff', [0.2, 0, 0], [0.24, 0.02, 0.1])) : wing(C, '#fff3b0');
     const L = mesh(w, MAT.solid, false), r = mesh(w, MAT.solid, false); r.rotation.y = Math.PI;
-    const l2 = group(L), r2 = group(r); g.add(l2, r2, mesh(bird ? weld(put(sph(10, 8), '#5a9be8', [0, 0, 0], [0.1, 0.1, 0.24]), put(sph(10, 8), '#5a9be8', [0, 0.08, 0.2], 0.1), put(cone(6), '#ffb52e', [0, 0.07, 0.33], [0.04, 0.1, 0.04], [1.57, 0, 0])) : put(cap(0.025, 0.2), '#3a2a4a', [0, 0, 0], 1, [1.57, 0, 0]), MAT.solid, false));
+    const l2 = group(L), r2 = group(r); g.add(l2, r2, mesh(bird ? weld(put(sph(10, 8), B, [0, 0, 0], [0.1, 0.1, 0.24]), put(sph(10, 8), B, [0, 0.08, 0.2], 0.1), put(cone(6), '#ffb52e', [0, 0.07, 0.33], [0.04, 0.1, 0.04], [1.57, 0, 0])) : put(cap(0.025, 0.2), '#3a2a4a', [0, 0, 0], 1, [1.57, 0, 0]), MAT.solid, false));
     g.tick = (t, cx) => { const f = Math.sin(t * (bird ? 9 : 14) + ph) * (bird ? 0.6 : 1.1); l2.rotation.z = f; r2.rotation.z = -f; const x = (((ph * 3 + t * sp * (bird ? 3.4 : 1.6) - cx) % span) + span * 1.5) % span - span / 2 + cx; g.position.set(x, (bird ? y0 + 3 : y0) + Math.sin(t * 1.3 + ph) * 0.45, z0 - (bird ? 4 : 0)); g.rotation.set(0.25, sp > 0 ? 1.57 : -1.57, 0); };
     if (!bird) { l2.rotation.x = r2.rotation.x = 0; g.scale.setScalar(0.95); }
   } else if (kind === 'fish') {
@@ -72,7 +73,7 @@ function critter(kind, i) {
 export const COIN = () => weld(put(cyl(1, 1, 22), '#ffc21f', [0, 0, 0], [0.25, 0.07, 0.25], [1.57, 0, 0]), put(star(1, 0.3), '#fff3a8', [0, 0, 0], [0.12, 0.12, 0.17]));
 export class World {
   constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null }) {
-    const th = THEMES[THEMES[bg] ? bg : 'my'](), moving = game === 'quest' || game === 'race'; th.obstacle.forEach((g) => shade(g, 0.8));
+    const th = (THEMES[bg] ?? LANDS[bg] ?? THEMES.my)(), moving = game === 'quest' || game === 'race'; th.obstacle.forEach((g) => shade(g, 0.8));
     Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, chain: Promise.resolve(), cues: () => {} });
     this.L = moving ? total * STEP : 0;
     const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
@@ -87,7 +88,7 @@ export class World {
     this.land(th, game === 'race'); this.plant(th, R, game === 'race');
     this.far = new T.Group(); scene.add(this.far); this.backdrop(th, R);
     this.air = air(th.air, low); scene.add(this.air);
-    this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i)); scene.add(...this.pets);
+    this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); scene.add(...this.pets);
     this.sparks();
     // Герой: свій у учня, інакше той, кого обрав учитель.
     if (hero) { const h = makeHero(hero); this.hero = ride || game === 'race' ? makeRide(ride ?? 'kart', '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero); }

@@ -15,7 +15,7 @@ import { qr } from './qr.js';
 import { foot } from './foot.js';
 
 /** Світи на головній: у кожному своя вправа, яку можна пройти одразу. */
-const WORLDS = [['meadow', 'count'], ['space', 'maze'], ['sea', 'memory'], ['forest', 'sort'], ['winter', 'pattern'], ['autumn', 'quiz'], ['rainbow', 'links']];
+const WORLDS = [['meadow', 'count'], ['space', 'maze'], ['sea', 'memory'], ['forest', 'sort'], ['winter', 'pattern'], ['autumn', 'quiz'], ['rainbow', 'links'], ['farm', 'sums'], ['jungle', 'guess'], ['castle', 'twins'], ['desert', 'truefalse'], ['candy', 'compare'], ['city', 'shadow']];
 /** Виконати, коли елемент майже на екрані: важке не вантажимо, доки до нього не догортали. */
 const near = (el, fn, margin = '0px') => { const o = new IntersectionObserver(([x]) => { if (x.isIntersecting) { o.disconnect(); fn(); } }, { rootMargin: margin }); o.observe(el); return el; };
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

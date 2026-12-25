@@ -109,11 +109,11 @@ export function strip(look, total) {
   const again = (e, cls) => { e.classList.remove('jump', 'trip', 'win', 'shake', 'laugh'); void e.offsetWidth; e.classList.add(cls); };
   const fly = (k, cls = '') => { const s = h('i', { class: `s-fly ${cls}` }, picture(k, '', '')); el.append(s); setTimeout(() => s.remove(), 900); };
   // Смужка землі під героєм має колір самого світу.
-  const soil = { space: '#8a5fd0', winter: '#eef6ff', autumn: '#d99a3c', sea: '#f0d58f', rainbow: '#e8a9d8' }[look.bg]; if (soil) el.style.setProperty('--soil', soil);
-  const scene = isMine(look.bg) || look.bg === 'zoshyt' ? 'meadow' : look.bg, build = { space: 'rocket', school: 'town', autumn: 'town' }[scene] ?? 'castle';
+  const soil = { space: '#8a5fd0', winter: '#eef6ff', autumn: '#d99a3c', sea: '#f0d58f', rainbow: '#e8a9d8', jungle: '#a8794a', desert: '#e0a45c', candy: '#a5643a', city: '#5f6490', farm: '#cf9d5e', castle: '#d9b98a' }[look.bg]; if (soil) el.style.setProperty('--soil', soil);
+  const scene = isMine(look.bg) || look.bg === 'zoshyt' ? 'meadow' : look.bg, build = { space: 'rocket', school: 'town', autumn: 'town', jungle: 'temple', desert: 'pyramid', candy: 'ginger', city: 'high', farm: 'barn' }[scene] ?? 'castle';
   let n = 0, right = 0, draw = () => {}, react = () => {}, end = () => {};
   if (game === 'quest') {
-    const way = h('div', { class: 's-way' }, Array.from({ length: total }, (_, k) => [h('span', { style: `left:${k * 170 + 95}px` }, img(`ob-${k % 3}`)), h('b', { style: `left:${k * 170 + 95}px` })]), h('span', { class: 's-goal', style: `left:${total * 170 + 40}px` }, img(`build-${build}`)));
+    const way = h('div', { class: 's-way' }, Array.from({ length: total }, (_, k) => [h('span', { style: `left:${k * 170 + 95}px` }, img(isMine(look.bg) ? `ob-${k % 3}` : `ob-${look.bg}-${k % 3}`)), h('b', { style: `left:${k * 170 + 95}px` })]), h('span', { class: 's-goal', style: `left:${total * 170 + 40}px` }, img(`build-${build}`)));
     el.append(way, hero);
     draw = () => { way.style.transform = `translateX(${-n * 170}px)`; };
     react = (ok) => { again(hero, ok ? 'jump' : 'trip'); if (ok) way.querySelectorAll('b')[n - 1]?.classList.add('got'); };

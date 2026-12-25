@@ -2,6 +2,7 @@
 import { seal } from '../public/js/seal.js';
 import { $, lang } from '../public/js/i18n.js';
 import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
+import { PUZZLE_BGS } from '../public/js/looks.js';
 import { inLang } from './lang.js';
 import { crossword, wordsearch } from './grids.js';
 
@@ -83,7 +84,7 @@ function carve(n, rng) {
 }
 const DONE = () => $('Пройдено');
 /** Пазл: скільки частин і як вони лежать, у стовпцях і рядках. Тло — одна зі сцен. */
-const PUZZLES = { 4: [2, 2], 6: [3, 2], 9: [3, 3] }, PUZZLE_BGS = ['meadow', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow'];
+const PUZZLES = { 4: [2, 2], 6: [3, 2], 9: [3, 3] };
 
 export const KID_TYPES = {
   trace: {

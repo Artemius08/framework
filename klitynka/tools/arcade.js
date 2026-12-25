@@ -61,7 +61,7 @@ export function saucer() {
   o.rotation.x = 0.1; o.rotation.z = 0.05; return o;
 }
 
-const SOIL = { meadow: ['#7a4c2a', '#62c945', '#3f9e33'], winter: ['#a9c9e8', '#ffffff', '#e3f0ff'], space: ['#4a309c', '#9d7bff', '#b79dff'], sea: ['#d1a55c', '#ffe3a6', '#ffeec6'], autumn: ['#8f5224', '#f3aa3e', '#e5862a'], rainbow: ['#e59acb', '#ffffff', '#ffe3f3'] };
+const SOIL = { meadow: ['#7a4c2a', '#62c945', '#3f9e33'], winter: ['#a9c9e8', '#ffffff', '#e3f0ff'], space: ['#4a309c', '#9d7bff', '#b79dff'], sea: ['#d1a55c', '#ffe3a6', '#ffeec6'], autumn: ['#8f5224', '#f3aa3e', '#e5862a'], rainbow: ['#e59acb', '#ffffff', '#ffe3f3'], desert: ['#b9743f', '#f3cf86', '#e3b35c'], candy: ['#7a4226', '#ffc3dc', '#fff3f8'], city: ['#3b2f5e', '#3f8f6c', '#57ab80'] };
 export const SOILS = Object.keys(SOIL);
 /** Нірка з двох шарів: дно з заднім краєм і передній край, що ховає лапки. */
 export function burrow(name, front) {
@@ -210,3 +210,12 @@ export function cauldron(state) {
   o.rotation.x = 0.1; return o;
 }
 function cap2() { return sph(18, 14); }
+
+/** Птах у польоті, дивиться праворуч. */
+const bird = (body, wing, tip, beak, belly) => () => {
+  const w = (k) => [[0, 0.62, 0.3, body], [0.34, 0.6, 0.26, wing], [0.7, 0.5, 0.2, wing], [1.02, 0.36, 0.13, tip]].map(([y, l, t, c], i) => put(sph(18, 12), c, [-0.06 - i * 0.1, 0.16 + y * 0.82, k * (0.16 + y * 0.42)], [l * 0.62, 0.34, 0.05], [k * -0.42, 0, 0.32]));
+  const o = mesh(shade(weld(put(sph(24, 18), body, [0, 0, 0], [0.62, 0.34, 0.34], [0, 0, 0.12]), put(sph(20, 14), belly, [0.08, -0.08, 0], [0.5, 0.28, 0.3], [0, 0, 0.12]), put(sph(22, 16), body, [0.56, 0.22, 0], [0.29, 0.28, 0.27]), [-1, 1].map((k) => [put(sph(14, 10), '#ffffff', [0.66, 0.28, k * 0.17], 0.12), put(sph(12, 8), '#16224f', [0.72, 0.29, k * 0.225], 0.07), put(sph(8, 6), '#ffffff', [0.745, 0.33, k * 0.265], 0.025)]),
+    put(cone(12), beak, [0.88, 0.17, 0], [0.12, 0.3, 0.1], [0, 0, -1.9]), [-0.24, 0, 0.24].map((r, i) => put(sph(14, 9), i % 2 ? tip : wing, [-0.86, -0.06 - Math.abs(r) * 0.1 + r * 0.3, r * 0.5], [0.46, 0.09, 0.1], [0, r * 0.8, 0.2 + r])), w(1), w(-1)), 0.6));
+  o.rotation.set(0.12, -0.3, 0.06); return o;
+};
+export const FLY = { parrot: bird('#ff4b3e', '#ffc928', '#2f7ff0', '#33415f', '#ff7a5c'), dove: bird('#ffffff', '#f3f6ff', '#d5def5', '#ffb52e', '#ffffff'), jay: bird('#3f8cff', '#74b4ff', '#1f5fd0', '#ffb52e', '#fff3d6') };

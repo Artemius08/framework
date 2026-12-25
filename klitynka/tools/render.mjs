@@ -8,7 +8,9 @@ const need = createRequire(process.env.RENDER_LIBS ? `${process.env.RENDER_LIBS}
 const { chromium } = need('playwright'), esbuild = need('esbuild');
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
-const code = esbuild.buildSync({ entryPoints: [at('./scenes.js')], bundle: true, write: false, format: 'iife', nodePaths: [process.env.RENDER_LIBS ? `${process.env.RENDER_LIBS}/node_modules` : at('../node_modules')] }).outputFiles[0].text;
+// Моделі світів беруть three з /vendor, тут його замінює повна бібліотека.
+const vendor = { name: 'vendor', setup: (b) => b.onResolve({ filter: /^\/vendor\/three/ }, () => ({ path: at('./three-entry.js') })) };
+const code = (await esbuild.build({ entryPoints: [at('./scenes.js')], bundle: true, write: false, format: 'iife', plugins: [vendor], nodePaths: [process.env.RENDER_LIBS ? `${process.env.RENDER_LIBS}/node_modules` : at('../node_modules')] })).outputFiles[0].text;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage();
 await page.setContent('<body></body>');
@@ -36,7 +38,7 @@ const strip = async (png, low, file) => {
 };
 for (const name of asked.length ? asked : [...scenes, ...models]) {
   const scene = scenes.includes(name);
-  const png = await page.evaluate(([n, s]) => window.draw(n, 1, s), [name, scene ? 40 : 64]);
+  const png = await page.evaluate(([n, s]) => window.draw(n, 1, s), [name, Number(process.env.SAMPLES) || (scene ? 40 : 64)]);
   if (name === 'zoshyt-v') { await strip(png, 0, 'zoshyt-top'); await strip(png, 1, 'zoshyt-bottom'); console.log(name); continue; }
   await save(png, scene || name === 'cloud' ? `../public/bg/${name}.webp` : `../public/pics/${name}.webp`, 1, 0.88);
   if (scene) await save(png, `../public/bg/${name}-s.webp`, 560 / 2560, 0.86);

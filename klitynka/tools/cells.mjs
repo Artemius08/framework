@@ -1,10 +1,10 @@
-// Малює клітинки-світи: плакат першого екрана (board) й обкладинки вправ (tiles). node tools/cells.mjs [board tiles] [проб]
+// Малює клітинки-світи: плакат першого екрана (board) й обкладинки вправ (tiles). node tools/cells.mjs [board bare tiles] [світи] [проб]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.env.RENDER_LIBS ? `${process.env.RENDER_LIBS}/x.js` : import.meta.url)('playwright');
 const pub = fileURLToPath(new URL('../public', import.meta.url)), here = fileURLToPath(new URL('.', import.meta.url)), args = process.argv.slice(2), what = args.filter((x) => !/^\d/.test(x)), samples = Number(args.find((x) => /^\d/.test(x)) ?? 64), out = process.env.OUT ?? `${pub}/bg`;
-const names = ['meadow', 'school', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow', 'zoshyt'], jobs = [...(!what.length || what.includes('board') ? ['board'] : []), ...(!what.length || what.includes('bare') ? ['meadow', 'school', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow', 'zoshyt'].map((n) => `cell-${n}`) : []), ...(!what.length || what.includes('tiles') ? names.map((n) => `tile-${n}`) : what.filter((w) => names.includes(w)).map((n) => `tile-${n}`))];
+const names = ['meadow', 'school', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow', 'zoshyt', 'jungle', 'desert', 'candy', 'city', 'farm', 'castle'], some = names.filter((n) => what.includes(n)), list = some.length ? some : names, jobs = [...(!what.length || what.includes('board') ? ['board'] : []), ...(!what.length || what.includes('bare') ? list.map((n) => `cell-${n}`) : []), ...(!what.length || what.includes('tiles') || (some.length && !what.includes('bare')) ? list.map((n) => `tile-${n}`) : [])];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 await Promise.all([0, 1, 2].map(async () => {
   const page = await browser.newPage(); page.on('pageerror', (e) => console.error(e.stack)); page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 900)));

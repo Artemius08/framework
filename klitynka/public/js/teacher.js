@@ -395,7 +395,8 @@ export async function editor(id, user) {
   // ── Оформлення ──
   const lookBox = h('section', { class: 'sheet' }), rulesBox = h('section', { class: 'sheet' });
   const THEMES = [[$('Морська пригода'), { bg: 'sea', music: 'calm', hero: 'boat', game: 'quest', fx: 'balloons' }], [$('Політ у космос'), { bg: 'space', music: 'dream', hero: 'rocket', game: 'boss', fx: 'stars' }], [$('Лісова казка'), { bg: 'forest', music: 'calm', hero: 'fox', game: 'quest', fx: 'confetti' }],
-    [$('Зимова подорож'), { bg: 'winter', music: 'dream', hero: 'train', game: 'race', fx: 'stars' }], [$('Весела галявина'), { bg: 'meadow', music: 'happy', hero: 'bee', game: 'build', fx: 'confetti' }], [$('Без прикрас'), { bg: 'zoshyt', music: 'none', hero: 'none', game: 'none', fx: 'none' }]];
+    [$('Зимова подорож'), { bg: 'winter', music: 'dream', hero: 'train', game: 'race', fx: 'stars' }], [$('Весела галявина'), { bg: 'meadow', music: 'happy', hero: 'bee', game: 'build', fx: 'confetti' }], [$('День на фермі'), { bg: 'farm', music: 'happy', hero: 'fox', game: 'race', fx: 'confetti' }], [$('Таємниця джунглів'), { bg: 'jungle', music: 'march', hero: 'turtle', game: 'quest', fx: 'stars' }], [$('Скарби пустелі'), { bg: 'desert', music: 'march', hero: 'rocket', game: 'build', fx: 'stars' }],
+    [$('Солодка країна'), { bg: 'candy', music: 'happy', hero: 'bee', game: 'build', fx: 'balloons' }], [$('Лицарський турнір'), { bg: 'castle', music: 'march', hero: 'fox', game: 'boss', fx: 'stars' }], [$('Вечірнє місто'), { bg: 'city', music: 'dream', hero: 'train', game: 'race', fx: 'stars' }], [$('Без прикрас'), { bg: 'zoshyt', music: 'none', hero: 'none', game: 'none', fx: 'none' }]];
   const RULES = [[$('Спокійне навчання'), { timer: 'none', lives: 'none', points: 'off', hint: 'on', pace: 'hand' }], [$('Гра на бали'), { timer: '30', lives: 'none', points: 'on', hint: 'off', pace: 'auto' }], [$('Бліцтурнір'), { timer: '10', lives: '3', points: 'on', hint: 'off', pace: 'auto', wait: '1', waitBad: '2' }], [$('Контрольна'), { timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'hand', order: 'mix' }], [$('Без правил'), { timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'hand', order: 'same' }]];
   const setLook = (part, redraw = true) => { look = { ...look, ...part }; styled = true; dirty = true; if (redraw) drawLook(); show(); };
   function drawLook() {
@@ -437,7 +438,7 @@ export async function editor(id, user) {
       fill();
       return h('label', { class: 'slide' }, h('span', null, label), out, input, hint && h('small', null, hint));
     };
-    lookBox.replaceChildren(...[h('h2', null, $('Готові теми')), h('div', { class: 'row' }, THEMES.map(([n, v]) => h('button', { type: 'button', class: 'btn', onclick: () => { stopMusic(); setLook(v); } }, n))),
+    lookBox.replaceChildren(...[h('h2', null, $('Готові теми')), h('div', { class: 'moods' }, THEMES.map(([n, v]) => h('button', { type: 'button', 'aria-pressed': String(Object.entries(v).every(([k, x]) => look[k] === x)), onclick: () => { stopMusic(); setLook(v); } }, h('img', { src: `/bg/tile-${v.bg}-s.webp`, alt: '', loading: 'lazy', width: 280, height: 280 }), h('span', null, n)))),
       group($('Фон'), 'bg', { ...BGS, ...own('bg') }, 'bgs', (v, n) => [h('i', { style: thumbStyle(v) }), h('span', null, n), isMine(v) && remove(v, n)]),
       adder('bg', $('Завантажити свій фон'), $('JPG, PNG або WebP. Найкраще горизонтальне зображення')),
       group($('Музика'), 'music', { ...MUSIC, ...own('music') }, 'chips', (v, n) => [h('span', null, n), isMine(v) && remove(v, n)]),
