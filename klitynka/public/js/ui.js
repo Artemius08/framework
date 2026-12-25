@@ -149,11 +149,12 @@ let leave = null;
 export const onLeave = (fn) => { leave = fn; };
 export const runLeave = () => { const f = leave; leave = null; f?.(); };
 let guard = null;
-/** Сторінка з формою передає функцію, що каже, чи є незбережені зміни. */
+/** Сторінка з формою передає функцію, що каже, чи є незбережені зміни: true або своє запитання перед виходом. */
 export const setGuard = (fn) => { guard = fn; };
 export const unsaved = () => !!guard?.();
 export const leaving = () => {
-  if (unsaved() && !confirm($('Незбережені зміни буде втрачено. Вийти?'))) return false;
+  const why = guard?.();
+  if (why && !confirm(typeof why === 'string' ? why : $('Незбережені зміни буде втрачено. Вийти?'))) return false;
   guard = null;
   return true;
 };

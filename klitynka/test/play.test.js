@@ -198,3 +198,22 @@ test('жива гра: планшет, що зник посеред запита
   assert.equal(lines[1], before[1] + 1, 'усі, хто на зв’язку, відповіли: одразу видно правильну');
   assert.equal((await t('POST', `/api/live/${code}/next`)).status, 200); await settled(); assert.equal(lines[1], before[1] + 2); assert.equal((await t('DELETE', `/api/live/${code}`)).status, 200);
 });
+test('таблиця результатів за посиланням: вимкнена, доки вчитель не ввімкне; імена скорочено, від кожного найкраща спроба', async () => {
+  const t = await person('teacher'), id = (await t('POST', '/api/activities', { title: 'Рахунок', subject: 'Математика', type: 'quiz', content: { questions: [{ q: '2 + 2', options: ['4', '5'], correct: 0 }, { q: '3 + 3', options: ['6', '7'], correct: 0 }] } })).body.id;
+  const { share, board } = (await t('POST', `/api/activities/${id}/share`, { on: true })).body; assert.equal(board, false);
+  const go = async (name, answers) => { const g = client(), { token } = (await g('POST', `/api/share/${share}/start`, { name })).body; for (const [item, answer] of answers.entries()) await g('POST', `/api/run/${token}/answer`, { item, answer }); await g('POST', `/api/run/${token}/finish`); return (await g('GET', `/api/run/${token}`)).body; };
+  assert.equal((await go('Бондар Софія', ['4', '7'])).board, undefined);
+  assert.equal((await t('POST', `/api/activities/${id}/share`, { on: true, board: true })).body.board, true); assert.equal((await client()('GET', `/api/share/${share}`)).body.board, true);
+  const second = (await go('Гнатюк Марко', ['4', '6'])).board; assert.deepEqual(second.rows.map((x) => [x.place, x.name, x.score, x.me]), [[1, 'Марко Г.', 2, true], [2, 'Софія Б.', 1, false]]);
+  // Софія пройшла ще раз і краще: у таблиці вона одна, а повного прізвища немає ніде.
+  const third = await go('  бондар   софія ', ['4', '6']); assert.equal(third.board.total, 2); assert.equal(third.board.rows.filter((x) => x.me).length, 1); assert.ok(!JSON.stringify(third.board).toLowerCase().includes('бондар'));
+  for (let i = 0; i < 11; i++) await go(`Учень${i}`, ['4', '6']);
+  const last = (await go('Останній', ['5', '7'])).board; assert.equal(last.total, 14); assert.equal(last.rows.length, 11); assert.deepEqual([last.rows.at(-1).place, last.rows.at(-1).me], [14, true]);
+  assert.equal((await t('POST', `/api/activities/${id}/share`, { on: true })).body.board, true, 'повторне відкриття вікна не змінює вибору');
+});
+test('перші кроки: огляд каже, що вже зроблено', async () => {
+  const t = await person('teacher'), start = async () => (await t('GET', '/api/overview')).body.start;
+  assert.deepEqual(await start(), { students: false, activities: false, assignments: false, results: false });
+  const id = await make(t), cls = (await t('POST', '/api/classes', { name: '1-А' })).body; await t('POST', `/api/classes/${cls.id}/students`, { names: ['Бондар Софія'] });
+  await t('POST', '/api/assignments', { activity: id, class: cls.id }); assert.deepEqual(await start(), { students: true, activities: true, assignments: true, results: false });
+});

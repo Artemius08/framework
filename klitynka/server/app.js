@@ -436,9 +436,9 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'POST', '/api/activities/:id/share', (ctx, id) => {
     const a = ownActivity(ctx, id);
     if (ctx.body.on === false) { db.run('UPDATE activities SET share = NULL WHERE id = ?', a.id); return { share: null }; }
-    const code = a.share ?? randomCode(8);
-    db.run('UPDATE activities SET share = ? WHERE id = ?', code, a.id);
-    return { share: code };
+    const code = a.share ?? randomCode(8), board = isKid(a.type) ? 0 : Number(ctx.body.board ?? a.board);
+    db.run('UPDATE activities SET share = ?, board = ? WHERE id = ?', code, board ? 1 : 0, a.id);
+    return { share: code, board: !!board, kid: isKid(a.type) };
   });
   on('teacher', 'GET', '/api/activities/:id/runs', (ctx, id) => {
     const a = ownActivity(ctx, id);
@@ -450,7 +450,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on('teacher', 'DELETE', '/api/activities/:id/runs/:key', (ctx, id, key) => { db.run('DELETE FROM runs WHERE activity_id = ? AND token = ?', ownActivity(ctx, id).id, key); return {}; });
   const shared = (code) => db.get('SELECT a.* FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.share = ? AND u.blocked = 0', code) ?? fail(404, $('Це посилання вже не діє. Попросіть у вчителя нове'));
-  on(null, 'GET', '/api/share/:share', (ctx, code) => { const a = shared(code); return { title: a.title, type: a.type, kid: isKid(a.type), look: lookOf(a), items: itemsOf(a.type, JSON.parse(a.content)).length }; });
+  on(null, 'GET', '/api/share/:share', (ctx, code) => { const a = shared(code); return { title: a.title, type: a.type, kid: isKid(a.type), board: !!a.board, look: lookOf(a), items: itemsOf(a.type, JSON.parse(a.content)).length }; });
   on(null, 'POST', '/api/share/:share/start', (ctx, code) => {
     const a = shared(code), name = cleanText(ctx.body.name, $('Ім’я'), 60);
     // Межа велика: цілий клас може виходити в інтернет з однієї адреси.
@@ -461,12 +461,21 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return { token };
   });
   const run = (key) => { const r = db.get('SELECT * FROM runs WHERE token = ?', key) ?? missing(); return { ...r, content: JSON.parse(r.content), look: JSON.parse(r.look), answers: JSON.parse(r.answers), seed: parseInt(key.slice(0, 7), 16) }; };
+  /** «Бондар Софія» → «Софія Б.»: повне ім’я бачить лише вчитель. */
+  const brief = (name) => { const [a, b] = name.trim().split(/\s+/); return b ? `${b} ${a[0]}.` : a; };
+  /** Десять найкращих за цим посиланням: від кожного імені найкраще проходження, за однакового результату вище той, хто швидший. */
+  function boardOf(r) {
+    const best = new Map();
+    for (const x of db.all('SELECT token, name, score, max, finished - started ms FROM runs WHERE activity_id = ? AND finished IS NOT NULL ORDER BY CAST(score AS REAL) / max DESC, ms', r.activity_id)) { const who = x.name.toLowerCase().replace(/\s+/g, ' '); if (!best.has(who)) best.set(who, x); }
+    const list = [...best].map(([who, x], i) => ({ place: i + 1, name: brief(x.name), score: x.score, max: x.max, ms: x.ms, me: who === r.name.toLowerCase().replace(/\s+/g, ' ') }));
+    return { total: list.length, rows: list.filter((x) => x.place <= 10 || x.me) };
+  }
   on(null, 'GET', '/api/run/:key', (ctx, key) => {
-    const r = run(key), items = itemsOf(r.type, r.content), given = (i) => r.answers[i], from = db.get('SELECT a.share, u.scale FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.id = ?', r.activity_id);
+    const r = run(key), items = itemsOf(r.type, r.content), given = (i) => r.answers[i], from = db.get('SELECT a.share, a.board, u.scale FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.id = ?', r.activity_id);
     knowScale(from.scale);
     const base = { title: r.title, name: r.name, look: r.look, scale: scale() };
     if (!r.finished) return { state: 'open', ...base, ...viewOf(r.type, r.content, r.seed), answered: Object.keys(r.answers).map((i) => ({ item: Number(i), given: given(i).answer, correct: given(i).correct, answer: items[i].answer })) };
-    return { state: 'done', ...base, kid: isKid(r.type), names: r.content.names, lang: r.content.lang ?? 'uk', share: from.share, score: r.score, max: r.max, grade: grade(r.score, r.max), duration: r.finished - r.started,
+    return { state: 'done', ...base, kid: isKid(r.type), names: r.content.names, lang: r.content.lang ?? 'uk', share: from.share, ...(from.board && { board: boardOf(r) }), score: r.score, max: r.max, grade: grade(r.score, r.max), duration: r.finished - r.started,
       review: items.map((it, i) => ({ prompt: it.prompt, given: given(i)?.answer ?? null, correct: !!given(i)?.correct, answer: it.answer, why: it.why })) };
   });
   on(null, 'POST', '/api/run/:key/answer', (ctx, key) => {
@@ -578,7 +587,10 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'GET', '/api/overview', (ctx) => {
     const cid = Number(ctx.query.get('class')) || null;
     if (cid) ownClass(ctx, cid);
-    return overview(db, ctx.user.id, cid, Math.max(0, Number(ctx.query.get('days')) || 0));
+    // Перші кроки нового вчителя: що вже зроблено, незалежно від обраного класу й періоду.
+    const has = (sql) => !!db.get(`SELECT EXISTS(${sql}) n`, ctx.user.id).n, given = 'FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ?';
+    const start = { students: has('SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE c.teacher_id = ?'), activities: has('SELECT 1 FROM activities WHERE teacher_id = ?'), assignments: has(`SELECT 1 ${given}`), results: has(`SELECT 1 FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND t.finished IS NOT NULL`) };
+    return { ...overview(db, ctx.user.id, cid, Math.max(0, Number(ctx.query.get('days')) || 0)), start };
   });
   const ownStudent = (ctx, id) => db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
       JOIN classes c ON c.id = m.class_id WHERE u.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();

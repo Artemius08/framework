@@ -104,7 +104,8 @@ export function openDb(file) {
   for (const name of ['email', 'lang', 'scale', 'plan']) add('users', name);
   for (const name of ['owner', 'blocked']) add('users', name, 'INTEGER NOT NULL DEFAULT 0');
   // lib — незмінена копія готової вправи, vetted — власник переглянув скарги й залишив, banned — прибрав із бібліотеки.
-  for (const name of ['lib', 'vetted', 'banned']) add('activities', name, 'INTEGER NOT NULL DEFAULT 0');
+  // board — учні, які проходять вправу за посиланням, бачать таблицю результатів.
+  for (const name of ['lib', 'vetted', 'banned', 'board']) add('activities', name, 'INTEGER NOT NULL DEFAULT 0');
   add('activities', 'lang', "TEXT NOT NULL DEFAULT 'uk'");
   // LIKE у SQLite не знає великих і малих кириличних літер.
   raw.function('fold', { deterministic: true }, (v) => String(v).toLowerCase());

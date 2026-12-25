@@ -34,16 +34,20 @@ export const nameField = (max) => h('input', { name: 'name', maxlength: max, aut
 
 export async function open(code) {
   const a = await get(`/share/${code}`);
-  return gate(a.look, a.title, $`${pl(a.items, $('завдання'), $('завдання'), $('завдань'))}. Реєстрація не потрібна`, field($('Прізвище та ім’я'), nameField(60), $('Його побачить учитель поруч із результатом')), $('Почати'),
+  return gate(a.look, a.title, $`${pl(a.items, $('завдання'), $('завдання'), $('завдань'))}. Реєстрація не потрібна`, field($('Прізвище та ім’я'), nameField(60), a.board ? $('Учитель побачить його повністю, інші учні в таблиці результатів — скорочено: Софія Б.') : $('Його побачить учитель поруч із результатом')), $('Почати'),
     async ({ name }) => { const r = await post(`/share/${code}/start`, { name }); remember(name.trim()); go(`/r/${r.token}`); });
 }
+/** Таблиця результатів під вправою, пройденою за посиланням. */
+const board = (b) => h('section', { class: 'sheet toplist' }, h('h2', null, $('Таблиця результатів')), h('p', { class: 'small soft' }, b.total > 10 ? $`Десять найкращих із ${b.total}. За однакового результату вище той, хто швидший` : $('За однакового результату вище той, хто швидший')),
+  h('ol', null, b.rows.map((x) => h('li', { class: x.me ? 'me' : '' }, x.place <= 3 ? picture(['🥇', '🥈', '🥉'][x.place - 1], '', $`${x.place} місце`) : h('b', { class: 'num' }, String(x.place)), h('span', null, x.name, x.me && h('i', null, $('ви'))), h('span', { class: 'num' }, $`${x.score} з ${x.max}`), h('span', { class: 'num soft' }, clock(x.ms))))));
 let justDone = null;
 export async function run(key, alive) {
   const at = `/run/${key}`, a = withQueue(at, await get(at)); setScale(a.scale);
   const root = h('div', { class: 'page' }, h('div', { class: 'head' }, h('div', null, h('h1', null, a.title), h('p', { class: 'soft' }, a.name))));
   if (a.state === 'done') {
     const fresh = justDone?.key === key, game = fresh ? justDone.game : null; justDone = null;
-    root.append(resultView({ ...a, fresh, game }, a.share && link($('Пройти ще раз'), `/s/${a.share}`, 'btn'), link($('Інші вправи'), '/training', 'btn main')));
+    const mine = a.board?.rows.find((x) => x.me);
+    root.append(resultView({ ...a, fresh, game, prize: mine && a.board.total > 1 && h('p', { class: 'place' }, $`Ваше місце: ${mine.place} з ${a.board.total}`) }, a.share && link($('Пройти ще раз'), `/s/${a.share}`, 'btn'), link($('Інші вправи'), '/training', 'btn main')), a.board && board(a.board));
     return root;
   }
   if (a.waiting) { root.append(savedNote()); return root; }
@@ -59,11 +63,13 @@ const copy = async (input, text, done) => { input.select(); try { await navigato
 /** Код для сайту школи чи блогу: вправа відкривається просто на чужій сторінці. */
 const embedCode = (url, title) => `<iframe src="${url}" title="${title.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')}" style="width:100%;height:680px;border:0;border-radius:16px" allow="fullscreen; autoplay" loading="lazy"></iframe>`;
 export async function shareDialog(a) {
-  const [{ share }, base] = await Promise.all([post(`/activities/${a.id}/share`, { on: true }), siteBase()]);
+  const [{ share, board: shown, kid }, base] = await Promise.all([post(`/activities/${a.id}/share`, { on: true }), siteBase()]);
+  const table = h('input', { type: 'checkbox', checked: shown, onchange: async () => { try { await post(`/activities/${a.id}/share`, { on: true, board: table.checked }); toast(table.checked ? $('Учні бачитимуть таблицю результатів') : $('Таблицю результатів приховано')); } catch (e) { table.checked = !table.checked; toast(e.message); } } });
   const url = `${base}/s/${share}`, input = h('input', { value: url, readonly: true, 'aria-label': $('Посилання'), onfocus: (e) => e.target.select() });
   const code = h('textarea', { readonly: true, rows: 3, 'aria-label': $('Код для сайту'), value: embedCode(url, a.title), onfocus: (e) => e.target.select() });
   const d = modal($`Посилання на «${a.title}»`, h('div', { class: 'sharebox' }, qr(url), h('div', { class: 'stack' }, h('p', null, $('Учні наводять камеру на код або відкривають посилання, пишуть ім’я і проходять вправу. Реєстрація їм не потрібна.')), input,
     h('div', { class: 'row' }, btn($('Скопіювати'), () => copy(input, url, $('Посилання скопійовано')), 'main'), h('a', { class: 'btn', href: `/activities/${a.id}/runs`, onclick: () => d.close() }, $('Хто пройшов'))),
+    !kid && h('label', { class: 'check' }, table, h('span', null, $('Показувати учням таблицю результатів'), h('small', { class: 'soft', style: 'display:block' }, $('Після вправи учень побачить своє місце. Імена скорочено: Софія Б.')))),
     isLocal(base) ? localNote() : h('details', { class: 'small' }, h('summary', null, $('Вставити на сайт школи або блог')), h('div', { class: 'stack', style: 'margin-top:10px' }, code, h('div', null, btn($('Скопіювати код'), () => copy(code, code.value, $('Код скопійовано')))))),
     btn($('Закрити доступ за посиланням'), async () => { await post(`/activities/${a.id}/share`, { on: false }); d.close(); toast($('Посилання більше не діє')); }, 'quiet danger'))), { ok: $('Готово'), cancel: null });
   d.classList.add('wide-dialog');

@@ -1,5 +1,6 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s } from './ui.js';
+import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
 import { BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
@@ -32,11 +33,7 @@ export async function overview(q, user) {
   const nav = (k) => (e) => { const n = new URLSearchParams({ class: cls, days }); n.set(k, e.target.value); go(`/?${n}`); };
   const select = (label, k, val, opts) => h('select', { 'aria-label': label, style: 'width:auto', onchange: nav(k) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === val }, t)));
   const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
-  if (!r.classes.length) {
-    return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Кабінет готовий до роботи')), empty($('Три кроки до першого результату'),
-      $('Створіть клас і передайте учням код. Потім зробіть вправу та задайте її класу. Щойно учні здадуть роботи, тут з’явиться аналіз.'),
-      h('div', { class: 'row' }, link($('Створити клас'), '/classes', 'btn main'), link($('Створити вправу'), '/activities/new', 'btn'))));
-  }
+  if (!r.start.results) return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Чотири кроки, і тут з’явиться аналіз робіт'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn')), firstSteps(r));
   return h('div', { class: 'page' },
     head($`Вітаємо, ${user.name}`, r.active ? $`Зараз триває ${pl(r.active, $('завдання'), $('завдання'), $('завдань'))}` : $('Активних завдань немає'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn main')),
     running.length > 0 && h('section', { class: 'ongoing', 'aria-label': $('Активні завдання') }, h('ul', null, running.slice(0, 3).map(runCard)), running.length > 3 && link($`Усі активні: ${running.length}`, '/assignments')),
@@ -54,6 +51,19 @@ export async function overview(q, user) {
         h('section', { class: 'sheet' }, h('h2', null, $('Найважчі запитання')), h('p', { class: 'soft small' }, $('Менше ніж 60% правильних відповідей з першої спроби')), r.hardest.length
           ? itemList(r.hardest, true) : h('p', { class: 'soft' }, $('Таких запитань немає.')))),
     ]);
+}
+/** Шлях нового вчителя. Зроблене позначається саме, наступний крок виділено. */
+function firstSteps(r) {
+  const one = r.classes[0]?.id;
+  const steps = [[!!r.classes.length, 'school', '🏫', $('Створіть клас'), $('Наприклад, 5-А або «Старша група»'), $('Створити клас'), '/classes'],
+    [r.start.students, 'meadow', '🎒', $('Додайте учнів'), $('Вставте список прізвищ і роздрукуйте картки з логінами або дайте код класу'), $('Додати учнів'), one ? `/classes/${one}` : '/classes'],
+    [r.start.activities, 'autumn', '📚', $('Візьміть вправу'), $('Оберіть готову або зробіть свою в конструкторі'), $('До готових вправ'), '/library'],
+    [r.start.assignments, 'space', '🚀', $('Задайте її класу'), $('Натисніть «Задати класу» біля вправи. Учні побачать її у своєму кабінеті'), $('До моїх вправ'), '/activities']];
+  const now = steps.findIndex(([done]) => !done);
+  return [h('ol', { class: 'steps4' }, steps.map(([done, bg, pic, name, about, act, to], i) => h('li', { class: done ? 'done' : i === now ? 'now' : '' }, h('div', { class: 'step-art' }, cell(bg, pic), h('i', { 'aria-hidden': 'true' }, done ? '✓' : String(i + 1))),
+      h('div', null, h('h2', null, name, done && h('span', { class: 'sr' }, $(' (зроблено)'))), h('p', { class: 'soft small' }, about)), !done && link(act, to, i === now ? 'btn main' : 'btn quiet')))),
+    now < 0 && h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, $('Усе готово.')), $(' Щойно перший учень здасть роботу, тут з’являться оцінки, графік і найважчі запитання.'))),
+    h('p', { class: 'soft small tryit' }, $('Без реєстрації учнів теж можна:'), ' ', $('біля вправи відкрийте «Ще» й оберіть «Посилання й QR-код» або «Гра з класом».'))];
 }
 /** Завдання, яке триває: його світ і те, скільки учнів уже здали. */
 const runCard = (a) => h('li', null, h('a', { href: `/assignments/${a.id}`, class: `run w-${isMine(a.look.bg) ? 'zoshyt' : a.look.bg}`, style: `--cov:${kindOf(a.type)[3]}` }, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
@@ -139,7 +149,7 @@ function pickPicture(onpick, store) {
   draw();
   const d = modal($('Оберіть картинку'), h('div', { class: 'stack' }, h('div', { class: 'row adder' }, h('label', { class: 'btn main' }, input, $('Завантажити свою')), h('span', { class: 'small soft' }, $('Назва файлу стане підписом для озвучення')), status), search, h('div', { class: 'pickscroll' }, mine, grid)), { ok: $('Закрити'), cls: 'quiet', cancel: null });
 }
-export async function editor(id) {
+export async function editor(id, user) {
   const [{ enabled: aiOn }, samples, store] = await Promise.all([get('/ai'), get('/library'), get('/files')]);
   const a = id ? await get(`/activities/${id}`) : { title: '', subject: '', type: 'quiz', content: {}, lang: lang() };
   // Мова вправи: нею звучать завдання й похвала, нею ж підписано картинки та кнопки «Правда» й «Неправда».
@@ -156,10 +166,23 @@ export async function editor(id) {
   let look = a.look ?? cleanLook(null, isKid(a.type)), styled = !!id;
   let type = a.type, dirty = false;
   const title = h('input', { value: a.title, maxlength: 120 }), subject = h('input', { value: a.subject, maxlength: 60, list: 'subjects' });
+  const draft = draftOf(user.id, id), kept = h('span', { class: 'small soft kept', role: 'status' });
   const err = h('span', { class: 'err', role: 'alert' });
   const area = h('section', { class: 'sheet' });
   const bind = (obj, k, props = {}) => h(props.area ? 'textarea' : 'input', { value: obj[k], ...props, area: null, oninput: (e) => { obj[k] = e.target.value; } });
-  const del = (arr, i, min, label) => btn($('Прибрати'), () => { arr.splice(i, 1); dirty = true; draw(); }, 'quiet danger', { disabled: arr.length <= min, 'aria-label': $`Прибрати ${label}` });
+  /** Вище, нижче, прибрати. Після перестановки фокус лишається на кнопці того самого рядка. */
+  const del = (arr, i, min, label) => {
+    const nth = arr.length > 1 && (area.moves = (area.moves ?? 0) + 1), swap = (d) => () => { const from = tops(); [arr[i], arr[i + d]] = [arr[i + d], arr[i]]; dirty = true; draw(); slide(from, nth, d); };
+    const b = (name, icon, fn, off, cls = '') => h('button', { type: 'button', class: `mini ${cls}`, title: name, 'aria-label': `${name}: ${label}`, disabled: off, onclick: fn }, s('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, s('path', { d: icon })));
+    return h('span', { class: 'minis' }, arr.length > 1 && [b($('Вище'), 'M10 16V4M5 9l5-5 5 5', swap(-1), i === 0, 'up'), b($('Нижче'), 'M10 4v12M5 11l5 5 5-5', swap(1), i === arr.length - 1, 'down')],
+      b($('Прибрати'), 'M5 5l10 10M15 5L5 15', () => { arr.splice(i, 1); dirty = true; draw(); }, arr.length <= min, 'off'));
+  };
+  const lines = () => [...area.querySelectorAll('.minis')].map((m) => m.closest('.eq, .epair, .kline, .stack > *') ?? m), tops = () => lines().map((l) => l.getBoundingClientRect().top);
+  function slide(from, nth, d) {
+    const all = lines(), k = nth - 1 + d;
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) for (const [now, was] of [[k, nth - 1], [nth - 1, k]]) if (all[now]) { const y = from[was] - all[now].getBoundingClientRect().top; if (y) all[now].animate([{ transform: `translateY(${y}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.3,1,.4,1)' }); }
+    const row = area.querySelectorAll('.minis')[k], b = row?.querySelector(d < 0 ? '.up' : '.down'); (b?.disabled ? row.querySelector(d < 0 ? '.down' : '.up') : b)?.focus({ preventScroll: true }); row?.scrollIntoView({ block: 'nearest' });
+  }
   const choose = (fn) => pickPicture(fn, store);
   /** Картинка, підказка й пояснення до запитання: необов’язкові, тому сховані. */
   const extras = (x, label) => {
@@ -182,7 +205,7 @@ export async function editor(id) {
   const number = (obj, k, label) => h('input', { type: 'number', min: 1, max: 10, class: 'n', value: obj[k], 'aria-label': label, inputmode: 'numeric', oninput: (e) => { obj[k] = Number(e.target.value); } });
 
   function draw() {
-    let kids;
+    let kids; area.moves = 0;
     if (type === 'quiz' || type === 'wheel') {
       kids = [h('h2', null, $('Запитання')), h('p', { class: 'soft small' }, $('Позначте кружечком правильний варіант. Порожні варіанти не враховуються, порядок для учня перемішується.')), h('div', { class: 'stack' }, c.questions.map((x, i) => h('div', { class: 'eq' },
         h('div', { class: 'row', style: 'flex-wrap:nowrap' }, bind(x, 'q', { placeholder: $`Запитання ${i + 1}`, 'aria-label': $`Запитання ${i + 1}`, 'data-first': true, maxlength: 300 }), del(c.questions, i, 1, $`запитання ${i + 1}`)),
@@ -308,7 +331,7 @@ export async function editor(id) {
     err.textContent = '';
     try {
       const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, lang: speech, ...(!id && { folder: openFolder() }), content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
-      dirty = false; toast($('Вправу збережено')); go(then(r.id));
+      dirty = false; clearTimeout(wait2); draft.drop(); toast($('Вправу збережено')); go(then(r.id));
     } catch (e) { err.textContent = e.message; if (step !== 1) openStep(1); const l = e.message.startsWith($('Легший рівень')) ? 'easy' : e.message.startsWith($('Складніший рівень')) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
   };
   // ── Імпорт списком ──
@@ -427,6 +450,7 @@ export async function editor(id) {
   const later = () => { clearTimeout(wait2); wait2 = setTimeout(show, 500); };
   async function show() {
     clearTimeout(wait2);
+    if (dirty) keep();
     const my = ++turn, body = { type, content: payload(), lang: speech };
     try {
       let view = await post('/draft/view', body), check = (item, answer) => post('/draft/check', { ...body, item, answer });
@@ -466,12 +490,19 @@ export async function editor(id) {
     tabs.forEach((b, k) => { b.setAttribute('aria-selected', String(k === i)); b.tabIndex = k === i ? 0 : -1; panes[k].hidden = k !== i; });
     next.hidden = i === 3; next.textContent = $`Далі: ${steps[i + 1]?.[0].toLowerCase()}`;
   }
+  function keep() { if (draft.keep({ title: title.value, subject: subject.value, type, lang: speech, look, levels })) kept.textContent = $('Чернетку збережено на цьому пристрої'); }
+  function restore(d) {
+    title.value = d.title; subject.value = d.subject; type = d.type; look = cleanLook(d.look, isKid(type)); styled = dirty = true; speech = tongue.value = d.lang; picsSpeak(speech); forKid = isKid(type);
+    for (const l of Object.keys(levels)) delete levels[l];
+    for (const [l, v] of Object.entries(d.levels)) levels[l] = fresh(v);
+    at = 'base'; c = levels.base; drawTypes(); syncLevel(); drawLevels(); draw(); drawLook(); openStep(1); show();
+  }
   const form = h('div', { class: 'maker-form', oninput: () => { dirty = true; later(); }, onchange: later }, h('div', { class: 'tabs', role: 'tablist', 'aria-label': $('Кроки') }, tabs), panes);
   openStep(step); syncLevel(); drawLevels(); draw(); drawLook();
-  setGuard(() => dirty);
-  return h('div', { class: 'page wide' }, link($('До вправ'), '/activities', 'back'), head(id ? $('Редагування вправи') : $('Конструктор вправи'), id ? $('Зміни не вплинуть на завдання, які вже задані.') : null),
+  setGuard(() => { if (dirty) keep(); return dirty && $('Вправу ще не збережено. Чернетка лишиться на цьому пристрої. Вийти?'); });
+  return h('div', { class: 'page wide' }, link($('До вправ'), '/activities', 'back'), head(id ? $('Редагування вправи') : $('Конструктор вправи'), id ? $('Зміни не вплинуть на завдання, які вже задані.') : null), draftBar(draft, restore),
     h('div', { class: 'maker' }, form, h('aside', { 'aria-label': $('Живий перегляд') }, h('h2', null, $('Живий перегляд')), preview, note)),
-    h('div', { class: 'sticky' }, btn($('Зберегти'), save(() => '/activities'), 'main'), btn($('Зберегти й переглянути'), save((x) => `/activities/${x}/preview`), 'see'), next, err));
+    h('div', { class: 'sticky' }, btn($('Зберегти'), save(() => '/activities'), 'main'), btn($('Зберегти й переглянути'), save((x) => `/activities/${x}/preview`), 'see'), next, kept, err));
 }
 
 // ── Класи ──
