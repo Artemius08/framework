@@ -19,6 +19,8 @@ import { statBlocks, mistakesList } from './student.js';
 import { withFolders, moveDialog, openFolder } from './folders.js';
 import { publishDialog, publishTag } from './shared.js';
 import { rosterDialog, cardsDialog } from './classlist.js';
+import { convert } from './convert.js';
+import { remakeDialog } from './remake.js';
 
 const LEVELS = { easy: $('Легший'), hard: $('Складніший') };
 const pct = (it) => (it.total ? Math.round((it.correct / it.total) * 100) : 0);
@@ -105,6 +107,7 @@ export async function activities() {
     href: `/activities/${a.id}/preview`, note: [(a.used > 0 || a.levels.length > 0) && h('p', { class: 'small soft' }, [a.used > 0 && $`Задано: ${a.used}`, a.levels.length > 0 && $`Рівнів: ${a.levels.length + 1}`].filter(Boolean).join('. ')), publishTag(a)],
     actions: [btn($('Задати класу'), () => assignDialog(a), 'main'), more($`Інші дії: ${a.title}`, a.live && btn($('Гра з класом'), () => { liveDialog(a); }, 'quiet'), canTeams(a.type) && link($('Командна гра на дошці'), `/activities/${a.id}/teams`, 'btn quiet'), btn($('Посилання й QR-код'), () => shareDialog(a), 'quiet'), link($('Хто пройшов'), `/activities/${a.id}/runs`, 'btn quiet'), link($('Друкувати'), `/activities/${a.id}/print`, 'btn quiet'), link($('Переглянути'), `/activities/${a.id}/preview`, 'btn quiet'), link($('Редагувати'), `/activities/${a.id}/edit`, 'btn quiet'),
       btn($('Перемістити в папку'), () => moveDialog(a, folders), 'quiet'), btn(a.published ? $('Прибрати зі спільної') : $('Поділитися з учителями'), () => publishDialog(a), 'quiet'),
+      btn($('Інший вид вправи'), () => remakeDialog(a), 'quiet'),
       btn($('Копіювати'), async () => { await post(`/activities/${a.id}/copy`); toast($('Копію створено')); refresh(); }, 'quiet'),
       btn($('Видалити'), () => ask($('Видалити вправу?'), $`«${a.title}» зникне зі списку. Уже задані завдання та їхні результати залишаться.`, $('Видалити'), async () => { await api('DELETE', `/activities/${a.id}`); refresh(); }), 'quiet danger'))],
   });
@@ -115,7 +118,7 @@ export async function activities() {
 export async function preview(id) {
   const [{ title, stage, switcher }, { live, type }] = await Promise.all([practice(`/activities/${id}`), get(`/activities/${id}/runs`)]);
   return h('div', { class: 'page' }, link($('До вправ'), '/activities', 'back'),
-    head(title, $('Так вправу бачить учень. Результат перегляду не зберігається.'), link($('Редагувати'), `/activities/${id}/edit`, 'btn quiet'), link($('Друкувати'), `/activities/${id}/print`, 'btn quiet'), btn($('Посилання'), () => shareDialog({ id, title }), 'btn'), canTeams(type) && link($('Командна гра'), `/activities/${id}/teams`, 'btn'), live && btn($('Гра з класом'), () => { liveDialog({ id: Number(id), title }); }), btn($('Задати класу'), () => assignDialog({ id: Number(id), title }), 'main')), switcher, stage);
+    head(title, $('Так вправу бачить учень. Результат перегляду не зберігається.'), link($('Редагувати'), `/activities/${id}/edit`, 'btn quiet'), link($('Друкувати'), `/activities/${id}/print`, 'btn quiet'), btn($('Інший вид'), () => remakeDialog({ id }), 'btn'), btn($('Посилання'), () => shareDialog({ id, title }), 'btn'), canTeams(type) && link($('Командна гра'), `/activities/${id}/teams`, 'btn'), live && btn($('Гра з класом'), () => { liveDialog({ id: Number(id), title }); }), btn($('Задати класу'), () => assignDialog({ id: Number(id), title }), 'main')), switcher, stage);
 }
 
 // ── Редактор ──
@@ -472,7 +475,14 @@ export async function editor(id, user) {
   const typeBox = h('fieldset', { class: 'sheet' });
   let forKid = isKid(type);
   function drawTypes() {
-    const pick = (k) => { if (Object.keys(levels).length > 1) { for (const l of Object.keys(LEVELS)) delete levels[l]; at = 'base'; c = levels.base; toast($('Рівні складності прибрано: у нового шаблону інший вміст')); } type = k; if (!styled) look = cleanLook(null, isKid(k)); preview.replaceChildren(); syncLevel(); drawLevels(); draw(); drawLook(); };
+    const pick = (k) => {
+      // Зміст переїжджає до нового виду, якщо там ще нічого не введено. Пари спільні, тож лишаються на місці.
+      const parts = Object.entries(levels), moved = parts.map(([l, from]) => [l, from, convert(type, from, k, speech)]), starter = fresh({}), empty = (x, made) => Object.keys(made).every((f) => isBlank(x[f]) || JSON.stringify(x[f]) === JSON.stringify(starter[f]));
+      let n = 0;
+      for (const [l, from, r] of moved) if (r && empty(from, r.content)) { Object.assign(from, r.content); if (l === 'base') n = r.n; }
+      if (parts.length > 1 && !moved.every(([, , r]) => r)) { for (const l of Object.keys(LEVELS)) delete levels[l]; at = 'base'; c = levels.base; toast($('Рівні складності прибрано: у нового шаблону інший вміст')); }
+      else if (n) { dirty = true; toast($`Перенесено з попереднього виду: ${n}`); }
+      type = k; if (!styled) look = cleanLook(null, isKid(k)); preview.replaceChildren(); syncLevel(); drawLevels(); draw(); drawLook(); };
     const sets = Object.values(forKid ? SKILLS : WAYS), all = { ...KID_TYPES, ...TYPES };
     typeBox.replaceChildren(h('legend', { class: 'sr' }, $('Шаблон')), h('div', { class: 'seg', role: 'group', 'aria-label': $('Для кого') }, [[true, $('Підготовка до школи')], [false, $('Школа')]].map(([v, n]) => h('button', { type: 'button', 'aria-pressed': String(forKid === v), onclick: () => { forKid = v; drawTypes(); } }, n))),
       ...sets.flatMap(([n, icon, types]) => [h('h2', { class: 'tset' }, picture(icon, '', ''), n), h('div', { class: 'types' }, types.map((k) => { const [name, d, ic, color] = all[k]; return h('label', { style: `--cov:${color}` }, h('input', { type: 'radio', name: 'type', class: 'sr', checked: k === type, onchange: () => pick(k) }), h('i', null, picture(ic, '', '')), h('b', null, name), h('span', null, d)); }))]));
@@ -537,7 +547,7 @@ export async function classPage(id) {
   const rename = () => { const n = h('input', { value: r.name, maxlength: 60 }); modal($('Перейменувати клас'), field($('Назва'), n), { onok: async () => { await api('PATCH', `/classes/${id}`, { name: n.value }); refresh(); } }); };
   return h('div', { class: 'page' }, link($('До класів'), '/classes', 'back'),
     head(r.name, h('span', null, $('Код для учнів '), h('span', { class: 'code' }, r.code)),
-      btn($('Додати учнів'), () => rosterDialog(r, r.students), 'main'), r.students.length > 0 && btn($('Картки для входу'), () => cardsDialog(r, r.students)), r.students.length > 0 && r.assignments.length > 0 && btn($('Завантажити CSV'), () => csv(r), 'quiet'), btn($('Перейменувати'), rename, 'quiet'),
+      btn($('Додати учнів'), () => rosterDialog(r, r.students), 'main'), r.students.length > 0 && btn($('Картки для входу'), () => cardsDialog(r, r.students)), r.students.length > 0 && r.assignments.length > 0 && btn($('Завантажити CSV'), () => csv(r), 'quiet'), r.students.length > 0 && link($('Грамоти'), `/classes/${id}/diplomas`, 'btn quiet'), btn($('Перейменувати'), rename, 'quiet'),
       btn($('Видалити клас'), () => ask($('Видалити клас?'), $`Разом із класом «${r.name}» назавжди зникнуть його завдання та всі результати.`, $('Видалити клас'), async () => { await api('DELETE', `/classes/${id}`); go('/classes'); }), 'quiet danger')),
     !r.students.length ? empty($('У класі ще немає учнів'), $`Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn($('Додати учнів списком'), () => rosterDialog(r, r.students), 'main big'))
       : h('section', { class: 'sheet' }, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.')), h('div', { class: 'scroll' }, h('table', { class: 'grid' },
@@ -570,7 +580,7 @@ export async function assignmentPage(id) {
   };
   return h('div', { class: 'page' }, link($('До завдань'), '/assignments', 'back'),
     head(r.title, h('span', { class: 'meta' }, h('span', null, r.class_name), h('span', null, typeName(r.type)), h('span', null, r.max_attempts ? pl(r.max_attempts, $('спроба'), $('спроби'), $('спроб')) : $('Спроби без обмежень')), r.time_limit && h('span', null, $`${r.time_limit / 60} хв`), status(r)),
-      btn($('Змінити термін'), extend), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Разом із ним назавжди зникнуть усі результати учнів.'), $('Видалити завдання'), async () => { await api('DELETE', `/assignments/${id}`); go('/assignments'); }), 'quiet danger')),
+      btn($('Змінити термін'), extend), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Разом із ним назавжди зникнуть усі результати учнів.'), $('Видалити завдання'), async () => { await api('DELETE', `/assignments/${id}`); go('/assignments'); }), 'quiet danger')),
     h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали')), kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'))),
     !done.length ? h('div', { style: 'margin-bottom:20px' }, empty($('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
       h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total))),

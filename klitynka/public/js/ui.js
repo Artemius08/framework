@@ -136,7 +136,7 @@ export function modal(title, body, { ok = $('Зберегти'), cls = 'main', o
       try { await onok?.(); d.close(); } catch (x) { err.textContent = x.message; } finally { submit.disabled = false; }
     },
   }, h('h2', null, title), body, err, h('div', { class: 'row' },
-    cancel && h('button', { type: 'button', class: 'btn quiet', onclick: () => d.close() }, cancel), submit)));
+    cancel && h('button', { type: 'button', class: 'btn quiet', onclick: () => d.close() }, cancel), ok && submit)));
   document.body.append(d);
   d.showModal();
   return d;

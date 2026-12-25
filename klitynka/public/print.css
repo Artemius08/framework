@@ -47,3 +47,25 @@
 @media print{#net{display:none}.parent{font-size:13px}}
 
 @media screen and (max-width:600px){.paper{padding:26px 18px}.p-top{flex-direction:column;gap:12px}.p-top span+span{flex:none;width:200px}.p-groups{grid-template-columns:1fr}}
+
+/* Грамоти: розміри від ширини аркуша, тож на екрані й на папері вигляд той самий */
+.printing.dip-page{max-width:1360px}.dip-body{display:grid;grid-template-columns:380px minmax(0,1fr);gap:28px;align-items:start}.dip-set{display:grid;gap:18px;margin:0}
+.dip-frames>div{display:grid;gap:8px}.dip-frames .pickone{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:14px;padding:8px 14px;min-height:52px}.dip-frames .pickone:has(:checked){border-color:var(--pen);background:var(--pen-tint)}.dip-frames .pic{width:32px;height:32px}
+.whys{gap:8px}.whys .btn{font-size:.88rem;min-height:44px;padding:6px 14px;text-align:left;line-height:1.25}.checks{display:grid;gap:2px;max-height:340px;overflow:auto;margin-top:8px}.checks .check{padding:9px 4px;min-height:44px}.dip-who .row{align-items:center}
+.dips{display:grid;gap:26px}.dip{container-type:inline-size;position:relative;aspect-ratio:297/210;background:#fff;color:#14204a;overflow:hidden;box-shadow:0 10px 34px #14204a26;border-radius:4px}
+.d-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;text-align:center;padding:8.4cqw 13cqw 0;line-height:1.2}
+.dip h2{font-size:7.6cqw;font-weight:850;letter-spacing:-.035em;line-height:1;overflow-wrap:anywhere}.d-to{font-size:2cqw;margin-top:1.8cqw}.d-name{font:700 7.4cqw/1 Caveat,cursive;color:#1a35aa;margin:1.6cqw 0 1cqw;overflow-wrap:anywhere}.d-name.long{font-size:5.6cqw}
+.d-class{font-size:2cqw;color:#53618a}.d-why{font-size:2.7cqw;font-weight:600;margin-top:1.8cqw;max-width:62cqw;text-wrap:balance}
+.d-sign{position:absolute;left:14cqw;right:14cqw;bottom:8.2cqw;display:flex;justify-content:space-between;gap:6cqw}.d-sign span{display:grid;width:23cqw}.d-sign b{border-bottom:.16cqw solid currentColor;min-height:3.4cqw;font-size:1.9cqw;font-weight:600;display:grid;align-items:end;padding-bottom:.4cqw}.d-sign i{font-style:normal;font-size:1.5cqw;color:#53618a;margin-top:.5cqw}
+/* Урочиста: рамка з клітинок зошита, золота лінія й медаль */
+.d-gala{background:#2447d8}.d-gala:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff59 0 .12cqw,#0000 .12cqw 2.475cqw),repeating-linear-gradient(90deg,#ffffff59 0 .12cqw,#0000 .12cqw 2.475cqw)}
+.d-gala .d-in{inset:4.95cqw;background:#fff;padding:7cqw 8cqw 0;outline:.36cqw solid #ffc93c;outline-offset:-1.3cqw}.d-gala .d-medal{position:absolute;top:-4.1cqw;left:50%;translate:-50% 0}.d-gala .d-medal .pic{width:10.6cqw;height:10.6cqw;font-size:10.6cqw}.d-gala .d-sign{left:8cqw;right:8cqw;bottom:4.4cqw}
+/* Пригода: світ вправи, герой і кубок */
+.d-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.d-meadow .d-in,.d-space .d-in{inset:4.6cqw 13cqw 7cqw;background:#fffffff2;border-radius:3cqw;padding:5cqw 5cqw 0}.d-meadow .d-why,.d-space .d-why{font-size:2.3cqw}.d-meadow h2,.d-space h2{font-size:7cqw}
+.d-meadow .d-name,.d-space .d-name{font-size:6.8cqw}.d-meadow .d-name.long,.d-space .d-name.long{font-size:5cqw}.d-meadow .d-sign,.d-space .d-sign{left:11cqw;right:11cqw;bottom:3.6cqw;gap:3cqw}.d-meadow .d-sign span,.d-space .d-sign span{width:21cqw}
+.d-hero{position:absolute;z-index:1;left:-1cqw;bottom:1.4cqw;width:25cqw}.d-cup{position:absolute;z-index:1;right:2.4cqw;bottom:3cqw}.d-cup .pic{width:19cqw;height:19cqw;font-size:19cqw}
+/* Для чорно-білого принтера: лише лінії */
+.d-plain,.d-plain .d-name,.d-plain .d-class,.d-plain .d-sign i{color:#000}.d-plain .d-in{inset:3.6cqw;border:.5cqw solid #000;outline:.14cqw solid #000;outline-offset:-1.6cqw;padding-top:9cqw}.d-plain .d-sign{left:10cqw;right:10cqw;bottom:6.4cqw}
+@media(max-width:1100px){.dip-body{grid-template-columns:minmax(0,1fr)}}
+@page dip{size:A4 landscape;margin:0}
+@media print{.dip-body,.dips{display:block}.dip{page:dip;width:297mm;height:209.5mm;aspect-ratio:auto;box-shadow:none;border-radius:0;break-inside:avoid;break-after:page}.dip:last-child{break-after:auto}}

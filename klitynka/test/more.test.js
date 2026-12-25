@@ -6,6 +6,8 @@ import { createApp } from '../server/app.js';
 import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
 import { cleanContent } from '../server/content.js';
 import { BGS } from '../public/js/looks.js';
+import { LIBRARY } from '../server/library.js';
+import { convert, kindsFor } from '../public/js/convert.js';
 
 const server = createApp(openDb(':memory:'));
 await new Promise((r) => server.listen(0, r));
@@ -107,4 +109,21 @@ test('назва вправи за посиланням потрапляє в п
   const { share } = (await t('POST', `/api/activities/${a.id}/share`, { on: true })).body; assert.match(share, /^[A-Z2-9]{8}$/);
   const html = await (await fetch(`${base}/s/${share}`)).text(); assert.ok(html.includes('&lt;b&gt;&quot;Столиці&quot;&lt;/b&gt;') && !html.includes('<b>"Столиці"')); assert.ok(html.includes('/og/sea.jpg') && html.includes('content="noindex"'));
   assert.ok(!html.includes('Столиця Франції'), 'запитання до початку не показуємо');
+});
+
+test('інший вид вправи: зміст кожної готової вправи переноситься без помилок', () => {
+  let made = 0;
+  for (const a of LIBRARY) for (const [to, r] of kindsFor(a.type, a.content, a.lang)) {
+    assert.doesNotThrow(() => cleanContent(to, r.content), `${a.title}: ${a.type} → ${to}`); made += 1;
+  }
+  assert.ok(made > 1000);
+  const quiz = { questions: [{ q: 'Столиця Франції?', options: ['Рим', 'Париж'], correct: 1 }, { q: '2 + 2 = ?', options: ['4', '5'], correct: 0 }, { q: 'She ___ to school.', options: ['goes', 'go'], correct: 0 }, { q: '', options: ['', ''], correct: 0 }] };
+  assert.deepEqual(convert('quiz', quiz, 'match').content.pairs[0], { a: 'Столиця Франції?', b: 'Париж' });
+  assert.deepEqual(convert('quiz', quiz, 'crossword').content.pairs.map((p) => p.a), ['Париж', 'goes'], 'число в кросворд не потрапляє');
+  const facts = convert('quiz', quiz, 'truefalse').content.statements;
+  assert.deepEqual(facts.map((x) => [x.q, x.answer]), [['Столиця Франції? Париж', true], ['2 + 2 = 5', false], ['She goes to school.', true]]);
+  assert.equal(facts[1].why, '2 + 2 = 4');
+  assert.equal(convert('quiz', { questions: [{ q: '', options: ['', ''], correct: 0 }] }, 'match'), null, 'порожню вправу переносити нікуди');
+  assert.deepEqual(convert('gaps', { text: 'Небо [синє]. Трава [зелена].' }, 'typing').content.pairs, [{ a: 'синє', b: 'Небо ___.' }, { a: 'зелена', b: 'Трава ___.' }]);
+  assert.equal(convert('truefalse', { statements: [{ q: 'A', answer: true }, { q: 'B', answer: false }] }, 'groups', 'en').content.groups[0].name, 'True');
 });

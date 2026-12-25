@@ -558,3 +558,6 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 /* Таблиця результатів за посиланням */
 .place{font-weight:700;background:#fff3c2;border-radius:12px;padding:6px 14px;width:fit-content}.toplist{width:100%;max-width:720px;margin:22px auto}.toplist ol{margin-top:14px}.toplist li{display:grid;grid-template-columns:40px minmax(0,1fr) auto 64px;gap:12px;align-items:center;padding:8px 10px;border-radius:12px}.toplist li+li{border-top:1px solid var(--cell)}
 .toplist li>:first-child{justify-self:center}.toplist .pic{width:34px;height:34px}.toplist li.me{background:#fff3c2;font-weight:650;border-color:#0000}.toplist i{font-style:normal;font-size:.8rem;background:var(--pen);color:#fff;border-radius:8px;padding:1px 8px;margin-left:8px}.toplist li>:last-child{text-align:right}
+/* Інший вид вправи: плитки видів у діалозі */
+.remake button{position:relative;display:grid;grid-template-columns:52px 1fr;align-content:center;gap:0 12px;padding:10px;border:2px solid var(--line);border-radius:16px;cursor:pointer;min-height:76px;background:#fff;text-align:left;color:var(--ink);font:inherit}
+.remake button:hover{border-color:var(--pen);background:var(--pen-tint)}.remake button:disabled{opacity:.55}
