@@ -3,7 +3,7 @@ import { T, TAU, put, weld, move, shade, sph, cyl, cone, cap, ring, box, flat, s
 import { MODELS as M } from './themes.js';
 import { makeHero } from './hero.js';
 import { pals, banner, jelly, balloons } from './plots.js';
-import { TASTE } from '../looks.js';
+import { TASTE, secretOf } from '../looks.js';
 
 const e3 = new T.Object3D(), row = (n, f) => Array.from({ length: n }, (_, i) => f(i)), both = (f) => [f(-1), f(1)], RAINBOW = ['#ff5d73', '#ff9f43', '#ffd84a', '#4cc38a', '#4aa8ff', '#9b7bf0'];
 
@@ -215,6 +215,39 @@ export const SHOWS = {
     this.end = async () => {
       const left = n - this.P, sec = Math.max(0.16, Math.min(0.4, 2.2 / Math.max(1, left))); if (left) { this.cues('boost'); while (this.P < n) { const k = this.P++; smash(k); await drop(-k * H, -(k + 1) * H, sec); } }
       if (spade) spade.visible = false; await drop(-n * H, Y, 0.45); this.face(0.9); this.cues('hit'); await this.run(0.6, (p) => { lid.rotation.x = -1.9 * bounce(p); }); this.cues('win'); this.burst(1.5, Y + 1.1, 0.2, { n: 26, colors: ['#ffd84a', '#ffb52e', '#fff3a8', '#7fd4ff', '#ff8fc4'], up: 5, wide: 2.6, size: 0.2, life: 1.2 });
+    };
+  },
+  /** Таємна картина: полотно закрите плитками, кожна правильна відповідь зафарбовує й відкриває кілька з них. */
+  art() {
+    const h = this.hero, n = this.total, C = 6, N = 24, W0 = 3.15, H0 = 2.2, Y = 1.78, secret = secretOf(this.bg, h?.kind, n), stage = new T.Group(), board = new T.Group(), upto = (r) => Math.floor((r * N) / n), wood = '#c98a4a';
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'), tex = new T.CanvasTexture(cv), load = (src) => new Promise((ok) => { const m = new Image(); m.onload = () => ok(m); m.onerror = () => ok(null); m.src = src; }); cv.width = 756; cv.height = 528; tex.colorSpace = T.SRGBColorSpace; g.fillStyle = '#bfe3ff'; g.fillRect(0, 0, 756, 528);
+    Promise.all([load(`/bg/${secret.bg}.webp`), load(`/game/big-${secret.kind}.webp`)]).then(([b, m]) => { if (b) { const k = Math.max(756 / b.width, 528 / b.height); g.drawImage(b, (756 - b.width * k) / 2, 528 - b.height * k, b.width * k, b.height * k); } if (m) { const k = 440 / m.height; g.drawImage(m, (756 - m.width * k) / 2, 66, m.width * k, 440); } tex.needsUpdate = true; });
+    const pic = new T.Mesh(new T.PlaneGeometry(W0, H0), new T.MeshBasicMaterial({ map: tex, fog: false })), side = (w, hh, x, y) => put(box(w, hh, 0.16, 0.05), wood, [x, y, 0.02]);
+    board.add(mesh(shade(weld(side(W0 + 0.34, 0.2, 0, H0 / 2 + 0.07), side(W0 + 0.34, 0.2, 0, -H0 / 2 - 0.07), side(0.2, H0 + 0.3, -W0 / 2 - 0.07, 0), side(0.2, H0 + 0.3, W0 / 2 + 0.07, 0), put(box(W0 + 0.1, H0 + 0.1, 0.05, 0.02), '#fff8ea', [0, 0, -0.05]), both((k) => put(sph(), '#ffd84a', [k * (W0 / 2 + 0.07), H0 / 2 + 0.07, 0.1], 0.1))), 0.25), MAT.solid), pic); board.position.y = Y;
+    const tiles = Array.from({ length: N }, (_, k) => { const x = k % C, y = Math.floor(k / C), m = mesh(shade(weld(put(box(W0 / C * 0.985, H0 / 4 * 0.985, 0.07, 0.03), (x + y) % 2 ? '#7a5cf0' : '#6a4be0'), put(star(1, 0.3), '#ffd84a', [0, 0, 0.04], 0.11)), 0.2), MAT.shiny); board.add(at(m, (x + 0.5) * (W0 / C) - W0 / 2, H0 / 2 - (y + 0.5) * (H0 / 4), 0.06)); return m; });
+    stage.add(mesh(shade(weld(both((k) => put(box(0.13, 3.3, 0.13, 0.04), '#a86d35', [k * 0.95, 1.5, -0.2], 1, [0.09, 0, k * 0.13])), put(box(0.12, 3.2, 0.12, 0.04), '#8f5a2b', [0, 1.4, -0.75], 1, [-0.3, 0, 0]), put(box(2.5, 0.12, 0.34, 0.04), '#a86d35', [0, Y - H0 / 2 - 0.22, 0])), 0.3), MAT.solid), board); this.scene.add(stage);
+    const guest = makeHero({ kind: secret.kind, wear: [] }), blob = mesh(weld(put(sph(16, 12), '#ffffff', [0, 0, 0], 0.17)), MAT.shiny); guest.visible = blob.visible = false; blob.material = blob.material.clone(); this.scene.add(guest, blob);
+    if (h?.arms) { const b = mesh(shade(weld(put(cap(0.035, 0.34), '#e5383b', [0, 0.02, 0]), put(cyl(1, 1, 12), '#ffd84a', [0, -0.2, 0], [0.055, 0.1, 0.055]), put(sph(), '#4aa8ff', [0, -0.31, 0], [0.075, 0.13, 0.075])), 0.3), MAT.shiny); b.rotation.x = -1.1; h.arms[1].add(at(b, 0, -0.36, 0.12)); this.brush = b; }
+    this.R = 0; let cx = 0, k0 = 1; const left = () => tiles.filter((m) => m.visible);
+    this.layout = () => { const W = this.W * 0.97; cx = h ? Math.min(0.95, Math.max(0.05, W - 1.75)) : 0; k0 = Math.min(1, W / 1.85); stage.scale.setScalar(k0); stage.position.set(cx, 0, -0.9); h?.position.set(Math.max(-W + 0.5, cx - 2.35 * k0), 0, 0.55); if (h && !this.riding) h.rotation.y = this.turn = 0.85; };
+    this.step = (dt) => { if (guest.visible) guest.tick(dt); };
+    const spot = (m) => [cx + m.position.x * k0, (Y + m.position.y) * k0, -0.8 + 0.1];
+    const show = async (m, sec = 0.3) => { const z = m.position.z; await this.run(sec, (p) => { m.rotation.y = p * 2.6; m.position.z = z + Math.sin(p * 3.14) * 0.5; m.scale.setScalar(Math.max(0.01, 1 - p * p)); }); m.visible = false; };
+    const throwTo = async (to, c) => { const a = [(h?.position.x ?? -1.5) + 0.5, 1.15, 0.8]; blob.material.color.set(c); blob.visible = true; await this.run(0.34, (p) => { blob.position.set(lerp(a[0], to[0], p), lerp(a[1], to[1], p) + Math.sin(p * 3.14) * 0.45, lerp(a[2], to[2], p)); blob.scale.setScalar(1 + p * 0.5); }); blob.visible = false; };
+    this.skip = (ok) => { if (!ok) return; this.R++; for (let k = 0; k < upto(this.R); k++) tiles[secret.order[k]].visible = false; };
+    this.play = async (ok) => {
+      const c = RAINBOW[(this.R * 2 + (ok ? 0 : 1)) % 6]; this.pose('work'); await this.run(0.3, () => {}); this.cues('jump');
+      if (ok) {
+        const a = upto(this.R), b = upto(++this.R), open = secret.order.slice(a, b).map((k) => tiles[k]), aim = spot(open[0] ?? tiles[secret.order[Math.max(0, a - 1)]]); await throwTo(aim, c); this.cues('hit'); this.burst(aim[0], aim[1], aim[2] + 0.2, { n: this.low ? 10 : 22, colors: [c, '#ffffff', c], up: 2.2, wide: 3, size: 0.17, life: 0.7 });
+        await Promise.all(open.map(async (m, i) => { await this.run(0.01 + i * 0.07, () => {}); await show(m); })); this.cues('coin'); this.pose('cheer'); await this.run(0.6, () => {});
+      } else { const y = 0.35; await throwTo([cx - 1.2 * k0, y, -0.3], c); this.cues('bump'); this.pose('dizzy'); this.burst(cx - 1.2 * k0, y, 0, { n: 14, colors: [c, c, '#ffffff'], up: 2.6, wide: 2.2, size: 0.17, life: 0.7 }); await this.run(0.9, (p) => { board.rotation.z = Math.sin(p * 18) * 0.05 * (1 - p); }); board.rotation.z = 0; }
+      this.pose('idle');
+    };
+    this.end = async () => {
+      this.cues('boost'); await Promise.all(left().map(async (m, i) => { await this.run(0.01 + i * 0.05, () => {}); await show(m, 0.26); })); if (this.brush) this.brush.visible = false; this.ring(cx, Y * k0, 0, '#ffd84a', 0.8); this.pose('cheer');
+      // Той, хто сховався на картині, вистрибує з неї.
+      guest.visible = true; guest.scale.setScalar(0.9 * k0); guest.pose('jump'); const gx = cx + (this.W > 2.4 ? 1.22 : 0.7) * k0; await this.run(0.7, (p) => { guest.position.set(lerp(cx, gx, p), lerp(1.1 * k0, 0, p * p) + Math.sin(p * 3.14) * 0.7, lerp(-0.7, 0.45, p)); guest.rotation.y = lerp(2.4, -0.35, p); }); guest.position.y = 0; guest.pose('cheer');
+      this.cues('win'); this.burst(cx, 2.9 * k0, 0.2, { n: 40, colors: RAINBOW, up: 4.2, wide: 4, size: 0.18, life: 1.5 });
     };
   },
   /** Торт: шари падають згори один за одним, а наприкінці запалюються свічки й приходять гості. */

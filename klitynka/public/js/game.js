@@ -1,6 +1,6 @@
 // Гра навколо вправи. Дошкільнятам — живий 3D-світ, школі — спокійна смужка над завданням. Сюжет однаковий, оцінка від нього не залежить.
 import { h, picture } from './ui.js';
-import { isMine, thumbStyle, BOSSES, TASTE, cook, residentOf } from './looks.js';
+import { isMine, thumbStyle, BOSSES, TASTE, cook, secretOf, residentOf } from './looks.js';
 import { CHARS, ITEMS, PETS } from './heroes.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -163,6 +163,13 @@ export function strip(look, total) {
     const grow = () => L.slice(0, upto(p)).filter((x) => !x.classList.contains('on')).forEach((x, i) => { x.style.animationDelay = `${0.35 + i * 0.22}s`; x.classList.add('on'); });
     react = (ok) => { if (ok) { p++; grow(); } else again(cake, 'shake'); again(chef, ok ? 'stir' : 'trip'); };
     end = () => { p = total; grow(); again(chef, 'win'); };
+  } else if (game === 'art') {
+    const secret = secretOf(look.bg, who.kind, total), tiles = Array.from({ length: 24 }, () => h('i')), upto = (r) => Math.floor((r * 24) / total), painter = h('span', { class: 's-hero' }, petPic(who), heroPic(who)), pal = h('span', { class: 's-out' }, heroPic({ kind: secret.kind, wear: [] }));
+    const board = h('span', { class: 's-board' }, h('span', { class: 's-canvas', style: `background-image:url(/bg/${secret.bg}-s.webp)` }, h('img', { src: `/game/big-${secret.kind}.webp`, alt: '' }), h('span', { class: 's-tiles' }, tiles)));
+    el.append(board, pal, painter); painter.append(img('brush', 's-brush')); let p = 0;
+    const open = () => secret.order.slice(0, upto(p)).map((k) => tiles[k]).filter((x) => !x.classList.contains('on')).forEach((x, i) => { x.style.transitionDelay = `${0.3 + i * 0.07}s`; x.classList.add('on'); });
+    react = (ok) => { if (ok) { p++; open(); } else again(board, 'shake'); again(painter, ok ? 'stir' : 'trip'); };
+    end = () => { p = total; open(); again(painter, 'win'); };
   } else if (game === 'dig') {
     // Зріз землі: герой у тунелі, скарби попереду під’їжджають до нього.
     const X = 104, [earth, turf] = EARTH[look.bg] ?? EARTH.meadow, spots = Array.from({ length: total }, (_, k) => h('span', { style: `left:${k * X}px` }, img(`dig-${k % 6}`))), way = h('div', { class: 's-way' }, h('i', { class: 's-rock' }), spots, h('span', { class: 's-goal', style: `left:${total * X + 4}px` }, img('chest-1')));
@@ -196,5 +203,5 @@ export function strip(look, total) {
     end = () => { real.style.clipPath = 'inset(0)'; again(hero, 'win'); };
   }
   draw();
-  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (['race', 'quest', 'climb', 'garden', 'train', 'band', 'flight', 'dig', 'cake'].includes(game)) react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
+  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (['race', 'quest', 'climb', 'garden', 'train', 'band', 'flight', 'dig', 'cake', 'art'].includes(game)) react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
 }
