@@ -2,7 +2,7 @@ import { $, lang, LANGS, locale } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
-import { BGS, PUZZLE_BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
+import { BGS, PUZZLE_BGS, MUSIC, HEROES, isTale, residentOf, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
@@ -470,7 +470,9 @@ export async function editor(id, user) {
       canPick(type) && group($('Як учень обирає відповідь'), 'pick', PICKS, 'games', (v, [n, about, art]) => [h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : h('span', { class: 'cardlets' }, h('b'), h('b'), h('b'), h('b'))), h('b', null, n), h('small', null, about)]),
       group($('Що відбувається у грі'), 'game', GAMES, 'games', (v, [n, about, art]) => [h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : picture('📝', '', '')), h('b', null, n), h('small', null, about)]),
       h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах герой біжить унизу екрана, а фон лишається спокійним.')),
-      group($('Герой вправи'), 'hero', HEROES, 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : null, n]),
+      group($('Герой вправи'), 'hero', Object.fromEntries(Object.entries(HEROES).filter(([k]) => isTale(k))), 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : v === 'local' ? h('i', null, h('img', { src: `/game/h-${residentOf({ ...look, hero: v })}.webp`, alt: '', width: 44, height: 44 })) : null, n]),
+      h('details', { class: 'cast', open: !isTale(look.hero) }, h('summary', null, $`Обрати іншого героя: ${pl(Object.keys(HEROES).filter((k) => !isTale(k)).length, $('герой'), $('герої'), $('героїв'))}`), group($('Усі герої'), 'hero', Object.fromEntries(Object.entries(HEROES).filter(([k]) => !isTale(k))), 'chars', (v, [n]) => [h('img', { src: `/game/h-${v}.webp`, alt: '', loading: 'lazy', width: 72, height: 72 }), h('span', null, n)])),
+      h('p', { class: 'small soft' }, $('Учень, який має власного героя, побачить у грі його.')),
       group($('Святковий ефект наприкінці'), 'fx', FX, 'chips', (v, n) => n), look.bg !== 'zoshyt' && group($('Рух фону'), 'motion', MOTION, 'chips', (v, n) => n)].filter(Boolean));
     const seq = !['match', 'groups', 'paint', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'twins', 'sort', 'links', 'trace', 'maze', 'puzzle', 'dots'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
     rulesBox.replaceChildren(...[h('h2', null, $('Ігрові режими')), h('div', { class: 'row' }, RULES.map(([n, v]) => h('button', { type: 'button', class: 'btn', onclick: () => setLook({ ...v, pace: isKid(type) ? 'auto' : v.pace }) }, n))),

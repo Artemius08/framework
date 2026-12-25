@@ -1,6 +1,6 @@
 // Гра навколо вправи. Дошкільнятам — живий 3D-світ, школі — спокійна смужка над завданням. Сюжет однаковий, оцінка від нього не залежить.
 import { h, picture } from './ui.js';
-import { isMine, thumbStyle, BOSSES, TASTE, cook } from './looks.js';
+import { isMine, thumbStyle, BOSSES, TASTE, cook, residentOf } from './looks.js';
 import { CHARS, ITEMS, PETS } from './heroes.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -8,7 +8,7 @@ let mine = null;
 /** Власний герой учня; для гостя та вчителя його немає. */
 export const setMine = (hero) => { mine = hero; };
 const RIDE = { rocket: 'rocket', train: 'train', boat: 'boat' };
-export const heroOf = (look) => mine ?? { kind: { bee: 'bee', turtle: 'turtle' }[look.hero] ?? 'fox', wear: [] };
+export const heroOf = (look) => mine ?? { kind: residentOf(look), wear: [] };
 
 /** Герой із картинок: речі лежать шарами. */
 export const heroPic = (x, cls = '') => h('span', { class: `h-pic ${cls}`, 'aria-hidden': 'true' }, h('img', { src: `/game/h-${x.kind}.webp`, alt: '' }), (x.wear ?? []).filter((w) => ITEMS[w]).map((w) => h('img', { src: `/game/w-${x.kind}-${w}.webp`, alt: '' })));

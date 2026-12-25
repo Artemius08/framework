@@ -1,6 +1,6 @@
 // Оформлення вправи: фон, музика, герой і ефект. Спільний перелік для сервера й браузера.
 import { $ } from './i18n.js';
-import { ITEMS } from './heroes.js';
+import { ITEMS, CHARS } from './heroes.js';
 export const BGS = {
   zoshyt: $('Шкільна парта'), meadow: $('Галявина'), school: $('Шкільне подвір’я'), forest: $('Ліс'), sea: $('Море'), space: $('Космос'), winter: $('Зима'), autumn: $('Осінь'), rainbow: $('Веселка'),
   jungle: $('Джунглі'), desert: $('Пустеля'), candy: $('Цукеркова країна'), city: $('Нічне місто'), farm: $('Ферма'), castle: $('Королівство'), dino: $('Країна динозаврів'), mountains: $('Карпати'), toys: $('Кімната іграшок'),
@@ -9,10 +9,18 @@ export const BGS = {
 export const PUZZLE_BGS = ['meadow', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow', 'jungle', 'desert', 'candy', 'city', 'farm', 'castle', 'dino', 'mountains', 'toys'];
 export const MUSIC = { none: $('Без музики'), happy: $('Весела'), calm: $('Спокійна'), march: $('Похідна'), dream: $('Чарівна') };
 /** Герой рухається доріжкою до мети з кожною відповіддю. */
-export const HEROES = {
+const TALES = {
+  local: [$('Мешканець світу')],
   none: [$('Без героя')], fox: [$('Лисиця йде до школи'), '🦊', '🏫'], rocket: [$('Ракета летить на місяць'), '🚀', '🌙'], train: [$('Потяг їде додому'), '🚂', '🏠'],
   bee: [$('Бджола шукає квітку'), '🐝', '🌻'], turtle: [$('Черепаха повзе по подарунок'), '🐢', '🎁'], boat: [$('Вітрильник пливе до острова'), '⛵', '🏝'],
 };
+/** До історій додаються всі герої крамнички: учитель може обрати будь-кого. */
+export const HEROES = { ...TALES, ...Object.fromEntries(Object.entries(CHARS).filter(([k]) => !Object.hasOwn(TALES, k)).map(([k, [name]]) => [k, [name]])) };
+export const isTale = (k) => Object.hasOwn(TALES, k);
+/** Хто живе у світі: у вправі без власного героя учня бігає хтось із цих двох. */
+const LOCALS = { meadow: ['fox', 'bunny'], school: ['owl', 'cat'], forest: ['hedgehog', 'bear'], rainbow: ['unicorn', 'fairy'], autumn: ['raccoon', 'hedgehog'], winter: ['penguin', 'snowman'], space: ['astronaut', 'alien'], sea: ['mermaid', 'shark'], zoshyt: ['cat', 'panda'], jungle: ['monkey', 'tiger'], desert: ['giraffe', 'lion'], candy: ['axolotl', 'panda'], city: ['ninja', 'robot'], farm: ['stork', 'kozachka'], castle: ['knight', 'unicorn'], dino: ['dino', 'turtle'], mountains: ['kozak', 'deer'], toys: ['bear', 'elephant'] };
+/** Герой вправи: той, кого обрав учитель, або мешканець світу. Для тієї самої вправи завжди однаковий. */
+export const residentOf = (look) => (Object.hasOwn(CHARS, look.hero) ? look.hero : (LOCALS[look.bg] ?? LOCALS.meadow)[`${look.game}${look.music}${look.fx}`.length % 2]);
 export const FX = { none: $('Без ефекту'), confetti: $('Конфеті'), stars: $('Зорепад'), balloons: $('Кульки') };
 
 /** Господарі світів: з ними змагаються в «Битві з босом». */
@@ -59,7 +67,7 @@ export const canOrder = (type) => ['quiz', 'truefalse', 'typing', 'anagram', 'gu
 export const HINT = { off: $('Без підказок'), on: $('З підказками') };
 
 const PLAY = { pick: 'cards', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', order: 'same' };
-export const KID_LOOK = { bg: 'meadow', music: 'happy', hero: 'fox', game: 'quest', fx: 'confetti', ...PLAY, pace: 'auto', wait: '1.5', waitBad: '3.5' };
+export const KID_LOOK = { bg: 'meadow', music: 'happy', hero: 'local', game: 'quest', fx: 'confetti', ...PLAY, pace: 'auto', wait: '1.5', waitBad: '3.5' };
 export const SCHOOL_LOOK = { bg: 'zoshyt', music: 'none', hero: 'none', game: 'none', fx: 'confetti', ...PLAY, pace: 'hand', wait: '2', waitBad: '5' };
 const SETS = { bg: BGS, music: MUSIC, hero: HEROES, game: GAMES, pick: PICKS, fx: FX, motion: MOTION, timer: TIMER, lives: LIVES, points: POINTS, hint: HINT, order: ORDER, pace: PACE };
 /** Невідомі значення замінює типовими, тож старі вправи теж мають оформлення. */

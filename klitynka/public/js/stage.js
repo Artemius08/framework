@@ -99,9 +99,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !documen
 
 /** Доріжка, якою герой наближається до мети. null, якщо героя не обрано. */
 export function track(look, total) {
-  const [, hero, goal] = HEROES[look.hero];
-  if (!hero) return null;
-  const who = h('span', { class: `hero-pic ${['🚂', '🐢', '🐝'].includes(hero) ? 'flip' : ''}` }, picture(hero, '', ''));
+  const [, hero, goal = '🎁'] = HEROES[look.hero], char = !hero && look.hero !== 'none' && look.hero !== 'local';
+  if (!hero && !char) return null;
+  const who = h('span', { class: `hero-pic ${['🚂', '🐢', '🐝'].includes(hero) ? 'flip' : ''}` }, char ? h('img', { src: `/game/h-${look.hero}.webp`, alt: '', class: 'pic' }) : picture(hero, '', ''));
   const line = h('i');
   const el = h('div', { class: 'track-way', 'aria-hidden': 'true' }, line, many(total - 1, (k) => h('s', { style: `left:${((k + 1) / total) * 100}%` })), who, h('span', { class: 'goal' }, picture(goal, '', '')));
   el.move = (n) => {
