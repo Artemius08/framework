@@ -843,6 +843,7 @@ export default {
   "Код ": "Code ",
   "Код гри": "Game code",
   "Код гри показано на великому екрані": "The game code is shown on the big screen",
+  "Код гри: {0}": "Game code: {0}",
   "Код для сайту": "Code for a website",
   "Код для учнів ": "Code for students ",
   "Код класу": "Class code",
