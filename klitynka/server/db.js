@@ -66,7 +66,9 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS resets (
       token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS problems (id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, place TEXT NOT NULL, agent TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS i_folders ON folders(teacher_id);
+    CREATE INDEX IF NOT EXISTS i_sessions ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS i_runs ON runs(activity_id);
     CREATE INDEX IF NOT EXISTS i_files_teacher ON files(teacher_id);
     CREATE INDEX IF NOT EXISTS i_members_user ON members(user_id);
@@ -75,6 +77,8 @@ export function openDb(file) {
     CREATE INDEX IF NOT EXISTS i_assignments_class ON assignments(class_id);
     CREATE INDEX IF NOT EXISTS i_attempts ON attempts(assignment_id, user_id);
     CREATE INDEX IF NOT EXISTS i_attempts_user ON attempts(user_id);
+    -- Незавершені спроби шукаємо під час кожного запиту, тож їм потрібен свій покажчик.
+    CREATE INDEX IF NOT EXISTS i_attempts_open ON attempts(assignment_id) WHERE finished IS NULL;
   `);
   // Ці стовпці з’явилися пізніше: додаємо їх до вже наявних баз.
   const add = (t, name, type = 'TEXT') => {

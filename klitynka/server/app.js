@@ -17,6 +17,7 @@ import { pageOf, robots, sitemap } from './pages.js';
 import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
+import { createProblems } from './problems.js';
 import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
 import { grade, overview, classReport, assignmentReport, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
@@ -66,7 +67,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   };
 
   const ipOf = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim()) || req.socket.remoteAddress;
-  const live = createLive(fail);
+  const live = createLive(fail), problems = createProblems(db);
 
   // ── Облікові записи ──
   const list = (v) => (v ? JSON.parse(v) : []);
@@ -91,6 +92,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
 
   on(null, 'POST', '/api/register', async (ctx) => {
     const { role, name, login, password: p } = ctx.body;
+    // Цілий клас може реєструватися з однієї адреси, а от сотні кабінетів за десять хвилин створює лише програма.
+    throttle(`new|${ipOf(ctx.req)}`, 150)();
     if (role !== 'teacher' && role !== 'student') fail(400, $('Оберіть роль'));
     const n = cleanText(name, $('Ім’я'), 80);
     const l = String(login ?? '').trim().toLowerCase();
@@ -104,7 +107,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on(null, 'POST', '/api/login', async (ctx) => {
     const l = String(ctx.body.login ?? '').trim().toLowerCase().slice(0, 60);
-    const miss = throttle(`${ipOf(ctx.req)}|${l}`, 10);
+    const one = throttle(`${ipOf(ctx.req)}|${l}`, 10), all = throttle(`login|${ipOf(ctx.req)}`, 200), miss = () => { one(); all(); };
     const u = db.get('SELECT * FROM users WHERE login = ?', l);
     if (!(await checkPassword(String(ctx.body.password ?? '').slice(0, 100), u?.pass))) { miss(); fail(401, $('Неправильний логін або пароль')); }
     if (u.blocked) fail(403, $('Цей обліковий запис заблоковано'));
@@ -117,7 +120,10 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return {};
   });
   on(null, 'GET', '/api/me', (ctx) => (ctx.user ? publicUser(ctx.user) : null));
-  mountOwner({ on, db, fail, backups, base, mail, voice, maxReports: 3 });
+  mountOwner({ on, db, fail, backups, base, mail, voice, problems, maxReports: 3 });
+  on(null, 'POST', '/api/oops', (ctx) => { throttle(`oops|${ipOf(ctx.req)}`, 30)(); problems.note('browser', ctx.body.text, ctx.body.place, ctx.req.headers['user-agent']); return {}; });
+  // Для хостингу: чи живий сайт і чи відповідає база.
+  on(null, 'GET', '/api/health', () => ({ ok: db.get('SELECT 1 ok').ok === 1 }));
 
   // ── Учитель: класи ──
   const ownClass = (ctx, id) => db.get('SELECT * FROM classes WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? missing();
@@ -442,7 +448,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       }) };
   });
   on('teacher', 'DELETE', '/api/activities/:id/runs/:key', (ctx, id, key) => { db.run('DELETE FROM runs WHERE activity_id = ? AND token = ?', ownActivity(ctx, id).id, key); return {}; });
-  const shared = (code) => db.get('SELECT * FROM activities WHERE share = ?', code) ?? fail(404, $('Це посилання вже не діє. Попросіть у вчителя нове'));
+  const shared = (code) => db.get('SELECT a.* FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.share = ? AND u.blocked = 0', code) ?? fail(404, $('Це посилання вже не діє. Попросіть у вчителя нове'));
   on(null, 'GET', '/api/share/:share', (ctx, code) => { const a = shared(code); return { title: a.title, type: a.type, kid: isKid(a.type), look: lookOf(a), items: itemsOf(a.type, JSON.parse(a.content)).length }; });
   on(null, 'POST', '/api/share/:share/start', (ctx, code) => {
     const a = shared(code), name = cleanText(ctx.body.name, $('Ім’я'), 60);
@@ -471,7 +477,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     db.run('UPDATE runs SET answers = ? WHERE token = ?', JSON.stringify(r.answers), key);
     return v;
   });
-  on(null, 'POST', '/api/run/:key/hint', (ctx, key) => { const r = run(key); return hinted(r.type, r.content, ctx.body); });
+  on(null, 'POST', '/api/run/:key/hint', (ctx, key) => { const r = run(key); if (r.finished || r.look.hint !== 'on') fail(409, $('Підказки недоступні')); return hinted(r.type, r.content, ctx.body); });
   on(null, 'POST', '/api/run/:key/finish', (ctx, key) => {
     const r = run(key);
     if (!r.finished) db.run('UPDATE runs SET finished = ?, score = ? WHERE token = ?', Date.now(), Object.values(r.answers).filter((x) => x.correct).length, key);
@@ -766,7 +772,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   const served = new Map();
   /** Адреса сайту для посилань у коді сторінки: із налаштувань, а коли їх немає, то та, за якою відкрили. */
   const originOf = (req) => base ?? `${secure(req) ? 'https' : 'http'}://${/^[\w.:[\]-]{1,255}$/.test(req.headers.host ?? '') ? req.headers.host : 'localhost'}`;
-  const byShare = (code) => { const a = db.get('SELECT title, type, look FROM activities WHERE share = ?', code); return a && { title: a.title, type: a.type, bg: lookOf(a).bg }; };
+  const byShare = (code) => { const a = db.get('SELECT a.title, a.type, a.look FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.share = ? AND u.blocked = 0', code); return a && { title: a.title, type: a.type, bg: lookOf(a).bg }; };
   async function send(req, res, { status = 200, type, body, cache = 'no-cache', small = null, vary = null, tag = tagOf(body) }) {
     res.setHeader('Content-Type', type); res.setHeader('Cache-Control', cache); res.setHeader('ETag', tag); res.setHeader('Vary', ['Accept-Encoding', vary].filter(Boolean).join(', '));
     if (status === 200 && req.headers['if-none-match']?.includes(tag)) { res.writeHead(304).end(); return; }
@@ -786,28 +792,37 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return send(req, res, f ?? missing());
   }
 
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
+    res.on('error', () => {});
+    let url;
+    try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400).end(); return; }
+    // Вправу за посиланням можна вставити на сайт школи. Решту сторінок чужі сайти показувати у себе не можуть.
+    const embed = /^\/s\/[A-Z2-9]{8}$/.test(url.pathname);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-    const json = (status, v) => {
-      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify(v));
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    res.setHeader('Content-Security-Policy', `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors ${embed ? '*' : "'none'"}; base-uri 'none'; form-action 'self'`);
+    if (secure(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+    const json = async (status, v) => {
+      const body = JSON.stringify(v), how = body.length > 1400 ? ways(req) : null, small = how && await pack(body);
+      res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Accept-Encoding', ...(how && { 'Content-Encoding': how }) });
+      res.end(small ? small[how] : body);
     };
     try {
-      const url = new URL(req.url, 'http://x');
       if (url.pathname.startsWith('/api/')) {
         // Мову надсилає сайт. Потокові адреси (гра, файли) відкриває сам браузер, тож там беремо мову з адреси.
         const v = await inRequest(req.headers['x-lang'] ?? url.searchParams.get('lang'), () => api(req, res, url));
-        if (!res.headersSent) json(200, v);
+        if (!res.headersSent) await json(200, v);
       }
       else if (req.method === 'GET' || req.method === 'HEAD') await (/\.\w+$/.test(url.pathname) && !/^\/(robots\.txt|sitemap\.xml)$/.test(url.pathname) ? serveStatic(req, res, url.pathname) : servePage(req, res, url));
       else fail(405, $('Метод не підтримується'));
     } catch (e) {
       const status = e instanceof BadInput ? 400 : e instanceof HttpError || e.public ? e.status : 500;
-      if (status === 500) console.error(e);
+      if (status === 500) { console.error(e); problems.note('server', e?.stack ?? e, `${req.method} ${url.pathname}`); }
       if (res.headersSent) res.end();
-      else json(status, { error: status === 500 ? inRequest(req.headers['x-lang'], () => $('Помилка на сервері. Спробуйте ще раз')) : e.message });
+      else await json(status, { error: status === 500 ? inRequest(req.headers['x-lang'], () => $('Помилка на сервері. Спробуйте ще раз')) : e.message });
     }
   });
+  server.problems = problems;
+  return server;
 }

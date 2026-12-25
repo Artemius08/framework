@@ -179,3 +179,22 @@ test('база з попередньої версії відкривається
     openDb(file);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test('жива гра: планшет, що зник посеред запитання, не заважає іншим; чужі відповіді зайвого не розсилають', async () => {
+  const t = await person('teacher'), guests = [client(), client(), client()], id = (await t('POST', '/api/activities', { title: 'Гра', subject: 'Математика', type: 'quiz', content: { questions: [{ q: '2 + 2', options: ['4', '5'], correct: 0 }, { q: '3 + 3', options: ['6', '7'], correct: 0 }] } })).body.id;
+  const { code } = (await t('POST', '/api/live', { activity: id, seconds: 20 })).body, keys = [];
+  for (const [i, g] of guests.entries()) keys.push((await g('POST', '/api/live/join', { code, name: `Учень ${i}` })).body.token);
+  // Рахуємо повідомлення кожного гравця власним читачем, щоб один можна було обірвати.
+  const lines = [0, 0, 0], cut = [];
+  for (const [i, k] of keys.entries()) {
+    const stop = new AbortController(), r = await fetch(`${base}/api/live/play/${k}`, { signal: stop.signal }); cut.push(stop);
+    (async () => { for await (const part of r.body) lines[i] += (Buffer.from(part).toString().match(/^data:/gm) ?? []).length; })().catch(() => {});
+  }
+  const settled = () => new Promise((r) => setTimeout(r, 120));
+  await t('POST', `/api/live/${code}/next`); await settled(); const before = [...lines];
+  await guests[0]('POST', `/api/live/play/${keys[0]}`, { answer: '4' }); await settled();
+  assert.equal(lines[0], before[0] + 1, 'той, хто відповів, бачить свою відповідь'); assert.equal(lines[1], before[1], 'іншим нічого не надіслано');
+  cut[2].abort(); await settled();
+  await guests[1]('POST', `/api/live/play/${keys[1]}`, { answer: '5' }); await settled();
+  assert.equal(lines[1], before[1] + 1, 'усі, хто на зв’язку, відповіли: одразу видно правильну');
+  assert.equal((await t('POST', `/api/live/${code}/next`)).status, 200); await settled(); assert.equal(lines[1], before[1] + 2); assert.equal((await t('DELETE', `/api/live/${code}`)).status, 200);
+});

@@ -510,3 +510,5 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 .class-photo .h-pic{min-width:0;margin:0 clamp(-28px,-1.9vw,-22px)}
 @container (max-width:330px){.class-photo .h-pic{flex-basis:88px;width:88px;margin:0 -25px}}
 .classes li{container-type:inline-size}
+/* Вправа на чужому сайті */
+.embed #top{display:none}.embed main{padding-bottom:0}.embed .gate{min-height:100vh;align-content:center}.embed .page{padding-top:10px}

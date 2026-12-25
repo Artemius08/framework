@@ -7,7 +7,7 @@ import { viewOf, itemsOf, isKid } from './content.js';
 import { cleanLook } from '../public/js/looks.js';
 
 const DAY = 864e5;
-export function mountOwner({ on, db, fail, backups, base, mail, voice, maxReports }) {
+export function mountOwner({ on, db, fail, backups, base, mail, voice, problems, maxReports }) {
   const owner = (method, path, fn) => on('teacher', method, path, (ctx, ...a) => { if (!ctx.user.owner) fail(403, $('Немає доступу')); return fn(ctx, ...a); });
   const count = (sql, ...p) => db.get(sql, ...p).n;
 
@@ -18,7 +18,7 @@ export function mountOwner({ on, db, fail, backups, base, mail, voice, maxReport
       fresh: count("SELECT COUNT(*) n FROM users WHERE role = 'teacher' AND created > ?", week), works: count('SELECT COUNT(*) n FROM attempts WHERE finished > ?', week) + count('SELECT COUNT(*) n FROM runs WHERE finished > ?', week),
       active: count('SELECT COUNT(DISTINCT c.teacher_id) n FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE t.started > ?', week),
       shared: count('SELECT COUNT(*) n FROM activities WHERE published IS NOT NULL'), files: count('SELECT COALESCE(SUM(size), 0) n FROM files'),
-      limits: setting(db, 'limits') === '1', free: FREE, mail: !!mail, address: base, backups: backups?.list() ?? null, voice: voice?.state() ?? { on: false },
+      limits: setting(db, 'limits') === '1', free: FREE, mail: !!mail, address: base, backups: backups?.list() ?? null, voice: voice?.state() ?? { on: false }, problems: problems.list(),
       reports: db.all(`SELECT a.id, a.title, a.subject, a.type, a.vetted, u.name author, u.login, u.id author_id, COUNT(*) n FROM reports r JOIN activities a ON a.id = r.activity_id JOIN users u ON u.id = a.teacher_id
         WHERE a.published IS NOT NULL GROUP BY a.id ORDER BY n DESC, MAX(r.created) DESC LIMIT 100`).map((a) => ({ ...a, hidden: !a.vetted && a.n >= maxReports, reasons: db.all('SELECT reason, created FROM reports WHERE activity_id = ? ORDER BY created DESC LIMIT 10', a.id) })),
     };
@@ -56,6 +56,7 @@ export function mountOwner({ on, db, fail, backups, base, mail, voice, maxReport
   owner('DELETE', '/api/owner/users/:id', (ctx, id) => { dropUser(db, person(ctx, id)); return {}; });
 
   owner('PATCH', '/api/owner/settings', (ctx) => { db.run('INSERT OR REPLACE INTO settings VALUES (?,?)', 'limits', ctx.body.limits === true ? '1' : '0'); return {}; });
+  owner('DELETE', '/api/owner/problems', () => { problems.clear(); return {}; });
   owner('POST', '/api/owner/backups', async () => (backups ?? fail(409, $('Резервні копії вимкнено'))).make());
   owner('GET', '/api/owner/backups/:name', async (ctx, name) => {
     const f = isBackup(name) && backups?.list().find((x) => x.name === name); if (!f) fail(404, $('Не знайдено'));

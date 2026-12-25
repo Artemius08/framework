@@ -161,3 +161,24 @@ test('голос: кожна фраза набору має запис', { skip:
   const all = pack(), files = new Set(['uk', 'en'].flatMap((l) => readdirSync(new URL(`../public/voice/${l}`, import.meta.url)).map((f) => `${l}/${f}`)));
   assert.deepEqual(all.filter((x) => !files.has(`${x.lang}/${x.id}.mp3`)).map((x) => x.text), []); assert.equal(files.size, all.length);
 });
+test('журнал збоїв: повтори складаються, ключів і параметрів немає, бачить лише власник', async () => {
+  const g = client(), text = 'TypeError: x is null\nat f (https://klitynka.test/v/0123456789/js/player.js:5:1)';
+  for (let i = 0; i < 3; i++) assert.equal((await g('POST', '/api/oops', { text, place: `/r/${'a'.repeat(32)}?t=secret` })).status, 200);
+  await g('POST', '/api/oops', { text: '' });
+  const t = await person('teacher'); assert.equal((await t('DELETE', '/api/owner/problems')).status, 403);
+  db.run('UPDATE users SET owner = 1 WHERE id = ?', t.id);
+  const [x, ...rest] = (await t('GET', '/api/owner')).body.problems; assert.equal(rest.length, 0); assert.equal(x.n, 3); assert.equal(x.place, '/r/…'); assert.ok(!/klitynka\.test|0123456789|secret/.test(JSON.stringify(x)));
+  assert.equal((await t('DELETE', '/api/owner/problems')).status, 200); assert.equal((await t('GET', '/api/owner')).body.problems.length, 0);
+  assert.deepEqual((await g('GET', '/api/health')).body, { ok: true });
+});
+test('вставити на чужий сайт можна лише вправу за посиланням; заблокований учитель поширювати не може', async () => {
+  const t = await person('teacher'), a = (await make(t)).body, { share } = (await t('POST', `/api/activities/${a.id}/share`, { on: true })).body, csp = async (p) => (await t.raw(p)).headers.get('content-security-policy');
+  assert.match(await csp(`/s/${share}`), /frame-ancestors \*/); for (const p of ['/', '/activities', `/s/${share}/x`, '/login']) assert.match(await csp(p), /frame-ancestors 'none'/, p);
+  assert.equal((await client()('GET', `/api/share/${share}`)).status, 200); db.run('UPDATE users SET blocked = 1 WHERE id = ?', t.id);
+  assert.equal((await client()('GET', `/api/share/${share}`)).status, 404); assert.ok(!(await (await t.raw(`/s/${share}`)).text()).includes('Вправа'));
+});
+test('великі відповіді стискаються, підказку без дозволу вчителя за посиланням не дають', async () => {
+  const r = await fetch(`${base}/api/library`, { headers: { 'accept-encoding': 'br' } }); assert.equal(r.headers.get('content-encoding'), 'br'); assert.ok((await r.json()).length > 50);
+  const t = await person('teacher'), a = (await make(t, { look: { hint: 'off' } })).body, { share } = (await t('POST', `/api/activities/${a.id}/share`, { on: true })).body, g = client(), { token } = (await g('POST', `/api/share/${share}/start`, { name: 'Оля' })).body;
+  assert.equal((await g('POST', `/api/run/${token}/hint`, { item: 0, options: ['4', '5'] })).status, 409);
+});

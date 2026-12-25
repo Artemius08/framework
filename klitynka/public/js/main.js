@@ -18,6 +18,7 @@ import { mistakes } from './mistakes.js';
 import { account, forgot, reset } from './account.js';
 import { startOffline, flush, forget } from './offline.js';
 import './install.js';
+import { oops } from './oops.js';
 
 /** Частини сайту, потрібні не всім: завантажуємо, коли їх відкривають. Учень не чекає на код учителя. */
 const later = (load) => new Proxy({}, { get: (_, name) => async (...a) => {
@@ -31,6 +32,8 @@ const sky = document.getElementById('sky'), main = document.getElementById('main
 // Колись адреси починалися з «#». Старі посилання й надруковані коди мають працювати далі.
 const tidy = () => { if (location.hash.startsWith('#/') && !href(here()).startsWith('/#')) history.replaceState(null, '', here()); };
 tidy();
+// Вправу вставлено на чужий сайт: меню там зайве.
+document.body.classList.toggle('embed', window.parent !== window);
 let user = null, turn = 0, shown = here();
 /** Мову зберігає кабінет: на будь-якому пристрої людина бачить свою. */
 const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
@@ -96,7 +99,7 @@ async function render() {
   } catch (e) {
     if (e.status === 401 && user) { setUser(null); wanted.page = shown; go('/login'); return; }
     view = h('div', { class: 'page' }, empty($('Не вдалося відкрити сторінку'), e.message, btn($('Спробувати ще раз'), refresh, 'main')));
-    if (!e.status && e.status !== 0) console.error(e);
+    if (!e.status && e.status !== 0) { console.error(e); oops(e); }
   }
   if (!alive()) return;
   await dive(view);

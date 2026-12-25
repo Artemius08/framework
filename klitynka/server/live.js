@@ -27,13 +27,15 @@ export function createLive(fail) {
     if (g.phase === 'reveal') for (const p of list) if (p.answer) votes[p.answer.v] = (votes[p.answer.v] ?? 0) + 1;
     return { ...common(g), code: g.code, players: list.map((p) => ({ id: p.id, name: p.name, score: p.score, gain: p.answer?.gain ?? 0, on: !!p.out })), answered: list.filter((p) => p.answer).length, votes };
   };
-  const forPlayer = (g, p) => ({ ...common(g), name: p.name, score: p.score, streak: p.streak, place: table(g).indexOf(p) + 1, players: g.players.size,
+  const forPlayer = (g, p, base = common(g), list = table(g)) => ({ ...base, name: p.name, score: p.score, streak: p.streak, place: list.indexOf(p) + 1, players: g.players.size,
     given: p.answer?.v ?? null, ...(g.phase === 'reveal' && { correct: !!p.answer?.correct, gain: p.answer?.gain ?? 0 }) });
-  const write = (out, v) => out.write(`data: ${JSON.stringify(v)}\n\n`);
-  const push = (g) => { for (const o of g.hosts) write(o, forHost(g)); for (const p of g.players.values()) if (p.out) write(p.out, forPlayer(g, p)); };
+  // Запис у вже закрите з’єднання (планшет заснув) не має зупиняти сервер.
+  const write = (out, v) => { if (!out.writableEnded && !out.destroyed) out.write(`data: ${JSON.stringify(v)}\n\n`); };
+  const toHosts = (g) => { if (!g.hosts.size) return; const v = forHost(g); for (const o of g.hosts) write(o, v); };
+  const push = (g) => { toHosts(g); const base = common(g), list = table(g); for (const p of g.players.values()) if (p.out) write(p.out, forPlayer(g, p, base, list)); };
   const stream = (ctx, onclose) => {
     ctx.res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-    const beat = setInterval(() => ctx.res.write(': \n\n'), 20_000);
+    const beat = setInterval(() => { if (!ctx.res.writableEnded) ctx.res.write(': \n\n'); }, 20_000);
     ctx.res.on('close', () => { clearInterval(beat); onclose(); });
     return ctx.res;
   };
@@ -91,7 +93,7 @@ export function createLive(fail) {
     },
     play(ctx, token) {
       const g = byToken.get(token) ?? fail(404, $('Гру завершено')), p = g.players.get(token);
-      const out = stream(ctx, () => { if (p.out === out) { p.out = null; if (games.has(g.code)) for (const o of g.hosts) write(o, forHost(g)); } });
+      const out = stream(ctx, () => { if (p.out === out) { p.out = null; if (games.has(g.code)) toHosts(g); } });
       p.out?.end(); p.out = out; push(g);
     },
     answer(token, v) {
@@ -105,7 +107,9 @@ export function createLive(fail) {
       // 500 за правильну відповідь, до 500 за швидкість і до 250 за серію.
       const gain = correct ? Math.round(500 + 500 * share) + Math.min(5, p.streak - 1) * 50 : 0;
       p.answer = { v, correct, gain }; p.score += gain;
-      if ([...g.players.values()].every((x) => x.answer || !x.out)) reveal(g); else push(g);
+      if ([...g.players.values()].every((x) => x.answer || !x.out)) { reveal(g); return; }
+      // Доки триває запитання, чужа відповідь нічого не змінює на екранах інших учнів.
+      toHosts(g); if (p.out) write(p.out, forPlayer(g, p));
     },
   };
 }

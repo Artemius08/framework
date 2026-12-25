@@ -20,5 +20,10 @@ const base = process.env.PUBLIC_URL?.replace(/\/$/, '') || (process.env.HOST ===
 const db = openDb(DB_FILE), data = dirname(DB_FILE);
 const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups')), voice = createVoice(join(data, 'voice'));
 backups.daily(); voice.catchUp(db);
-createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice })
-  .listen(port, process.env.HOST || undefined, () => { console.log(`Клітинка працює: http://localhost:${port}`); warm().catch(() => {}); });
+const server = createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice });
+server.listen(port, process.env.HOST || undefined, () => { console.log(`Клітинка працює: http://localhost:${port}`); warm().catch(() => {}); });
+// Хостинг зупиняє сайт перед оновленням: даємо запитам завершитися й охайно закриваємо базу.
+const stop = () => { server.close(() => { db.close(); process.exit(0); }); server.closeIdleConnections(); setTimeout(() => server.closeAllConnections(), 3000).unref(); };
+for (const s of ['SIGTERM', 'SIGINT']) process.once(s, stop);
+// Забута обіцянка не має зупиняти сайт посеред уроку: записуємо її в журнал.
+process.on('unhandledRejection', (e) => { console.error(e); server.problems.note('server', e?.stack ?? e); });
