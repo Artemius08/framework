@@ -414,7 +414,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 
 /* Редактор: ШІ та картинки */
 .sheet.ai{background:var(--deep);color:#fff}.ai h2{display:flex;gap:12px;align-items:center}.ai h2 .pic{width:32px;height:32px}
-.ai-form{display:grid;grid-template-columns:minmax(0,1fr) 170px 100px auto;gap:14px;align-items:end}
+.ai-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end}.ai-form>:first-child,.ai-form>.btn{grid-column:1/-1}
 .ai input,.ai select{color:var(--ink)}.ai .btn.main{background:var(--sun);border-color:var(--sun);color:var(--ink);min-height:44px}.ai [role=status]:not(:empty){margin-top:14px}
 .ai :focus-visible{outline-color:#fff}
 .kline{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -425,7 +425,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 .picker button{height:58px;border:0;border-radius:10px;background:var(--desk);cursor:pointer;display:grid;place-items:center}.picker button:hover{background:var(--marker)}
 .picker .pic{width:38px;height:38px}
 
-@media(max-width:860px){.ai-form{grid-template-columns:1fr 1fr}.ai-form>:first-child,.ai-form>.btn{grid-column:1/-1}}
+
 @media(max-width:640px){
   :root{--c:20px}
   .shelf{grid-template-columns:1fr 1fr;gap:12px}.cover{height:134px}.cover .cell{width:min(112%,210px);margin-bottom:-14px}.under{padding:12px}.under .row{flex-wrap:wrap}.under .btn{padding-inline:12px}

@@ -320,7 +320,7 @@ export async function editor(id, user) {
       at = l; c = levels[l]; drawLevels(); draw();
     };
     levelBox.replaceChildren(...[h('h2', null, $('Рівні складності')), h('div', { class: 'seg', role: 'group', 'aria-label': $('Рівень') }, Object.entries(names).map(([l, n]) => h('button', { type: 'button', 'aria-pressed': String(at === l), onclick: () => open(l) }, levels[l] ? n : `+ ${n}`))),
-      h('p', { class: 'small soft' }, at === 'base' ? $('Необов’язково. Зробіть легший або складніший варіант, і під час завдання класу оберете, кому який дати.') : $`Зараз ви змінюєте ${at === 'easy' ? $('легший') : $('складніший')} рівень. Назва, оформлення та правила спільні для всіх рівнів.`),
+      h('p', { class: 'small soft' }, at === 'base' ? $('Необов’язково. Різним учням можна дати легший або складніший варіант.') : $`Зараз ви змінюєте ${at === 'easy' ? $('легший') : $('складніший')} рівень. Назва, оформлення та правила спільні для всіх рівнів.`),
       at !== 'base' && h('div', null, btn($('Прибрати цей рівень'), () => { delete levels[at]; at = 'base'; c = levels.base; dirty = true; drawLevels(); draw(); }, 'quiet danger'))].filter(Boolean));
   }
   const save = (then) => async () => {
@@ -335,9 +335,9 @@ export async function editor(id, user) {
     for (const [k, v] of Object.entries(content)) c[k] = [...c[k].filter((x) => !isBlank(x)), ...v];
     if (!subject.value.trim()) subject.value = speech === 'en' ? 'Maths' : 'Математика';
     dirty = true; draw();
-  }), 'big');
+  }));
   // ── Імпорт списком ──
-  const importBox = h('section', { class: 'sheet importbox' }, h('div', null, h('h2', null, $('Уже маєте запитання?')), h('p', { class: 'small soft' }, $('Вставте текст або оберіть файл Excel, Word чи CSV.'))), h('div', { class: 'row' }, mathBtn, btn($('Імпорт списком'), () => importList(), 'big')));
+  const listBtn = btn($('Імпорт списком'), () => importList());
   function importList() {
     const [, about, sample] = IMPORTS[type], seen = h('div', { class: 'imp-view', role: 'status' }), t = h('textarea', { rows: 9, placeholder: sample, 'aria-label': $('Текст для імпорту'), oninput: () => check() }); let got = null;
     const show = (x) => (x.questions ?? x.statements ?? x.pairs ?? x.groups ?? x.find ?? x.ranks ?? x.phrases ?? [x.text]).slice(0, 4).map((i) => h('li', null, typeof i === 'string' ? i.slice(0, 160) : i.seq ? [h('b', null, i.q), h('span', null, i.seq.join(' → '))] : 'text' in i ? [h('b', null, i.text), i.q && h('span', null, i.q)] : i.options ? [h('b', null, i.q), h('span', null, i.options.map((o, k) => h('span', { class: k === i.correct ? 'ok' : '' }, `${k === i.correct ? '✓ ' : ''}${o}`)))] : i.words ? [h('b', null, i.name), h('span', null, i.words.join(', '))] : 'answer' in i ? [h('b', null, i.q), h('span', null, i.answer ? $('Правда') : $('Неправда'))] : [h('b', null, i.a), h('span', null, i.b)]));
@@ -359,7 +359,7 @@ export async function editor(id, user) {
   const count = h('input', { type: 'number', min: 3, max: 15, value: 6 });
   const wait = h('p', { class: 'small', role: 'status' });
   const isBlank = (x) => (Array.isArray(x) ? x.every(isBlank) : x && typeof x === 'object' ? ['q', 'a', 'b', 'name', 'text', 'words', 'options', 'seq', 'pics'].every((k) => !(k in x) || isBlank(x[k])) : x === null || !String(x).trim());
-  const aiBox = h('section', { class: 'sheet ai' }, h('h2', null, picture('🪄', '', ''), $('Скласти за допомогою ШІ')), aiOn ? [
+  const aiBox = h('section', { class: 'sheet ai', id: 'aibox', hidden: true }, h('h2', null, $('Скласти за допомогою ШІ')), aiOn ? [
     h('div', { class: 'ai-form' }, field($('Тема'), topic), field($('Вік'), level), field($('Пунктів'), count),
       btn($('Скласти чернетку'), async () => {
         const chosen = type;
@@ -379,7 +379,12 @@ export async function editor(id, user) {
         } catch (e) { wait.textContent = ''; throw e; }
       }, 'main')), wait]
     : h('p', { class: 'small' }, $('Генерацію ще не ввімкнено. Адміністратор сайту має додати на сервері ключ Claude API (змінна ANTHROPIC_API_KEY, як описано в README).')));
-  const syncLevel = () => { importBox.hidden = !IMPORTS[type]; mathBtn.hidden = !['quiz', 'wheel', 'typing', 'truefalse', 'match'].includes(type); aiBox.hidden = type === 'maze' || type === 'labels'; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
+  // Помічники стоять одним рядком, щоб до самих запитань не доводилося гортати. Форма ШІ відкривається на вимогу.
+  const showAi = (on) => { aiBox.hidden = !on; aiBtn.setAttribute('aria-expanded', String(on)); };
+  const aiBtn = h('button', { type: 'button', class: 'btn', 'aria-expanded': 'false', 'aria-controls': 'aibox', onclick: () => { showAi(aiBox.hidden); if (!aiBox.hidden && aiOn) topic.focus(); } }, picture('🪄', '', ''), $('Скласти за допомогою ШІ'));
+  const helpBox = h('section', { class: 'sheet helpers' }, h('h2', null, $('Швидке наповнення')), h('div', { class: 'help-row' }, aiBtn, listBtn, mathBtn));
+  listBtn.prepend(picture('📝', '', '')); mathBtn.prepend(picture('🔢', '', ''));
+  const syncLevel = () => { listBtn.hidden = !IMPORTS[type]; mathBtn.hidden = !['quiz', 'wheel', 'typing', 'truefalse', 'match'].includes(type); aiBtn.hidden = type === 'maze' || type === 'labels'; if (aiBtn.hidden) showAi(false); helpBox.hidden = aiBtn.hidden && listBtn.hidden && mathBtn.hidden; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
 
   // ── Оформлення ──
   const lookBox = h('section', { class: 'sheet' }), rulesBox = h('section', { class: 'sheet' });
@@ -488,7 +493,7 @@ export async function editor(id, user) {
   }
   drawTypes();
   const steps = [[$('Шаблон'), typeBox],
-  [$('Завдання'), h('div', { class: 'stack' }, h('section', { class: 'sheet two', style: 'margin:0' }, field($('Назва'), title), field($('Предмет'), subject), field($('Мова вправи'), tongue, $('Нею звучать завдання й похвала')), h('datalist', { id: 'subjects' }, [$('Лічба'), $('Логіка'), $('Грамота'), $('Увага'), $('Світ навколо'), $('Українська мова'), $('Українська література'), $('Математика'), $('Англійська мова'), $('Історія України'), $('Біологія'), $('Географія'), $('Фізика'), $('Хімія'), $('Інформатика'), $('Я досліджую світ')].map((x) => h('option', { value: x })))), levelBox, aiBox, importBox, area)],
+  [$('Завдання'), h('div', { class: 'stack' }, h('section', { class: 'sheet about' }, field($('Назва'), title), field($('Предмет'), subject), field($('Мова вправи'), tongue, $('Нею звучать завдання й похвала')), h('datalist', { id: 'subjects' }, [$('Лічба'), $('Логіка'), $('Грамота'), $('Увага'), $('Світ навколо'), $('Українська мова'), $('Українська література'), $('Математика'), $('Англійська мова'), $('Історія України'), $('Біологія'), $('Географія'), $('Фізика'), $('Хімія'), $('Інформатика'), $('Я досліджую світ')].map((x) => h('option', { value: x })))), helpBox, aiBox, levelBox, area)],
   [$('Оформлення'), lookBox], [$('Правила'), rulesBox]];
   let step = id ? 1 : 0;
   const tabs = steps.map(([n], i) => h('button', { type: 'button', role: 'tab', id: `tab${i}`, 'aria-controls': `step${i}`, onclick: () => openStep(i), onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { openStep((i + d + 4) % 4); tabs[step].focus(); } } }, h('i', null, String(i + 1)), n));
