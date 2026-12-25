@@ -267,3 +267,24 @@ test('хто в чому помилився: відповіді з найкра�
   assert.equal((await other('GET', `/api/assignments/${id}/answers`)).status, 404);
   assert.equal((await out('GET', `/api/assignments/${id}/answers`)).status, 403);
 });
+
+test('вправа з найважчих запитань класу', async () => {
+  const t = await person('teacher'), cls = (await t('POST', '/api/classes', { name: '7-Т' })).body, kids = [await person('student'), await person('student')];
+  for (const s of kids) await s('POST', '/api/join', { code: cls.code });
+  const give = async (body) => (await t('POST', '/api/assignments', { activity: await act(t, body), class: cls.id })).body.id, view = async (id) => (await t('GET', `/api/assignments/${id}`)).body;
+  const q = await give({ title: 'Дії', content: quiz(['2 + 2', '4', '5'], ['3 + 3', '6', '7'], ['4 + 4', '8', '9']) });
+  assert.equal((await view(q)).hard, 0); assert.equal((await t('POST', `/api/assignments/${q}/hard`, {})).status, 400);
+  await solve(kids[0], q, ['4', '7', '8']); await solve(kids[1], q, ['4', '7', '9']);
+  assert.equal((await view(q)).hard, 2);
+  const made = (await t('GET', `/api/activities/${(await t('POST', `/api/assignments/${q}/hard`, {})).body.id}`)).body;
+  assert.equal(made.title, 'Повторення: Дії'); assert.deepEqual(made.content.questions.map((x) => x.q), ['3 + 3', '4 + 4']);
+  // Для пар одного важкого пункту замало, тож додається наступний; пропуски в тексті поділити не можна.
+  const pairs = await give({ type: 'typing', content: { pairs: [{ a: 'cat', b: 'кіт' }, { a: 'dog', b: 'пес' }, { a: 'fox', b: 'лис' }] } });
+  for (const s of kids) await solve(s, pairs, ['cat', 'dog', 'no']);
+  const two = (await t('GET', `/api/activities/${(await t('POST', `/api/assignments/${pairs}/hard`, {})).body.id}`)).body;
+  assert.deepEqual(two.content.pairs.map((p) => p.a), ['cat', 'fox']);
+  const text = await give({ type: 'gaps', content: { text: 'Столиця — [Київ]. Річка — [Дніпро].' } });
+  for (const s of kids) await solve(s, text, ['ні', 'ні']);
+  assert.equal((await view(text)).hard, 0);
+  assert.equal((await (await person('teacher'))('POST', `/api/assignments/${q}/hard`, {})).status, 404);
+});

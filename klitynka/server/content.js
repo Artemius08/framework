@@ -453,6 +453,22 @@ export function hintFor(type, content, item, options) {
   if (type === 'phrase') return { text: $`Перше слово: ${wordsOf(it.answer)[0]}` };
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
+/** Де у вмісті лежить список, кожен елемент якого — один пункт. У решти видів пункти пов’язані між собою, тож частину взяти не можна. */
+const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
+/**
+ * Нова вправа з частини пунктів. order — номери пунктів, найпотрібніші спершу; беремо перші n, а якщо для цього виду замало, то й наступні.
+ * null, якщо вправу так поділити не можна.
+ */
+export function partOf(type, content, order, n) {
+  const key = LISTS.find((k) => Array.isArray(content[k]) && content[k].length === itemsOf(type, content).length);
+  if (!key && !content.groups) return null;
+  for (let size = n; size <= order.length; size++) {
+    const keep = new Set(order.slice(0, size)); let i = 0;
+    const part = key ? { ...content, [key]: content[key].filter((_, at) => keep.has(at)) } : { ...content, groups: content.groups.map((g) => ({ ...g, words: g.words.filter(() => keep.has(i++)) })).filter((g) => g.words.length) };
+    try { return cleanContent(type, part); } catch (e) { if (!(e instanceof BadInput)) throw e; }
+  }
+  return null;
+}
 /** Та сама вправа, але лише з пунктами, де були помилки. null, якщо так повторити не можна. */
 export function onlyItems(view, keep) {
   if (['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'].includes(view.type)) return null;

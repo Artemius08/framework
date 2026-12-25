@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
-import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, KID_TYPES } from './content.js';
+import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, KID_TYPES } from './content.js';
 import { cleanLook, isMine } from '../public/js/looks.js';
 import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
 import { inRequest, knowScale } from './lang.js';
@@ -21,7 +21,7 @@ import { createProblems } from './problems.js';
 import { award, earned, pathOf } from './path.js';
 import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
-import { grade, overview, classReport, assignmentReport, answerSheet, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
+import { grade, overview, classReport, assignmentReport, answerSheet, hardItems, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
 
 const SESSION_MS = 30 * 864e5;
 const COOKIE = 'klitynka';
@@ -640,12 +640,20 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, c.id, a.id, a.title, a.subject, a.type, a.content, due, attempts, limit, b.showAnswers === false ? 0 : 1, now, a.look, a.variants, classes.length === 1 && acts.length === 1 ? levelsInput(b.levels, c.id, a.variants) : null, opens, note))));
     return { id: ids[0], ids };
   });
+  const hardCount = (a) => { const hard = hardItems(db, a); return hard && partOf(a.type, JSON.parse(a.content), hard.order, hard.n) ? hard.n : 0; };
   on('teacher', 'GET', '/api/assignments/:id', (ctx, id) => {
     const a = ownAssignment(ctx, id);
     const { content, look, variants, levels: _, ...info } = a;
-    return { ...info, variants: variants ? Object.keys(JSON.parse(variants)) : [], ...assignmentReport(db, a) };
+    return { ...info, variants: variants ? Object.keys(JSON.parse(variants)) : [], ...assignmentReport(db, a), hard: hardCount(a) };
   });
   on('teacher', 'GET', '/api/assignments/:id/answers', (ctx, id) => answerSheet(db, ownAssignment(ctx, id)));
+  /** Найважчі запитання завдання стають новою вправою вчителя: її можна повторити на уроці або задати ще раз. */
+  on('teacher', 'POST', '/api/assignments/:id/hard', (ctx, id) => {
+    const a = ownAssignment(ctx, id), hard = hardItems(db, a); room(ctx, 'activities');
+    const part = hard && partOf(a.type, JSON.parse(a.content), hard.order, hard.n);
+    if (!part) fail(400, $('Із цього завдання не вдалося зібрати вправу для повторення'));
+    return { id: db.insert(ADD_ACTIVITY, $`Повторення: ${a.title}`.slice(0, 120), a.subject, a.type, JSON.stringify(part), a.look, null, part.lang ?? 'uk', ctx.user.id, Date.now()) };
+  });
   on('teacher', 'PATCH', '/api/assignments/:id', (ctx, id) => {
     const a = ownAssignment(ctx, id);
     const due = 'due' in ctx.body && ctx.body.due !== a.due ? dueInput(ctx.body.due) : a.due, opens = 'opens' in ctx.body ? opensInput(ctx.body.opens, due) : a.opens;

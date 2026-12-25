@@ -156,6 +156,13 @@ export function assignmentReport(db, asg) {
   };
 }
 
+/** Пункти основного рівня від найважчого й скільки з них справді важкі: правильно відповіли менш як 60 % учнів. null, якщо важких немає. */
+export function hardItems(db, asg) {
+  const share = itemStats(db, asg).filter((it) => it.level === null && it.total > 0).map((it, i) => ({ i, share: it.correct / it.total })).sort((a, b) => a.share - b.share || a.i - b.i);
+  const n = share.filter((x) => x.share < 0.6).length;
+  return n ? { n, order: share.map((x) => x.i) } : null;
+}
+
 /** Хто на що відповів у найкращій спробі. У кожного рівня складності свої запитання, тож і таблиця своя. Відповідь: [правильно?, текст] або null, якщо учень її не дав. */
 export function answerSheet(db, asg) {
   const names = new Map(db.all('SELECT u.id, u.name FROM members m JOIN users u ON u.id = m.user_id WHERE m.class_id = ?', asg.class_id).map((u) => [u.id, u.name]));

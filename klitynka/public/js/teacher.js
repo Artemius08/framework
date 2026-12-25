@@ -607,7 +607,7 @@ export async function assignmentPage(id) {
     said(r.note),
     h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали')), kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'))),
     !done.length ? h('div', { style: 'margin-bottom:20px' }, empty($('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
-      h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total))),
+      h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total)), r.hard > 0 && h('p', { class: 'unfold' }, btn($('Зібрати вправу з найважчих'), async () => { const x = await post(`/assignments/${id}/hard`, {}); toast($('Вправу для повторення створено')); go(`/activities/${x.id}/edit`); }))),
       h('section', { class: 'sheet', style: 'align-self:start' }, h('h2', null, $('Рівні досягнень')), levelBars(r.levels))),
     answerTable(answers, r.type),
     r.students.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Учні')), h('div', { class: 'scroll' }, h('table', null,
