@@ -25,9 +25,12 @@ const kids = [['Бондар Софія', .93, 0], ['Гнатюк Марко', .
     return { id, c, skill, drift, lazy: i === 7 };
   });
 
-const acts = [...LIBRARY.filter((a) => !isKid(a.type)).map((a) => ({ ...a, school: true })), ...LIBRARY.filter((a) => isKid(a.type)).slice(0, 5)].map(({ title, subject, type, content: c, look: l, school }, i) => {
+// У кабінеті має бути стільки вправ, скільки їх буває насправді: перші з добірки, нові види, вправи для 7 класу, кілька англійських і дошкільні.
+const school = LIBRARY.filter((a) => !isKid(a.type)), NEW = ['Події історії України', 'Склади прислів’я', 'Вгадай тварину', 'Множення на картках'];
+const mine = [...new Set([...school.slice(0, 12), ...school.filter((a) => NEW.includes(a.title)), ...school.filter((a) => a.lang === 'uk' && /7 клас/.test(a.title)).slice(0, 9), ...school.filter((a) => a.lang === 'en').slice(0, 3)])];
+const acts = [...mine.map((a) => ({ ...a, school: true })), ...LIBRARY.filter((a) => isKid(a.type)).slice(0, 5)].map(({ title, subject, type, content: c, look: l, lang, school }, i) => {
   const content = JSON.stringify(c), look = l ? JSON.stringify(l) : null;
-  return { title, subject, type, content, look, school, id: db.insert('INSERT INTO activities (title,subject,type,content,look,teacher_id,updated) VALUES (?,?,?,?,?,?,?)', title, subject, type, content, look, teacher, now - (40 - i) * DAY) };
+  return { title, subject, type, content, look, school, id: db.insert('INSERT INTO activities (title,subject,type,content,look,lang,lib,teacher_id,updated) VALUES (?,?,?,?,?,?,1,?,?)', title, subject, type, content, look, lang, teacher, now - (40 - i) * DAY) };
 });
 
 function wrong(type, items, i, content) {
@@ -39,10 +42,12 @@ function wrong(type, items, i, content) {
   const others = items.map((x) => x.answer).filter((x) => x !== items[i].answer);
   return others[Math.floor(rnd() * others.length)];
 }
+const SAID = { 0: 'Софіє, чудово! Дніпро й Карпати вже знаєш напевно.', 1: 'Марку, переглянь ще раз річки на карті. Вийде!', 3: 'Артеме, підійди завтра, розберемо разом.' };
 for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...acts.filter((x) => !x.school).map((a, i) => [i + 2, a])]) for (const c of a.school ? cls.slice(0, 2) : cls.slice(2)) {
   const created = now - (36 - n * 5.5) * DAY, due = created + 6 * DAY;
   const asg = db.insert(`INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created,look) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
     c, a.id, a.title, a.subject, a.type, a.content, due, 2, null, 1, created, a.look);
+  if (a.school && n === 6) db.run('UPDATE assignments SET note = ? WHERE id = ?', 'Повторіть будову клітини: на уроці зіграємо командами.', asg);
   const items = itemsOf(a.type, JSON.parse(a.content));
   for (const k of kids.filter((x) => x.c === c)) {
     if (k.id === kids[0].id && n === 6) continue;
@@ -57,6 +62,7 @@ for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...
       db.run('INSERT INTO answers VALUES (?,?,?,?)', t, i, ok ? it.answer : wrong(a.type, items, i, a.content), ok ? 1 : 0);
     });
     db.run('UPDATE attempts SET score = ? WHERE id = ?', score, t);
+    if (n === 5 && SAID[k.id - kids[0].id]) db.run('INSERT INTO comments (assignment_id,user_id,text,at) VALUES (?,?,?,?)', asg, k.id, SAID[k.id - kids[0].id], now - DAY);
   }
 }
 // Папки та вправи, якими поділилася інша вчителька.
@@ -64,6 +70,14 @@ for (const [name, fits] of [['Українська та англійська', /
   const f = db.insert('INSERT INTO folders (teacher_id,name,created) VALUES (?,?,?)', teacher, name, now);
   for (const x of acts) if (fits ? x.school && fits.test(x.subject) : !x.school) db.run('UPDATE activities SET folder = ? WHERE id = ?', f, x.id);
 }
+// Добірка: кілька вправ одним посиланням, її вже проходили троє без кабінету.
+const kit = db.insert('INSERT INTO folders (teacher_id,name,code,created) VALUES (?,?,?,?)', teacher, 'Повторення перед канікулами', 'DEMKIT', now - 9 * DAY), pack = acts.filter((x) => ['Дії з дробами', 'Козацька доба', 'Клітина', 'Події історії України'].includes(x.title));
+for (const x of pack) db.run('UPDATE activities SET folder = ? WHERE id = ?', kit, x.id);
+[['Олена К.', [.9, .8, 1, 1]], ['Дмитро', [.6, 1, .7]], ['Настя П.', [1, .8]]].forEach(([name, marks], v) => {
+  const visit = String(v + 1).repeat(32), start = now - (6 - v) * DAY;
+  marks.forEach((m, i) => { const x = pack[i], max = itemsOf(x.type, JSON.parse(x.content)).length, score = Math.round(m * max);
+    db.run('INSERT INTO runs (token,activity_id,name,title,type,content,look,answers,started,finished,score,max,kit,visit) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)', `${v}${i}`.repeat(16), x.id, name, x.title, x.type, x.content, x.look ?? '{}', '{}', start + i * 4e5, start + i * 4e5 + 2e5, score, max, kit, visit); });
+});
 const colleague = user('teacher', 'Демо Колега', 'teacher2');
 [['Дні тижня англійською', 'Англійська мова', 'match', { pairs: [['Monday', 'понеділок'], ['Tuesday', 'вівторок'], ['Wednesday', 'середа'], ['Thursday', 'четвер'], ['Friday', 'п’ятниця']].map(([a, b]) => ({ a, b })) }, 'meadow'],
   ['Одиниці довжини', 'Математика', 'quiz', { questions: [['Скільки сантиметрів у метрі?', '100', '10', '1000'], ['Скільки метрів у кілометрі?', '1000', '100', '10'], ['Скільки міліметрів у сантиметрі?', '10', '100', '1']].map(([q, ...options]) => ({ q, options, correct: 0 })) }, 'space'],
