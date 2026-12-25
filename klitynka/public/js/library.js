@@ -1,5 +1,5 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner } from './ui.js';
+import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner, here } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './types.js';
@@ -58,12 +58,13 @@ export function kidShelf(items, opts, limit = Infinity) {
 /** Добірка однією мовою. Спершу мовою сайту, іншу можна обрати: англійські вправи потрібні й на уроках англійської. */
 let shelfLang = null;
 async function byLang(name, card, opts) {
-  const box = h('div'), at = () => shelfLang ?? lang();
+  const box = h('div'), asked = new URLSearchParams(here().split('?')[1]).get('l'), at = () => shelfLang ?? lang();
+  if (Object.hasOwn(LANGS, asked ?? '')) shelfLang = asked;
   const seg = h('div', { class: 'seg langs', role: 'group', 'aria-label': $('Мова вправ') }, Object.entries(LANGS).map(([k, n]) => h('button', { type: 'button', lang: k, 'data-k': k, onclick: async () => { shelfLang = k; try { await draw(); } catch (e) { toast(e.message); } } }, n)));
   const draw = async () => {
     const l = at(), list = await get(`/library?lang=${l}`);
     seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === l)));
-    box.replaceChildren(catalog(`${name}:${l}`, list, card, opts));
+    box.replaceChildren(catalog(`${name}:${l}`, list, card, { ...opts, url: true, l: l === lang() ? '' : l }));
   };
   await draw();
   return [h('div', { class: 'langrow' }, h('span', { class: 'soft small' }, $('Мова вправ')), seg), box];

@@ -71,7 +71,7 @@ for (const [name, fits] of [['Українська та англійська', /
   for (const x of acts) if (fits ? x.school && fits.test(x.subject) : !x.school) db.run('UPDATE activities SET folder = ? WHERE id = ?', f, x.id);
 }
 // Добірка: кілька вправ одним посиланням, її вже проходили троє без кабінету.
-const kit = db.insert('INSERT INTO folders (teacher_id,name,code,created) VALUES (?,?,?,?)', teacher, 'Повторення перед канікулами', 'DEMKIT', now - 9 * DAY), pack = acts.filter((x) => ['Дії з дробами', 'Козацька доба', 'Клітина', 'Події історії України'].includes(x.title));
+const kit = db.insert('INSERT INTO folders (teacher_id,name,code,created) VALUES (?,?,?,?)', teacher, 'Повторення перед канікулами', 'DEMKIT77', now - 9 * DAY), pack = acts.filter((x) => ['Дії з дробами', 'Козацька доба', 'Клітина', 'Події історії України'].includes(x.title));
 for (const x of pack) db.run('UPDATE activities SET folder = ? WHERE id = ?', kit, x.id);
 [['Олена К.', [.9, .8, 1, 1]], ['Дмитро', [.6, 1, .7]], ['Настя П.', [1, .8]]].forEach(([name, marks], v) => {
   const visit = String(v + 1).repeat(32), start = now - (6 - v) * DAY;

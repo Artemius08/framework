@@ -1,6 +1,7 @@
 // Головна для гостя: аркуш у клітинку, де кожна клітинка – окремий світ. Далі можна зіграти, побачити три уроки, почути голос і зазирнути в журнал.
 import { $, lang } from './i18n.js';
-import { h, s, link, get, go, toast, TYPES, KID_TYPES, picture } from './ui.js';
+import { h, s, link, get, go, toast, TYPES, KID_TYPES, picture, categoryOf, pl } from './ui.js';
+import { gradesIn, listPath } from './catalog.js';
 import { TOOLS, toolPath } from './types.js';
 import { practice, kidShelf } from './library.js';
 import { BGS, bgStyle } from './looks.js';
@@ -62,10 +63,25 @@ const CREW = ['robot', 'turtle', 'cat', 'bear', 'fox', 'bunny', 'panda', 'dino',
 const kids = (library) => {
   const L = LINES[lang()], say = [[L.yes[2], 'joy'], [L.no[0], 'soft'], [L.end3[0], 'joy']], shelf = h('div', { class: 'h-shelf' });
   const talk = say.map(([t]) => h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; talk.forEach((x) => x.classList.toggle('on', x === b)); await speak(t, { lang: lang(), asked: true }); b.classList.remove('on'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M8 5.5v13l11-6.5z' })), t));
-  library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 10), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'))); }).catch(() => {});
+  library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 8), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'))); }).catch(() => {});
   return h('section', { class: 'h-kids' }, h('div', { class: 'crew', 'aria-hidden': 'true' }, CREW.map((k) => h('img', { src: `/game/big-${k}.webp`, alt: '', loading: 'lazy' }))), h('div', { class: 'h-hill' }, h('div', { class: 'in' },
     h('div', { class: 'kids-top' }, h('div', null, h('h2', null, $('Готуємося до школи')), h('p', { class: 'lead' }, $('Завдання звучать уголос, наступне відкривається саме, а герой біжить уперед після кожної відповіді. Читати дитині ще не потрібно.'))),
       h('div', { class: 'talk', role: 'group', 'aria-label': $('Послухайте виховательку') }, h('h3', null, $('Послухайте виховательку')), talk)), shelf)));
+};
+
+/** Школа: клас або предмет одним натисканням. */
+const school = (library) => {
+  const el = h('section', { class: 'h-school', hidden: true });
+  library.then((all) => {
+    const list = all.filter((a) => !a.kid), grades = new Map(), subjects = new Map();
+    for (const a of list) { const c = categoryOf(a); for (const g of gradesIn(a)) grades.set(g, (grades.get(g) ?? 0) + 1); subjects.set(c.key, { ...c, n: (subjects.get(c.key)?.n ?? 0) + 1 }); }
+    if (!list.length) return;
+    el.append(h('div', { class: 'in' }, h('div', { class: 'sch-top' }, h('h2', null, $('Готові вправи для школи')), h('p', { class: 'lead' }, grades.size ? $('Оберіть клас або предмет. Вправа відкривається одразу, без реєстрації.') : $('Оберіть предмет. Вправа відкривається одразу, без реєстрації.'))),
+      grades.size > 0 && h('nav', { class: 'sch-grades', 'aria-label': $('Клас') }, [...grades].sort((a, b) => a[0] - b[0]).map(([g, n]) => h('a', { href: listPath({ grade: g }), 'aria-label': `${$`${g} клас`}, ${pl(n, $('вправа'), $('вправи'), $('вправ'))}` }, h('b', null, String(g)), h('span', null, pl(n, $('вправа'), $('вправи'), $('вправ')))))),
+      h('nav', { class: 'sch-subjects', 'aria-label': $('Шкільні предмети') }, [...subjects.values()].sort((a, b) => b.n - a.n).map((c) => h('a', { href: listPath({ cat: c.key }) }, picture(c.icon, '', ''), h('span', null, c.name), h('b', null, String(c.n)))))));
+    el.hidden = false;
+  }).catch(() => {});
+  return el;
 };
 
 const teacher = () => {
@@ -74,7 +90,7 @@ const teacher = () => {
     h('tbody', null, names.map((n, i) => h('tr', { class: i === 2 ? 'low' : '' }, h('th', { scope: 'row' }, n), G[i].map((g) => h('td', null, h('span', { style: shade(g) }, gradeText(g))))))))),
   h('div', { class: 'm-note' }, picture('💡', '', ''), h('p', null, h('b', null, $('Данило Кравець: помітне зниження оцінок')), $('Найважче запитання класу: «Скільки буде 25 % від 80?». Правильно відповіли 9 з 24.'))), h('figcaption', null, $('Приклад журналу')));
   return h('section', { class: 'h-teach' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Учителю видно, кому потрібна допомога')), h('p', { class: 'lead' }, $('Вправи перевіряються самі: оцінки з’являються одразу після виконання, а сайт помічає, де клас помиляється.')),
-    h('ul', null, [$('Чернетка вправи від ШІ за однією темою'), $('Одна вправа стає вікториною, грою чи кросвордом'), $('Список класу й картки з логінами одразу'), $('Кілька класів, термін і слово до завдання за раз'), $('Звіт для батьків і грамоти для класу'), $('Журнал оцінок з експортом у CSV')].map((t) => h('li', null, t))), link($('Створити кабінет вчителя'), '/register/teacher', 'btn sun big')), book));
+    h('ul', null, [$('Чернетка вправи від ШІ за однією темою'), $('Одна вправа стає вікториною, грою чи кросвордом'), $('Список класу й картки з логінами одразу'), $('Кілька класів, термін і слово до завдання за раз'), $('Ціла папка вправ одним посиланням'), $('Звіт для батьків і грамоти для класу'), $('Журнал оцінок з експортом у CSV')].map((t) => h('li', null, t))), link($('Створити кабінет вчителя'), '/register/teacher', 'btn sun big')), book));
 };
 
 const kinds = () => {
@@ -95,5 +111,5 @@ export async function landing() {
     h('section', { class: 'h-hero' }, h('div', { class: 'in' }, h('div', { class: 'h-pitch' }, h('h1', null, $('Вправи, у які діти хочуть гратися ще раз')),
       h('p', { class: 'lead' }, $('Створіть завдання за кілька хвилин, оберіть для нього світ і проведіть урок: на дошці, за посиланням або на папері.')),
       h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Я учень'), '/register/student', 'btn big')), codeForm())), board(play.pick)),
-    play.el, lessons(), kids(library), teacher(), kinds(), extras(), last(), foot());
+    play.el, lessons(), kids(library), school(library), teacher(), kinds(), extras(), last(), foot());
 }

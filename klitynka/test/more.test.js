@@ -195,3 +195,10 @@ test('класи видів вправ (t-…) належать лише впр�
   const { TYPES, KID_TYPES } = await import('../public/js/types.js'), types = [...Object.keys(TYPES), ...Object.keys(KID_TYPES)].join('|');
   for (const f of ['style', 'home', 'print']) { const css = readFileSync(new URL(`../public/${f}.css`, import.meta.url), 'utf8'); assert.deepEqual(css.match(new RegExp(`\\.t-(${types})\\b`, 'g')) ?? [], [], f); }
 });
+test('клас із назви вправи: один, діапазон або жодного; фільтри каталогу вміщаються в адресу', async () => {
+  globalThis.document ??= { documentElement: { classList: { contains: () => false } }, addEventListener() {}, querySelector: () => null }; globalThis.location ??= { hash: '', pathname: '/', search: '' };
+  const { gradesIn, listPath } = await import('../public/js/catalog.js'), g = (title) => gradesIn({ title });
+  assert.deepEqual(g('Відсотки, 6 клас'), [6]); assert.deepEqual(g('Книжки та їхні автори, 5–7 клас'), [5, 6, 7]); assert.deepEqual(g('Лінія часу: світ, 8–10 клас'), [8, 9, 10]);
+  assert.deepEqual(g('Додавання до 10, 1 клас'), [1]); assert.deepEqual(g('Перша допомога'), []);
+  assert.equal(listPath(), '/training'); assert.equal(listPath({ grade: 5, cat: 'school:math' }), '/training?s=math&g=5'); assert.equal(listPath({ cat: 'kid:count', q: ' ' }), '/training?s=kid%3Acount');
+});
