@@ -3,7 +3,7 @@ import { $, lang, LANGS } from './i18n.js';
 import { h, link, btn, get, post, go, toast, head, empty, modal, field, refresh, notebook, pl, TYPES, KID_TYPES } from './ui.js';
 import { practice } from './library.js';
 
-export const libraryTabs = (at) => h('nav', { class: 'seg lib-tabs', 'aria-label': $('Чиї вправи') }, [['/library', $('Від «Клітинки»')], ['/library/shared', $('Від учителів')]].map(([p, t]) => h('a', { href: `#${p}`, 'aria-current': p === at ? 'page' : null }, t)));
+export const libraryTabs = (at) => h('nav', { class: 'seg lib-tabs', 'aria-label': $('Чиї вправи') }, [['/library', $('Від «Клітинки»')], ['/library/shared', $('Від учителів')]].map(([p, t]) => h('a', { href: p, 'aria-current': p === at ? 'page' : null }, t)));
 const add = (id) => async () => { const r = await post(`/shared/${id}/add`); toast($('Копію додано до ваших вправ')); go(`/activities/${r.id}/preview`); };
 
 /** Що шукали, пам’ятаємо, доки сайт відкрито: після перегляду вправи список лишається тим самим. */

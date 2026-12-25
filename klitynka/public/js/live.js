@@ -40,7 +40,7 @@ export function liveDialog(a) {
   });
 }
 export async function host(code) {
-  const base = await siteBase(), root = h('div', { class: 'live-host' }), inner = h('div', { class: 'l-in' }), url = `${base}/#/g/${code}`;
+  const base = await siteBase(), root = h('div', { class: 'live-host' }), inner = h('div', { class: 'l-in' }), url = `${base}/g/${code}`;
   let bg = null, phase = '', key = '';
   const next = (t) => btn(t, () => post(`/live/${code}/next`), 'main big');
   const quit = () => btn($('Завершити гру'), async () => { await api('DELETE', `/live/${code}`).catch(() => {}); go('/activities'); }, 'quiet');
@@ -52,7 +52,7 @@ export async function host(code) {
     if (fresh && g.phase === 'reveal') sfx('yes'); if (fresh && g.phase === 'end') { sfx('end'); effect(root, g.look.fx === 'none' ? 'confetti' : g.look.fx); }
     const bar = (...kids) => h('div', { class: 'l-bar' }, kids);
     if (g.phase === 'lobby') {
-      inner.replaceChildren(h('div', { class: 'l-lobby' }, h('div', { class: 'l-join' }, qr(url), h('div', null, h('h1', null, g.title), h('p', null, $('Наведіть камеру на код або відкрийте '), h('b', null, `${base.replace(/^https?:\/\//, '')}/#/g`), $(' і введіть:')), code_(), isLocal(base) && localNote())),
+      inner.replaceChildren(h('div', { class: 'l-lobby' }, h('div', { class: 'l-join' }, qr(url), h('div', null, h('h1', null, g.title), h('p', null, $('Наведіть камеру на код або відкрийте '), h('b', null, `${base.replace(/^https?:\/\//, '')}/g`), $(' і введіть:')), code_(), isLocal(base) && localNote())),
         h('div', { class: 'l-who' }, h('h2', null, g.players.length ? $`У грі ${pl(g.players.length, $('учень'), $('учні'), $('учнів'))}` : $('Чекаємо на учнів')), h('ul', null, g.players.map((p) => h('li', null, h('button', { type: 'button', title: $('Прибрати з гри'), 'aria-label': $`Прибрати з гри: ${p.name}`, onclick: () => post(`/live/${code}/kick`, { player: p.id }).catch((e) => toast(e.message)) }, p.name)))))),
       bar(quit(), g.players.length > 0 && next($('Почати гру'))));
       return;

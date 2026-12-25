@@ -17,6 +17,7 @@ import { mountOwner } from './owner.js';
 import { createMail } from './mail.js';
 import { LIMITS, sniff, range, newFileId } from './files.js';
 import { LIBRARY } from './library.js';
+import { pageOf, robots, sitemap } from './pages.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
 import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
@@ -25,7 +26,7 @@ import { grade, overview, classReport, assignmentReport, studentReport, parentRe
 
 const gzipAsync = promisify(gzip);
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.xml': 'application/xml; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8' };
 const SESSION_MS = 30 * 864e5;
 const COOKIE = 'klitynka';
 
@@ -767,27 +768,36 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': body.length, 'Cache-Control': 'public, max-age=604800' }); res.end(body);
   }
   const served = new Map();
+  /** Адреса сайту для посилань у коді сторінки: із налаштувань, а коли їх немає, то та, за якою відкрили. */
+  const originOf = (req) => base ?? `${secure(req) ? 'https' : 'http'}://${/^[\w.:[\]-]{1,255}$/.test(req.headers.host ?? '') ? req.headers.host : 'localhost'}`;
+  const byShare = (code) => { const a = db.get('SELECT title, type, look FROM activities WHERE share = ?', code); return a && { title: a.title, type: a.type, bg: lookOf(a).bg }; };
+  async function send(req, res, { status = 200, type, body, cache = 'no-cache', small = null, tag = `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"` }) {
+    res.setHeader('Content-Type', type); res.setHeader('Cache-Control', cache); res.setHeader('ETag', tag); res.setHeader('Vary', 'Accept-Encoding');
+    if (status === 200 && req.headers['if-none-match']?.includes(tag)) { res.writeHead(304).end(); return; }
+    const zip = small && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    if (zip) res.setHeader('Content-Encoding', 'gzip');
+    res.writeHead(status); res.end(zip ? small : body);
+  }
+  async function servePage(req, res, url) {
+    if (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') { const x = extname(url.pathname), body = (x === '.txt' ? robots : sitemap)(originOf(req)); return send(req, res, { type: MIME[x], body, small: await gzipAsync(body) }); }
+    const { status, html } = pageOf(url, originOf(req), byShare);
+    return send(req, res, { status, type: MIME['.html'], body: html, small: await gzipAsync(html) });
+  }
   async function serveStatic(req, res, pathname) {
     const spoken = /^\/voice\/(uk|en)\/([a-f0-9]{16})\.mp3$/.exec(pathname);
     if (spoken && !(await stat(join(PUBLIC, pathname)).catch(() => null))) return serveVoice(req, res, spoken[1], spoken[2]);
     let path;
-    try { path = normalize(join(PUBLIC, decodeURIComponent(pathname === '/' ? '/index.html' : pathname))); } catch { missing(); }
+    try { path = normalize(join(PUBLIC, decodeURIComponent(pathname))); } catch { missing(); }
     if (!path.startsWith(PUBLIC + sep) || !MIME[extname(path)]) missing();
     const ext = extname(path), at = (await stat(path).catch(missing)).mtimeMs;
     let f = served.get(path);
     if (f?.at !== at) {
       const body = await readFile(path).catch(missing);
-      f = { at, body, tag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`, small: /^\.(js|css|html|svg)$/.test(ext) && body.length > 900 ? await gzipAsync(body) : null };
+      f = { at, body, tag: `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`, small: /^\.(js|css|svg|webmanifest)$/.test(ext) && body.length > 900 ? await gzipAsync(body) : null };
       served.set(path, f);
     }
-    res.setHeader('Content-Type', MIME[ext]);
     // Шрифти й бібліотека мають версію в назві файлу. Решту браузер перепитує і, якщо нічого не змінилося, не завантажує знову.
-    res.setHeader('Cache-Control', ext === '.woff2' || path.includes(`${sep}vendor${sep}`) ? 'public, max-age=31536000' : ext === '.mp3' ? 'public, max-age=604800' : 'no-cache');
-    res.setHeader('ETag', f.tag); res.setHeader('Vary', 'Accept-Encoding');
-    if (req.headers['if-none-match']?.includes(f.tag)) { res.writeHead(304).end(); return; }
-    const zip = f.small && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
-    if (zip) res.setHeader('Content-Encoding', 'gzip');
-    res.end(zip ? f.small : f.body);
+    return send(req, res, { type: MIME[ext], body: f.body, small: f.small, tag: f.tag, cache: ext === '.woff2' || path.includes(`${sep}vendor${sep}`) ? 'public, max-age=31536000' : ext === '.mp3' ? 'public, max-age=604800' : 'no-cache' });
   }
 
   return createServer(async (req, res) => {
@@ -805,7 +815,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
         const v = await inRequest(req.headers['x-lang'] ?? url.searchParams.get('lang'), () => api(req, res, url));
         if (!res.headersSent) json(200, v);
       }
-      else if (req.method === 'GET' || req.method === 'HEAD') await serveStatic(req, res, url.pathname);
+      else if (req.method === 'GET' || req.method === 'HEAD') await (/\.\w+$/.test(url.pathname) && !/^\/(robots\.txt|sitemap\.xml)$/.test(url.pathname) ? serveStatic(req, res, url.pathname) : servePage(req, res, url));
       else fail(405, $('Метод не підтримується'));
     } catch (e) {
       const status = e instanceof BadInput ? 400 : e instanceof HttpError || e.public ? e.status : 500;

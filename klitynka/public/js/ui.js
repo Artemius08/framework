@@ -2,6 +2,8 @@ import { $, lang, locale } from './i18n.js';
 import { gradeView } from './scale.js';
 import { PICS, picUrl, isPic, isOwn, nameOf } from './pics.js';
 import { coverStyle, isMine } from './looks.js';
+import { TYPES, KID_TYPES } from './types.js';
+export { TYPES, KID_TYPES };
 
 const NS = 'http://www.w3.org/2000/svg';
 function build(el, props, kids) {
@@ -47,7 +49,10 @@ export const btn = (label, fn, cls = '', props = {}) => h('button', {
     try { await fn(e); } catch (x) { toast(x.message); } finally { b.disabled = false; }
   },
 }, label);
-export const link = (label, href, cls = '') => h('a', { class: cls, href: `#${href}` }, label);
+/** Сторінки з ключем у адресі лишаються після «#»: тоді ключ не потрапляє на сервер і в журнали відвідувань. */
+const SECRET = /^\/(p|r|gp|reset)(?=\/|\?|$)|^\/login\?/;
+export const href = (p) => (SECRET.test(p) ? `/#${p}` : p);
+export const link = (label, to, cls = '') => h('a', { class: cls, href: href(to) }, label);
 
 export const pl = (n, one, few, many) => {
   if (lang() === 'en') return `${n} ${n === 1 ? one : many}`;
@@ -59,36 +64,6 @@ export const day = (t) => new Date(t).toLocaleDateString(locale(), { day: 'numer
 export const dateTime = (t) => new Date(t).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 export const clock = (ms) => { const x = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
 
-/** Назва, опис, картинка й колір обкладинки зошита. */
-export const TYPES = {
-  quiz: [$('Вікторина'), $('Запитання з варіантами відповіді'), '🏆', '#2447d8'],
-  match: [$('Знайди пару'), $('З’єднати слово з поясненням'), '🧩', '#7440c9'],
-  groups: [$('Групування'), $('Розкласти слова за групами'), '🧺', '#0b7285'],
-  gaps: [$('Пропущені слова'), $('Вставити слова в текст'), '✏', '#b3401a'],
-  truefalse: [$('Правда чи неправда'), $('Оцінити твердження'), '⚖', '#a61e4d'],
-  anagram: [$('Анаграма'), $('Скласти слово з літер за підказкою'), '🔤', '#1c6b45'],
-  typing: [$('Впиши слово'), $('Написати слово за підказкою'), '⌨', '#41518a'],
-  wheel: [$('Колесо запитань'), $('Крутити колесо й відповідати'), '🎡', '#c2410c'],
-  flash: [$('Картки'), $('Згадати відповідь і перевернути'), '🃏', '#0f766e'],
-  crossword: [$('Кросворд'), $('Вписати слова за питаннями'), '🔠', '#4338ca'],
-  wordsearch: [$('Пошук слів'), $('Знайти слова серед літер'), '🔍', '#9d174d'],
-  labels: [$('Підпиши малюнок'), $('Поставити підписи на картинку'), '🏷', '#15603a'],
-};
-export const KID_TYPES = {
-  count: [$('Порахуй'), $('Полічити предмети до 10'), '🔢', '#ffb81f'],
-  compare: [$('Де більше'), $('Порівняти дві групи предметів'), '🧮', '#ff8f6b'],
-  pics: [$('Вибери картинку'), $('Послухати запитання й показати'), '🔍', '#6cc4f5'],
-  pattern: [$('Продовж ряд'), $('Знайти закономірність'), '🧠', '#b79cf2'],
-  shadow: [$('Чия тінь'), $('Упізнати предмет за силуетом'), '👣', '#7fd1ae'],
-  letter: [$('Перша літера'), $('Почути перший звук у слові'), '🅰', '#ff9ebb'],
-  trace: [$('Обведи'), $('Обвести пальцем літеру чи цифру'), '🖐', '#ffb81f'],
-  sums: [$('Додай і забери'), $('Приклади з картинками до 10'), '➕', '#ff8f6b'],
-  order: [$('Що спочатку'), $('Розставити картинки по порядку'), '🪜', '#b79cf2'],
-  links: [$('З’єднай пари'), $('Провести лінію між картинками'), '🔗', '#7fd1ae'],
-  sort: [$('Розклади'), $('Розкласти картинки по кошиках'), '🗂', '#6cc4f5'],
-  memory: [$('Знайди пари'), $('Відкривати картки й запам’ятовувати'), '🃏', '#ff9ebb'],
-  maze: [$('Лабіринт'), $('Провести героя до мети'), '🌀', '#7fd1ae'],
-};
 const ALL = { ...TYPES, ...KID_TYPES };
 export const isKid = (t) => t in KID_TYPES;
 export const typeName = (t) => ALL[t][0];
@@ -127,11 +102,11 @@ export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: '
 /** Клітинка-світ: на постаменті стоїть картинка вправи. Свій фон учителя лишається звичайним тлом. */
 export const cell = (bg, pic, cls = '') => h('span', { class: `cell ${cls}`, 'aria-hidden': 'true' }, h('img', { src: `/bg/cell-${isMine(bg) ? 'zoshyt' : bg}.webp`, alt: '', loading: 'lazy', width: 560, height: 448, draggable: 'false' }), pic && h('i'), pic && picture(pic, 'big', ''));
 /** Картка вправи: світ, у якому вона відбувається, і предмет, про який вона. */
-export function notebook(a, { href, note, actions } = {}) {
+export function notebook(a, { href: to, note, actions } = {}) {
   const [name, , icon, color] = ALL[a.type], bg = a.look?.bg ?? 'zoshyt';
-  const art = h(href ? 'a' : 'div', { class: `cover ${isMine(bg) ? 'mine-bg' : `w-${bg}`}`, href: href && `#${href}`, tabindex: href && -1, 'aria-hidden': 'true', style: isMine(bg) ? coverStyle(bg) : null }, cell(bg, a.pic ?? icon));
+  const art = h(to ? 'a' : 'div', { class: `cover ${isMine(bg) ? 'mine-bg' : `w-${bg}`}`, href: to && href(to), tabindex: to && -1, 'aria-hidden': 'true', style: isMine(bg) ? coverStyle(bg) : null }, cell(bg, a.pic ?? icon));
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
-    h('div', { class: 'under' }, h('h3', null, href ? link(a.title, href) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), note, actions && h('div', { class: 'row' }, actions)));
+    h('div', { class: 'under' }, h('h3', null, to ? link(a.title, to) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), note, actions && h('div', { class: 'row' }, actions)));
 }
 /** Меню «Ще» для другорядних дій. */
 export const more = (label, ...items) => {
@@ -180,5 +155,11 @@ export const leaving = () => {
   guard = null;
   return true;
 };
-export const go = (p) => { if (location.hash === `#${p}`) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = p; };
-export const refresh = () => window.dispatchEvent(new HashChangeEvent('hashchange'));
+/** Сторінка, на якій зараз людина: шлях разом із запитом. */
+export const here = () => (location.hash.startsWith('#/') ? location.hash.slice(1) : location.pathname + location.search);
+/** Перейти на сторінку. Якщо вона вже відкрита, перечитує її. */
+export const go = (p) => { if (!leaving()) return; if (here() !== p) history.pushState(null, '', href(p)); window.dispatchEvent(new Event('klitynka-page')); };
+/** Сторінка, яку відкрили без входу: повертаємо на неї, щойно людина увійде. */
+export const wanted = { page: null };
+export const goHome = () => { const p = wanted.page ?? '/'; wanted.page = null; go(p); };
+export const refresh = () => { if (leaving()) window.dispatchEvent(new Event('klitynka-page')); };

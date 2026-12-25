@@ -5,6 +5,7 @@ import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
 import { cleanContent } from '../server/content.js';
+import { BGS } from '../public/js/looks.js';
 
 const server = createApp(openDb(':memory:'));
 await new Promise((r) => server.listen(0, r));
@@ -82,4 +83,22 @@ test('файли сайту стискаються, повторно не над
   const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8'), all = [...readdirSync(new URL('../public/js', import.meta.url)).filter((f) => f.endsWith('.js')), ...readdirSync(new URL('../public/js/world', import.meta.url)).map((f) => `world/${f}`)];
   for (const f of all) assert.ok(sw.includes(`'${f.slice(0, -3)}'`), f);
   for (const f of [...sw.match(/FILES = \[(.*?)\.\.\.JS/s)[1].matchAll(/'([^']+)'/g)].map((m) => m[1])) assert.equal((await fetch(base + f)).status, 200, f);
+});
+test('сторінки мають свої адреси: назва й опис для пошуковиків, картинка для месенджерів, закрите не показуємо', async () => {
+  const page = async (path) => { const r = await fetch(base + path), html = await r.text(); return { status: r.status, html, title: /<title>(.*?)<\/title>/.exec(html)?.[1], has: (x) => html.includes(x) }; };
+  const home = await page('/'), en = await page('/?lang=en');
+  assert.equal(home.status, 200); assert.match(home.title, /Клітинка/); assert.match(en.title, /Klitynka/); assert.ok(en.has('<html lang="en">')); assert.ok(home.has('rel="canonical"') && home.has('hreflang="en"')); assert.ok(home.has(`${base}/og/uk.jpg`));
+  const quiz = await page('/try/26'), other = await page('/try/126');
+  assert.match(quiz.title, /^Дії з дробами: вікторина/); assert.ok(quiz.has('1/2 + 1/4') && quiz.has('/og/space.jpg') && quiz.has('LearningResource')); assert.match(other.title, /^Count in space: /); assert.ok(other.has('<html lang="en">'));
+  // Кабінети відкриваються, але для пошуку закриті; вигадана адреса чесно каже «немає».
+  const mine = await page('/activities/5/edit'); assert.equal(mine.status, 200); assert.ok(mine.has('content="noindex"') && !mine.has('canonical')); assert.equal((await page('/try/99999')).status, 404); assert.equal((await page('/nosuch')).status, 404);
+  const map = await (await fetch(`${base}/sitemap.xml`)).text(); assert.ok(map.includes(`${base}/try/26<`) && !map.includes('/activities')); assert.match(await (await fetch(`${base}/robots.txt`)).text(), /Disallow: \/api\/[\s\S]*sitemap\.xml/);
+  const app = await (await fetch(`${base}/manifest.webmanifest`)).json(); for (const i of app.icons) assert.equal((await fetch(base + i.src)).status, 200, i.src);
+  for (const f of ['uk', 'en', ...Object.keys(BGS)]) assert.equal((await fetch(`${base}/og/${f}.jpg`)).status, 200, f);
+});
+test('назва вправи за посиланням потрапляє в перегляд посилання й не може стати розміткою', async () => {
+  const t = (await person('teacher')), a = (await t('POST', '/api/activities', { title: '<b>"Столиці"</b>', subject: 'Географія', type: 'quiz', content: { questions: [{ q: 'Столиця Франції?', options: ['Париж', 'Ліон'], correct: 0 }] }, look: { bg: 'sea' } })).body;
+  const { share } = (await t('POST', `/api/activities/${a.id}/share`, { on: true })).body; assert.match(share, /^[A-Z2-9]{8}$/);
+  const html = await (await fetch(`${base}/s/${share}`)).text(); assert.ok(html.includes('&lt;b&gt;&quot;Столиці&quot;&lt;/b&gt;') && !html.includes('<b>"Столиці"')); assert.ok(html.includes('/og/sea.jpg') && html.includes('content="noindex"'));
+  assert.ok(!html.includes('Столиця Франції'), 'запитання до початку не показуємо');
 });

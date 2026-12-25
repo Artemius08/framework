@@ -1,7 +1,7 @@
 import { $, lang, setLang, LANGS } from './i18n.js';
 import { setScale } from './scale.js';
 import { picsSpeak } from './pics.js';
-import { h, s, link, btn, get, post, leaving, unsaved, go, empty, refresh, picture, runLeave } from './ui.js';
+import { h, s, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, refresh, picture, runLeave } from './ui.js';
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
@@ -23,9 +23,13 @@ import { mistakes } from './mistakes.js';
 import { account, forgot, reset } from './account.js';
 import { site } from './site.js';
 import { startOffline, flush, forget } from './offline.js';
+import './install.js';
 
 const sky = document.getElementById('sky'), main = document.getElementById('main'), top = document.getElementById('top');
-let user = null, turn = 0, shown = location.hash;
+// Колись адреси починалися з «#». Старі посилання й надруковані коди мають працювати далі.
+const tidy = () => { if (location.hash.startsWith('#/') && !href(here()).startsWith('/#')) history.replaceState(null, '', here()); };
+tidy();
+let user = null, turn = 0, shown = here();
 /** Мову зберігає кабінет: на будь-якому пристрої людина бачить свою. */
 const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
 
@@ -53,9 +57,9 @@ function header(path) {
   const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat|mistakes)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : path.startsWith(p));
   for (const r of ['teacher', 'student', 'guest']) document.body.classList.toggle(r, r === role);
   top.replaceChildren(h('div', { class: 'bar' },
-    h('a', { class: 'logo', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
-    h('nav', { 'aria-label': $('Розділи') }, nav.map(([p, t, icon, short]) => h('a', { href: `#${p}`, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
-    h('div', { class: 'who' }, user ? [user.hero ? h('a', { class: 'me', href: '#/hero', 'aria-label': $`${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '#/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
+    h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
+    h('nav', { 'aria-label': $('Розділи') }, nav.map(([p, t, icon, short]) => h('a', { href: p, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
+    h('div', { class: 'who' }, user ? [user.hero ? h('a', { class: 'me', href: '/hero', 'aria-label': $`${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
 }
 
 // Натиснули на клітинку – її світ розростається до цілої вправи.
@@ -74,8 +78,8 @@ async function dive(view) {
 
 async function render() {
   const my = ++turn, alive = () => my === turn;
-  const [path, query] = (location.hash.slice(1) || '/').split('?');
-  shown = location.hash;
+  shown = here();
+  const [path, query] = shown.split('?');
   header(path);
   hush(); stopMusic(); runLeave(); picsSpeak(null);
   setScale(user?.scale ?? (lang() === 'uk' ? '12' : '100'));
@@ -84,10 +88,11 @@ async function render() {
   try {
     let hit;
     for (const [p, fn] of [...OPEN, ...ROUTES[user?.role ?? 'guest']]) { const m = new RegExp(`^${p}$`).exec(path); if (m) hit = () => fn(m.slice(1), new URLSearchParams(query), alive); }
-    if (!hit && !user) { go('/login'); return; }
+    // Сторінка кабінету: спершу вхід, а потім саме те, що людина хотіла відкрити.
+    if (!hit && !user && [...ROUTES.teacher, ...ROUTES.student].some(([p]) => new RegExp(`^${p}$`).test(path))) { wanted.page = shown; go('/login'); return; }
     view = hit ? await hit() : h('div', { class: 'page' }, empty($('Такої сторінки немає'), $('Перевірте адресу або поверніться на головну.'), link($('На головну'), '/', 'btn main')));
   } catch (e) {
-    if (e.status === 401 && user) { setUser(null); go('/login'); return; }
+    if (e.status === 401 && user) { setUser(null); wanted.page = shown; go('/login'); return; }
     view = h('div', { class: 'page' }, empty($('Не вдалося відкрити сторінку'), e.message, btn($('Спробувати ще раз'), refresh, 'main')));
     if (!e.status && e.status !== 0) console.error(e);
   }
@@ -100,15 +105,25 @@ async function render() {
   if (!world) sky.replaceChildren(); else if (!sky.firstChild) sky.append(airOf('meadow') ?? '');
   document.body.classList.toggle('bare', view.matches('.live-host,.live-pad'));
   const title = view.querySelector('h1')?.textContent;
-  document.title = user && title ? $`${title} – Клітинка` : $('Клітинка: інтерактивні завдання для уроків');
+  document.title = title && path !== '/' ? $`${title} – Клітинка` : $('Клітинка: інтерактивні завдання для уроків');
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
 }
-let restoring = false;
-window.addEventListener('hashchange', () => {
-  if (restoring) { restoring = false; return; }
-  if (!leaving()) { restoring = true; location.hash = shown; return; }
+window.addEventListener('klitynka-page', render);
+// Кнопки «Назад» і «Вперед», а також адреса, змінена вручну.
+window.addEventListener('popstate', () => {
+  tidy();
+  if (here() === shown) return;
+  if (!leaving()) { history.pushState(null, '', href(shown)); return; }
   render();
+});
+// Посилання сайту відкриваємо без перезавантаження. Нова вкладка, завантаження файлу й чужі адреси лишаються браузеру.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[href]');
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download') || a.origin !== location.origin) return;
+  if (a.matches('.skip')) { e.preventDefault(); main.focus(); return; }
+  if (/^\/api\/|\.\w+$/.test(a.pathname)) return;
+  e.preventDefault(); go(a.hash.startsWith('#/') ? a.hash.slice(1) : a.pathname + a.search);
 });
 window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 document.querySelector('.skip').textContent = $('До вмісту');
@@ -116,4 +131,4 @@ document.querySelector('meta[name=description]').content = $('Учитель с�
 startOffline(refresh);
 get('/me').then(setUser).catch(() => {}).then(() => flush()).catch(() => {}).finally(render);
 /** Після здачі роботи монет стає більше: оновлюємо гаманець у шапці. */
-window.addEventListener('klitynka-coins', async () => { setUser(await get('/me')); header((location.hash.slice(1) || '/').split('?')[0]); });
+window.addEventListener('klitynka-coins', async () => { setUser(await get('/me')); header(here().split('?')[0]); });

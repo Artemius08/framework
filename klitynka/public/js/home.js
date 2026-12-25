@@ -52,7 +52,7 @@ const lessons = () => {
   const sheet = h('div', { class: 'm-paper', 'aria-hidden': 'true' }, h('b', null, $('Дії з дробами')), ['1/2 + 1/4 =', $('2/3 від 12 ='), '1/2 : 1/4 =', '3/5 − 1/5 ='].map((t) => h('span', null, t, h('i'))));
   return h('section', { class: 'h-ways' }, h('div', { class: 'in' }, h('h2', null, $('Одна вправа, три уроки')), h('div', { class: 'ways' },
     h('article', null, h('div', { class: 'm-box' }, tv), h('h3', null, $('Гра з усім класом')), h('p', null, $('Запитання на дошці, відповіді з телефонів. Учні вводять код, змагаються на швидкість, а наприкінці на них чекає п’єдестал.'))),
-    h('article', null, h('div', { class: 'm-box' }, h('div', { class: 'm-qr' }, qr(`${location.origin}/#/training`), h('small', null, $('Код справжній: наведіть камеру'))), phone), h('h3', null, $('За посиланням')), h('p', null, $('Учень наводить камеру, пише ім’я і починає. Реєстрації немає, а результат бачите ви.'))),
+    h('article', null, h('div', { class: 'm-box' }, h('div', { class: 'm-qr' }, qr(`${location.origin}/training`), h('small', null, $('Код справжній: наведіть камеру'))), phone), h('h3', null, $('За посиланням')), h('p', null, $('Учень наводить камеру, пише ім’я і починає. Реєстрації немає, а результат бачите ви.'))),
     h('article', null, h('div', { class: 'm-box' }, h('div', { class: 'm-paper under', 'aria-hidden': 'true' }), sheet), h('h3', null, $('На папері')), h('p', null, $('Та сама вправа стає охайним аркушем із відповідями окремо.'))))));
 };
 
@@ -85,7 +85,7 @@ const last = () => h('section', { class: 'h-last' }, h('div', { class: 'in' }, h
   h('div', { class: 'h-tiles', 'aria-hidden': 'true' }, ['zoshyt', 'school'].map((n) => h('img', { src: `/bg/tile-${n}.webp`, alt: '', width: 640, height: 640 })))));
 
 const foot = () => h('footer', { class: 'h-foot' }, h('div', { class: 'in' },
-  h('div', null, h('a', { class: 'logo', href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')), h('p', null, $('Інтерактивні вправи для школи й підготовки до неї.'))),
+  h('div', null, h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')), h('p', null, $('Інтерактивні вправи для школи й підготовки до неї.'))),
   h('nav', { 'aria-label': $('Учителям') }, h('b', null, $('Учителям')), link($('Створити кабінет'), '/register/teacher'), link($('Готові вправи'), '/training'), link($('Увійти'), '/login')),
   h('nav', { 'aria-label': $('Учням') }, h('b', null, $('Учням')), link($('Приєднатися до класу'), '/register/student'), link($('Гра з класом'), '/g'), link($('Тренування'), '/training')),
   h('div', { class: 'h-langs' }, h('b', null, $('Мова сайту')), Object.entries(LANGS).map(([k, n]) => h('button', { type: 'button', lang: k, 'aria-pressed': String(k === lang()), onclick: () => setLang(k) }, n))),

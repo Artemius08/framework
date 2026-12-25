@@ -57,9 +57,9 @@ export async function run(key, alive) {
 // ── Для вчителя ──
 export async function shareDialog(a) {
   const [{ share }, base] = await Promise.all([post(`/activities/${a.id}/share`, { on: true }), siteBase()]);
-  const url = `${base}/#/s/${share}`, input = h('input', { value: url, readonly: true, 'aria-label': $('Посилання'), onfocus: (e) => e.target.select() });
+  const url = `${base}/s/${share}`, input = h('input', { value: url, readonly: true, 'aria-label': $('Посилання'), onfocus: (e) => e.target.select() });
   const d = modal($`Посилання на «${a.title}»`, h('div', { class: 'sharebox' }, qr(url), h('div', { class: 'stack' }, h('p', null, $('Учні наводять камеру на код або відкривають посилання, пишуть ім’я і проходять вправу. Реєстрація їм не потрібна.')), input,
-    h('div', { class: 'row' }, btn($('Скопіювати'), async () => { input.select(); try { await navigator.clipboard.writeText(url); } catch { document.execCommand('copy'); } toast($('Посилання скопійовано')); }, 'main'), h('a', { class: 'btn', href: `#/activities/${a.id}/runs`, onclick: () => d.close() }, $('Хто пройшов'))),
+    h('div', { class: 'row' }, btn($('Скопіювати'), async () => { input.select(); try { await navigator.clipboard.writeText(url); } catch { document.execCommand('copy'); } toast($('Посилання скопійовано')); }, 'main'), h('a', { class: 'btn', href: `/activities/${a.id}/runs`, onclick: () => d.close() }, $('Хто пройшов'))),
     isLocal(base) && localNote(),
     btn($('Закрити доступ за посиланням'), async () => { await post(`/activities/${a.id}/share`, { on: false }); d.close(); toast($('Посилання більше не діє')); }, 'quiet danger'))), { ok: $('Готово'), cancel: null });
   d.classList.add('wide-dialog');

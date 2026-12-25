@@ -56,7 +56,7 @@ export async function overview(q, user) {
     ]);
 }
 /** Завдання, яке триває: його світ і те, скільки учнів уже здали. */
-const runCard = (a) => h('li', null, h('a', { href: `#/assignments/${a.id}`, class: `run w-${isMine(a.look.bg) ? 'zoshyt' : a.look.bg}`, style: `--cov:${kindOf(a.type)[3]}` }, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
+const runCard = (a) => h('li', null, h('a', { href: `/assignments/${a.id}`, class: `run w-${isMine(a.look.bg) ? 'zoshyt' : a.look.bg}`, style: `--cov:${kindOf(a.type)[3]}` }, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
   h('span', { class: 'run-text' }, h('b', null, a.title), h('span', { class: 'small' }, `${a.class_name}. ${a.due ? $`До ${dateTime(a.due)}` : $('Без терміну')}`),
     h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: Math.min(a.students, 24) }, (_, i) => h('i', { class: i < Math.round((a.done / Math.max(a.students, 1)) * Math.min(a.students, 24)) ? 'on' : '' }))),
     h('span', { class: 'small num' }, $`Здали ${a.done} з ${a.students}`))));
@@ -510,7 +510,7 @@ export async function classPage(id) {
       btn($('Видалити клас'), () => ask($('Видалити клас?'), $`Разом із класом «${r.name}» назавжди зникнуть його завдання та всі результати.`, $('Видалити клас'), async () => { await api('DELETE', `/classes/${id}`); go('/classes'); }), 'quiet danger')),
     !r.students.length ? empty($('У класі ще немає учнів'), $`Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn($('Додати учнів списком'), () => rosterDialog(r, r.students), 'main big'))
       : h('section', { class: 'sheet' }, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.')), h('div', { class: 'scroll' }, h('table', { class: 'grid' },
-        h('thead', null, h('tr', null, h('th', null, $('Учень')), r.assignments.map((a) => h('th', { class: 'a' }, h('a', { href: `#/assignments/${a.id}`, title: a.title }, a.title))), h('th', { class: 'r' }, $('Середня')), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
+        h('thead', null, h('tr', null, h('th', null, $('Учень')), r.assignments.map((a) => h('th', { class: 'a' }, h('a', { href: `/assignments/${a.id}`, title: a.title }, a.title))), h('th', { class: 'r' }, $('Середня')), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
         h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`)), s.grades.map((g, i) => h('td', { class: 'g num' }, g !== null ? isKid(r.assignments[i].type) ? stars(g) : h('span', { style: shade(g) }, gradeText(g))
           : h('span', { class: 'soft', title: r.assignments[i].due && r.assignments[i].due < Date.now() ? $('Не здано') : $('Ще не здано') }, '–'))), h('td', { class: 'r num' }, h('b', null, gradeText(s.avg, true))), h('td', { class: 'r' }, btn($('Керувати'), () => manage(s), 'quiet', { 'aria-label': $`Керувати: ${s.name}` })))))))));
 }

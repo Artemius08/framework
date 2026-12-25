@@ -1,0 +1,61 @@
+// Оболонка сторінки. Вміст малює браузер, а сервер додає те, що читають пошуковики й месенджери: назву, опис і картинку для перегляду посилання.
+import { readFileSync } from 'node:fs';
+import { $, lang } from '../public/js/i18n.js';
+import { TYPES, KID_TYPES } from '../public/js/types.js';
+import { BGS } from '../public/js/looks.js';
+import { itemsOf } from './content.js';
+import { inLang } from './lang.js';
+import { LIBRARY } from './library.js';
+
+const SHELL = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cut = (t, n) => { if (t.length <= n) return t; const x = t.slice(0, n - 1); return `${x.slice(0, Math.max(x.lastIndexOf(' '), n * 0.6))}…`; };
+const kind = (type) => { const [name, text] = (TYPES[type] ?? KID_TYPES[type]); return { name: $(name), text: $(text) }; };
+/** Адреси кабінетів. Їхній вміст бачить лише той, хто увійшов, тому пошуковикам вони не потрібні. */
+const CABINET = /^\/(account|site|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/teams)?|\/shared(\/\d+)?)?|assignments(\/\d+)?|classes(\/\d+(\/cards)?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|hero|login|forgot|register\/student|reset|p|r|gp)$/;
+/** Відкриті сторінки, які варто знаходити через пошук. */
+export const FOUND = ['/', '/training', '/register/teacher', ...LIBRARY.map((_, i) => `/try/${i}`)];
+
+/** Що відомо про сторінку за її адресою. share — функція, що знаходить вправу за кодом посилання. */
+function about(path, share) {
+  const site = $('Клітинка');
+  if (path === '/') return { title: $('Клітинка: інтерактивні завдання для уроків'), text: $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.'), open: true };
+  if (path === '/training') return { title: `${$('Інтерактивні вправи для школи й підготовки до неї')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
+  if (path === '/register/teacher') return { title: `${$('Кабінет вчителя')} – ${site}`, text: $('Створюйте вправи, задавайте їх класу й бачте, хто що засвоїв. Почати можна безкоштовно.'), open: true };
+  const ready = /^\/try\/(\d{1,6})$/.exec(path), a = ready && LIBRARY[Number(ready[1])];
+  if (a) {
+    return inLang(a.lang, () => {
+      const k = kind(a.type), first = itemsOf(a.type, a.content).slice(0, 3).map((x) => x.prompt).join(' · ');
+      return { title: `${a.title}: ${k.name.toLowerCase()} – ${$('Клітинка')}`, text: cut($`Інтерактивна вправа, ${a.subject}. ${k.text}. ${first}`, 180), open: true, only: a.lang, bg: a.look.bg, lesson: { name: a.title, about: a.subject } };
+    });
+  }
+  const code = /^\/s\/([A-Z2-9]{8})$/.exec(path);
+  if (code) { const x = share(code[1]); return x ? { title: x.title, text: $`${kind(x.type).name}. Відкрийте посилання й виконуйте: реєстрація не потрібна.`, bg: x.bg } : { title: site, text: '' }; }
+  if (/^\/g(\/\d{6})?$/.test(path)) return { title: `${$('Гра з класом')} – ${site}`, text: $('Уведіть код з екрана й грайте разом з усім класом.') };
+  return { title: site, text: '', status: CABINET.test(path) ? 200 : 404 };
+}
+
+export function pageOf(url, origin, share) {
+  const asked = url.searchParams.get('lang');
+  return inLang(asked, () => {
+    const p = about(url.pathname, share), l = p.only ?? lang(), at = (x) => `${origin}${url.pathname}${x ? `?lang=${x}` : ''}`;
+    // Свій фон учителя видно лише в його вправі, тож для перегляду посилання беремо загальну картинку.
+    const pic = `${origin}/og/${Object.hasOwn(BGS, p.bg ?? '') ? p.bg : l}.jpg`;
+    const tag = (k, v, by = 'property') => `<meta ${by}="${k}" content="${esc(v)}">`;
+    const head = [
+      p.open ? `<link rel="canonical" href="${esc(at(p.only ? null : asked && l))}">` : tag('robots', 'noindex', 'name'),
+      ...(p.open && !p.only ? [['uk', 'uk'], ['en', 'en'], ['x-default', null]].map(([k, v]) => `<link rel="alternate" hreflang="${k}" href="${esc(at(v))}">`) : []),
+      tag('og:type', 'website'), tag('og:site_name', $('Клітинка')), tag('og:title', p.title), p.text && tag('og:description', p.text), tag('og:url', at(null)), tag('og:locale', l === 'en' ? 'en_GB' : 'uk_UA'),
+      tag('og:image', pic), tag('og:image:width', 1200), tag('og:image:height', 630), tag('twitter:card', 'summary_large_image', 'name'),
+      p.lesson && `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'LearningResource', ...p.lesson, inLanguage: l, isAccessibleForFree: true, interactivityType: 'active', url: at(null), image: pic }).replace(/</g, '\\u003c')}</script>`,
+    ].filter(Boolean).join('\n');
+    const html = SHELL.replace('<html lang="uk">', `<html lang="${l}">`)
+      .replace(/<title>.*?<\/title>/, () => `<title>${esc(p.title)}</title>`)
+      .replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + esc(p.text))
+      .replace('</head>', () => `${head}\n</head>`);
+    return { status: p.status ?? 200, html };
+  });
+}
+
+export const robots = (origin) => `User-agent: *\nDisallow: /api/\n\nSitemap: ${origin}/sitemap.xml\n`;
+export const sitemap = (origin) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${FOUND.map((p) => `<url><loc>${origin}${p}</loc></url>`).join('\n')}\n</urlset>\n`;

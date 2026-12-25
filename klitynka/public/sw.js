@@ -1,7 +1,7 @@
 // Запасні копії для роботи без інтернету. Спершу завжди мережа, копія лише тоді, коли її немає.
-const SHELL = 'klitynka-7', DATA = 'klitynka-data';
-const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'roster', 'classlist', 'folders', 'shared', 'mistakes', 'import', 'i18n', 'en', 'scale', 'pics-en', 'lines', 'voice', 'account', 'site', 'world/kit', 'world/world', 'world/themes', 'world/hero', 'world/post', 'world/cells', 'home', 'board', 'arcade'];
-const FILES = ['/', '/style.css', '/play.css', '/arcade.css', '/home.css', '/print.css', '/icon.svg', '/fonts/geologica-cyrillic.woff2', '/vendor/three-188.js', ...JS.map((n) => `/js/${n}.js`)];
+const SHELL = 'klitynka-8', DATA = 'klitynka-data';
+const JS = ['main', 'ui', 'pics', 'audio', 'looks', 'heroes', 'public', 'teacher', 'student', 'library', 'live', 'share', 'print', 'stage', 'game', 'player', 'boards', 'kidplay', 'catalog', 'charts', 'qr', 'upload', 'offline', 'hero', 'teams', 'parents', 'roster', 'classlist', 'folders', 'shared', 'mistakes', 'import', 'i18n', 'en', 'scale', 'pics-en', 'lines', 'voice', 'account', 'site', 'world/kit', 'world/world', 'world/themes', 'world/hero', 'world/post', 'world/cells', 'home', 'board', 'arcade', 'types', 'install'];
+const FILES = ['/', '/style.css', '/play.css', '/arcade.css', '/home.css', '/print.css', '/icon.svg', '/manifest.webmanifest', '/fonts/geologica-cyrillic.woff2', '/vendor/three-188.js', ...JS.map((n) => `/js/${n}.js`)];
 /** Що з даних потрібно, аби доробити відкриту вправу. */
 const KEEP = /^\/api\/(me|my|my\/attempts\/\d+|run\/[a-f0-9]{32}|files\/[a-f0-9]{32})$/;
 
@@ -11,16 +11,18 @@ self.addEventListener('message', (e) => { if (e.data === 'forget') e.waitUntil(c
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || e.request.headers.has('range')) return;
-  const api = url.pathname.startsWith('/api/');
+  const api = url.pathname.startsWith('/api/'), page = e.request.mode === 'navigate';
+  if (api && page) return;
   if (api && !KEEP.test(url.pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(api ? DATA : SHELL);
     try {
       const r = await fetch(e.request);
-      if (r.status === 200) e.waitUntil(cache.put(e.request, r.clone()).catch(() => {}));
+      if (r.status === 200 && (!page || url.pathname === '/')) e.waitUntil(cache.put(e.request, r.clone()).catch(() => {}));
       return r;
     } catch (err) {
-      const hit = await cache.match(e.request, { ignoreVary: true });
+      // Оболонка в усіх сторінок одна, тож без інтернету годиться та, що збережена з головною.
+      const hit = await cache.match(page ? '/' : e.request, { ignoreVary: true });
       if (hit) return hit;
       throw err;
     }

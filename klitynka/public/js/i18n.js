@@ -9,7 +9,9 @@ const guess = () => ((navigator.languages ?? [navigator.language]).some((l) => /
 let current = 'uk', now = () => current;
 const dicts = { en: null };
 if (page) {
-  current = isLang(saved()) ? saved() : guess();
+  // Адреси з ?lang= дають пошуковики: сторінка має відкритися тією мовою, якою її знайшли.
+  const asked = new URLSearchParams(location.search).get('lang');
+  current = isLang(asked) ? asked : isLang(saved()) ? saved() : guess();
   document.documentElement.lang = current;
   if (current === 'en') dicts.en = (await import('./en.js')).default;
 }
@@ -17,7 +19,11 @@ if (page) {
 export const useLang = (pick, books) => { now = pick; Object.assign(dicts, books); };
 export const lang = () => now();
 /** Тексти на сторінці створено старою мовою, тому після зміни її треба відкрити наново. */
-export function setLang(l) { if (!isLang(l) || l === current) return false; try { localStorage.setItem(KEY, l); } catch { return false; } location.reload(); return true; }
+export function setLang(l) { if (!isLang(l) || l === current) return false; try { localStorage.setItem(KEY, l); } catch { return false; }
+  const u = new URL(location.href); if (u.searchParams.has('lang')) { u.searchParams.delete('lang'); history.replaceState(null, '', u); }
+  // Після входу адреса ще зміниться, тож перезавантажуємо вже нову сторінку.
+  setTimeout(() => location.reload()); return true;
+}
 
 const keys = new WeakMap();
 const keyOf = (x) => { let k = keys.get(x); if (k === undefined) keys.set(x, k = x.reduce((a, s, i) => `${a}{${i - 1}}${s}`)); return k; };

@@ -1,13 +1,13 @@
 // Вхід і реєстрація.
 import { $ } from './i18n.js';
-import { h, link, api, post, field, go } from './ui.js';
+import { h, link, api, post, field, goHome } from './ui.js';
 import { authForm } from './account.js';
 
 /** Картка учня відкриває вхід уже заповненим. Пароль одразу прибираємо з адреси, щоб він не лишився в історії. */
-export const login = (setUser, q) => { const l = q?.get('l') ?? '', p = q?.get('p') ?? ''; if (p) history.replaceState(null, '', '#/login'); return authForm($('Вхід'), [
+export const login = (setUser, q) => { const l = q?.get('l') ?? '', p = q?.get('p') ?? ''; if (p) history.replaceState(null, '', '/login'); return authForm($('Вхід'), [
   field($('Логін'), h('input', { name: 'login', value: l, autocomplete: 'username', autocapitalize: 'none' })),
   field($('Пароль'), h('input', { name: 'password', value: p, type: 'password', autocomplete: 'current-password' })),
-], $('Увійти'), async (d) => { setUser(await post('/login', d)); go('/'); },
+], $('Увійти'), async (d) => { setUser(await post('/login', d)); goHome(); },
 h('p', { class: 'small' }, link($('Забули пароль?'), '/forgot')), h('p', { class: 'small' }, $('Ще немає кабінету? '), link($('Зареєструватися'), '/register/student'))); };
 
 export const register = (setUser, role) => { const mail = h('div', { hidden: role !== 'teacher' }, field($('Електронна пошта'), h('input', { name: 'email', type: 'email', autocomplete: 'email', maxlength: 120 }), $('Необов’язково. Лише щоб відновити забутий пароль'))); return authForm($('Новий кабінет'), [
@@ -16,5 +16,5 @@ export const register = (setUser, role) => { const mail = h('div', { hidden: rol
   field($('Прізвище та ім’я'), h('input', { name: 'name', autocomplete: 'name', maxlength: 80 })),
   field($('Логін'), h('input', { name: 'login', autocomplete: 'username', autocapitalize: 'none', maxlength: 60 }), $('Латинські літери та цифри, наприклад olena.k')),
   field($('Пароль'), h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }), $('Щонайменше 6 символів')), mail,
-], $('Створити кабінет'), async ({ email, ...d }) => { setUser(await api('POST', '/register', { ...d, ...(d.role === 'teacher' && email && { email }) })); go('/'); },
+], $('Створити кабінет'), async ({ email, ...d }) => { setUser(await api('POST', '/register', { ...d, ...(d.role === 'teacher' && email && { email }) })); goHome(); },
 h('p', { class: 'small' }, $('Уже є кабінет? '), link($('Увійти'), '/login'))); };

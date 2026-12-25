@@ -2,6 +2,7 @@
 import { $, LANGS, lang, setLang } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, toast, go, head, pl, day } from './ui.js';
 import { SCALES } from './scale.js';
+import { installPart } from './install.js';
 
 const scaleName = { 12: () => $('12 балів'), 100: () => $('Відсотки, 0–100%'), 5: () => $('5 балів'), af: () => $('Літери, A–F') };
 const pass = (name, auto) => h('input', { name, type: 'password', autocomplete: auto, maxlength: 100 });
@@ -38,7 +39,7 @@ export async function account(setUser) {
   };
   const data = h('section', { class: 'sheet' }, h('h2', null, $('Ваші дані')), h('p', { class: 'soft small' }, teacher ? $('Один файл з усім, що ви створили: вправи, класи, завдання й результати.') : $('Один файл з усіма результатами.')), h('div', { class: 'row' },
     h('a', { class: 'btn', href: '/api/account/export', download: 'klitynka.json' }, $('Завантажити мої дані')), !a.managed && !a.owner && btn($('Видалити кабінет'), drop, 'quiet danger')), a.managed && h('p', { class: 'small soft', style: 'margin-top:12px' }, $('Цей кабінет створив учитель, тож і видалити його може вчитель')));
-  return h('div', { class: 'page' }, head($('Налаштування')), h('div', { class: 'two' }, h('div', { class: 'stack' }, about, plan, data), h('div', { class: 'stack' }, password, email)));
+  return h('div', { class: 'page' }, head($('Налаштування')), h('div', { class: 'two' }, h('div', { class: 'stack' }, about, plan, data), h('div', { class: 'stack' }, password, email, installPart())));
 }
 
 /** Картка з формою на тлі сцени: вхід, реєстрація, новий пароль. */
@@ -62,7 +63,7 @@ export const forgot = () => {
   return card;
 };
 export const reset = (q) => {
-  const token = q.get('t') ?? ''; history.replaceState(null, '', '#/reset');
+  const token = q.get('t') ?? ''; history.replaceState(null, '', '/#/reset');
   return authForm($('Новий пароль'), [field($('Новий пароль'), pass('password', 'new-password'), $('Щонайменше 6 символів'))], $('Зберегти пароль'), async (d) => {
     const r = await post('/reset', { token, password: d.password }); toast($('Пароль змінено. Увійдіть з новим')); go(`/login?l=${encodeURIComponent(r.login)}`);
   }, h('p', { class: 'small' }, link($('Попросити нове посилання'), '/forgot')));
