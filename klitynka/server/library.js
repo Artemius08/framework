@@ -3,7 +3,7 @@ import { cleanContent } from './content.js';
 import { MORE } from './library-more.js';
 import { english } from './library-en.js';
 import { NEXT_UK, NEXT_EN } from './library-next.js';
-import { PLUS_UK, PLUS_EN, PUZZLES_UK, PUZZLES_EN } from './library-plus.js';
+import { PLUS_UK, PLUS_EN, PUZZLES_UK, PUZZLES_EN, NMT_UK } from './library-plus.js';
 import { ORDER_UK, ORDER_EN, WORDS_UK, WORDS_EN } from './library-order.js';
 
 const P = (...rows) => ({ pairs: rows.map(([a, b]) => ({ a, b })) });
@@ -69,4 +69,4 @@ const UK = [...KIDS, ...SCHOOL, ...MORE].map(([title, subject, type, raw, own], 
 const made = (lang) => ({ title, subject, type, raw, look }) => { const content = cleanContent(type, raw); return { title, subject, type, look, lang, content: lang === 'uk' ? content : { ...content, lang } }; };
 const plain = ([title, subject, type, raw, look]) => ({ title, subject, type, raw, look });
 // Адреса вправи — її номер у цьому списку, тож нове додаємо лише в самий кінець.
-export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en')), ...NEXT_UK.map(plain).map(made('uk')), ...NEXT_EN.map(plain).map(made('en')), ...ORDER_UK.map(plain).map(made('uk')), ...ORDER_EN.map(plain).map(made('en')), ...WORDS_UK.map(plain).map(made('uk')), ...WORDS_EN.map(plain).map(made('en')), ...PLUS_UK.map(plain).map(made('uk')), ...PLUS_EN.map(plain).map(made('en')), ...PUZZLES_UK.map(plain).map(made('uk')), ...PUZZLES_EN.map(plain).map(made('en'))];
+export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en')), ...NEXT_UK.map(plain).map(made('uk')), ...NEXT_EN.map(plain).map(made('en')), ...ORDER_UK.map(plain).map(made('uk')), ...ORDER_EN.map(plain).map(made('en')), ...WORDS_UK.map(plain).map(made('uk')), ...WORDS_EN.map(plain).map(made('en')), ...PLUS_UK.map(plain).map(made('uk')), ...PLUS_EN.map(plain).map(made('en')), ...PUZZLES_UK.map(plain).map(made('uk')), ...PUZZLES_EN.map(plain).map(made('en')), ...NMT_UK.map(plain).map(made('uk'))];

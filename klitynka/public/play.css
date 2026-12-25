@@ -390,3 +390,4 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 .pz-box.ok .pz-line{opacity:0}.pz-box.ok .pz-ghost{opacity:1;filter:none}.pz-box.ok .pz-board{animation:pz-done .6s cubic-bezier(.3,1.5,.5,1)}
 @keyframes pz-snap{from{scale:1.18}}@keyframes pz-miss{25%{translate:-9px 0}50%{translate:8px 0}75%{translate:-5px 0}}@keyframes pz-done{40%{scale:1.06}}
 @media(prefers-reduced-motion:reduce){.pz-slot .pz-part,.pz-piece.miss,.pz-box.ok .pz-board{animation:none}}
+@media(max-width:560px){.slots li{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:8px}.airy .slots .p{padding:11px 9px;font-size:.94rem;letter-spacing:-.01em}}

@@ -8,8 +8,8 @@ export { TYPES, KID_TYPES };
 const NS = 'http://www.w3.org/2000/svg';
 /** Часовий пояс пристрою: за ним сервер розуміє, який зараз день. */
 const ZONE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''; } catch { return ''; } })();
-/** «5–7» не розривається між рядками: навколо тире між цифрами стоїть невидимий знак, що склеює. */
-const whole = (x) => (typeof x === 'string' && x.includes('–') ? x.replace(/(\d%?)–(?=\d)/g, '$1\u2060–\u2060') : x);
+/** «5–7» не розривається між рядками: навколо тире без пробілів стоїть невидимий знак, що склеює. */
+const whole = (x) => (typeof x === 'string' && x.includes('–') ? x.replace(/(\S)–(?=\S)/g, '$1\u2060–\u2060') : x);
 function build(el, props, kids) {
   for (const [k, v] of Object.entries(props ?? {})) {
     if (v === undefined || v === null || v === false) continue;

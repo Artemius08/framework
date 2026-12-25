@@ -100,3 +100,4 @@
 @media(min-width:1000px){.page.slim:has(>.playways){grid-template-columns:auto minmax(0,1fr) auto!important}.page.slim>.back+.head+.playways{grid-column:3!important;grid-row:1;margin-bottom:12px}}
 @media(max-width:640px){.playways{margin-bottom:8px;width:100%;padding:5px 6px;justify-content:space-between}.playways>span{display:none}.playways button{width:15%;height:44px}}
 @media(max-width:640px){.arc.bulky .aop .lab{font-size:.88rem;padding-inline:7px;gap:5px}}
+@container(max-width:560px){.arc.n3:not(.long,.a-plane) .aop .lab:not(.kid .lab){flex-direction:column;gap:5px;min-width:0;width:100%;padding:9px 5px 10px;font-size:.94rem;letter-spacing:-.01em}}
