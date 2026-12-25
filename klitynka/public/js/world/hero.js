@@ -121,6 +121,7 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
     duck: () => ({ aL: 0.9, aR: -0.9, sL: -1.8, sR: -1.8, y: -0.2, lean: 0.35, hx: 0.35, sq: 0.8 }),
     sit: () => ({ sL: -1.15, sR: -1.15, aL: 0.1, aR: -0.1, lL: -1.4, lR: -1.4, hy: Math.sin(t * 0.8) * 0.18, y: 0, sq: 1 + Math.sin(t * 3) * 0.01 }),
   };
+  root.kind = kind;
   root.pose = (n) => { name = n; };
   root.tick = (dt) => {
     t += dt;

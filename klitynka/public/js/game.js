@@ -1,7 +1,7 @@
 // Гра навколо вправи. Дошкільнятам — живий 3D-світ, школі — спокійна смужка над завданням. Сюжет однаковий, оцінка від нього не залежить.
 import { h, picture } from './ui.js';
 import { isMine, thumbStyle, BOSSES } from './looks.js';
-import { ITEMS } from './heroes.js';
+import { CHARS, ITEMS } from './heroes.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 let mine = null;
@@ -100,6 +100,8 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
   };
 }
 
+/** Друзі, що чекають на станціях: у випадковому, але сталому для вправи порядку. */
+const palsFor = (me, n, seed) => { const l = Object.keys(CHARS).filter((k) => k !== me), out = []; let a = seed * 7 + 3; while (out.length < n) { if (out.length && out.length % l.length === 0) a++; const rest = l.filter((k) => !out.slice(-l.length + 1).includes(k)); a = (a * 31 + 17) % 9973; out.push(rest[a % rest.length]); } return out; };
 // ── Смужка гри для школи (і запасний варіант для дошкільнят) ──
 const RACERS = ['panda', 'dino', 'cat', 'penguin', 'monkey', 'lion', 'frog', 'hedgehog', 'koala', 'dragon'];
 const rivalsFor = (me, seed) => { const l = RACERS.filter((k) => k !== me), a = (seed * 7) % l.length; return [l[a], l[(a + 3) % l.length]]; };
@@ -125,6 +127,28 @@ export function strip(look, total) {
     draw = () => { at(me, p); rivals.forEach((r, i) => at(r.el, n * r.rate + (n ? Math.sin(n * 2.1 + i * 2) * 0.16 : 0))); };
     react = (ok) => { p += ok ? 1 : 0.42; again(me, ok ? 'jump' : 'trip'); };
     end = () => { again(me, 'win'); };
+  } else if (game === 'climb') {
+    // Острівці йдуть угору праворуч; доріжка з’їжджає під героя після кожної правильної відповіді.
+    const bg = isMine(look.bg) ? 'meadow' : look.bg, X = 104, Y = 26, up = (k) => `left:${k * X}px;bottom:${k * Y}px`;
+    const spots = Array.from({ length: total }, (_, k) => h('span', { style: up(k + 1) }, img(`isle-${bg}`), h('b'))), way = h('div', { class: 's-way' }, h('i', { class: 's-soil' }), spots, h('span', { class: 's-top', style: up(total + 0.86) }, img(`isle-${bg}`), img(`build-${build}`, 'b'))), lift = img('lift', 's-lift');
+    el.append(way, hero); let p = 0;
+    draw = () => { way.style.transform = `translate(${-p * X}px,${p * Y}px)`; [...spots, way.lastChild].forEach((s, k) => s.classList.toggle('far', k > p + 2 || k < p - 3)); };
+    react = (ok) => { if (ok) spots[p++]?.classList.add('got'); again(hero, ok ? 'jump' : 'trip'); };
+    end = () => { if (p < total) { hero.append(lift); setTimeout(() => lift.remove(), 1500); } p = total; spots.forEach((s) => s.classList.add('got')); draw(); again(hero, 'win'); };
+  } else if (game === 'garden') {
+    const bg = isMine(look.bg) || look.bg === 'zoshyt' ? 'meadow' : look.bg, soilOf = { candy: '-candy', space: '-space', winter: '-winter' }[bg] ?? '', S = 104;
+    const beds = Array.from({ length: total }, (_, k) => h('span', { style: `left:${k * S}px` }, img(`bed${soilOf}`, 'soil'), img('sprout', 'young'), img(`grow-${bg}-${k % 4}`, 'plant'))), way = h('div', { class: 's-way' }, beds);
+    el.append(way, hero); hero.append(img('can', 's-can'));
+    draw = () => { way.style.transform = `translateX(${-Math.min(n, total - 1) * S}px)`; };
+    react = (ok) => { beds[n - 1]?.classList.add(ok ? 'bloom' : 'weak'); again(hero, ok ? 'pour' : 'trip'); };
+    end = () => { beds.forEach((b, i) => setTimeout(() => { b.classList.remove('weak'); b.classList.add('bloom'); }, i * 70)); way.style.transform = `translateX(${-(total - 1) * S * 0.5}px)`; el.style.setProperty('--fit', String(Math.min(1, 6 / total))); again(hero, 'win'); };
+  } else if (game === 'train') {
+    const S = 190, crew = palsFor(who.kind, total, total), cars = h('span', { class: 's-train' }, h('span', { class: 's-loco' }, heroPic(who), img('loco', 'body'))), stops = crew.map((k, i) => h('span', { style: `left:${i * S}px` }, heroPic({ kind: k }))), way = h('div', { class: 's-way' }, stops, h('span', { class: 's-goal', style: `left:${total * S - 40}px` }, img(`build-${build}`)));
+    const hook = (k) => cars.append(h('span', { class: 's-wagon' }, heroPic({ kind: crew[k] }), img(`wagon-${(cars.children.length - 1) % 6}`, 'body')));
+    el.append(way, cars);
+    draw = () => { way.style.transform = `translateX(${-n * S}px)`; el.style.setProperty('--go', String(-n * S)); };
+    react = (ok) => { if (ok) { stops[n - 1]?.classList.add('gone'); hook(n - 1); } again(cars, ok ? 'jump' : 'trip'); };
+    end = () => { again(cars, 'win'); };
   } else if (game === 'boss') {
     const bossBg = isMine(look.bg) ? 'meadow' : look.bg, boss = h('span', { class: 's-boss' }, img(`boss-${bossBg}`)), bar = h('i'), hud = h('span', { class: 's-hp' }, h('b', null, BOSSES[bossBg]), bar);
     el.append(hero, boss, hud); draw = () => { bar.style.width = `${(1 - right / total) * 100}%`; boss.style.setProperty('--k', String(0.72 + 0.28 * (1 - right / total))); };
@@ -137,5 +161,5 @@ export function strip(look, total) {
     end = () => { real.style.clipPath = 'inset(0)'; again(hero, 'win'); };
   }
   draw();
-  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (game === 'race' || game === 'quest') react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
+  return { el, answer: (ok) => { n++; if (ok) right++; react(ok); draw(); }, restore: (list) => { for (const ok of list) { n++; if (ok) { right++; } if (['race', 'quest', 'climb', 'garden', 'train'].includes(game)) react(ok); } draw(); }, finish: () => { if (game !== 'race') el.classList.add('over'); end(); } };
 }

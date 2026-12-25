@@ -1,9 +1,10 @@
-// Світ навколо вправи: земля, рослини, повітря, камера й один із чотирьох сюжетів.
+// Світ навколо вправи: земля, рослини, повітря, камера й один із сюжетів гри.
 import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, lerp, clamp, ease, bounce, dice, TAU } from './kit.js';
 import { THEMES, MODELS, blueprint } from './themes.js';
 import { LANDS } from './lands.js';
 import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
 import { makeBoss } from './boss.js';
+import { PLOTS, STRIDE } from './plots.js';
 export { quality };
 
 const FOV = 30, STEP = 7, FEET = 0.42;
@@ -73,9 +74,9 @@ function critter(kind, i, cols) {
 export const COIN = () => weld(put(cyl(1, 1, 22), '#ffc21f', [0, 0, 0], [0.25, 0.07, 0.25], [1.57, 0, 0]), put(star(1, 0.3), '#fff3a8', [0, 0, 0], [0.12, 0.12, 0.17]));
 export class World {
   constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null }) {
-    const th = (THEMES[bg] ?? LANDS[bg] ?? THEMES.my)(), moving = game === 'quest' || game === 'race'; th.obstacle.forEach((g) => shade(g, 0.8));
+    const th = (THEMES[bg] ?? LANDS[bg] ?? THEMES.my)(), moving = game === 'quest' || game === 'race' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
     Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, chain: Promise.resolve(), cues: () => {} });
-    this.L = moving ? total * STEP : 0;
+    this.moving = moving; this.rise = 0; this.L = moving ? total * (STRIDE[game] ?? STEP) : 0;
     const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
     this.cam = new T.PerspectiveCamera(FOV, 1, 0.5, 140);
     if (!th.own) { this.sky(th); scene.fog = new T.Fog(th.sky[2] && th.stars ? th.sky[2] : new T.Color(th.sky[1]).lerp(new T.Color(th.sky[2]), 0.35), 30, 90); }
@@ -88,12 +89,12 @@ export class World {
     this.land(th, game === 'race'); this.plant(th, R, game === 'race');
     this.far = new T.Group(); scene.add(this.far); this.backdrop(th, R);
     this.air = air(th.air, low); scene.add(this.air);
-    this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); scene.add(...this.pets);
+    this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); this.flock = new T.Group(); this.flock.add(...this.pets); scene.add(this.flock);
     this.sparks();
     // Герой: свій у учня, інакше той, кого обрав учитель.
-    if (hero) { const h = makeHero(hero); this.hero = ride || game === 'race' ? makeRide(ride ?? 'kart', '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero); }
+    if (hero) { const h = makeHero(hero); const on = { race: ride ?? 'kart', train: 'train', climb: null, garden: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero); }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
-    this[`plot_${game}`]?.();
+    (this[`plot_${game}`] ?? PLOTS[game])?.call(this);
   }
   /** Небо малює відеокарта: перехід кольорів, сонце з ореолом і тоненькі хмаринки, що пливуть. */
   sky(th) {
@@ -181,7 +182,7 @@ export class World {
     const s = this.sun.shadow; if (this.sun.castShadow) { const r = Math.min(16, this.W + 4); Object.assign(s.camera, { left: -r, right: r, top: 11, bottom: -8, near: 1, far: 60 }); s.camera.updateProjectionMatrix(); }
     this.layout?.(); this.camX = this.aim();
   }
-  aim() { return this.game === 'quest' || this.game === 'race' ? this.x + this.W * 0.36 : 0; }
+  aim() { return this.moving ? this.x + this.W * ({ garden: 0.12, train: -0.16, climb: 0.3 }[this.game] ?? 0.36) : 0; }
   tick(dt) {
     dt = Math.min(dt, 0.07); this.t += dt; clockU.value += dt;
     const k = this.busy > 1 ? 2.2 : 1, end = [];
@@ -192,11 +193,11 @@ export class World {
     const cx = this.camX = lerp(this.camX, this.aim(), 1 - Math.exp(-dt * 5)), c = this.cam, tilt = 0.11, cy = this.V / 2 - FEET;
     this.zoom = lerp(this.zoom, this.zoomTo, 1 - Math.exp(-dt * 3.2)); this.quake *= Math.exp(-dt * 6);
     const f = this.fly = Math.max(0, this.fly - dt / 1.9), e = ease(f), d = this.dist * this.zoom * (1 + e * 0.5), low = (1 - this.zoom) * (cy - 1.05), sx = Math.sin(this.t * 47) * this.quake, sy = Math.sin(this.t * 61) * this.quake;
-    const fx = cx + e * this.W * 1.5 + (this.zoom < 1 ? (this.eye ?? 0) * (1 - this.zoom) : 0), fy = cy - low + e * this.V * 0.35;
+    const fx = cx + e * this.W * 1.5 + (this.zoom < 1 ? (this.eye ?? 0) * (1 - this.zoom) : 0), rise = this.rise = lerp(this.rise, this.floor ?? 0, 1 - Math.exp(-dt * 4)), fy = cy - low + e * this.V * 0.35 + rise;
     c.position.set(fx + Math.sin(this.t * 0.22) * 0.12 + sx, fy + Math.sin(tilt + e * 0.16) * d + sy, Math.cos(tilt + e * 0.16) * d); c.lookAt(fx + sx * 0.5, fy + sy * 0.5, 0);
     if (this.dome) this.dome.material.uniforms.ar.value = c.aspect;
-    if (this.stains && this.hero) { const i = this.stains.count - 1, y = this.hero.position.y; e3.position.set(this.hero.position.x, 0.035, this.hero.position.z + 0.04); e3.rotation.set(0, 0, 0); const r = (this.riding ? 1.15 : 0.62) * Math.max(0.35, 1 - y * 0.35); e3.scale.set(r, 1, r * 0.62); e3.updateMatrix(); this.stains.setMatrixAt(i, e3.matrix); this.stains.instanceMatrix.needsUpdate = true; }
-    this.sun.position.set(cx - 7, 13, 9); this.sun.target.position.set(cx, 1, -1);
+    if (this.stains && this.hero) { const i = this.stains.count - 1, fl = this.floor ?? 0, y = this.hero.position.y - fl; e3.position.set(this.hero.position.x, fl + 0.035, this.hero.position.z + 0.04); e3.rotation.set(0, 0, 0); const r = (this.riding ? 1.15 : 0.62) * Math.max(0.35, 1 - y * 0.35); e3.scale.set(r, 1, r * 0.62); e3.updateMatrix(); this.stains.setMatrixAt(i, e3.matrix); this.stains.instanceMatrix.needsUpdate = true; }
+    this.sun.position.set(cx - 7, 13 + rise, 9); this.sun.target.position.set(cx, 1 + rise, -1); this.far.position.y = rise * 0.86; this.air.position.y = rise; this.flock.position.y = rise;
     this.far.position.x = cx * 0.86; this.air.material.uniforms.cx.value = cx; this.air.material.uniforms.px.value = this.px; if (this.starry) this.starry.material.uniforms.px.value = this.px;
     this.clouds?.forEach((m, i) => { m.position.x += dt * (0.18 + i * 0.03); if (m.position.x > 32) m.position.x = -32; });
     for (const p of this.pets) p.tick(this.t, cx);
@@ -204,16 +205,16 @@ export class World {
   }
 
   // ── Відповідь і фінал ──
-  answer(ok) { const n = this.n++; if (ok) this.right++; this.streak = ok ? this.streak + 1 : 0; if (!ok) this.quake = 0.09; else if (this.streak > 2) { this.zoomTo = 0.9; this.ring(this.hero?.position.x ?? 0, 0.9, 0.3); } return this.act(async () => { await (this.play ? this.play(ok, n) : this.nod(ok)); if (!this.over) this.zoomTo = 1; }); }
+  answer(ok) { const n = this.n++; if (ok) this.right++; this.streak = ok ? this.streak + 1 : 0; if (!ok) this.quake = 0.09; else if (this.streak > 2) { this.zoomTo = 0.9; this.ring(this.hero?.position.x ?? 0, 0.9 + (this.floor ?? 0), 0.3); } return this.act(async () => { await (this.play ? this.play(ok, n) : this.nod(ok)); if (!this.over) this.zoomTo = 1; }); }
   /** Кільце-спалах: серія відповідей, удар, перемога. */
   ring(x, y, z, color = '#fff3b0', size = 2.6) {
     const m = new T.Mesh(ring(0.09, TAU, 40), new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); m.scale.setScalar(0.01); this.scene.add(at(m, x, y, z));
     this.run(0.6, (p) => { const k = 1 - (1 - p) ** 3; m.scale.set(size * k, size * k, size * 0.5 * (1 - p) + 0.01); m.material.opacity = (1 - p) * 0.9; }).then(() => { this.scene.remove(m); m.material.dispose(); });
   }
   /** Відновлює розпочату вправу без анімації. */
-  restore(list) { for (const ok of list) { this.skip?.(ok, this.n); this.n++; if (ok) this.right++; } this.camX = this.aim(); }
-  finish() { if (this.over) return this.chain; this.over = true; return this.act(async () => { await this.end?.(); this.pose('cheer'); this.face(0.3); this.eye = 0; this.zoomTo = this.hero ? 0.74 : 0.92; this.ring(this.hero?.position.x ?? this.camX, 1, 0.4, '#ffffff', 4); this.party(); }); }
-  party() { const go = (i) => { if (i > 7 || this.gone) return; this.burst(this.camX + (Math.random() * 2 - 1) * this.W * 0.8, 1.2 + Math.random() * Math.min(4.5, this.V * 0.5), -0.6, { n: 16, wide: 3.4, up: 3.4, size: 0.2, life: 1.3 }); this.run(0.38, () => {}).then(() => go(i + 1)); }; go(0); }
+  restore(list) { for (const ok of list) { this.skip?.(ok, this.n); this.n++; if (ok) this.right++; } this.camX = this.aim(); this.rise = this.floor ?? 0; }
+  finish() { if (this.over) return this.chain; this.over = true; return this.act(async () => { await this.end?.(); this.pose('cheer'); this.face(0.3); this.eye = 0; this.zoomTo = this.hero ? 0.74 : 0.92; this.ring(this.hero?.position.x ?? this.camX, 1 + (this.floor ?? 0), 0.4, '#ffffff', 4); this.party(); }); }
+  party() { const go = (i) => { if (i > 7 || this.gone) return; this.burst(this.camX + (Math.random() * 2 - 1) * this.W * 0.8, 1.2 + (this.floor ?? 0) + Math.random() * Math.min(4.5, this.V * 0.5), -0.6, { n: 16, wide: 3.4, up: 3.4, size: 0.2, life: 1.3 }); this.run(0.38, () => {}).then(() => go(i + 1)); }; go(0); }
   async nod(ok) { if (!this.hero) { this.burst(0, 1, 0); return; } this.pose(ok ? 'cheer' : 'wave'); if (ok) this.burst(this.hero.position.x, 1.8, 0.2); await this.run(1.2, () => {}); this.pose('idle'); }
 
   /** «Мій герой»: стоїть посередині, повертається й махає. */
