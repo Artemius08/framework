@@ -79,11 +79,11 @@ export const mistakesList = (list) => { const f = folded(h('ul', { class: 'items
 /** Спільні блоки статистики: їх бачить і учень, і вчитель на сторінці учня. */
 export function statBlocks(r, { mistakesTitle, resultHref }) {
   const works = folded(h('tbody'), r.results.map((x) => h('tr', null, h('td', null, resultHref ? link(x.title, resultHref(x)) : x.title), h('td', { style: 'white-space:nowrap' }, day(x.finished)), h('td', { class: 'r num' }, clock(x.duration)), h('td', { class: 'r num' }, isKid(x.type) ? stars(x.grade) : h('b', null, gradeText(x.grade))))), 10);
-  const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
+  const kpi = (v, t, pic) => h('div', null, pic && picture(pic, '', ''), h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
   const avgBars = (rows, name) => bars(rows.map((x) => ({ label: name(x.key), value: x.avg, note: gradeText(x.avg, true), title: pl(x.n, $('завдання'), $('завдання'), $('завдань')) })), 12);
   return [
-    h('div', { class: 'kpis' }, kpi(gradeText(r.avg, true), $('середня оцінка')), kpi($`${r.done} з ${r.total}`, $('завдань здано')), kpi(String(r.missed), $('пропущено')),
-      kpi(r.seconds >= 3600 ? $`${fmt(r.seconds / 3600)} год` : $`${Math.ceil(r.seconds / 60)} хв`, $('за вправами'))),
+    h('div', { class: 'kpis' }, kpi(gradeText(r.avg, true), $('середня оцінка'), '⭐'), kpi($`${r.done} з ${r.total}`, $('завдань здано'), '📝'), kpi(String(r.missed), $('пропущено'), '⏰'),
+      kpi(r.seconds >= 3600 ? $`${fmt(r.seconds / 3600)} год` : $`${Math.ceil(r.seconds / 60)} хв`, $('за вправами'), '📚')),
     r.done > 0 && h('div', { class: 'two' },
       h('section', { class: 'sheet' }, h('h2', null, $('Оцінки за завданнями')), gradeLine(r.trend, { even: true, label: $('Оцінки за завданнями в порядку здачі') })),
       h('section', { class: 'sheet' }, h('h2', null, $('Середня за предметами')), avgBars(r.subjects, (k) => k), h('h2', { style: 'margin:28px 0 16px' }, $('Середня за видами вправ')), avgBars(r.types, typeName))),

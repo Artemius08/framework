@@ -37,7 +37,7 @@ export async function overview(q, user) {
   const running = given.filter((a) => (!a.due || a.due > Date.now()) && (!cls || a.class_name === r.classes.find((c) => String(c.id) === cls)?.name));
   const nav = (k) => (e) => { const n = new URLSearchParams({ class: cls, days }); n.set(k, e.target.value); go(`/?${n}`); };
   const select = (label, k, val, opts) => h('select', { 'aria-label': label, style: 'width:auto', onchange: nav(k) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === val }, t)));
-  const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
+  const kpi = (v, t, pic) => h('div', null, pic && picture(pic, '', ''), h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
   if (!r.start.results) return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Чотири кроки, і тут з’явиться аналіз робіт'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn')), firstSteps(r), toolStrip());
   return h('div', { class: 'page' },
     head($`Вітаємо, ${user.name}`, r.active ? $`Зараз триває ${pl(r.active, $('завдання'), $('завдання'), $('завдань'))}` : $('Активних завдань немає'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn main')),
@@ -45,7 +45,7 @@ export async function overview(q, user) {
     toolStrip(),
     h('div', { class: 'head sub' }, h('h2', null, $('Огляд')), h('div', { class: 'row' }, select($('Клас'), 'class', cls, [['', $('Усі класи')], ...r.classes.map((c) => [c.id, c.name])]),
       select($('Період'), 'days', days, [[7, $('Останні 7 днів')], [30, $('Останні 30 днів')], [90, $('Останні 90 днів')], [0, $('Увесь час')]]))),
-    h('div', { class: 'kpis' }, kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(String(r.submitted), $('зданих робіт')), kpi(String(r.active), $('активних завдань')), kpi(String(r.students), $('учнів'))),
+    h('div', { class: 'kpis' }, kpi(gradeText(r.avg, true), $('середня оцінка'), '⭐'), kpi(String(r.submitted), $('зданих робіт'), '📝'), kpi(String(r.active), $('активних завдань'), '🎯'), kpi(String(r.students), $('учнів'), '🎓')),
     !r.submitted ? empty($('За цей період робіт немає'), $('Оберіть довший період або задайте класу вправу.'), link($('До вправ'), '/activities', 'btn main')) : [
       h('div', { class: 'two' },
         h('section', { class: 'sheet' }, h('h2', null, $('Середня оцінка за тижнями')), gradeLine(r.trend.map((p) => ({ ...p, title: $`тиждень до ${day(p.t)}, ${pl(p.n, $('робота'), $('роботи'), $('робіт'))}` })), { label: $('Середня оцінка за тижнями') })),
@@ -532,7 +532,7 @@ export async function classes() {
   const create = () => { const n = h('input', { maxlength: 60, placeholder: $('7-Б') }); modal($('Новий клас'), field($('Назва'), n), { ok: $('Створити клас'), onok: async () => { const r = await post('/classes', { name: n.value }); go(`/classes/${r.id}`); } }); };
   return h('div', { class: 'page' }, head($('Класи'), null, btn($('Створити клас'), create, 'main')), list.length ? h('ul', { class: 'classes' }, list.map((c) => h('li', null,
     h('div', { class: 'class-photo', 'aria-hidden': 'true' }, c.faces.map((x) => heroPic(x)), c.students > c.faces.length && h('b', { class: 'num' }, `+${c.students - c.faces.length}`)),
-    h('h2', null, link(c.name, `/classes/${c.id}`)), h('div', { class: 'meta' }, h('span', null, pl(c.students, $('учень'), $('учні'), $('учнів'))), h('span', null, pl(c.assignments, $('завдання'), $('завдання'), $('завдань')))),
+    h('h2', null, link(c.name, `/classes/${c.id}`)), h('div', { class: 'meta' }, h('span', null, pl(c.students, $('учень'), $('учні'), $('учнів'), '🎓')), h('span', null, pl(c.assignments, $('завдання'), $('завдання'), $('завдань')))),
     h('div', { class: 'row' }, h('span', { class: 'soft small' }, $('Код')), h('span', { class: 'code' }, c.code)))))
     : empty($('Створіть перший клас'), $('Кожен клас отримує код. Учні вводять його у своєму кабінеті й одразу бачать ваші завдання.'), btn($('Створити клас'), create, 'main big')));
 }
@@ -602,7 +602,7 @@ function assignmentList(list) {
 export async function assignmentPage(id) {
   const [r, answers] = await Promise.all([get(`/assignments/${id}`), get(`/assignments/${id}/answers`)]);
   const done = r.students.filter((s) => s.best);
-  const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
+  const kpi = (v, t, pic) => h('div', null, pic && picture(pic, '', ''), h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
   const relevel = () => {
     const picks = Object.fromEntries(r.students.filter((s) => s.level).map((s) => [s.id, s.level]));
     modal($('Рівні учнів'), h('div', { class: 'stack levels' }, h('p', { class: 'small soft' }, $('Новий рівень діє з наступної спроби. Учні не бачать, який у них рівень.')), h('div', { class: 'lev-list' }, levelTable(r.students, r.variants, picks))), { onok: async () => { await api('PATCH', `/assignments/${id}`, { levels: picks }); refresh(); } });
@@ -611,7 +611,7 @@ export async function assignmentPage(id) {
     head(r.title, h('span', { class: 'meta' }, h('span', null, r.class_name), h('span', null, typeName(r.type)), h('span', null, r.max_attempts ? pl(r.max_attempts, $('спроба'), $('спроби'), $('спроб')) : $('Спроби без обмежень')), r.time_limit && h('span', null, $`${r.time_limit / 60} хв`), status(r)),
       done.length < r.students.length && !(r.due && r.due < Date.now()) && !(r.opens > Date.now()) && btn($('Нагадати'), () => remindDialog(r)), btn($('Термін і слово'), () => termDialog(r)), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Разом із ним назавжди зникнуть усі результати учнів.'), $('Видалити завдання'), async () => { await api('DELETE', `/assignments/${id}`); go('/assignments'); }), 'quiet danger')),
     said(r.note),
-    h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали')), kpi(gradeText(r.avg, true), $('середня оцінка')), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'))),
+    h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали'), '🎓'), kpi(gradeText(r.avg, true), $('середня оцінка'), '⭐'), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'), '⏰')),
     !done.length ? h('div', { style: 'margin-bottom:20px' }, empty($('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
       h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total)), r.hard > 0 && h('p', { class: 'unfold' }, btn($('Зібрати вправу з найважчих'), async () => { const x = await post(`/assignments/${id}/hard`, {}); toast($('Вправу для повторення створено')); go(`/activities/${x.id}/edit`); }))),
       h('section', { class: 'sheet', style: 'align-self:start' }, h('h2', null, $('Рівні досягнень')), levelBars(r.levels))),

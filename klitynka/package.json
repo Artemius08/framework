@@ -1,6 +1,6 @@
 {
   "name": "klitynka",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "private": true,
   "description": "Інтерактивні завдання для уроків: кабінет вчителя, кабінет учня, статистика",
   "type": "module",
