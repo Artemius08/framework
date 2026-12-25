@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
 import { cleanContent, viewOf, judge, itemsOf, isCorrect } from '../server/content.js';
 import { BGS } from '../public/js/looks.js';
 import { LIBRARY } from '../server/library.js';
+import { CHARS, ITEMS, PETS, priceOf, cleanHero } from '../public/js/heroes.js';
 import { convert, kindsFor, questionsOf, draw } from '../public/js/convert.js';
 
 const server = createApp(openDb(':memory:'));
@@ -60,6 +61,10 @@ test('монети: за роботу один раз, краща спроба �
   assert.equal((await a('POST', '/api/my/hero/buy', { id: 'constructor' })).status >= 400, true);
   assert.deepEqual((await a('POST', '/api/my/hero', { kind: 'unicorn', wear: ['crown', 'x'] })).body.hero, { kind: 'fox', wear: [] });
   assert.equal((await a('POST', '/api/my/hero', { kind: 'bear', wear: [] })).body.hero.kind, 'bear');
+  // Улюбленця теж спершу треба відкрити; відпустити можна будь-коли.
+  assert.ok(!('pet' in (await a('POST', '/api/my/hero', { kind: 'bear', wear: [], pet: 'chick' })).body.hero)); assert.equal((await a('POST', '/api/my/hero/buy', { id: 'chick' })).status, 409);
+  const own = (pet) => cleanHero({ kind: 'fox', wear: [], pet }, ['chick']); assert.equal(own('chick').pet, 'chick'); for (const x of ['star', 'constructor', null, 'cap']) assert.ok(!('pet' in own(x)), String(x));
+  for (const id of Object.keys(PETS)) { assert.ok(priceOf(id) > 0, id); assert.ok(existsSync(new URL(`../public/game/pet-${id}.webp`, import.meta.url)), id); assert.ok(!Object.hasOwn(CHARS, id) && !Object.hasOwn(ITEMS, id), id); }
 });
 test('звіт для батьків відкривається за посиланням, доки його не скасовано', async () => {
   const { t, a, asg } = await levelled(); await solve(a, asg, ['4', '6']);

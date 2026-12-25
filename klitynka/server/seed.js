@@ -10,7 +10,7 @@ if (db.get('SELECT 1 FROM users')) { console.error('У базі вже є кор
 
 const rnd = seeded(7), DAY = 864e5, now = Date.now(), pass = await hashPassword('demo123');
 /** Герої демо-учнів: кожен уже щось обрав за свої монети. */
-const HEROES = ['cat crown', 'dino cap', 'panda', 'robot scarf', 'unicorn', 'bear glasses', 'bunny bow', 'fox shades', 'bee', 'turtle cap', 'fox wizard', 'panda phones', 'bunny party', 'dino', 'unicorn bow', 'cat cape'];
+const HEROES = ['cat crown +parrot', 'dino cap', 'panda +butterfly', 'robot scarf +drone', 'unicorn +star', 'bear glasses', 'bunny bow +chick', 'fox shades', 'bee', 'turtle cap +snail', 'fox wizard +wyrm', 'panda phones', 'bunny party +ladybug', 'dino', 'unicorn bow +cloud', 'cat cape'];
 const user = (role, name, login) => db.insert('INSERT INTO users (role,name,login,pass,created) VALUES (?,?,?,?,?)', role, name, login, pass, now - 60 * DAY);
 const teacher = user('teacher', 'Демо Вчитель', 'teacher');
 const cls = ['7-А', '7-Б', 'Підготовча група'].map((n, i) => db.insert('INSERT INTO classes (teacher_id,name,code,created) VALUES (?,?,?,?)', teacher, n, ['DEM7AA', 'DEM7BB', 'DEMKDS'][i], now - 60 * DAY));
@@ -21,7 +21,7 @@ const kids = [['Бондар Софія', .93, 0], ['Гнатюк Марко', .
   .map(([name, skill, drift], i) => {
     const c = cls[i < 8 ? 0 : i < 12 ? 1 : 2], id = user('student', name, `student${i + 1}`);
     db.run('INSERT INTO members VALUES (?,?,?)', c, id, now - 58 * DAY);
-    const [kind, ...wear] = HEROES[i].split(' '); db.run('UPDATE users SET hero = ?, owned = ? WHERE id = ?', JSON.stringify({ kind, wear }), JSON.stringify([kind, ...wear]), id);
+    const [kind, ...more] = HEROES[i].split(' '), wear = more.filter((w) => w[0] !== '+'), pet = more.find((w) => w[0] === '+')?.slice(1); db.run('UPDATE users SET hero = ?, owned = ? WHERE id = ?', JSON.stringify({ kind, wear, pet }), JSON.stringify([kind, ...wear, ...(pet ? [pet] : [])]), id);
     return { id, c, skill, drift, lazy: i === 7 };
   });
 

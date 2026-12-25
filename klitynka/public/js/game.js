@@ -1,7 +1,7 @@
 // Гра навколо вправи. Дошкільнятам — живий 3D-світ, школі — спокійна смужка над завданням. Сюжет однаковий, оцінка від нього не залежить.
 import { h, picture } from './ui.js';
 import { isMine, thumbStyle, BOSSES } from './looks.js';
-import { CHARS, ITEMS } from './heroes.js';
+import { CHARS, ITEMS, PETS } from './heroes.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 let mine = null;
@@ -12,6 +12,8 @@ const heroOf = (look) => mine ?? { kind: { bee: 'bee', turtle: 'turtle' }[look.h
 
 /** Герой із картинок: речі лежать шарами. */
 export const heroPic = (x, cls = '') => h('span', { class: `h-pic ${cls}`, 'aria-hidden': 'true' }, h('img', { src: `/game/h-${x.kind}.webp`, alt: '' }), (x.wear ?? []).filter((w) => ITEMS[w]).map((w) => h('img', { src: `/game/w-${x.kind}-${w}.webp`, alt: '' })));
+/** Улюбленець поруч із героєм. */
+export const petPic = (x) => PETS[x?.pet] && h('img', { src: `/game/pet-${x.pet}.webp`, alt: '', class: `s-pet ${PETS[x.pet][2] ? 'air' : ''}`, 'aria-hidden': 'true' });
 /** Хто сидить за кермом у «Польоті». */
 export const pilot = (look) => heroPic(heroOf(look));
 const img = (n, cls = '') => h('img', { src: `/game/${n}.webp`, alt: '', class: cls });
@@ -107,7 +109,7 @@ const RACERS = ['panda', 'dino', 'cat', 'penguin', 'monkey', 'lion', 'frog', 'he
 const rivalsFor = (me, seed) => { const l = RACERS.filter((k) => k !== me), a = (seed * 7) % l.length; return [l[a], l[(a + 3) % l.length]]; };
 export function strip(look, total) {
   const game = look.game, who = heroOf(look), el = h('div', { class: `strip g-${game}`, 'aria-hidden': 'true' });
-  const hero = h('span', { class: 's-hero' }, heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'));
+  const hero = h('span', { class: 's-hero' }, petPic(who), heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'), petPic(x));
   const again = (e, cls) => { e.classList.remove('jump', 'trip', 'win', 'shake', 'laugh'); void e.offsetWidth; e.classList.add(cls); };
   const fly = (k, cls = '') => { const s = h('i', { class: `s-fly ${cls}` }, picture(k, '', '')); el.append(s); setTimeout(() => s.remove(), 900); };
   // Смужка землі під героєм має колір самого світу.
@@ -143,7 +145,7 @@ export function strip(look, total) {
     react = (ok) => { beds[n - 1]?.classList.add(ok ? 'bloom' : 'weak'); again(hero, ok ? 'pour' : 'trip'); };
     end = () => { beds.forEach((b, i) => setTimeout(() => { b.classList.remove('weak'); b.classList.add('bloom'); }, i * 70)); way.style.transform = `translateX(${-(total - 1) * S * 0.5}px)`; el.style.setProperty('--fit', String(Math.min(1, 6 / total))); again(hero, 'win'); };
   } else if (game === 'train') {
-    const S = 190, crew = palsFor(who.kind, total, total), cars = h('span', { class: 's-train' }, h('span', { class: 's-loco' }, heroPic(who), img('loco', 'body'))), stops = crew.map((k, i) => h('span', { style: `left:${i * S}px` }, heroPic({ kind: k }))), way = h('div', { class: 's-way' }, stops, h('span', { class: 's-goal', style: `left:${total * S - 40}px` }, img(`build-${build}`)));
+    const S = 190, crew = palsFor(who.kind, total, total), cars = h('span', { class: 's-train' }, h('span', { class: 's-loco' }, heroPic(who), img('loco', 'body'), petPic(who))), stops = crew.map((k, i) => h('span', { style: `left:${i * S}px` }, heroPic({ kind: k }))), way = h('div', { class: 's-way' }, stops, h('span', { class: 's-goal', style: `left:${total * S - 40}px` }, img(`build-${build}`)));
     const hook = (k) => cars.append(h('span', { class: 's-wagon' }, heroPic({ kind: crew[k] }), img(`wagon-${(cars.children.length - 1) % 6}`, 'body')));
     el.append(way, cars);
     draw = () => { way.style.transform = `translateX(${-n * S}px)`; el.style.setProperty('--go', String(-n * S)); };

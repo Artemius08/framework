@@ -1,7 +1,7 @@
 import { $ } from './i18n.js';
 import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell, folded } from './ui.js';
 import { player, resultView } from './player.js';
-import { heroPic } from './game.js';
+import { heroPic, petPic } from './game.js';
 import { gradeLine, bars } from './charts.js';
 import { sendAnswer, sendFinish, withQueue } from './offline.js';
 import { coins } from './hero.js';
@@ -18,7 +18,7 @@ function joinDialog() {
 const start = (id) => async () => go(`/play/${(await post(`/my/assignments/${id}/start`)).id}`);
 
 /** Завдання як стежка: від одного до наступного. */
-const greeter = (hero) => hero && h('div', { class: 'greeter' }, heroPic(hero));
+const greeter = (hero) => hero && h('div', { class: 'greeter' }, petPic(hero), heroPic(hero));
 const trail = (list, hero, notes) => h('ol', { class: 'trail' }, list.map((a, i) => {
   const [name, , icon, color] = kindOf(a.type), bg = a.look?.bg ?? 'zoshyt';
   return h('li', { style: `--cov:${color}` }, i < list.length - 1 && s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('path', { d: 'M0 0C0 60 100 40 100 100' })),

@@ -3,6 +3,7 @@ import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, rin
 import { THEMES, MODELS, blueprint } from './themes.js';
 import { LANDS } from './lands.js';
 import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
+import { makePet } from './pets.js';
 import { makeBoss } from './boss.js';
 import { PLOTS, STRIDE } from './plots.js';
 export { quality };
@@ -92,7 +93,8 @@ export class World {
     this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); this.flock = new T.Group(); this.flock.add(...this.pets); scene.add(this.flock);
     this.sparks();
     // Герой: свій у учня, інакше той, кого обрав учитель.
-    if (hero) { const h = makeHero(hero); const on = { race: ride ?? 'kart', train: 'train', climb: null, garden: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero); }
+    if (hero) { const h = makeHero(hero); const on = { race: ride ?? 'kart', train: 'train', climb: null, garden: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
+      if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { p.scale.setScalar(0.74); p.rotation.y = 1.15; at(p, ...this.hero.petAt); this.hero.body.add(p); } else scene.add(p); } }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
     (this[`plot_${game}`] ?? PLOTS[game])?.call(this);
   }
@@ -182,6 +184,17 @@ export class World {
     const s = this.sun.shadow; if (this.sun.castShadow) { const r = Math.min(16, this.W + 4); Object.assign(s.camera, { left: -r, right: r, top: 11, bottom: -8, near: 1, far: 60 }); s.camera.updateProjectionMatrix(); }
     this.layout?.(); this.camX = this.aim();
   }
+  /** Улюбленець біжить слідом: ступає точно туди, де щойно був герой, тож перестрибує те саме. */
+  heel(dt) {
+    const p = this.pal, h = this.hero.position; if (this.riding) { p.tick(dt); return; }
+    const last = this.trail.at(-1), run = last ? h.x - last.x : 0, fast = Math.abs(run) / Math.max(dt, 0.001);
+    if (!last || Math.abs(run) > 0.02 || Math.abs(h.y - last.y) > 0.02) { if (last && Math.abs(run) > 3) this.trail = []; this.trail.push(h.clone()); if (this.trail.length > 160) this.trail.shift(); }
+    const near = this.over ? 0.7 : this.game === 'show' ? Math.min(1.15, this.W * 0.62) : Math.min(0.92, this.W * 0.42), side = ['none', 'show', 'boss'].includes(this.game) ? 1 : -1, x = h.x + side * near; let y = this.floor ?? 0;
+    for (let i = this.trail.length - 1; i > 0; i--) { const a = this.trail[i - 1], b = this.trail[i]; if ((a.x - x) * (b.x - x) <= 0 && a.x !== b.x) { y = lerp(a.y, b.y, (x - a.x) / (b.x - a.x)); break; } }
+    const air = p.air, q = p.position, first = !this.gap, e = first ? 1 : 1 - Math.exp(-dt * (air ? 5 : 16)); this.gap = 1;
+    q.x = lerp(q.x, x, e); q.y = lerp(q.y, y + air, first ? 1 : 1 - Math.exp(-dt * (air ? 5 : 40))); q.z = lerp(q.z, h.z + (this.over ? 0.85 : 0.55), e);
+    p.rotation.y = lerp(p.rotation.y, fast > 0.4 ? 1.2 * Math.sign(run) : 0.35, 1 - Math.exp(-dt * 9)); p.tick(dt, fast / 2);
+  }
   aim() { return this.moving ? this.x + this.W * ({ garden: 0.12, train: -0.16, climb: 0.3 }[this.game] ?? 0.36) : 0; }
   tick(dt) {
     dt = Math.min(dt, 0.07); this.t += dt; clockU.value += dt;
@@ -189,7 +202,7 @@ export class World {
     this.tweens = this.tweens.filter((w) => { w.t += dt * k; const p = clamp(w.t / w.s); w.fn(p, dt * k); if (p >= 1) { end.push(w.done); return false; } return true; });
     end.forEach((f) => f());
     if (this.hero) { this.hero.tick(dt * k); if (!this.riding && this.turn !== undefined) this.hero.rotation.y = lerp(this.hero.rotation.y, this.turn, 1 - Math.exp(-dt * 12)); }
-    this.step?.(dt);
+    this.step?.(dt); if (this.pal) this.heel(dt * k);
     const cx = this.camX = lerp(this.camX, this.aim(), 1 - Math.exp(-dt * 5)), c = this.cam, tilt = 0.11, cy = this.V / 2 - FEET;
     this.zoom = lerp(this.zoom, this.zoomTo, 1 - Math.exp(-dt * 3.2)); this.quake *= Math.exp(-dt * 6);
     const f = this.fly = Math.max(0, this.fly - dt / 1.9), e = ease(f), d = this.dist * this.zoom * (1 + e * 0.5), low = (1 - this.zoom) * (cy - 1.05), sx = Math.sin(this.t * 47) * this.quake, sy = Math.sin(this.t * 61) * this.quake;
@@ -205,7 +218,7 @@ export class World {
   }
 
   // ── Відповідь і фінал ──
-  answer(ok) { const n = this.n++; if (ok) this.right++; this.streak = ok ? this.streak + 1 : 0; if (!ok) this.quake = 0.09; else if (this.streak > 2) { this.zoomTo = 0.9; this.ring(this.hero?.position.x ?? 0, 0.9 + (this.floor ?? 0), 0.3); } return this.act(async () => { await (this.play ? this.play(ok, n) : this.nod(ok)); if (!this.over) this.zoomTo = 1; }); }
+  answer(ok) { const n = this.n++; if (ok) { this.right++; this.pal?.joy(); } this.streak = ok ? this.streak + 1 : 0; if (!ok) this.quake = 0.09; else if (this.streak > 2) { this.zoomTo = 0.9; this.ring(this.hero?.position.x ?? 0, 0.9 + (this.floor ?? 0), 0.3); } return this.act(async () => { await (this.play ? this.play(ok, n) : this.nod(ok)); if (!this.over) this.zoomTo = 1; }); }
   /** Кільце-спалах: серія відповідей, удар, перемога. */
   ring(x, y, z, color = '#fff3b0', size = 2.6) {
     const m = new T.Mesh(ring(0.09, TAU, 40), new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); m.scale.setScalar(0.01); this.scene.add(at(m, x, y, z));
@@ -213,9 +226,9 @@ export class World {
   }
   /** Відновлює розпочату вправу без анімації. */
   restore(list) { for (const ok of list) { this.skip?.(ok, this.n); this.n++; if (ok) this.right++; } this.camX = this.aim(); this.rise = this.floor ?? 0; }
-  finish() { if (this.over) return this.chain; this.over = true; return this.act(async () => { await this.end?.(); this.pose('cheer'); this.face(0.3); this.eye = 0; this.zoomTo = this.hero ? 0.74 : 0.92; this.ring(this.hero?.position.x ?? this.camX, 1 + (this.floor ?? 0), 0.4, '#ffffff', 4); this.party(); }); }
+  finish() { if (this.over) return this.chain; this.over = true; return this.act(async () => { await this.end?.(); this.pose('cheer'); this.pal?.joy(); this.face(0.3); this.eye = 0; this.zoomTo = this.hero ? 0.74 : 0.92; this.ring(this.hero?.position.x ?? this.camX, 1 + (this.floor ?? 0), 0.4, '#ffffff', 4); this.party(); }); }
   party() { const go = (i) => { if (i > 7 || this.gone) return; this.burst(this.camX + (Math.random() * 2 - 1) * this.W * 0.8, 1.2 + (this.floor ?? 0) + Math.random() * Math.min(4.5, this.V * 0.5), -0.6, { n: 16, wide: 3.4, up: 3.4, size: 0.2, life: 1.3 }); this.run(0.38, () => {}).then(() => go(i + 1)); }; go(0); }
-  async nod(ok) { if (!this.hero) { this.burst(0, 1, 0); return; } this.pose(ok ? 'cheer' : 'wave'); if (ok) this.burst(this.hero.position.x, 1.8, 0.2); await this.run(1.2, () => {}); this.pose('idle'); }
+  async nod(ok) { if (!this.hero) { this.burst(0, 1, 0); return; } this.pose(ok ? 'cheer' : 'wave'); if (ok) this.pal?.joy(); if (ok) this.burst(this.hero.position.x, 1.8, 0.2); await this.run(1.2, () => {}); this.pose('idle'); }
 
   /** «Мій герой»: стоїть посередині, повертається й махає. */
   plot_show() {
