@@ -23,6 +23,7 @@ import { rosterDialog, cardsDialog } from './classlist.js';
 import { convert } from './convert.js';
 import { assignDialog, termDialog, commentDialog, levelTable, LEVELS, opensTag, said } from './assign.js';
 import { remakeDialog } from './remake.js';
+import { answerTable } from './answers.js';
 
 const pct = (it) => (it.total ? Math.round((it.correct / it.total) * 100) : 0);
 const reason = (r) => (r.kind === 'low' ? h('span', { class: 'tag bad' }, $`Середня ${gradeText(r.avg, true)}`)
@@ -593,7 +594,7 @@ function assignmentList(list) {
   return h('div', null, h('div', { class: 'cat-top' }, seg, search, classes.length > 1 && pick), out);
 }
 export async function assignmentPage(id) {
-  const r = await get(`/assignments/${id}`);
+  const [r, answers] = await Promise.all([get(`/assignments/${id}`), get(`/assignments/${id}/answers`)]);
   const done = r.students.filter((s) => s.best);
   const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
   const relevel = () => {
@@ -608,6 +609,7 @@ export async function assignmentPage(id) {
     !done.length ? h('div', { style: 'margin-bottom:20px' }, empty($('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
       h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total))),
       h('section', { class: 'sheet', style: 'align-self:start' }, h('h2', null, $('Рівні досягнень')), levelBars(r.levels))),
+    answerTable(answers, r.type),
     r.students.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Учні')), h('div', { class: 'scroll' }, h('table', null,
       h('thead', null, h('tr', null, h('th', null, $('Учень')), h('th', null, $('Здано')), h('th', { class: 'r' }, $('Правильно')), h('th', { class: 'r' }, $('Спроб')), h('th', { class: 'r' }, $('Час')), h('th', { class: 'r' }, $('Оцінка')), h('th', null, h('span', { class: 'sr' }, $('Коментар'))))),
       h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`), s.level && h('span', { class: 'tag lev' }, LEVELS[s.level]), s.comment && h('p', { class: 'small soft said-in' }, s.comment)), s.best

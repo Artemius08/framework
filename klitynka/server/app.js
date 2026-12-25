@@ -21,7 +21,7 @@ import { createProblems } from './problems.js';
 import { award, earned, pathOf } from './path.js';
 import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
-import { grade, overview, classReport, assignmentReport, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
+import { grade, overview, classReport, assignmentReport, answerSheet, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
 
 const SESSION_MS = 30 * 864e5;
 const COOKIE = 'klitynka';
@@ -645,6 +645,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const { content, look, variants, levels: _, ...info } = a;
     return { ...info, variants: variants ? Object.keys(JSON.parse(variants)) : [], ...assignmentReport(db, a) };
   });
+  on('teacher', 'GET', '/api/assignments/:id/answers', (ctx, id) => answerSheet(db, ownAssignment(ctx, id)));
   on('teacher', 'PATCH', '/api/assignments/:id', (ctx, id) => {
     const a = ownAssignment(ctx, id);
     const due = 'due' in ctx.body && ctx.body.due !== a.due ? dueInput(ctx.body.due) : a.due, opens = 'opens' in ctx.body ? opensInput(ctx.body.opens, due) : a.opens;

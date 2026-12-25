@@ -23,10 +23,10 @@ function bestMap(attempts) {
     const key = `${a.assignment_id}:${a.user_id}`;
     const g = grade(a.score, a.max);
     const cur = map.get(key);
-    if (!cur) map.set(key, { grade: g, score: a.score, max: a.max, finished: a.finished, duration: a.finished - a.started, count: 1 });
+    if (!cur) map.set(key, { id: a.id, grade: g, score: a.score, max: a.max, finished: a.finished, duration: a.finished - a.started, count: 1 });
     else {
       cur.count++;
-      if (a.score / a.max > cur.score / cur.max) Object.assign(cur, { grade: g, score: a.score, max: a.max, finished: a.finished, duration: a.finished - a.started });
+      if (a.score / a.max > cur.score / cur.max) Object.assign(cur, { id: a.id, grade: g, score: a.score, max: a.max, finished: a.finished, duration: a.finished - a.started });
     }
   }
   return map;
@@ -154,6 +154,18 @@ export function assignmentReport(db, asg) {
     students: rows, avg: mean(done.map((r) => r.best.grade)), levels: levels(done.map((r) => r.best.grade)),
     duration: mean(done.map((r) => r.best.duration)), items: itemStats(db, asg),
   };
+}
+
+/** Хто на що відповів у найкращій спробі. У кожного рівня складності свої запитання, тож і таблиця своя. Відповідь: [правильно?, текст] або null, якщо учень її не дав. */
+export function answerSheet(db, asg) {
+  const names = new Map(db.all('SELECT u.id, u.name FROM members m JOIN users u ON u.id = m.user_id WHERE m.class_id = ?', asg.class_id).map((u) => [u.id, u.name]));
+  const attempts = db.all('SELECT * FROM attempts WHERE assignment_id = ? AND finished IS NOT NULL ORDER BY id', asg.id).filter((a) => names.has(a.user_id));
+  const best = [...bestMap(attempts)].map(([k, b]) => ({ ...b, user: Number(k.split(':')[1]) })), level = new Map(attempts.map((a) => [a.id, a.level])), given = new Map(best.map((b) => [b.id, new Map()]));
+  for (const w of db.all('SELECT attempt_id, item, answer, correct FROM answers WHERE attempt_id IN (SELECT value FROM json_each(?))', JSON.stringify([...given.keys()]))) given.get(w.attempt_id).set(w.item, [!!w.correct, w.answer]);
+  return [null, ...LEVEL_IDS].map((l) => ({ level: l, works: best.filter((b) => (level.get(b.id) ?? null) === l) })).filter((g) => g.works.length).map((g) => {
+    const items = itemsOf(asg.type, contentAt(asg, g.level)).map((it) => ({ prompt: it.prompt, answer: it.answer }));
+    return { level: g.level, items, students: g.works.map((b) => ({ id: b.user, name: names.get(b.user), grade: b.grade, answers: items.map((_, i) => given.get(b.id).get(i) ?? null) })).sort((x, y) => x.name.localeCompare(y.name, 'uk')) };
+  });
 }
 
 /** teacherId = null — власна статистика учня за всіма класами. */

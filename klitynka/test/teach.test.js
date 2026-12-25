@@ -250,3 +250,20 @@ test('найважчі пункти: рахує база, пропущені в�
   assert.deepEqual(hardest[1].topWrong, { answer: 'ні', count: 2 });
   db.close();
 });
+
+test('хто в чому помилився: відповіді з найкращої спроби, лише для свого вчителя', async () => {
+  const [t, other] = [await person('teacher'), await person('teacher')], a = await person('student'), b = await person('student'), out = await person('student');
+  const cls = (await t('POST', '/api/classes', { name: '6-Т' })).body;
+  for (const s of [a, b]) await s('POST', '/api/join', { code: cls.code });
+  const id0 = await act(t, { title: 'Столиці', type: 'typing', content: { pairs: [{ a: 'Париж', b: 'Франція' }, { a: 'Рим', b: 'Італія' }] } });
+  await t('POST', '/api/assignments', { activity: id0, class: cls.id, attempts: 0 });
+  const id = (await t('GET', '/api/assignments')).body[0].id;
+  assert.deepEqual((await t('GET', `/api/assignments/${id}/answers`)).body, []);
+  await solve(a, id, ['Ліон', 'Рим']); await solve(a, id, ['Париж', 'Рим']); await solve(b, id, ['Ніцца']);
+  const [g] = (await t('GET', `/api/assignments/${id}/answers`)).body, of = (s) => g.students.find((x) => x.id === s.id).answers;
+  assert.equal(g.level, null); assert.deepEqual(g.items.map((i) => i.answer), ['Париж', 'Рим']);
+  assert.deepEqual(of(a), [[true, 'Париж'], [true, 'Рим']]);
+  assert.deepEqual(of(b), [[false, 'Ніцца'], null]);
+  assert.equal((await other('GET', `/api/assignments/${id}/answers`)).status, 404);
+  assert.equal((await out('GET', `/api/assignments/${id}/answers`)).status, 403);
+});
