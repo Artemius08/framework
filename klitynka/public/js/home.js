@@ -4,7 +4,9 @@ import { h, s, link, get, go, toast, TYPES, KID_TYPES, picture, categoryOf, pl }
 import { gradesIn, listPath } from './catalog.js';
 import { TOOLS, toolPath } from './types.js';
 import { practice, kidShelf } from './library.js';
-import { BGS, bgStyle } from './looks.js';
+import { BGS, bgStyle, residentOf } from './looks.js';
+import { CHARS, ITEMS, PETS } from './heroes.js';
+import { heroPic, petPic } from './game.js';
 import { airOf } from './stage.js';
 import { board } from './board.js';
 import { shade } from './charts.js';
@@ -15,7 +17,7 @@ import { qr } from './qr.js';
 import { foot } from './foot.js';
 
 /** Світи на головній: у кожному своя вправа, яку можна пройти одразу. */
-const WORLDS = [['meadow', 'count'], ['space', 'maze'], ['sea', 'memory'], ['forest', 'sort'], ['winter', 'pattern'], ['autumn', 'quiz'], ['rainbow', 'links'], ['farm', 'sums'], ['jungle', 'guess'], ['castle', 'twins'], ['desert', 'truefalse'], ['candy', 'compare'], ['city', 'shadow'], ['dino', 'labels'], ['mountains', 'rank'], ['toys', 'puzzle']];
+const WORLDS = [['meadow', 'count'], ['space', 'maze'], ['sea', 'memory'], ['forest', 'sort'], ['winter', 'pattern'], ['autumn', 'quiz'], ['rainbow', 'links'], ['farm', 'diff'], ['jungle', 'guess'], ['castle', 'twins'], ['desert', 'truefalse'], ['candy', 'dots'], ['city', 'shadow'], ['dino', 'labels'], ['mountains', 'rank'], ['toys', 'puzzle']];
 /** Виконати, коли елемент майже на екрані: важке не вантажимо, доки до нього не догортали. */
 const near = (el, fn, margin = '0px') => { const o = new IntersectionObserver(([x]) => { if (x.isIntersecting) { o.disconnect(); fn(); } }, { rootMargin: margin }); o.observe(el); return el; };
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -30,7 +32,7 @@ function demo(library) {
     world.style.cssText = bgStyle(bg); world.dataset.bg = bg; sky.replaceChildren(airOf(bg) ?? '');
     try {
       const a = (await library).find((x) => x.type === type); if (!a || turn !== my) return;
-      const { stage } = await practice(`/library/${a.id}`, { quiet: true, host: world, look: { bg: 'zoshyt', music: 'none', hero: a.look.hero, game: 'quest', fx: 'confetti', pace: 'auto' } });
+      const { stage } = await practice(`/library/${a.id}`, { quiet: true, host: world, look: { bg: 'zoshyt', music: 'none', hero: residentOf({ ...a.look, hero: 'local', bg }), game: 'quest', fx: 'confetti', pace: 'auto' } });
       if (turn === my) spot.replaceChildren(stage);
     } catch (e) { if (turn === my) toast(e.message); }
   };
@@ -107,11 +109,28 @@ const extras = () => h('section', { class: 'h-tools' }, h('div', { class: 'in' }
 const last = () => h('section', { class: 'h-last' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Перша вправа готова за кілька хвилин')), h('p', { class: 'lead' }, $('Почати можна безкоштовно. Учням не потрібна електронна пошта.')), h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Спершу подивитися вправи'), '/training', 'btn big'))),
   h('div', { class: 'h-tiles', 'aria-hidden': 'true' }, ['zoshyt', 'school'].map((n) => h('img', { src: `/bg/tile-${n}.webp`, alt: '', loading: 'lazy', width: 640, height: 640 })))));
 
+/** Приміряльня: вигляд героя складають просто на головній, ще до реєстрації. */
+function dress() {
+  const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }, SCENES = ['castle', 'candy', 'jungle', 'sea', 'mountains', 'toys'];
+  let look = { kind: 'dragon', wear: ['cowboy', 'starry'], pet: 'puppy' }, at = 0;
+  const spot = h('div', { class: 'dr-spot' }), name = h('b'), scene = h('div', { class: 'dr-scene' }, spot, h('p', { role: 'status' }, name));
+  const row = (label, cls, all, body, on, pick) => { const el = h('div', { class: `dr-row ${cls}`, role: 'group', 'aria-label': label }, Object.keys(all).map((id) => h('button', { type: 'button', 'data-id': id, 'aria-label': all[id][0], title: all[id][0], onclick: () => { pick(id); draw(); } }, body(id)))); return { el: h('div', null, h('h3', null, label), el), mark: () => { for (const b of el.children) b.setAttribute('aria-pressed', String(on(b.dataset.id))); } }; };
+  const img = (src) => h('img', { src, alt: '', loading: 'lazy', width: 84, height: 84 });
+  const rows = [
+    row($('Герой'), 'who', CHARS, (id) => img(`/game/h-${id}.webp`), (id) => look.kind === id, (id) => { look = { ...look, kind: id }; }),
+    row($('Речі'), 'what', ITEMS, (id) => h('span', null, img('/game/h-panda.webp'), img(`/game/w-panda-${id}.webp`)), (id) => look.wear.includes(id), (id) => { look = { ...look, wear: look.wear.includes(id) ? look.wear.filter((w) => w !== id) : [...look.wear.filter((w) => ITEMS[w][2] !== ITEMS[id][2]), id] }; }),
+    row($('Улюбленець'), 'pal', PETS, (id) => img(`/game/pet-${id}.webp`), (id) => look.pet === id, (id) => { look = { ...look, pet: look.pet === id ? null : id }; })];
+  const draw = () => { spot.replaceChildren(heroPic(look), petPic(look) ?? ''); name.textContent = [CHARS[look.kind][0], ...look.wear.map((w) => ITEMS[w][0]), ...(look.pet ? [PETS[look.pet][0]] : [])].join(' + '); rows.forEach((r) => r.mark()); };
+  const lucky = () => { const wear = []; for (const slot of ['head', 'face', 'neck', 'back']) if (Math.random() < 0.6) wear.push(any(Object.fromEntries(Object.entries(ITEMS).filter(([, x]) => x[2] === slot)))); look = { kind: any(CHARS), wear, pet: any(PETS) }; at = (at + 1) % SCENES.length; scene.style.backgroundImage = `url(/bg/${SCENES[at]}.webp)`; draw(); };
+  const el = h('section', { class: 'h-dress' }, h('div', { class: 'in' }, h('div', { class: 'dr-text' }, h('h2', null, $('Свій герой у кожного учня')), h('p', { class: 'lead' }, $`За виконані вправи дитина отримує монети й збирає свого героя. ${pl(Object.keys(CHARS).length, $('герой'), $('герої'), $('героїв'))}, ${pl(Object.keys(ITEMS).length, $('річ'), $('речі'), $('речей'))} і ${pl(Object.keys(PETS).length, $('улюбленець'), $('улюбленці'), $('улюбленців'))}. Приміряйте просто зараз.`)),
+    h('div', { class: 'dr-stage' }, scene, h('button', { type: 'button', class: 'btn main big', onclick: lucky }, $('Випадковий образ'))), h('div', { class: 'dr-rows' }, rows.map((r) => r.el))));
+  return near(el, () => { scene.style.backgroundImage = `url(/bg/${SCENES[0]}.webp)`; draw(); }, '600px');
+}
 export async function landing() {
   const library = get('/library'), play = demo(library); library.catch(() => {});
   return h('div', { class: 'landing' },
     h('section', { class: 'h-hero' }, h('div', { class: 'in' }, h('div', { class: 'h-pitch' }, h('h1', null, $('Вправи, у які діти хочуть гратися ще раз')),
       h('p', { class: 'lead' }, $('Створіть завдання за кілька хвилин, оберіть для нього світ і проведіть урок: на дошці, за посиланням або на папері.')),
       h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Я учень'), '/register/student', 'btn big')), codeForm())), board(play.pick)),
-    play.el, lessons(), kids(library), school(library), teacher(), kinds(), extras(), last(), foot());
+    play.el, lessons(), kids(library), dress(), school(library), teacher(), kinds(), extras(), last(), foot());
 }

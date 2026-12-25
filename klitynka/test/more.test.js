@@ -289,3 +289,9 @@ test('знайди відмінності: їх рівно стільки, ск�
   assert.throws(() => cleanContent('diff', { scenes: [{ bg: 'sea', n: 99 }] })); assert.throws(() => cleanContent('diff', { scenes: [] }));
   assert.equal(isCorrect('diff', itemsOf('diff', c)[0].answer, viewOf('diff', c, 3).items[0].diff.done), true);
 });
+
+test('кожна річ намальована на кожному героєві, і кожен герой має всі свої картинки', async () => {
+  const { CHARS, ITEMS, PETS } = await import('../public/js/heroes.js'), has = (n) => existsSync(new URL(`../public/game/${n}.webp`, import.meta.url));
+  const need = [...Object.keys(CHARS).flatMap((k) => [`h-${k}`, `big-${k}`, `rear-${k}`, ...Object.keys(ITEMS).map((w) => `w-${k}-${w}`)]), ...Object.keys(PETS).map((k) => `pet-${k}`)];
+  assert.deepEqual(need.filter((n) => !has(n)), []);
+});
