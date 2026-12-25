@@ -656,3 +656,4 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 @media(max-width:700px){.aside .shelf{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scroll-padding-inline:16px;margin-inline:-16px;padding:4px 16px 14px;scrollbar-width:none}.aside .shelf::-webkit-scrollbar{display:none}.aside .shelf>*{flex:0 0 44%;min-width:150px;scroll-snap-align:start}.aside.cut .shelf>:nth-child(n+5){display:flex}.catalog .part .btn{white-space:nowrap}.catalog .part{gap:9px}}
 @media(min-width:1000px){.teacher .lesson{padding-top:14px}.teacher .stage.ls-stage{height:clamp(460px,calc(100vh - 268px),860px)}}
 .exam-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}@media(max-width:560px){.exam-top{grid-template-columns:1fr}}
+body:has(main .sticky) #toast{bottom:92px}@media(max-width:900px){body.teacher:has(main .sticky) #toast{bottom:164px}}

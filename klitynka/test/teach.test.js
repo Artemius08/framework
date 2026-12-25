@@ -288,3 +288,19 @@ test('вправа з найважчих запитань класу', async () 
   assert.equal((await view(text)).hard, 0);
   assert.equal((await (await person('teacher'))('POST', `/api/assignments/${q}/hard`, {})).status, 404);
 });
+test('порядок запитань: у кожного учня свій, оцінювання за номером запитання', async () => {
+  const t = await person('teacher'), pupils = [], cls = (await t('POST', '/api/classes', { name: '7-П' })).body;
+  for (let i = 0; i < 6; i++) { const s = await person('student'); await s('POST', '/api/join', { code: cls.code }); pupils.push(s); }
+  const content = quiz(...Array.from({ length: 9 }, (_, i) => [`Запитання ${i}`, `так ${i}`, 'ні'])), plain = [0, 1, 2, 3, 4, 5, 6, 7, 8], give = async (order) => {
+    const activity = await act(t, { title: `Порядок ${order}`, content, look: { order } });
+    await t('POST', '/api/assignments', { activity, class: cls.id, attempts: 0 }); return (await t('GET', '/api/assignments')).body.find((x) => x.title === `Порядок ${order}`).id;
+  };
+  const seen = async (id) => { const out = []; for (const s of pupils) out.push((await s('GET', `/api/my/attempts/${(await s('POST', `/api/my/assignments/${id}/start`)).body.id}`)).body); return out; };
+  const mixed = await give('mix'), views = await seen(mixed), orders = views.map((v) => v.items.map((x) => x.i));
+  for (const [k, o] of orders.entries()) { assert.deepEqual([...o].sort((a, b) => a - b), plain); assert.deepEqual(views[k].items.map((x) => x.prompt), o.map((i) => `Запитання ${i}`)); }
+  assert.ok(new Set(orders.map(String)).size > 3);
+  assert.deepEqual((await seen(mixed)).map((v) => v.items.map((x) => x.i)), orders, 'після оновлення сторінки порядок той самий');
+  for (const v of await seen(await give('same'))) assert.deepEqual(v.items.map((x) => x.i), plain);
+  await solve(pupils[0], mixed, plain.map((i) => `так ${i}`));
+  assert.equal((await t('GET', `/api/assignments/${mixed}/answers`)).body[0].students[0].answers.every(([ok]) => ok), true);
+});

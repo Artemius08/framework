@@ -2,7 +2,7 @@ import { $, lang, LANGS, locale } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
-import { BGS, PUZZLE_BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
+import { BGS, PUZZLE_BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
@@ -396,7 +396,7 @@ export async function editor(id, user) {
   const lookBox = h('section', { class: 'sheet' }), rulesBox = h('section', { class: 'sheet' });
   const THEMES = [[$('Морська пригода'), { bg: 'sea', music: 'calm', hero: 'boat', game: 'quest', fx: 'balloons' }], [$('Політ у космос'), { bg: 'space', music: 'dream', hero: 'rocket', game: 'boss', fx: 'stars' }], [$('Лісова казка'), { bg: 'forest', music: 'calm', hero: 'fox', game: 'quest', fx: 'confetti' }],
     [$('Зимова подорож'), { bg: 'winter', music: 'dream', hero: 'train', game: 'race', fx: 'stars' }], [$('Весела галявина'), { bg: 'meadow', music: 'happy', hero: 'bee', game: 'build', fx: 'confetti' }], [$('Без прикрас'), { bg: 'zoshyt', music: 'none', hero: 'none', game: 'none', fx: 'none' }]];
-  const RULES = [[$('Спокійне навчання'), { timer: 'none', lives: 'none', points: 'off', hint: 'on', pace: 'hand' }], [$('Гра на бали'), { timer: '30', lives: 'none', points: 'on', hint: 'off', pace: 'auto' }], [$('Бліцтурнір'), { timer: '10', lives: '3', points: 'on', hint: 'off', pace: 'auto', wait: '1', waitBad: '2' }], [$('Без правил'), { timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'hand' }]];
+  const RULES = [[$('Спокійне навчання'), { timer: 'none', lives: 'none', points: 'off', hint: 'on', pace: 'hand' }], [$('Гра на бали'), { timer: '30', lives: 'none', points: 'on', hint: 'off', pace: 'auto' }], [$('Бліцтурнір'), { timer: '10', lives: '3', points: 'on', hint: 'off', pace: 'auto', wait: '1', waitBad: '2' }], [$('Контрольна'), { timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'hand', order: 'mix' }], [$('Без правил'), { timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'hand', order: 'same' }]];
   const setLook = (part, redraw = true) => { look = { ...look, ...part }; styled = true; dirty = true; if (redraw) drawLook(); show(); };
   function drawLook() {
     const listen = (m) => h('button', { type: 'button', class: 'btn', onclick: () => {
@@ -453,6 +453,7 @@ export async function editor(id, user) {
       type !== 'flash' && look.pace === 'auto' && h('div', { class: 'waits' }, slider('wait', $('Пауза після правильної відповіді')), slider('waitBad', $('Пауза після помилки'), $('Залиште час, щоб учень побачив правильну відповідь і прочитав пояснення.'))),
       seq && group($('Час на кожне запитання'), 'timer', TIMER, 'chips', (v, n) => n),
       !['memory', 'twins', 'wordsearch', 'maze', 'puzzle', 'flash'].includes(type) && group($('Скільки разів можна помилитися'), 'lives', LIVES, 'chips', (v, n) => n),
+      canOrder(type) && group($('Порядок запитань'), 'order', ORDER, 'chips', (v, n) => n), canOrder(type) && h('p', { class: 'small soft' }, $('Свій порядок стане в пригоді на контрольній: відповідь не підглянути в сусіда. У грі з класом порядок однаковий для всіх.')),
       group($('Бали за швидкість і серії'), 'points', POINTS, 'chips', (v, n) => n), h('p', { class: 'small soft' }, $('Бали бачить лише учень. На оцінку вони не впливають.')),
       helps && group($('Підказки'), 'hint', HINT, 'chips', (v, n) => n), helps && h('p', { class: 'small soft' }, $('Якщо своєї підказки немає, у запитаннях із варіантами зникне частина неправильних, а в словах відкриється перша літера.'))].filter(Boolean));
   }

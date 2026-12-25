@@ -28,7 +28,7 @@ export function examDialog(list, chosen = [], folder = null) {
       const questions = draw(full.map(questionsOf), Number(size.value));
       if (!questions.length) throw new Error($('Із цих вправ не вийшло запитань. Оберіть інші.'));
       const subject = full.every((a) => a.subject === first.subject) ? first.subject : $('Різні предмети');
-      const r = await post('/activities', { title: title.value, subject, type: 'quiz', lang, look: { bg: first.look?.bg }, folder, content: { questions }, variants: {} });
+      const r = await post('/activities', { title: title.value, subject, type: 'quiz', lang, look: { bg: first.look?.bg, order: 'mix' }, folder, content: { questions }, variants: {} });
       toast($`Готово: ${pl(questions.length, $('запитання'), $('запитання'), $('запитань'))}. Перегляньте їх перед уроком`); go(`/activities/${r.id}/edit`);
     },
   }).classList.add('mid-dialog');

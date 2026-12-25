@@ -2,8 +2,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
-import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, KID_TYPES } from './content.js';
-import { cleanLook, isMine } from '../public/js/looks.js';
+import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, shuffle, seeded, KID_TYPES } from './content.js';
+import { cleanLook, isMine, canOrder } from '../public/js/looks.js';
 import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
 import { inRequest, knowScale } from './lang.js';
 import { $, lang, isLang } from '../public/js/i18n.js';
@@ -28,6 +28,8 @@ const COOKIE = 'klitynka';
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const fail = (status, msg) => { throw new HttpError(status, msg); };
+/** Правило «у кожного свій порядок»: номери запитань лишаються, змінюється лише черга. */
+const inOrder = (view, look, seed) => (look.order === 'mix' && canOrder(view.type) ? { ...view, items: shuffle(view.items, seeded(seed * 31 + 7)) } : view);
 const lookOf = (a) => cleanLook(typeof a.look === 'string' ? JSON.parse(a.look) : a.look, isKid(a.type));
 const missing = () => fail(404, $('Не знайдено'));
 
@@ -530,7 +532,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const r = run(key), items = itemsOf(r.type, r.content), given = (i) => r.answers[i], from = db.get('SELECT a.share, a.board, u.scale FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.id = ?', r.activity_id);
     knowScale(from.scale);
     const base = { title: r.title, name: r.name, look: r.look, scale: scale() };
-    if (!r.finished) return { state: 'open', ...base, ...viewOf(r.type, r.content, r.seed), answered: Object.keys(r.answers).map((i) => ({ item: Number(i), given: given(i).answer, correct: given(i).correct, answer: items[i].answer })) };
+    if (!r.finished) return { state: 'open', ...base, ...inOrder(viewOf(r.type, r.content, r.seed), r.look, r.seed), answered: Object.keys(r.answers).map((i) => ({ item: Number(i), given: given(i).answer, correct: given(i).correct, answer: items[i].answer })) };
     return { state: 'done', ...base, kid: isKid(r.type), names: r.content.names, lang: r.content.lang ?? 'uk', share: r.kit ? null : from.share, kit: kitNext(r), ...(from.board && { board: boardOf(r) }), score: r.score, max: r.max, grade: grade(r.score, r.max), duration: r.finished - r.started,
       review: items.map((it, i) => ({ prompt: it.prompt, given: given(i)?.answer ?? null, correct: !!given(i)?.correct, answer: it.answer, why: it.why })) };
   });
@@ -780,7 +782,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const show = !!a.show_answers;
     if (!t.finished) {
       const end = deadline(t, a);
-      return { state: 'open', title: a.title, note: a.note, look: lookOf(a), ...viewOf(a.type, content, t.id),
+      return { state: 'open', title: a.title, note: a.note, look: lookOf(a), ...inOrder(viewOf(a.type, content, t.id), lookOf(a), t.id),
         // Залишок, а не час доби: годинник на пристрої учня може бути неточним.
         left: end && end - Date.now(),
         answered: given.map((g) => ({ item: g.item, given: g.answer, correct: !!g.correct, ...(show && { answer: items[g.item].answer }) })) };
