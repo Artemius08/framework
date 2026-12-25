@@ -657,3 +657,4 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 @media(min-width:1000px){.teacher .lesson{padding-top:14px}.teacher .stage.ls-stage{height:clamp(460px,calc(100vh - 268px),860px)}}
 .exam-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}@media(max-width:560px){.exam-top{grid-template-columns:1fr}}
 body:has(main .sticky) #toast{bottom:92px}@media(max-width:900px){body.teacher:has(main .sticky) #toast{bottom:164px}}
+#step3 :is(fieldset,.f,[role=group])+p.small{margin-top:10px}
