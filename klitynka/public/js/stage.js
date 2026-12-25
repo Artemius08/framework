@@ -64,7 +64,7 @@ function fit(root) {
   };
   const watch = new ResizeObserver(() => requestAnimationFrame(apply));
   watch.observe(root); for (const k of root.children) if (k.classList.contains('play')) watch.observe(k);
-  root.fit = apply;
+  root.fit = (fresh) => { if (fresh === true) was = ''; apply(); };
 }
 
 // ── Повний екран. Працює і там, де браузер не має такого режиму (iPhone): тоді вправа просто займає все вікно. ──

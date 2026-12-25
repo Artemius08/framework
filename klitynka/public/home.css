@@ -115,3 +115,5 @@ body:has(.landing) .bar{position:relative;z-index:5}
 .h-tools a{display:grid;gap:8px;align-content:start;height:100%;padding:24px;background:#fff;border-radius:24px;color:var(--ink);text-decoration:none;box-shadow:0 6px 0 #14204a14;transition:translate .2s,box-shadow .2s}.h-tools a:hover{translate:0 -4px;box-shadow:0 10px 0 #14204a1a}
 .h-tools .pic{width:76px;height:76px;margin-bottom:6px;transition:rotate .3s cubic-bezier(.3,1.6,.5,1)}.h-tools a:hover .pic{rotate:-8deg}.h-tools b{font-size:1.25rem;letter-spacing:-.02em}.h-tools span{color:var(--soft);line-height:1.45}
 @media(max-width:1000px){.h-tools ul{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.h-tools ul{gap:10px}.h-tools a{padding:16px 14px;border-radius:20px}.h-tools .pic{width:56px;height:56px}.h-tools b{font-size:1.05rem;line-height:1.2}.h-tools span{font-size:.92rem}}
+
+.h-langs .easy-b{display:inline-flex;gap:8px;align-items:center;margin-top:6px}

@@ -3,6 +3,7 @@ import { $, LANGS, lang, setLang } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, toast, go, head, pl, day } from './ui.js';
 import { SCALES } from './scale.js';
 import { installPart } from './install.js';
+import { easyButton } from './read.js';
 
 const scaleName = { 12: () => $('12 балів'), 100: () => $('Відсотки, 0–100%'), 5: () => $('5 балів'), af: () => $('Літери, A–F') };
 const pass = (name, auto) => h('input', { name, type: 'password', autocomplete: auto, maxlength: 100 });
@@ -40,7 +41,7 @@ export async function account(setUser) {
   const data = h('section', { class: 'sheet' }, h('h2', null, $('Ваші дані')), h('p', { class: 'soft small' }, teacher ? $('Один файл з усім, що ви створили: вправи, класи, завдання й результати.') : $('Один файл з усіма результатами.')), h('div', { class: 'row' },
     h('a', { class: 'btn', href: '/api/account/export', download: 'klitynka.json' }, $('Завантажити мої дані')), !a.managed && !a.owner && btn($('Видалити кабінет'), drop, 'quiet danger')), a.managed && h('p', { class: 'small soft', style: 'margin-top:12px' }, $('Цей кабінет створив учитель, тож і видалити його може вчитель')));
   const about2 = h('p', { class: 'about-links' }, link($('Довідка'), '/help'), link($('Приватність'), '/privacy'), link($('Умови користування'), '/terms'), teacher && link($('Тарифи'), '/pricing'));
-  return h('div', { class: 'page' }, head($('Налаштування')), h('div', { class: 'two' }, h('div', { class: 'stack' }, about, plan, data), h('div', { class: 'stack' }, password, email, installPart())), about2);
+  return h('div', { class: 'page' }, head($('Налаштування')), h('div', { class: 'two' }, h('div', { class: 'stack' }, about, plan, data), h('div', { class: 'stack' }, password, email, h('section', { class: 'sheet' }, h('h2', null, $('Вигляд тексту')), h('p', { class: 'soft small' }, $('Простіший шрифт, більші проміжки між літерами й нерухоме тло. Діє на цьому пристрої.')), easyButton()), installPart())), about2);
 }
 
 /** Картка з формою на тлі сцени: вхід, реєстрація, новий пароль. */

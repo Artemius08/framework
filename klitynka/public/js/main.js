@@ -15,6 +15,7 @@ import { mistakes } from './mistakes.js';
 import { account, forgot, reset } from './account.js';
 import { startOffline, flush, forget } from './offline.js';
 import './install.js';
+import './read.js';
 import { oops } from './oops.js';
 
 /** Частини сайту, потрібні не всім: завантажуємо, коли їх відкривають. Учень не чекає на код учителя. */

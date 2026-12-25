@@ -6,6 +6,7 @@ import { line, LINES } from './lines.js';
 import { cleanLook } from './looks.js';
 import { playMusic, stopMusic, sfx, isMuted, setMuted } from './audio.js';
 import { stageOf, track, effect, burst, toggleZen } from './stage.js';
+import { easy, easyTool } from './read.js';
 import { live, strip, has3d } from './game.js';
 import { arcade } from './arcade.js';
 import { learnNames, isPic, isOwn, picsSpeak } from './pics.js';
@@ -27,7 +28,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   learnNames(view.names);
   // Завдання, репліки й назви картинок звучать мовою вправи, кнопки лишаються мовою сайту.
   let tongue = view.lang ?? 'uk'; picsSpeak(tongue);
-  const look = cleanLook(view.look, view.kid), loud = view.kid || look.music !== 'none';
+  const look = { ...cleanLook(view.look, view.kid), ...(easy() && { motion: 'off' }) }, loud = view.kid || look.music !== 'none';
   const say = (t) => (quiet ? Promise.resolve(false) : speak(t, { lang: tongue }));
   const total = view.items.length;
   const results = new Map(answered.map((a) => [a.item, a]));
@@ -75,7 +76,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const dead = () => game.lives === 0;
 
   // Лічильник і кнопки стоять угорі екрана, окремо від завдання.
-  const hud = h('div', { class: `hud airy ${view.kid ? 'kid' : ''} ${total > 12 ? 'many' : ''} ${total > 7 || scored || perItem || game.lives !== null || left !== null ? 'busy' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored && purse, timeEl, loud && mute, full)));
+  const hud = h('div', { class: `hud airy ${view.kid ? 'kid' : ''} ${total > 12 ? 'many' : ''} ${total > 7 || scored || perItem || game.lives !== null || left !== null ? 'busy' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored && purse, timeEl, !view.kid && easyTool(), loud && mute, full)));
   const paper = h('div', { class: `book play airy t-${view.type} ${view.kid ? 'kid' : ''}` }, way && h('div', { class: 'sr' }, cells), body);
   const root = stageOf(look, view.kid, hud, paper);
   if (!quiet) playMusic(look.music);
