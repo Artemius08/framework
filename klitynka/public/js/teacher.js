@@ -23,6 +23,7 @@ import { rosterDialog, cardsDialog } from './classlist.js';
 import { convert } from './convert.js';
 import { assignDialog, termDialog, remindDialog, commentDialog, levelTable, LEVELS, opensTag, said } from './assign.js';
 import { remakeDialog } from './remake.js';
+import { examDialog, canExam } from './exam.js';
 import { answerTable } from './answers.js';
 
 const pct = (it) => (it.total ? Math.round((it.correct / it.total) * 100) : 0);
@@ -93,7 +94,7 @@ export async function activities() {
       btn($('Копіювати'), async () => { await post(`/activities/${a.id}/copy`); toast($('Копію створено')); refresh(); }, 'quiet'),
       btn($('Видалити'), () => ask($('Видалити вправу?'), $`«${a.title}» зникне зі списку. Уже задані завдання та їхні результати залишаться.`, $('Видалити'), async () => { await api('DELETE', `/activities/${a.id}`); refresh(); }), 'quiet danger'))],
   });
-  return h('div', { class: 'page wide' }, head($('Мої вправи'), tariff.limited ? $`Безкоштовний тариф: ${tariff.used.activities} з ${tariff.free.activities} власних вправ` : null, link($('Створити вправу'), '/activities/new', 'btn main')),
+  return h('div', { class: 'page wide' }, head($('Мої вправи'), tariff.limited ? $`Безкоштовний тариф: ${tariff.used.activities} з ${tariff.free.activities} власних вправ` : null, canExam(list) && btn($('Скласти контрольну'), () => examDialog(list)), link($('Створити вправу'), '/activities/new', 'btn main')),
     list.length ? withFolders(list, folders, card)
       : empty($('Тут будуть ваші вправи'), $('Візьміть готову або створіть свою: вручну чи за допомогою ШІ.'), h('div', { class: 'row' }, link($('Обрати готову'), '/library', 'btn main big'), link($('Створити вправу'), '/activities/new', 'btn big'))));
 }

@@ -1,4 +1,5 @@
 // Папки для вправ учителя: рядок папок над каталогом, переміщення однієї вправи або кількох одразу.
+import { examDialog, canExam } from './exam.js';
 import { $ } from './i18n.js';
 import { h, btn, link, post, api, field, modal, ask, refresh, toast, picture, pl, empty, typeName, more } from './ui.js';
 import { assignDialog } from './assign.js';
@@ -38,7 +39,7 @@ export function withFolders(list, folders, card) {
     const f = folders.find((x) => x.id === open), items = inside(open);
     bar.replaceChildren(...[chip('', $('Усі'), '🎒'), ...folders.map((x) => chip(x.id, x.name, '🗂')), folders.length > 0 && inside('none').length > 0 && chip('none', $('Без папки'), '📝'), btn($('Нова папка'), () => create(), 'quiet')].filter(Boolean));
     const tools = f && h('div', { class: 'head sub' }, h('h2', null, f.name), h('div', { class: 'row' }, items.length > 0 && btn($('Задати класу'), () => assignDialog({ title: f.name, all: items.map((a) => a.id).reverse() }), 'main'), items.length > 0 && btn(f.code ? $('Посилання на добірку') : $('Одне посилання на всі'), () => kitDialog(f)),
-      more($`Інші дії з папкою «${f.name}»`, list.length > items.length && btn($('Додати вправи'), () => fillDialog(f, list, folders), 'quiet'), f.code && link($('Хто пройшов'), `/folders/${f.id}/runs`, 'btn quiet'),
+      more($`Інші дії з папкою «${f.name}»`, list.length > items.length && btn($('Додати вправи'), () => fillDialog(f, list, folders), 'quiet'), canExam(items) && btn($('Скласти контрольну'), () => examDialog(list, items.map((a) => a.id), f.id), 'quiet'), f.code && link($('Хто пройшов'), `/folders/${f.id}/runs`, 'btn quiet'),
       btn($('Перейменувати'), () => nameDialog($('Перейменувати папку'), f.name, $('Зберегти'), async (name) => { await api('PATCH', `/folders/${f.id}`, { name }); refresh(); }), 'quiet'),
       btn($('Видалити папку'), () => ask($('Видалити папку?'), $`Вправи з папки «${f.name}» залишаться у списку, лише без папки.`, $('Видалити папку'), async () => { await api('DELETE', `/folders/${f.id}`); open = ''; refresh(); }), 'quiet danger'))));
     const note = (a) => { const c = card(a); return open === '' && a.folder ? { ...c, note: [h('p', { class: 'small in-folder' }, picture('🗂', '', ''), names.get(a.folder)), c.note] } : c; };

@@ -7,7 +7,7 @@ import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
 import { cleanContent, viewOf, judge, itemsOf, isCorrect } from '../server/content.js';
 import { BGS } from '../public/js/looks.js';
 import { LIBRARY } from '../server/library.js';
-import { convert, kindsFor } from '../public/js/convert.js';
+import { convert, kindsFor, questionsOf, draw } from '../public/js/convert.js';
 
 const server = createApp(openDb(':memory:'));
 await new Promise((r) => server.listen(0, r));
@@ -213,4 +213,16 @@ test('пазли: частини перемішано, розмір і тло п
   assert.throws(() => cleanContent('puzzle', { puzzles: [] })); assert.throws(() => cleanContent('puzzle', { puzzles: [{ pic: 'не картинка' }] }));
   const done = viewOf('puzzle', c, 1).items[0].puzzle.done;
   assert.equal(isCorrect('puzzle', itemsOf('puzzle', c)[0].answer, done), true);
+});
+
+test('контрольна: запитання з різних вправ, порівну й без повторів', () => {
+  const quiz = (n, from = 0) => ({ type: 'quiz', lang: 'uk', content: { questions: Array.from({ length: n }, (_, i) => ({ q: `З${from + i}`, options: ['а', 'б'], correct: 0 })) } });
+  const pairs = { type: 'match', lang: 'uk', content: { pairs: ['Франція=Париж', 'Польща=Варшава', 'Італія=Рим', 'Чехія=Прага'].map((x) => { const [a, b] = x.split('='); return { a, b }; }) } };
+  const sets = [quiz(10), quiz(2, 100), pairs].map(questionsOf);
+  assert.equal(sets[2].length, 4);
+  const got = draw(sets, 9), kind = (q) => (!q.q.startsWith('З') ? 'пари' : Number(q.q.slice(1)) < 100 ? 'перша' : 'друга');
+  assert.equal(got.length, 9); assert.equal(new Set(got.map((q) => q.q)).size, 9);
+  const by = Object.groupBy(got, kind); assert.equal(by['друга'].length, 2); assert.ok(by['перша'].length >= 3 && by['пари'].length >= 3);
+  assert.equal(draw(sets, 60).length, 16); assert.equal(draw([quiz(3), quiz(3)].map(questionsOf), 60).length, 3);
+  assert.equal(cleanContent('quiz', { questions: got }).questions.length, 9);
 });

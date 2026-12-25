@@ -92,3 +92,15 @@ export function convert(from, content, to, lang = 'uk') {
 }
 /** Усі види, у яких зміст має сенс: перенеслося щонайменше три пункти або половина. */
 export const kindsFor = (from, content, lang) => [...SCHOOL, ...Object.keys(DRAW)].map((to) => [to, convert(from, content, to, lang)]).filter(([, r]) => r && (r.n >= r.of / 2 || r.n >= 5));
+
+// ── Контрольна з кількох вправ ──
+const mix = (xs) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
+/** Запитання вправи: вікторина віддає свої, решта перетворюється на вікторину. */
+export const questionsOf = (a) => (a.type === 'quiz' ? a.content.questions : convert(a.type, a.content, 'quiz', a.lang)?.content.questions ?? []);
+/** n запитань порівну з кожної вправи; де запитань менше, решту добирають інші. Теми йдуть одна за одною. */
+export function draw(sets, n) {
+  const seen = new Set(), piles = sets.map((qs) => mix(qs).filter((q) => { const k = q.q.trim().toLowerCase(); return !seen.has(k) && seen.add(k); })), took = piles.map(() => 0), turn = mix(piles.keys());
+  const all = piles.reduce((s, p) => s + p.length, 0);
+  for (let left = Math.min(n, all); left > 0;) for (const i of turn) if (left > 0 && took[i] < piles[i].length) { took[i]++; left--; }
+  return piles.flatMap((p, i) => p.slice(0, took[i]));
+}
