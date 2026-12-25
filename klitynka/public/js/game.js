@@ -104,20 +104,20 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
 
 /** Друзі, що чекають на станціях: у випадковому, але сталому для вправи порядку. */
 /** Земля й трава на зрізі для кожного світу. */
-const EARTH = { meadow: ['#a8693f', '#7fce4f'], school: ['#a8693f', '#7fce4f'], farm: ['#a8693f', '#8fce4a'], forest: ['#8f5f3c', '#5fb557'], jungle: ['#8f5a35', '#4faf4a'], autumn: ['#9c6238', '#e8a23c'], castle: ['#8d7f8f', '#7cc95a'], winter: ['#7f93b8', '#ffffff'], space: ['#5b45b0', '#9d86ef'], city: ['#6d5a86', '#5b7a86'], candy: ['#a05a35', '#ffb7d6'], desert: ['#c98a4a', '#ffdf8f'], sea: ['#c79a5e', '#f3dda4'], rainbow: ['#d18ab8', '#ffffff'], zoshyt: ['#b58a58', '#ffd257'] };
+const EARTH = { meadow: ['#a8693f', '#7fce4f'], school: ['#a8693f', '#7fce4f'], farm: ['#a8693f', '#8fce4a'], forest: ['#8f5f3c', '#5fb557'], jungle: ['#8f5a35', '#4faf4a'], autumn: ['#9c6238', '#e8a23c'], castle: ['#8d7f8f', '#7cc95a'], winter: ['#7f93b8', '#ffffff'], space: ['#5b45b0', '#9d86ef'], city: ['#6d5a86', '#5b7a86'], candy: ['#a05a35', '#ffb7d6'], desert: ['#c98a4a', '#ffdf8f'], sea: ['#c79a5e', '#f3dda4'], rainbow: ['#d18ab8', '#ffffff'], zoshyt: ['#b58a58', '#ffd257'], dino: ['#a8694a', '#8fc24e'], mountains: ['#8f6a4a', '#74bd4c'], toys: ['#c98d55', '#74c9b8'] };
 const palsFor = (me, n, seed) => { const l = Object.keys(CHARS).filter((k) => k !== me), out = []; let a = seed * 7 + 3; while (out.length < n) { if (out.length && out.length % l.length === 0) a++; const rest = l.filter((k) => !out.slice(-l.length + 1).includes(k)); a = (a * 31 + 17) % 9973; out.push(rest[a % rest.length]); } return out; };
 // ── Смужка гри для школи (і запасний варіант для дошкільнят) ──
 const RACERS = ['panda', 'dino', 'cat', 'penguin', 'monkey', 'lion', 'frog', 'hedgehog', 'koala', 'dragon'];
 const rivalsFor = (me, seed) => { const l = RACERS.filter((k) => k !== me), a = (seed * 7) % l.length; return [l[a], l[(a + 3) % l.length]]; };
 /** Яка споруда стоїть на фініші: та сама, що й у тривимірному світі. */
-export const HOUSE = { meadow: 'mill', school: 'school', forest: 'tree', sea: 'pearl', space: 'rocket', winter: 'ice', autumn: 'pumpkin', rainbow: 'dream', zoshyt: 'books', jungle: 'temple', desert: 'pyramid', candy: 'ginger', city: 'high', farm: 'barn', castle: 'castle' };
+export const HOUSE = { meadow: 'mill', school: 'school', forest: 'tree', sea: 'pearl', space: 'rocket', winter: 'ice', autumn: 'pumpkin', rainbow: 'dream', zoshyt: 'books', jungle: 'temple', desert: 'pyramid', candy: 'ginger', city: 'high', farm: 'barn', castle: 'castle', dino: 'fossil', mountains: 'hut', toys: 'fort' };
 export function strip(look, total) {
   const game = look.game, who = heroOf(look), el = h('div', { class: `strip g-${game}`, 'aria-hidden': 'true' });
   const hero = h('span', { class: 's-hero' }, petPic(who), heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'), petPic(x));
   const again = (e, cls) => { e.classList.remove('jump', 'trip', 'win', 'shake', 'laugh'); void e.offsetWidth; e.classList.add(cls); };
   const fly = (k, cls = '') => { const s = h('i', { class: `s-fly ${cls}` }, picture(k, '', '')); el.append(s); setTimeout(() => s.remove(), 900); };
   // Смужка землі під героєм має колір самого світу.
-  const soil = { space: '#8a5fd0', winter: '#eef6ff', autumn: '#d99a3c', sea: '#f0d58f', rainbow: '#e8a9d8', jungle: '#a8794a', desert: '#e0a45c', candy: '#a5643a', city: '#5f6490', farm: '#cf9d5e', castle: '#d9b98a' }[look.bg]; if (soil) el.style.setProperty('--soil', soil);
+  const soil = { space: '#8a5fd0', winter: '#eef6ff', autumn: '#d99a3c', sea: '#f0d58f', rainbow: '#e8a9d8', jungle: '#a8794a', desert: '#e0a45c', candy: '#a5643a', city: '#5f6490', farm: '#cf9d5e', castle: '#d9b98a', dino: '#c99a62', mountains: '#cbb27e', toys: '#f3dcae' }[look.bg]; if (soil) el.style.setProperty('--soil', soil);
   const build = HOUSE[isMine(look.bg) ? 'meadow' : look.bg] ?? 'castle';
   let n = 0, right = 0, draw = () => {}, react = () => {}, end = () => {};
   if (game === 'quest') {

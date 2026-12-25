@@ -29,6 +29,9 @@ const AIR = {
   city: () => [many(30, () => spark(55)), h('i', { class: 'comet' }, picture('☄', '', '')), across('🦉', { y: [16, 40], t: [26, 38], size: [40, 54] })],
   farm: () => [many(3, cloud), across('🦋', { y: [35, 70] }), across('🐝', { y: [45, 80], back: true, t: [16, 24], size: [30, 40] }), flyer('jay', { back: true, size: [38, 50] })],
   castle: () => [many(3, cloud), many(10, () => drop('fall', picture('🌸', '', ''), { t: [12, 22], size: [16, 26] })), flyer('dove'), flyer('dove', { y: [18, 44], size: [32, 42], t: [28, 38] }), across('🦋', { y: [45, 75], back: true })],
+  dino: () => [many(3, cloud), many(14, () => spark(60)), across('🦋', { y: [40, 72] }), across('🐝', { y: [48, 80], back: true, t: [18, 26], size: [30, 38] })],
+  mountains: () => [many(4, cloud), flyer('jay', { t: [24, 34] }), across('🐝', { y: [50, 82], t: [16, 24], size: [28, 36] }), across('🦋', { y: [42, 76], back: true })],
+  toys: () => [many(22, () => spark(80)), across('🦋', { y: [30, 66] }), across('🎈', { y: [20, 60], back: true, t: [26, 38], size: [38, 50] })],
   // Свій фон: повільні вогники, щоб не заважати малюнкові.
   my: () => many(22, () => spark()),
 };

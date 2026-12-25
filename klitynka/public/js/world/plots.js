@@ -25,6 +25,9 @@ const GROW = {
   candy: () => [N.lolly(), N.cupcake(), N.lolly('#4aa8ff'), N.icecream()],
   city: () => [N.topiary(), N.rosebush(), M.tulip('#ffd84a'), M.tree(['#2f7f66', '#3c9673', '#4bab80'])],
   farm: () => [N.sunflower(), N.cabbage(), N.corn(), N.appletree()],
+  dino: () => [N.hibiscus('#ff7a3d'), N.horsetail(), N.hibiscus('#ffd23f'), N.cycad()],
+  mountains: () => [N.crocus(), N.edelweiss(), N.crocus('#ff8fc4', '#ffc4e0'), N.smereka()],
+  toys: () => [N.pinwheel(), N.felt(), N.pinwheel('#4aa8ff', '#ff9ec4'), N.felt('#ffb52e', '#ff5d73')],
   castle: () => [N.rosebush(), N.topiary('#46a24a', '#ff8fb3'), M.tulip('#b388ff'), N.rosebush('#ff7ba8')],
 };
 /** Усе однаково заввишки: тюльпан у грядці такий самий помітний, як дерево. */
@@ -35,7 +38,7 @@ export const bed = (soil = '#7a4c2a') => shade(weld(put(sph(24, 12), soil, [0, -
 export const can = () => shade(weld(put(lathe(smooth([[0, -0.2], [0.21, -0.2], [0.23, 0], [0.18, 0.18], [0, 0.18]], 4), 22), '#3f8cff', [0, 0, 0]), put(cyl(0.6, 1, 12), '#3f8cff', [0.32, 0.07, 0], [0.055, 0.42, 0.055], [0, 0, -0.95]), put(cyl(1.5, 0.8, 16), '#ffd84a', [0.5, 0.2, 0], [0.065, 0.06, 0.065], [0, 0, -0.95]), put(ring(0.16, 3.6), '#ffd84a', [-0.17, 0.08, 0], [0.15, 0.19, 0.15], [0, 0, 1.2])), 0.6);
 
 // ── Острівці, якими піднімається герой ──
-const SIDE = { sea: '#c98f5a', space: '#4a379c', winter: '#7f9cc4', candy: '#8a4f2e', city: '#4c4470', desert: '#b9743f', castle: '#a49aa8' };
+const SIDE = { sea: '#c98f5a', space: '#4a379c', winter: '#7f9cc4', candy: '#8a4f2e', city: '#4c4470', desert: '#b9743f', castle: '#a49aa8', dino: '#a8745a', mountains: '#8f8a88', toys: '#c98d55' };
 export function isle(bg, th, r = 1.05, seed = 1) {
   const [a, b] = th.ground, rock = SIDE[bg] ?? '#9a6a48', R = dice(seed * 17);
   if (bg === 'rainbow') return shade(weld(M.cloud('#ffffff').clone().scale(r * 0.95, r * 0.72, r * 0.95).translate(0, -0.5 * r, 0), put(sph(26, 10), '#fff2fb', [0, -0.13 * r, 0], [r * 0.95, 0.13 * r, r * 0.62])), 0.6);

@@ -1,6 +1,7 @@
 // Дальші світи: джунглі, пустеля, цукеркова країна, нічне місто, ферма й королівство. З чого вони зроблені.
 import { T, TAU, Q, put, weld, move, puff, sph, cyl, cone, cap, ring, box, flat, star, blob, lathe, dice, smooth, ribbed, leaf, pipe, glow } from './kit.js';
 import { MODELS as M } from './themes.js';
+import { realms } from './realms.js';
 
 const spin = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i)), row = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 const CREAM = '#fff8ec', WOOD = '#94603c', INK = '#16224f';
@@ -119,3 +120,5 @@ export const LANDS = {
   castle: () => ({ sky: ['#7f97f2', '#f3dcf5', '#fff0e2'], sun: ['#ffe6c8', 2.7], hemi: ['#ece0ff', '#a9cf86', 1.7], ground: ['#79c65a', '#90d86c', '#ecd6b0'], beams: 0.1, hills: 2.4, far: ['#b9b0ea', '#d3c8f3'], clouds: '#fff6fb', air: ['float', '#ffd9ec', 36], critters: ['bird', 4, ['#ffffff', '#ffd9ec']], obstacle: [keg(), wall(), rosebush('#ff7ba8')], build: 'castle', grass: ['#5fb84a', '#a6e07a', '#74cc58'],
     scatter: [[mount('#a9a9e6', 2), 0.5, -36, -28, 2.4, 3.4], [lite(() => palace()), 0.14, -20, -16, 1.4, 1.7, 'solid', { yaw: 0.2 }], [M.tree(['#4fae4a', '#69c556', '#93dc6e']), 1.5, -28, -10, 1.3, 1.9, 'wind'], [M.tree(['#ff8bb8', '#ffb0d2', '#ffd3e6'], '#9a6a70'), 1.2, -14, -6, 1.1, 1.5, 'wind'], [topiary('#46a24a', '#ff8fb3'), 0.9, -5, -3.2, 1.1, 1.3], [topiary('#4fae4a'), 0.7, -5, -3.2, 1, 1.2], [banner('#7a4fd8'), 0.6, -4, -3, 1, 1.15, 'solid', { yaw: 0.2 }], [banner(), 0.6, -4, -3, 1, 1.15, 'solid', { yaw: 0.2 }], [knight(), 0.4, -4.2, -3, 1.1, 1.2, 'solid', { yaw: 0.3 }], [wall(), 2.6, -6, -6, 1.15, 1.15, 'solid', { yaw: 0, even: true }], [lite(() => rosebush()), 0.9, -5, -2.3, 0.7, 1, 'wind'], [lite(() => rosebush('#fff0f3')), 0.6, -5, -2.3, 0.6, 0.9, 'wind'], ...bed(M.tulip, ['#ff6f91', '#ffffff', '#b388ff', '#ffd23f'], 7)] }),
 };
+// Країна динозаврів, Карпати й Кімната іграшок.
+const MORE = realms({ N: NEW, lite, bed, avoid }); Object.assign(NEW, MORE.NEW); Object.assign(BUILDS, MORE.BUILDS); Object.assign(LANDS, MORE.LANDS);

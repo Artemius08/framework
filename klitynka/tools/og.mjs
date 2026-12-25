@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { extname } from 'node:path';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium } = createRequire(process.env.RENDER_LIBS ? `${process.env.RENDER_LIBS}/x.js` : import.meta.url)('playwright');
 const PUBLIC = fileURLToPath(new URL('../public', import.meta.url)), TYPE = { '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const css = `@font-face{font-family:G;src:url(/fonts/geologica-cyrillic.woff2);font-weight:100 900;unicode-range:U+400-52F}@font-face{font-family:G;src:url(/fonts/geologica-latin.woff2);font-weight:100 900}
 *{box-sizing:border-box;margin:0}body{font-family:G,sans-serif;color:#14204a;width:100vw;height:100vh;overflow:hidden;position:relative}
@@ -17,7 +17,7 @@ const world = (w) => `<style>${css}body{background:url(/bg/${w}.webp) center/cov
 const icon = (k) => `<style>*{margin:0}body{background:${k < 1 ? '#2447d8' : 'transparent'};width:100vw;height:100vh;display:grid;place-items:center}img{width:${k * 100}%}</style><img src="/icon.svg">`;
 const JOBS = {
   'og/uk.jpg': [main('Клітинка', 'Вправи, у які діти хочуть гратися ще раз'), 1200, 630], 'og/en.jpg': [main('Klitynka', 'Exercises children want to play again'), 1200, 630],
-  ...Object.fromEntries(['zoshyt', 'school', 'meadow', 'forest', 'space', 'sea', 'winter', 'autumn', 'rainbow', 'jungle', 'desert', 'candy', 'city', 'farm', 'castle'].map((w) => [`og/${w}.jpg`, [world(w), 1200, 630]])),
+  ...Object.fromEntries(['zoshyt', 'school', 'meadow', 'forest', 'space', 'sea', 'winter', 'autumn', 'rainbow', 'jungle', 'desert', 'candy', 'city', 'farm', 'castle', 'dino', 'mountains', 'toys'].map((w) => [`og/${w}.jpg`, [world(w), 1200, 630]])),
   'icons/192.png': [icon(1), 192, 192], 'icons/512.png': [icon(1), 512, 512], 'icons/mask.png': [icon(0.8), 512, 512], 'icons/touch.png': [icon(0.9), 180, 180],
 };
 const b = await chromium.launch(), page = await b.newPage();
