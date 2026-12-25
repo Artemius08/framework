@@ -70,3 +70,5 @@
 @page dip{size:A4 landscape;margin:0}
 @media print{.dip-body,.dips{display:block}.dip{page:dip;width:297mm;height:209.5mm;aspect-ratio:auto;box-shadow:none;border-radius:0;break-inside:avoid;break-after:page}.dip:last-child{break-after:auto}}
 .p-said li{padding:4px 0;line-height:1.4}
+
+.p-ranks{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:7px}.p-ranks li{display:flex;align-items:center;gap:12px}.p-ranks .p-box{width:28px;height:28px;flex:none}

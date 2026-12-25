@@ -348,3 +348,6 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 @media(max-aspect-ratio:1/1){.stage.plain:not(.live *,.demo *){background:url(/bg/zoshyt-top.webp) 50% 0/100% auto no-repeat,url(/bg/zoshyt-bottom.webp) 50% 100%/100% auto no-repeat,linear-gradient(#ffffff3d 2px,#0000 2px) 50% 0/34px 34px,linear-gradient(90deg,#ffffff3d 2px,#0000 2px) 50% 0/34px 34px,#9fd1ff!important}}
 /* На телефоні смужка боса стоїть поруч із ним, унизу, щоб її не ховали кошики */
 @media(max-width:700px){.strip .s-hp{right:112px;bottom:18px}}
+
+.airy .ranks li,.airy .phrase .word{box-shadow:var(--lift)}.airy .phrase:not(.src){box-shadow:var(--lift)}
+.t-words{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.t-words span{background:#fff;border-radius:14px;padding:12px 22px;font-size:clamp(1.3rem,2.4vw,2.2rem);font-weight:700}.t-words.rows{flex-direction:column;align-items:center;gap:8px}.t-words.rows span{padding:8px 26px;font-size:clamp(1.1rem,2vw,1.8rem);min-width:min(520px,100%);text-align:center}

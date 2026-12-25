@@ -29,7 +29,7 @@ function about(path, share) {
   if (a) {
     return inLang(a.lang, () => {
       const k = kind(a.type), first = itemsOf(a.type, a.content).slice(0, 3).map((x) => x.prompt).join(' · ');
-      return { title: `${a.title}: ${k.name.toLowerCase()} – ${$('Клітинка')}`, text: cut($`Інтерактивна вправа, ${a.subject}. ${k.text}. ${first}`, 180), open: true, only: a.lang, bg: a.look.bg, lesson: { name: a.title, about: a.subject } };
+      return { title: `${a.title}: ${k.name.toLowerCase()} – ${$('Клітинка')}`, text: cut($`Інтерактивна вправа, ${a.subject}. ${k.text}. ${first}`, 180), open: true, only: a.lang, bg: a.look?.bg, lesson: { name: a.title, about: a.subject } };
     });
   }
   const code = /^\/s\/([A-Z2-9]{8})$/.exec(path);

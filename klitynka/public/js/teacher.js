@@ -104,7 +104,7 @@ export async function preview(id) {
 const blank = {
   quiz: () => ({ q: '', options: ['', '', '', ''], correct: 0 }), statement: () => ({ q: '', answer: true }), pair: () => ({ a: '', b: '' }), group: () => ({ name: '', words: [] }),
   sum: () => ({ pic: '🍎', a: 2, b: 1, op: '+' }), order: () => ({ q: '', seq: [null, null, null] }), maze: () => ({ hero: '🐝', goal: '🌻', size: 5 }), basket: () => ({ name: '', pics: [] }), link: () => ({ a: null, b: null }),
-  mark: (x, y) => ({ x, y, name: '' }),
+  mark: (x, y) => ({ x, y, name: '' }), rank: () => ({ q: '', seq: ['', '', '', ''] }), phrase: () => ({ q: '', text: '', also: '' }),
   count: () => ({ pic: '🍎', n: 3 }), compare: () => ({ pic: '🍎', a: 2, b: 4 }), card: () => ({ q: '', options: [null, null, null], correct: 0 }), row: () => ({ seq: [null, null, null, null], next: null }),
 };
 /** Вибір картинки: з набору або власної. */
@@ -138,9 +138,9 @@ export async function editor(id, user) {
   let speech = a.lang; picsSpeak(speech);
   const tongue = h('select', { onchange: () => { speech = tongue.value; picsSpeak(speech); dirty = true; draw(); show(); } }, Object.entries(LANGS).map(([k, n]) => h('option', { value: k, selected: k === speech }, n)));
   // Пари спільні для трьох шаблонів, тож при зміні шаблону введене не губиться.
-  const fresh = (from) => ({ questions: [blank.quiz()], statements: [blank.statement()], pairs: [blank.pair(), blank.pair(), blank.pair()], groups: [blank.group(), blank.group()], text: '', find: [], marks: [], pic: null,
+  const fresh = (from) => ({ questions: [blank.quiz()], statements: [blank.statement()], pairs: [blank.pair(), blank.pair(), blank.pair()], groups: [blank.group(), blank.group()], ranks: [blank.rank()], text: '', find: [], marks: [], pic: null,
     counts: [blank.count()], compares: [blank.compare()], cards: [blank.card()], rows: [blank.row()], shadows: [], words: [],
-    glyphs: [], sums: [blank.sum()], orders: [blank.order()], mazes: [blank.maze()], memory: [], baskets: [blank.basket(), blank.basket()], links: [blank.link(), blank.link(), blank.link()], q: '', ...from });
+    glyphs: [], sums: [blank.sum()], orders: [blank.order()], mazes: [blank.maze()], memory: [], baskets: [blank.basket(), blank.basket()], links: [blank.link(), blank.link(), blank.link()], q: '', ...from, phrases: from.phrases?.map((x) => ({ q: '', ...x, also: (x.also ?? []).join('\n') })) ?? [blank.phrase()] });
   // Рівні складності: у кожного свій вміст, решта вправи спільна.
   const levels = { base: fresh(a.content), ...Object.fromEntries(Object.entries(a.variants ?? {}).map(([l, v]) => [l, fresh(v)])) };
   let at = 'base', c = levels.base;
@@ -202,6 +202,16 @@ export async function editor(id, user) {
       kids = [h('h2', null, $('Групи')), h('div', { class: 'two' }, c.groups.map((g, i) => h('div', { class: 'stack' }, field($`Назва групи ${i + 1}`, bind(g, 'name', { 'data-first': true, maxlength: 60 })),
         field($('Слова, кожне з нового рядка'), h('textarea', { value: g.words.join('\n'), rows: 6, oninput: (e) => { g.words = e.target.value.split('\n'); } })), h('div', null, del(c.groups, i, 2, $`групу ${i + 1}`))))),
       c.groups.length < 6 && add($('Додати групу'), c.groups, blank.group)];
+    } else if (type === 'rank') {
+      kids = [h('h2', null, $('Що розставити')), h('p', { class: 'soft small' }, $('Впишіть рядки в правильному порядку, від першого до останнього. Учень побачить їх перемішаними.')), h('div', { class: 'stack' }, c.ranks.map((x, i) => h('div', { class: 'eq' },
+        h('div', { class: 'row', style: 'flex-wrap:nowrap' }, bind(x, 'q', { placeholder: $('Наприклад: Розставте події від найдавнішої'), 'aria-label': $`Завдання ${i + 1}`, 'data-first': true, maxlength: 300 }), del(c.ranks, i, 1, $`завдання ${i + 1}`)),
+        x.seq.map((_, k) => h('div', { class: 'o' }, h('b', { class: 'num' }, `${k + 1}.`), bind(x.seq, k, { placeholder: k ? $('Далі') : $('Перше'), 'aria-label': $`Завдання ${i + 1}, рядок ${k + 1}`, maxlength: 120 }), x.seq.length > 3 && btn('−', () => { x.seq.splice(k, 1); dirty = true; draw(); }, 'quiet', { 'aria-label': $`Прибрати рядок ${k + 1}` }))),
+        x.seq.length < 8 && btn($('Додати рядок'), () => { x.seq.push(''); draw(); }, 'quiet'), extras(x, $`Завдання ${i + 1}`))), h('div', null, add($('Додати завдання'), c.ranks, blank.rank)))];
+    } else if (type === 'phrase') {
+      kids = [h('h2', null, $('Речення')), h('p', { class: 'soft small' }, $('Від 3 до 16 слів. Крапку, знак питання чи оклику наприкінці сайт поставить сам, щоб не видати останнє слово.')), h('div', { class: 'stack' }, c.phrases.map((x, i) => h('div', { class: 'eq' },
+        h('div', { class: 'row', style: 'flex-wrap:nowrap' }, bind(x, 'text', { placeholder: $('Речення в правильному порядку'), 'aria-label': $`Речення ${i + 1}`, 'data-first': true, maxlength: 200 }), del(c.phrases, i, 1, $`речення ${i + 1}`)),
+        h('div', { class: 'two-in' }, field($('Переклад або завдання'), bind(x, 'q', { placeholder: $('Необов’язково'), maxlength: 200 })), field($('Інший правильний порядок'), bind(x, 'also', { area: true, rows: 1, placeholder: $('Необов’язково, кожен з нового рядка') }))),
+        extras(x, $`Речення ${i + 1}`))), h('div', null, add($('Додати речення'), c.phrases, blank.phrase)))];
     } else if (type === 'wordsearch') {
       kids = [h('h2', null, $('Слова')), field($('Кожне слово з нового рядка'), h('textarea', { value: c.find.join('\n'), rows: 8, placeholder: $('Київ\nЛьвів\nОдеса'), oninput: (e) => { c.find = e.target.value.split('\n'); } }), $('Від 2 до 14 слів, у кожному від 3 до 12 літер. Сітка складається сама'))];
     } else if (type === 'labels') {
@@ -275,6 +285,8 @@ export async function editor(id, user) {
         return { q: x.q, options: keep.map(([o]) => o), correct: keep.findIndex(([, k]) => k === x.correct), ...plus(x) };
       }) };
     }
+    if (type === 'rank') return { ranks: c.ranks.filter((x) => x.q.trim() || x.seq.some((t) => t.trim())).map((x) => ({ q: x.q, seq: x.seq.filter((t) => t.trim()), ...plus(x) })) };
+    if (type === 'phrase') return { phrases: c.phrases.filter((x) => x.q.trim() || x.text.trim()).map((x) => ({ q: x.q, text: x.text, also: x.also.split('\n').filter((t) => t.trim()), ...plus(x) })) };
     if (type === 'count') return { counts: c.counts };
     if (type === 'compare') return { compares: c.compares };
     if (['trace', 'sums', 'order', 'maze', 'memory', 'sort'].includes(type)) { const k = { trace: 'glyphs', sums: 'sums', order: 'orders', maze: 'mazes', memory: 'memory', sort: 'baskets' }[type]; return { [k]: c[k] }; }
@@ -316,11 +328,17 @@ export async function editor(id, user) {
       dirty = false; clearTimeout(wait2); draft.drop(); toast($('Вправу збережено')); go(then(r.id));
     } catch (e) { err.textContent = e.message; if (step !== 1) openStep(1); const l = e.message.startsWith($('Легший рівень')) ? 'easy' : e.message.startsWith($('Складніший рівень')) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
   };
+  // ── Приклади з математики ──
+  const mathBtn = btn($('Приклади з математики'), async () => (await import('./maths.js')).mathDialog(type, speech, (content) => {
+    for (const [k, v] of Object.entries(content)) c[k] = [...c[k].filter((x) => !isBlank(x)), ...v];
+    if (!subject.value.trim()) subject.value = speech === 'en' ? 'Maths' : 'Математика';
+    dirty = true; draw();
+  }), 'big');
   // ── Імпорт списком ──
-  const importBox = h('section', { class: 'sheet importbox' }, h('div', null, h('h2', null, $('Уже маєте запитання?')), h('p', { class: 'small soft' }, $('Вставте текст або оберіть файл Excel, Word чи CSV.'))), btn($('Імпорт списком'), () => importList(), 'big'));
+  const importBox = h('section', { class: 'sheet importbox' }, h('div', null, h('h2', null, $('Уже маєте запитання?')), h('p', { class: 'small soft' }, $('Вставте текст або оберіть файл Excel, Word чи CSV.'))), h('div', { class: 'row' }, mathBtn, btn($('Імпорт списком'), () => importList(), 'big')));
   function importList() {
     const [, about, sample] = IMPORTS[type], seen = h('div', { class: 'imp-view', role: 'status' }), t = h('textarea', { rows: 9, placeholder: sample, 'aria-label': $('Текст для імпорту'), oninput: () => check() }); let got = null;
-    const show = (x) => (x.questions ?? x.statements ?? x.pairs ?? x.groups ?? x.find ?? [x.text]).slice(0, 4).map((i) => h('li', null, typeof i === 'string' ? i.slice(0, 160) : i.options ? [h('b', null, i.q), h('span', null, i.options.map((o, k) => h('span', { class: k === i.correct ? 'ok' : '' }, `${k === i.correct ? '✓ ' : ''}${o}`)))] : i.words ? [h('b', null, i.name), h('span', null, i.words.join(', '))] : 'answer' in i ? [h('b', null, i.q), h('span', null, i.answer ? $('Правда') : $('Неправда'))] : [h('b', null, i.a), h('span', null, i.b)]));
+    const show = (x) => (x.questions ?? x.statements ?? x.pairs ?? x.groups ?? x.find ?? x.ranks ?? x.phrases ?? [x.text]).slice(0, 4).map((i) => h('li', null, typeof i === 'string' ? i.slice(0, 160) : i.seq ? [h('b', null, i.q), h('span', null, i.seq.join(' → '))] : 'text' in i ? [h('b', null, i.text), i.q && h('span', null, i.q)] : i.options ? [h('b', null, i.q), h('span', null, i.options.map((o, k) => h('span', { class: k === i.correct ? 'ok' : '' }, `${k === i.correct ? '✓ ' : ''}${o}`)))] : i.words ? [h('b', null, i.name), h('span', null, i.words.join(', '))] : 'answer' in i ? [h('b', null, i.q), h('span', null, i.answer ? $('Правда') : $('Неправда'))] : [h('b', null, i.a), h('span', null, i.b)]));
     const check = () => {
       got = t.value.trim() ? parseList(type, t.value) : null;
       seen.replaceChildren(...(got ? [h('p', null, h('b', null, got.n ? $`Знайдено: ${got.n}` : $('Поки що нічого не розпізнано'))), got.n > 0 && h('ul', null, show(got.content)), got.notes.length > 0 && h('ul', { class: 'imp-notes' }, got.notes.slice(0, 4).map((n) => h('li', null, n)), got.notes.length > 4 && h('li', null, $`і ще ${got.notes.length - 4}`))].filter(Boolean) : []));
@@ -338,7 +356,7 @@ export async function editor(id, user) {
   const level = h('select', null, [['preschool', $('Дошкільнята')], ['primary', $('1–4 класи')], ['middle', $('5–9 класи')], ['senior', $('10–11 класи')]].map(([v, t]) => h('option', { value: v }, t)));
   const count = h('input', { type: 'number', min: 3, max: 15, value: 6 });
   const wait = h('p', { class: 'small', role: 'status' });
-  const isBlank = (x) => (Array.isArray(x) ? x.every(isBlank) : x && typeof x === 'object' ? ['q', 'a', 'b', 'name', 'words', 'options', 'seq', 'pics'].every((k) => !(k in x) || isBlank(x[k])) : x === null || !String(x).trim());
+  const isBlank = (x) => (Array.isArray(x) ? x.every(isBlank) : x && typeof x === 'object' ? ['q', 'a', 'b', 'name', 'text', 'words', 'options', 'seq', 'pics'].every((k) => !(k in x) || isBlank(x[k])) : x === null || !String(x).trim());
   const aiBox = h('section', { class: 'sheet ai' }, h('h2', null, picture('🪄', '', ''), $('Скласти за допомогою ШІ')), aiOn ? [
     h('div', { class: 'ai-form' }, field($('Тема'), topic), field($('Вік'), level), field($('Пунктів'), count),
       btn($('Скласти чернетку'), async () => {
@@ -359,7 +377,7 @@ export async function editor(id, user) {
         } catch (e) { wait.textContent = ''; throw e; }
       }, 'main')), wait]
     : h('p', { class: 'small' }, $('Генерацію ще не ввімкнено. Адміністратор сайту має додати на сервері ключ Claude API (змінна ANTHROPIC_API_KEY, як описано в README).')));
-  const syncLevel = () => { importBox.hidden = !IMPORTS[type]; aiBox.hidden = type === 'maze' || type === 'labels'; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
+  const syncLevel = () => { importBox.hidden = !IMPORTS[type]; mathBtn.hidden = !['quiz', 'wheel', 'typing', 'truefalse', 'match'].includes(type); aiBox.hidden = type === 'maze' || type === 'labels'; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
 
   // ── Оформлення ──
   const lookBox = h('section', { class: 'sheet' }), rulesBox = h('section', { class: 'sheet' });

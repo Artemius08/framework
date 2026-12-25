@@ -195,3 +195,9 @@ test('великі відповіді стискаються, підказку �
   const t = await person('teacher'), a = (await make(t, { look: { hint: 'off' } })).body, { share } = (await t('POST', `/api/activities/${a.id}/share`, { on: true })).body, g = client(), { token } = (await g('POST', `/api/share/${share}/start`, { name: 'Оля' })).body;
   assert.equal((await g('POST', `/api/run/${token}/hint`, { item: 0, options: ['4', '5'] })).status, 409);
 });
+
+test('кожна готова вправа відкривається за прямим посиланням і має опис для пошуковиків', async () => {
+  const c = client(), bad = [];
+  for (let i = 0; i < LIBRARY.length; i++) { const r = await c.raw(`/try/${i}`), html = r.status === 200 ? await r.text() : ''; if (!html.includes('og:image') || html.includes('noindex')) bad.push(`${i} ${LIBRARY[i].title}: ${r.status}`); }
+  assert.deepEqual(bad, []);
+});

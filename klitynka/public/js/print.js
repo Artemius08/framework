@@ -23,6 +23,8 @@ function body(v) {
     case 'groups': return [h('p', { class: 'p-task' }, $('Випиши слова у відповідні групи.')), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, x.prompt))), h('div', { class: 'p-groups' }, v.groups.map((g) => h('div', null, h('h3', null, g))))];
     case 'gaps': return [h('p', { class: 'p-task' }, $('Встав пропущені слова.')), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, x))), h('p', { class: 'p-gaps' }, v.parts.map((p) => (typeof p === 'string' ? p : line())))];
     case 'anagram': return [h('p', { class: 'p-task' }, $('Склади слово з літер.')), seq((x) => [h('div', null, x.prompt), h('div', { class: 'p-letters' }, x.letters.map((c) => h('span', null, c.toUpperCase()))), h('div', { class: 'p-letters' }, x.letters.map(() => h('span', { class: 'void' })))])];
+    case 'rank': return [h('p', { class: 'p-task' }, $('Постав номери по порядку.')), seq((x) => [rich(x.prompt), h('ul', { class: 'p-ranks' }, x.steps.map((t) => h('li', null, h('i', { class: 'p-box' }), rich(t))))])];
+    case 'phrase': return [h('p', { class: 'p-task' }, $('Склади речення зі слів і запиши його.')), seq((x) => [h('div', null, x.prompt), h('p', { class: 'p-bank' }, x.words.map((w) => h('span', null, w))), line('wide')])];
     case 'typing': return [h('p', { class: 'p-task' }, $('Впиши слово.')), seq((x) => [x.prompt, line('wide')])];
     case 'flash': return [h('p', { class: 'p-task' }, $('Розріж по лініях і склади картки навпіл.')), h('div', { class: 'p-flash' }, v.items.map((x) => h('div', null, h('b', null, rich(x.prompt)), h('span', null, rich(x.back)))))];
     case 'crossword': {

@@ -42,11 +42,11 @@ export function seeded(seed) {
   };
 }
 
-const cleanPairs = (c) => {
+const cleanPairs = (c, key = (p) => p.a) => {
   const pairs = list(c.pairs, $('Пари'), 2, 40).map((p, i) => ({
     a: text(p?.a, $`Рядок ${i + 1}, слово`, 120), b: text(p?.b, $`Рядок ${i + 1}, пояснення`),
   }));
-  unique(pairs.map((p) => p.a), $('Слова в парах повторюються'));
+  unique(pairs.map(key), $('Слова в парах повторюються'));
   return { pairs };
 };
 // ── Дошкільні шаблони: лише картинки, числа й літери. Запитання читає вголос браузер. ──
@@ -223,6 +223,7 @@ const quiz = {
 const cells = (w) => letters(w).replace(/[^\p{L}\d]/gu, '');
 
 const GAP = /\[([^[\]]+)\]/g;
+const STEP = ' → ', TAIL = /[.!?…]+$/, wordsOf = (t) => t.trim().replace(TAIL, '').split(/\s+/).filter(Boolean);
 
 const TYPES = {
   ...KID_TYPES,
@@ -254,6 +255,38 @@ const TYPES = {
     items: (c) => c.find.map((w) => ({ prompt: w, answer: w })),
     view: (c, rng) => { const g = wordsearch(c.find.map(cells), rng); return { ...g, items: c.find.map((w, i) => ({ i, prompt: w, word: cells(w) })) }; },
     same: (a, b) => cells(a) === cells(b),
+  },
+  // Розставити по порядку: рядки в правильному порядку, учень бачить їх перемішаними.
+  rank: {
+    clean: (c) => ({ ranks: list(c.ranks, $('Завдання'), 1, 30).map((x, i) => {
+      const w = $`Завдання ${i + 1}`, seq = list(x?.seq, $`${w}, рядки`, 3, 8).map((t) => text(t, $`${w}, рядок`, 120));
+      unique(seq, $`${w}: рядки повторюються`);
+      return { q: text(x.q, w), seq, ...extras(x, w) };
+    }) }),
+    items: (c) => c.ranks.map((x) => ({ prompt: x.q, answer: x.seq.join(STEP), hint: x.hint, why: x.why })),
+    view: (c, rng) => ({ items: c.ranks.map((x, i) => {
+      let mixed;
+      do mixed = shuffle(x.seq, rng); while (mixed.join() === x.seq.join());
+      return { i, prompt: x.q, pic: x.pic, steps: mixed };
+    }) }),
+  },
+  // Скласти речення: крапку наприкінці ставимо самі, інакше вона видала б останнє слово.
+  phrase: {
+    clean: (c) => ({ phrases: list(c.phrases, $('Речення'), 1, 40).map((x, i) => {
+      const w = $`Речення ${i + 1}`, t = text(x?.text, w, 200), words = wordsOf(t);
+      if (words.length < 3 || words.length > 16) bad($`${w}: потрібно від 3 до 16 слів`);
+      if (new Set(words.map(norm)).size < 2) bad($`${w}: слова мають бути різними`);
+      const same = (a) => a.map(norm).sort().join('\n'), also = (Array.isArray(x.also) ? x.also : []).filter((v) => typeof v === 'string' && v.trim()).map((v) => text(v, w, 200)).slice(0, 4);
+      for (const v of also) if (same(wordsOf(v)) !== same(words)) bad($`${w}: інший порядок має складатися з тих самих слів`);
+      return { ...(x.q?.trim?.() && { q: text(x.q, $`${w}, завдання`, 200) }), text: t, ...(also.length && { also }), ...extras(x, w) };
+    }) }),
+    items: (c) => c.phrases.map((x, i) => ({ prompt: x.q ?? $`Речення ${i + 1}`, answer: x.text, also: x.also, hint: x.hint, why: x.why })),
+    view: (c, rng) => ({ items: c.phrases.map((x, i) => {
+      const words = wordsOf(x.text); let mixed;
+      do mixed = shuffle(words, rng); while (mixed.join(' ') === words.join(' '));
+      return { i, prompt: x.q ?? $('Склади речення зі слів'), pic: x.pic, words: mixed, tail: TAIL.exec(x.text)?.[0] ?? '' };
+    }) }),
+    same: (a, b) => norm(wordsOf(a).join(' ')) === norm(wordsOf(b).join(' ')),
   },
   labels: {
     clean: (c) => {
@@ -304,7 +337,8 @@ const TYPES = {
     same: (a, b) => letters(a) === letters(b),
   },
   typing: {
-    clean: cleanPairs,
+    // Та сама відповідь на різні запитання можлива: 2 + 3 і 1 + 4.
+    clean: (c) => cleanPairs(c, (p) => `${p.a}\n${p.b}`),
     items: (c) => c.pairs.map((p) => ({ prompt: p.b, answer: p.a })),
     view: (c) => ({ items: c.pairs.map((p, i) => ({ i, prompt: p.b })) }),
   },
@@ -370,14 +404,14 @@ export const cleanContent = (type, c) => TYPES[type].clean(c && typeof c === 'ob
 // Слова, які додає сам сайт («Скільки тут предметів?»), мають бути мовою вправи, а не мовою того, хто її відкрив.
 export const itemsOf = (type, content) => inLang(content.lang, () => TYPES[type].items(content));
 export const viewOf = (type, content, seed) => inLang(content.lang, () => ({ type, kid: isKid(type), names: content.names, lang: content.lang ?? 'uk', ...TYPES[type].view(content, seeded(seed)) }));
-export const isCorrect = (type, expected, given) =>
-  (TYPES[type].same ?? ((a, b) => norm(a) === norm(b)))(expected, given);
+/** also — інші відповіді, які теж правильні. */
+export const isCorrect = (type, expected, given, also = []) => [expected, ...also].some((x) => (TYPES[type].same ?? ((a, b) => norm(a) === norm(b)))(x, given));
 export const cleanText = text;
 
 /** Перевірка відповіді. show = false, якщо вчитель не показує правильні відповіді. */
 export function judge(type, content, item, given, show = true) {
   const it = itemsOf(type, content)[item];
-  return { correct: isCorrect(type, it.answer, given), ...(show && { answer: it.answer, why: it.why }) };
+  return { correct: isCorrect(type, it.answer, given, it.also), ...(show && { answer: it.answer, why: it.why }) };
 }
 /** Підказка: текст учителя, інакше прибрати частину хибних варіантів або відкрити першу літеру. */
 export function hintFor(type, content, item, options) {
@@ -388,6 +422,8 @@ export function hintFor(type, content, item, options) {
     return { drop: wrong.slice(0, Math.max(1, Math.floor(options.length / 2))) };
   }
   if (['anagram', 'typing', 'crossword'].includes(type)) return { text: $`Перша літера: ${[...it.answer][0].toUpperCase()}` };
+  if (type === 'rank') return { text: $`На першому місці: ${it.answer.split(STEP)[0]}` };
+  if (type === 'phrase') return { text: $`Перше слово: ${wordsOf(it.answer)[0]}` };
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Та сама вправа, але лише з пунктами, де були помилки. null, якщо так повторити не можна. */

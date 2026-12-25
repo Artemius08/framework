@@ -93,6 +93,28 @@ function groups(text) {
 const words = (text) => { const find = [...new Set(text.split(/[\n,;\t]/).map((w) => clean(w).replace(NUM, '')).filter(Boolean))]; return { content: { find }, n: find.length, notes: [] }; };
 const gaps = (text) => ({ content: { text: text.replace(/\t/g, ' ').trim() }, n: (text.match(/\[[^\]]+\]/g) ?? []).length, notes: /\[[^\]]+\]/.test(text) ? [] : [$('Візьміть слова, які треба сховати, у квадратні дужки: Столиця України [Київ]')] });
 
+/** Перший рядок — завдання, під ним рядки в правильному порядку. Між завданнями порожній рядок. */
+function ranks(text) {
+  const out = [], notes = [];
+  for (const block of rowsOf(text).join('\n').split(/\n\s*\n/)) {
+    const lines = block.split('\n').flatMap((l) => (l.includes('\t') ? columns(l) : [l])).map(clean).filter(Boolean); if (!lines.length) continue;
+    const seq = [...new Set(lines.slice(1).map((l) => l.replace(/^\d{1,2}\s*[.)]\s+/, '').replace(BULLET, '')))].slice(0, 8);
+    if (seq.length < 3) { notes.push($`«${lines[0].slice(0, 40)}»: потрібно щонайменше три рядки`); continue; }
+    out.push({ q: lines[0].replace(NUM, ''), seq });
+  }
+  return { content: { ranks: out }, n: out.length, notes };
+}
+/** Речення, а після крапки з комою або в сусідньому стовпці його переклад чи завдання. */
+function phrases(text) {
+  const out = [], notes = [];
+  for (const raw of rowsOf(text)) {
+    const [t, q = ''] = (raw.includes('\t') ? columns(raw) : raw.split(/\s*;\s*/)).map(clean), line = (t ?? '').replace(NUM, ''); if (!line) continue;
+    const n = line.split(/\s+/).length; if (n < 3 || n > 16) { notes.push($`«${line.slice(0, 40)}»: потрібно від 3 до 16 слів`); continue; }
+    out.push({ q, text: line, also: '' });
+  }
+  return { content: { phrases: out }, n: out.length, notes };
+}
+
 const QUIZ = $('Столиця України?\n* Київ\nЛьвів\nОдеса\n\nСкільки днів у тижні?\n5\n* 7\n10');
 const PAIRS = $('apple - яблуко\npear - груша');
 /** Для яких шаблонів є імпорт: розбір, підказка про формат, приклад. */
@@ -102,6 +124,8 @@ export const IMPORTS = {
   truefalse: [truefalse, $('Кожне твердження з нового рядка, після тире або в сусідньому стовпці: правда чи неправда.'), $('Земля обертається навколо Сонця - правда\nКит це риба - неправда')],
   ...Object.fromEntries(['match', 'anagram', 'typing', 'flash', 'crossword'].map((t) => [t, [pairs, $('Кожна пара з нового рядка: слово, тире, пояснення. Або два стовпці таблиці.'), PAIRS]])),
   groups: [groups, $('Назва групи, двокрапка, слова через кому. Або таблиця, де кожен стовпець є групою.'), $('Іменники: стіл, вікно, книга\nДієслова: бігти, читати')],
+  rank: [ranks, $('Перший рядок є завданням, під ним рядки в правильному порядку. Між завданнями порожній рядок.'), $('Розставте дні тижня\nпонеділок\nвівторок\nсереда')],
+  phrase: [phrases, $('Кожне речення з нового рядка. Після крапки з комою або в сусідньому стовпці можна дати переклад чи завдання.'), $('She goes to school every day.; Вона щодня ходить до школи.')],
   wordsearch: [words, $('Слова через кому або кожне з нового рядка.'), $('Київ, Львів, Одеса')],
   gaps: [gaps, $('Текст, у якому сховані слова стоять у квадратних дужках.'), $('Столиця України [Київ]. Вона стоїть на річці [Дніпро].')],
 };

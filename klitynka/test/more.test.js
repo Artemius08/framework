@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
-import { cleanContent } from '../server/content.js';
+import { cleanContent, viewOf, judge } from '../server/content.js';
 import { BGS } from '../public/js/looks.js';
 import { LIBRARY } from '../server/library.js';
 import { convert, kindsFor } from '../public/js/convert.js';
@@ -126,4 +126,28 @@ test('інший вид вправи: зміст кожної готової в�
   assert.equal(convert('quiz', { questions: [{ q: '', options: ['', ''], correct: 0 }] }, 'match'), null, 'порожню вправу переносити нікуди');
   assert.deepEqual(convert('gaps', { text: 'Небо [синє]. Трава [зелена].' }, 'typing').content.pairs, [{ a: 'синє', b: 'Небо ___.' }, { a: 'зелена', b: 'Трава ___.' }]);
   assert.equal(convert('truefalse', { statements: [{ q: 'A', answer: true }, { q: 'B', answer: false }] }, 'groups', 'en').content.groups[0].name, 'True');
+});
+
+test('порядок і речення: перевірка змісту, оцінювання, інший правильний порядок, імпорт', async () => {
+  const rank = { ranks: [{ q: 'Від найменшого', seq: ['1', '2', '3'] }] }, phrase = { phrases: [{ text: 'She goes to school every day.', q: 'Переклад', also: ['Every day she goes to school'] }, { text: 'Сонце світить дуже яскраво!' }] };
+  assert.throws(() => cleanContent('rank', { ranks: [{ q: 'а', seq: ['1', '2'] }] })); assert.throws(() => cleanContent('rank', { ranks: [{ q: 'а', seq: ['1', '2', '1'] }] }));
+  assert.throws(() => cleanContent('phrase', { phrases: [{ text: 'два слова' }] })); assert.throws(() => cleanContent('phrase', { phrases: [{ text: 'ха ха ха' }] })); assert.throws(() => cleanContent('phrase', { phrases: [{ text: 'She goes to school', also: ['She goes home now'] }] }));
+  const r = cleanContent('rank', rank), p = cleanContent('phrase', phrase), v = viewOf('phrase', p, 3).items;
+  assert.notEqual(viewOf('rank', r, 5).items[0].steps.join(), '1,2,3'); assert.deepEqual([v[0].tail, v[1].tail, v[1].prompt], ['.', '!', 'Склади речення зі слів']); assert.ok(!v[0].words.some((w) => w.includes('.')), 'крапка не видає останнього слова');
+  assert.ok(!JSON.stringify(viewOf('phrase', p, 3)).includes('Every day she'), 'інший порядок учневі не надсилаємо');
+  assert.equal(judge('rank', r, 0, '1 → 2 → 3').correct, true); assert.equal(judge('rank', r, 0, '2 → 1 → 3').correct, false);
+  assert.equal(judge('phrase', p, 0, 'She goes to school every day').correct, true); assert.equal(judge('phrase', p, 0, 'every day She goes to school').correct, true); assert.equal(judge('phrase', p, 0, 'She goes every day to school').correct, false);
+  assert.deepEqual(parseList('rank', 'Числа\n1. 0,3\n2. 0,5\n3. 1.5\n\nМало\nа').content.ranks, [{ q: 'Числа', seq: ['0,3', '0,5', '1.5'] }]);
+  assert.deepEqual(parseList('phrase', '1. I like green apples; Я люблю зелені яблука\nкоротке').content.phrases, [{ q: 'Я люблю зелені яблука', text: 'I like green apples', also: '' }]);
+});
+test('приклади з математики: обчислення правильні, числа в межах, зміст проходить перевірку', async () => {
+  const { examples, contentOf, MATHS } = await import('../public/js/maths.js');
+  for (const max of [10, 20, 100, 1000]) for (const hole of [false, true]) {
+    const list = examples({ ops: ['add', 'sub', 'mul', 'div'], max, n: 20, hole }); assert.ok(list.length >= 8, `${max}`);
+    for (const x of list) {
+      const m = /^(\?|\d+) ([+−·:]) (\?|\d+)(?: = (\d+))?$/.exec(x.text), n = (v) => (v === '?' ? x.answer : Number(v)), a = n(m[1]), b = n(m[3]), r = m[4] ? Number(m[4]) : x.answer;
+      assert.equal({ '+': a + b, '−': a - b, '·': a * b, ':': a / b }[m[2]], r, x.text); assert.ok([a, b, r].every((v) => Number.isInteger(v) && v >= 0 && v <= max), x.text); assert.ok(!x.near.includes(x.answer) && x.near.length > 2);
+    }
+    for (const type of MATHS) { const c = cleanContent(type, contentOf(type, list, hole)); assert.ok(c); if (type === 'truefalse') for (const [i, s] of c.statements.entries()) assert.equal(s.q === (hole ? list[i].text.replace('?', list[i].answer) : `${list[i].text} = ${list[i].answer}`), s.answer); }
+  }
 });

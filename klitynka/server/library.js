@@ -3,6 +3,7 @@ import { cleanContent } from './content.js';
 import { MORE } from './library-more.js';
 import { english } from './library-en.js';
 import { NEXT_UK, NEXT_EN } from './library-next.js';
+import { ORDER_UK, ORDER_EN } from './library-order.js';
 
 const P = (...rows) => ({ pairs: rows.map(([a, b]) => ({ a, b })) });
 const Q = (...rows) => ({ questions: rows.map(([q, ...options]) => ({ q, options, correct: 0 })) });
@@ -67,4 +68,4 @@ const UK = [...KIDS, ...SCHOOL, ...MORE].map(([title, subject, type, raw, own], 
 const made = (lang) => ({ title, subject, type, raw, look }) => { const content = cleanContent(type, raw); return { title, subject, type, look, lang, content: lang === 'uk' ? content : { ...content, lang } }; };
 const plain = ([title, subject, type, raw, look]) => ({ title, subject, type, raw, look });
 // Адреса вправи — її номер у цьому списку, тож нове додаємо лише в самий кінець.
-export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en')), ...NEXT_UK.map(plain).map(made('uk')), ...NEXT_EN.map(plain).map(made('en'))];
+export const LIBRARY = [...UK.map(made('uk')), ...english(UK).map(made('en')), ...NEXT_UK.map(plain).map(made('uk')), ...NEXT_EN.map(plain).map(made('en')), ...ORDER_UK.map(plain).map(made('uk')), ...ORDER_EN.map(plain).map(made('en'))];

@@ -129,7 +129,7 @@ test('кожен вид вправи дає окреме запитання, я�
   for (const a of LIBRARY.filter((x) => canDrill(x.type))) itemsOf(a.type, a.content).forEach((it, i) => {
     const x = drillItem(a.type, a.content, i, 5); seen.add(a.type);
     assert.ok(x.prompt && x.kind, a.type); assert.ok(!('answer' in x) && !('back' in x), a.type);
-    if (x.options) { const o = x.options.map((v) => v.v ?? v); assert.ok(o.includes(it.answer), `${a.title}: ${it.answer}`); assert.ok(o.length > 1); assert.equal(new Set(o).size, o.length); } else assert.ok(x.cards || ['typing', 'anagram'].includes(x.kind), a.type);
+    if (x.options) { const o = x.options.map((v) => v.v ?? v); assert.ok(o.includes(it.answer), `${a.title}: ${it.answer}`); assert.ok(o.length > 1); assert.equal(new Set(o).size, o.length); } else assert.ok(x.cards || x.steps || x.words || ['typing', 'anagram'].includes(x.kind), a.type);
   });
   assert.ok(seen.size >= 16, [...seen].join());
 });

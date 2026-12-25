@@ -735,7 +735,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     answerOf(ctx.body);
     // Зараховується лише перша відповідь на пункт.
     const old = db.get('SELECT * FROM answers WHERE attempt_id = ? AND item = ?', t.id, item);
-    const correct = old ? !!old.correct : isCorrect(a.type, it.answer, answer);
+    const correct = old ? !!old.correct : isCorrect(a.type, it.answer, answer, it.also);
     if (!old) db.run('INSERT INTO answers VALUES (?,?,?,?)', t.id, item, answer.trim(), correct ? 1 : 0);
     return { correct, ...(a.show_answers && { answer: it.answer, why: it.why }) };
   });
@@ -764,7 +764,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return { type: 'mixed', kid, look: cleanLook(null, kid), names: Object.assign({}, ...list.map((x) => x.content.names)), items: list.map((x, n) => ({ ...drillItem(x.type, x.content, x.item, seed + n), i: x.key, from: x.title })) };
   });
   on('student', 'POST', '/api/my/mistakes/check', (ctx) => {
-    const x = mistakesOf(db, ctx.user.id).find((m) => m.key === ctx.body.item) ?? missing(), given = answerOf(ctx.body), correct = isCorrect(x.type, x.answer, given);
+    const x = mistakesOf(db, ctx.user.id).find((m) => m.key === ctx.body.item) ?? missing(), given = answerOf(ctx.body), correct = isCorrect(x.type, x.answer, given, x.also);
     // Правильна відповідь зараховується, лише коли настав час: повторити двічі поспіль за хвилину — не те саме, що пам’ятати.
     if (!correct || x.state === 'now') db.run('INSERT OR REPLACE INTO drills VALUES (?,?,?,?,?)', ctx.user.id, x.assignment, x.item, correct ? Math.min(ENOUGH, x.streak + 1) : 0, Date.now());
     const news = correct && award(db, ctx.user.id);

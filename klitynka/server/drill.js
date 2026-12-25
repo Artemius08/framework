@@ -7,7 +7,7 @@ import { contentAt } from './stats.js';
 const DAY = 864e5;
 /** Помилку виправлено, коли на неї двічі відповіли правильно, і між цими відповідями минуло щонайменше два дні. */
 export const GAP = 2 * DAY, ENOUGH = 2, SIZE = 10;
-const SEQUENTIAL = ['quiz', 'wheel', 'truefalse', 'typing', 'anagram', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', 'order'];
+const SEQUENTIAL = ['quiz', 'wheel', 'truefalse', 'typing', 'anagram', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', 'order', 'rank', 'phrase'];
 const PLAIN = ['match', 'flash', 'groups', 'gaps', 'crossword', 'sort', 'links'];
 /** Лабіринт, обведення й пари зараховуються за завершення, а пошук слів і підписи не мають сенсу окремо від поля. */
 export const canDrill = (type) => SEQUENTIAL.includes(type) || PLAIN.includes(type);
@@ -50,7 +50,7 @@ export function mistakesOf(db, userId, teacherId = null, now = Date.now()) {
       if (right.has(item)) return [];
       // Нова спроба з тією самою помилкою починає відлік знову.
       const d = drills.get(`${a.id}:${item}`), streak = d && d.at > a.finished ? d.streak : 0;
-      return [{ key: a.id * 1000 + item, assignment: a.id, item, type: a.type, kid: isKid(a.type), subject: a.subject, title: a.title, content, answer: it.answer, why: it.why, streak,
+      return [{ key: a.id * 1000 + item, assignment: a.id, item, type: a.type, kid: isKid(a.type), subject: a.subject, title: a.title, content, answer: it.answer, also: it.also, why: it.why, streak,
         next: streak ? d.at + GAP : 0, state: streak >= ENOUGH ? 'fixed' : streak && d.at + GAP > now ? 'later' : 'now' }];
     });
   });
