@@ -53,6 +53,24 @@ function levelStats(db, asg, level, first) {
   });
 }
 
+/**
+ * П’ять найважчих пунктів серед усіх завдань. Частки рахує сама база, а відповіді читаємо лише для тих завдань, що потрапили до п’ятірки:
+ * у великій школі це десятки тисяч рядків.
+ */
+function hardestOf(db, asg, classes) {
+  const byId = new Map(asg.map((a, n) => [a.id, { a, n }])), groups = new Map(), worst = [];
+  for (const cls of new Set(asg.map((a) => a.class_id))) {
+    const first = `WITH first AS MATERIALIZED (SELECT MIN(t.id) id, t.assignment_id aid, t.level AS level, t.max AS size FROM attempts t JOIN assignments a ON a.id = t.assignment_id
+      JOIN members m ON m.class_id = a.class_id AND m.user_id = t.user_id WHERE a.class_id = ? AND a.id IN (SELECT value FROM json_each(?)) AND t.finished IS NOT NULL GROUP BY t.assignment_id, t.user_id)`, ids = JSON.stringify(asg.filter((a) => a.class_id === cls).map((a) => a.id));
+    for (const g of db.all(`${first} SELECT aid, level, COUNT(*) AS total, MAX(size) AS items FROM first GROUP BY aid, level`, cls, ids)) if (g.total >= 3 && byId.has(g.aid)) groups.set(`${g.aid}:${g.level ?? ''}`, { ...g, right: new Map() });
+    for (const r of db.all(`${first} SELECT f.aid, f.level, w.item, SUM(w.correct) AS good FROM first f CROSS JOIN answers w ON w.attempt_id = f.id GROUP BY f.aid, f.level, w.item`, cls, ids)) groups.get(`${r.aid}:${r.level ?? ''}`)?.right.set(r.item, r.good);
+  }
+  for (const g of groups.values()) for (let i = 0; i < g.items; i++) { const share = (g.right.get(i) ?? 0) / g.total; if (share < 0.6) worst.push({ aid: g.aid, level: g.level, i, share, n: byId.get(g.aid).n }); }
+  worst.sort((x, y) => x.share - y.share || x.n - y.n || LEVEL_IDS.indexOf(x.level) - LEVEL_IDS.indexOf(y.level) || x.i - y.i);
+  const seen = new Map(), stats = (a, level) => { const key = `${a.id}:${level ?? ''}`; if (!seen.has(key)) seen.set(key, itemStats(db, a).filter((it) => it.level === level)); return seen.get(key); };
+  return worst.slice(0, 5).map((w) => { const { a } = byId.get(w.aid), it = stats(a, w.level)[w.i]; return it && { ...it, assignment: a.id, title: a.title, class: classes.find((c) => c.id === a.class_id).name }; }).filter(Boolean);
+}
+
 function trouble(rows, now) {
   const done = rows.filter((r) => r.best).sort((a, b) => a.best.finished - b.best.finished).map((r) => r.best.grade);
   const missed = rows.filter((r) => !r.best && r.due && r.due < now && r.due > r.joined).length;
@@ -74,7 +92,7 @@ export function overview(db, teacherId, classId, days, now = Date.now()) {
   const students = ids.flatMap((id) => db.all(`SELECT u.id, u.name, m.class_id, m.joined FROM members m
     JOIN users u ON u.id = m.user_id WHERE m.class_id = ?`, id));
   const allAsg = ids.flatMap((id) => db.all('SELECT * FROM assignments WHERE class_id = ?', id));
-  const attempts = ids.flatMap((id) => db.all(`SELECT t.* FROM attempts t JOIN assignments a ON a.id = t.assignment_id
+  const attempts = ids.flatMap((id) => db.all(`SELECT t.assignment_id, t.user_id, t.started, t.finished, t.score, t.max FROM attempts t JOIN assignments a ON a.id = t.assignment_id
     JOIN members m ON m.class_id = a.class_id AND m.user_id = t.user_id
     WHERE a.class_id = ? AND t.finished IS NOT NULL AND t.finished >= ? ORDER BY t.id`, id, since));
   const best = bestMap(attempts);
@@ -85,7 +103,8 @@ export function overview(db, teacherId, classId, days, now = Date.now()) {
   const weeks = new Map();
   for (const b of best.values()) {
     const w = Math.floor((now - b.finished) / (7 * DAY));
-    weeks.set(w, [...(weeks.get(w) ?? []), b.grade]);
+    if (!weeks.has(w)) weeks.set(w, []);
+    weeks.get(w).push(b.grade);
   }
   const attention = students.map((s) => ({
     id: s.id, name: s.name, class: classes.find((c) => c.id === s.class_id).name,
@@ -93,10 +112,7 @@ export function overview(db, teacherId, classId, days, now = Date.now()) {
       .map((a) => ({ due: a.due, joined: s.joined, best: best.get(`${a.id}:${s.id}`) })), now),
   })).filter((s) => s.reasons.length).sort((a, b) => b.reasons.length - a.reasons.length || (a.avg ?? 13) - (b.avg ?? 13));
 
-  const hardest = asg.filter((a) => withWork.has(a.id))
-    .flatMap((a) => itemStats(db, a).map((it) => ({ ...it, assignment: a.id, title: a.title, class: classes.find((c) => c.id === a.class_id).name })))
-    .filter((it) => it.total >= 3 && it.correct / it.total < 0.6)
-    .sort((a, b) => a.correct / a.total - b.correct / b.total).slice(0, 5);
+  const hardest = hardestOf(db, asg.filter((a) => withWork.has(a.id)), classes);
 
   const grades = [...best.values()].map((b) => b.grade);
   return {

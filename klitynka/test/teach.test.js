@@ -233,3 +233,20 @@ test('папку можна задати класу за один раз: кож
   assert.equal((await t('POST', '/api/assignments', { activities: [], classes: [c.id] })).status, 400);
   assert.equal((await other('POST', '/api/assignments', { activities: ids, classes: [c.id] })).status, 404);
 });
+
+test('найважчі пункти: рахує база, пропущені всіма пункти теж потрапляють до списку', async () => {
+  const { openDb } = await import('../server/db.js'), { overview } = await import('../server/stats.js'), db = openDb(':memory:');
+  const user = (role, n) => db.insert('INSERT INTO users (role,name,login,pass,created) VALUES (?,?,?,?,?)', role, n, n, 'x', 1), t = user('teacher', 'вчитель');
+  const c = db.insert('INSERT INTO classes (teacher_id,name,code,created) VALUES (?,?,?,?)', t, '5-А', 'AAAAAA', 1), content = JSON.stringify({ questions: ['а', 'б', 'в', 'г'].map((q) => ({ q, options: ['так', 'ні'], correct: 0 })) });
+  const a = db.insert('INSERT INTO activities (title,subject,type,content,teacher_id,updated) VALUES (?,?,?,?,?,?)', 'Проба', 'Математика', 'quiz', content, t, 1);
+  const asg = db.insert('INSERT INTO assignments (class_id,activity_id,title,subject,type,content,due,max_attempts,time_limit,show_answers,created) VALUES (?,?,?,?,?,?,?,?,?,?,?)', c, a, 'Проба', 'Математика', 'quiz', content, null, 3, null, 1, 1);
+  // Пункт 0 — усі правильно, 1 — двоє з трьох помилилися, 2 — усі пропустили, 3 — помилився один. Друга спроба не враховується.
+  for (const [k, marks] of [[1, 0, null, 1], [1, 0, null, 1], [1, 1, null, 0]].entries()) {
+    const u = user('student', `учень${k}`); db.run('INSERT INTO members VALUES (?,?,?)', c, u, 1);
+    for (const m of [marks, [1, 1, 1, 1]]) { const at = db.insert('INSERT INTO attempts (assignment_id,user_id,started,finished,score,max) VALUES (?,?,?,?,?,?)', asg, u, 1, Date.now() - 1000, m.filter(Boolean).length, 4); m.forEach((ok, i) => ok !== null && db.run('INSERT INTO answers VALUES (?,?,?,?)', at, i, ok ? 'так' : 'ні', ok)); }
+  }
+  const { hardest } = overview(db, t, null, 0);
+  assert.deepEqual(hardest.map((x) => [x.prompt, x.correct, x.total, x.skipped]), [['в', 0, 3, 3], ['б', 1, 3, 0]]);
+  assert.deepEqual(hardest[1].topWrong, { answer: 'ні', count: 2 });
+  db.close();
+});
