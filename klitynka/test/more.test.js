@@ -172,3 +172,12 @@ test('картки, що перевертаються, не мають філь�
   const css = ['style.css', 'play.css', 'home.css', 'arcade.css'].map((f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
   for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (sel.split(',').some((s) => /\.(flip|flashcard)(\.[\w-]+|:[\w-]+(\([^)]*\))?)*$/.test(s.trim()))) assert.ok(!/(^|;)(filter|opacity|overflow|mix-blend-mode|clip-path|mask):/.test(body.replace(/\s/g, '')), `${sel.trim()} { ${body} }`);
 });
+test('кожна картинка, яку показує сайт, справді лежить у теці', async () => {
+  const { picUrl } = await import('../public/js/pics.js'), have = new Set(readdirSync(new URL('../public/pics/', import.meta.url))), lost = new Set();
+  const js = readdirSync(new URL('../public/js/', import.meta.url)).filter((f) => f.endsWith('.js') && f !== 'en.js');
+  for (const f of [...js.map((x) => `../public/js/${x}`), ...readdirSync(new URL('../server/', import.meta.url)).filter((x) => x.endsWith('.js')).map((x) => `../server/${x}`)]) {
+    const code = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
+    for (const [m] of code.matchAll(/\p{Extended_Pictographic}(\u200d\p{Extended_Pictographic})*/gu)) if (!'✔▪♥©'.includes(m) && !have.has(picUrl(m).split('/').pop())) lost.add(`${f}: ${m}`);
+  }
+  assert.deepEqual([...lost], []);
+});

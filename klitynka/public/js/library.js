@@ -2,7 +2,7 @@ import { $, lang, LANGS } from './i18n.js';
 import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
-import { canTeams } from './teams.js';
+import { canTeams } from './types.js';
 import { libraryTabs } from './shared.js';
 import { gradeOf } from './scale.js';
 import { PICKS, canPick } from './looks.js';

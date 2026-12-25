@@ -14,7 +14,7 @@ import { shareDialog } from './share.js';
 import { liveDialog } from './live.js';
 import { gradeLine, levelBars, shade, bars } from './charts.js';
 import { IMPORTS, parseList, readFile } from './import.js';
-import { canTeams } from './teams.js';
+import { canTeams } from './types.js';
 import { statBlocks, mistakesList } from './student.js';
 import { withFolders, moveDialog, openFolder } from './folders.js';
 import { publishDialog, publishTag } from './shared.js';

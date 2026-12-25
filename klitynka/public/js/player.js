@@ -121,13 +121,15 @@ export function player(view, { check, finish, hint = null, left = null, answered
     r.correct ? $`${prefix}Правильно. ` : r.given === LATE ? $`${prefix}Час вийшов. ` : $`${prefix}Неправильно. `, r.answer && !(r.correct && String(r.answer).length > 28) && [$('Відповідь: '), rich(r.answer)]));
 
   /** Далі: сама за мить або після кнопки, як обрав учитель. Паузу після правильної відповіді й після помилки вчитель задає повзунками. */
+  /** На телефоні кнопка «Далі» може опинитися під нижнім меню: під’їжджаємо до неї, лише коли її не видно. */
+  const reach = (b) => { const nav = document.querySelector('#top nav'), edge = nav && !document.documentElement.classList.contains('zen') && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight, low = b.getBoundingClientRect().bottom + 12 - edge; if (low > 0) scrollBy({ top: low, behavior: calm() ? 'auto' : 'smooth' }); };
   const onward = (fb, r, next, last, told = null) => {
     const why = r?.why && h('p', { class: 'why' }, picture('💡', 'inline', ''), rich(r.why)), out = dead() && !last;
     const go = () => { clearTimeout(auto); auto = null; if (last || out || calm()) { (last || out ? end : next)(); return; } body.classList.add('leave'); setTimeout(() => { body.classList.remove('leave'); next(); }, 170); };
     const note = out && h('p', { class: 'bad' }, $('Життя закінчилися. Подивимося результат'));
     if (look.pace === 'hand') {
       const b = btn(last || out ? finishLabel : $('Далі'), go, 'main big');
-      fb.replaceChildren(...[r && verdict(r), note, why, b].filter(Boolean)); b.focus({ preventScroll: true });
+      fb.replaceChildren(...[r && verdict(r), note, why, b].filter(Boolean)); b.focus({ preventScroll: true }); reach(b);
       return;
     }
     const ms = Number(r?.correct ? look.wait : look.waitBad) * 1000;

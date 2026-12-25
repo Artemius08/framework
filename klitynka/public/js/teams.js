@@ -8,10 +8,8 @@ import { effect, toggleZen } from './stage.js';
 import { heroPic } from './game.js';
 import { sfx, playMusic, stopMusic } from './audio.js';
 import { CHARS } from './heroes.js';
+import { canTeams } from './types.js';
 
-/** Тут учні кажуть відповідь уголос, а вчитель зараховує. */
-const SPOKEN = ['match', 'twins', 'guess', 'anagram', 'typing', 'crossword', 'flash', 'rank', 'phrase'];
-export const canTeams = (type) => ['quiz', 'truefalse', 'wheel', 'groups', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', ...SPOKEN].includes(type);
 const COLORS = ['#d6284b', '#1d5fd6', '#1c7c3c', '#b45f00'], START = [[$('Лисички'), 'fox'], [$('Ведмеді'), 'bear'], [$('Панди'), 'panda'], [$('Динозаври'), 'dino']], POINTS = 100;
 
 export async function teams(path, back) {

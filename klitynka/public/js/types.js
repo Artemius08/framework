@@ -35,3 +35,6 @@ export const KID_TYPES = {
   memory: [$('Знайди пари'), $('Відкривати картки й запам’ятовувати'), '🃏', '#ff9ebb'],
   maze: [$('Лабіринт'), $('Провести героя до мети'), '🌀', '#7fd1ae'],
 };
+/** Види для командної гри на дошці. У SPOKEN команда відповідає вголос, а зараховує вчитель. */
+export const SPOKEN = ['match', 'twins', 'guess', 'anagram', 'typing', 'crossword', 'flash', 'rank', 'phrase'];
+export const canTeams = (type) => ['quiz', 'truefalse', 'wheel', 'groups', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', ...SPOKEN].includes(type);
