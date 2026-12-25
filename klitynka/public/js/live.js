@@ -9,6 +9,10 @@ import { bgStyle } from './looks.js';
 import { qr } from './qr.js';
 import { sfx, playMusic, stopMusic } from './audio.js';
 
+// Кожному гравцеві свій герой: за номером або ім’ям, щоб він не мінявся від запитання до запитання
+const CREW = ['fox', 'bunny', 'dino', 'panda', 'robot', 'bear', 'cat'];
+const heroOf = (key) => CREW[[...String(key)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % CREW.length];
+
 export const SHAPES = [['#d6284b', 'M12 3L22 20H2Z'], ['#1d5fd6', 'M12 2L22 12L12 22L2 12Z'], ['#9a6400', 'M12 2.5a9.5 9.5 0 1 0 .01 0Z'], ['#1c7c3c', 'M3 3H21V21H3Z'], ['#7337c7', 'M12 2l3 7 7 .6-5.4 4.7L18.300 22 12 17.700 5.700 22l1.700-7.700L2 9.600 9 9Z'], ['#0c7285', 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6Z']];
 export const shape = (k) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('viewBox', '0 0 24 24'); el.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(el.namespaceURI, 'path'); p.setAttribute('d', SHAPES[k][1]); p.setAttribute('fill', '#fff'); el.append(p); return el; };
 export const optionBody = (o) => (o.pics ? h('span', { class: 'o-pics' }, o.pics.map((p) => picture(p, '', ''))) : o.pic || isPic(o.v) || isOwn(o.v) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v));
@@ -78,7 +82,7 @@ export async function host(code) {
     }
     if (g.phase === 'end') {
       const top = g.players.slice(0, 3), order = [1, 0, 2].filter((k) => top[k]);
-      inner.replaceChildren(...[h('h1', { class: 'l-title' }, $('Переможці')), h('div', { class: 'podium' }, order.map((k) => h('div', { class: `p${k + 1}` }, picture(['🥇', '🥈', '🥉'][k], '', ''), h('b', null, top[k].name), h('span', null, pl(top[k].score, $('бал'), $('бали'), $('балів')))))),
+      inner.replaceChildren(...[h('h1', { class: 'l-title' }, $('Переможці')), h('div', { class: 'podium' }, order.map((k) => h('div', { class: `p${k + 1}` }, h('img', { class: 'champ', src: `/game/big-${heroOf(top[k].id ?? top[k].name)}.webp`, alt: '' }), picture(['🥇', '🥈', '🥉'][k], '', ''), h('b', null, top[k].name), h('span', null, pl(top[k].score, $('бал'), $('бали'), $('балів')))))),
         g.players.length > 3 && h('ol', { class: 'l-rest', start: 4 }, g.players.slice(3, 13).map((p) => h('li', null, h('b', null, p.name), h('span', { class: 'num' }, String(p.score))))), bar(quit(), g.report.asks.length > 0 && btn($('Як упорався клас'), () => reportDialog(g.title, g.report), 'big'), btn($('Зіграти ще раз'), () => post(`/live/${code}/again`), 'main big'))].filter(Boolean));
       return;
     }
@@ -91,7 +95,7 @@ export async function host(code) {
       !q.options && ask && partsOf(q), !q.options && !ask && h('div', { class: 'l-right' }, rightOf(g), h('span', null, $`Правильно відповіли ${g.right} з ${g.players.length}`)),
       q.options && h('div', { class: `l-opts ${ask ? '' : 'shown'}` }, q.options.map((o, k) => h('div', { class: `l-opt ${right(o) ? 'right' : ''}`, style: `--tone:${SHAPES[k][0]}` }, shape(k), optionBody(o), !ask && h('em', { class: 'num', 'aria-label': $`Обрали: ${g.votes[o.v] ?? 0}` }, String(g.votes[o.v] ?? 0))))),
       !ask && g.why && h('p', { class: 'l-why' }, picture('💡', 'inline', ''), g.why),
-      !ask && h('ol', { class: 'l-table' }, g.players.slice(0, 5).map((p) => h('li', null, h('b', null, p.name), p.gain > 0 && h('span', { class: 'gain' }, `+${p.gain}`), h('span', { class: 'num' }, String(p.score))))),
+      !ask && h('ol', { class: 'l-table' }, g.players.slice(0, 5).map((p, i) => h('li', { style: `--i:${i};--w:${Math.round((p.score / Math.max(1, g.players[0].score)) * 100)}%` }, h('i', { class: 'l-place' }, String(i + 1)), h('img', { src: `/game/h-${heroOf(p.id ?? p.name)}.webp`, alt: '' }), h('b', null, p.name), p.gain > 0 && h('span', { class: 'gain' }, `+${p.gain}`), h('span', { class: 'num' }, String(p.score))))),
       bar(quit(), next(ask ? $('Показати відповідь') : g.at + 1 === g.total ? $('Підсумки') : $('Наступне запитання')))].filter(Boolean));
   }, () => inner.replaceChildren(empty($('Гру завершено'), $('Цієї гри вже немає. Створіть нову зі списку вправ.'), link($('До вправ'), '/activities', 'btn main'))));
   root.append(inner);
@@ -121,7 +125,7 @@ export function pad(token) {
     if (g.phase === 'reveal') {
       navigator.vibrate?.(g.correct ? 60 : [40, 60, 40]);
       const a = g.answer;
-      inner.replaceChildren(top, h('div', { class: `l-msg ${g.correct ? 'good' : 'bad'}` }, h('h1', null, g.correct ? $('Правильно!') : g.given === null ? $('Час вийшов') : $('Не цього разу')), g.correct ? h('p', null, h('b', null, `+${g.gain}`), g.streak > 1 ? $` і серія ${g.streak}` : '') : h(g.question.steps ? 'div' : 'p', { class: 'l-was' }, $('Правильно: '), g.question.steps ? rightOf(g) : isPic(a) || isOwn(a) ? picture(a) : rich(a)), h('p', null, $`Зараз ти на ${g.place} місці`)));
+      inner.replaceChildren(top, h('div', { class: `l-msg ${g.correct ? 'good' : 'bad'}` }, h('div', { class: 'l-token', 'aria-hidden': 'true' }, picture(g.correct ? '🌟' : '🌱', '', '')), h('h1', null, g.correct ? $('Правильно!') : g.given === null ? $('Час вийшов') : $('Не цього разу')), g.correct ? h('p', null, h('b', null, `+${g.gain}`), g.streak > 1 ? $` і серія ${g.streak}` : '') : h(g.question.steps ? 'div' : 'p', { class: 'l-was' }, $('Правильно: '), g.question.steps ? rightOf(g) : isPic(a) || isOwn(a) ? picture(a) : rich(a)), h('p', null, $`Зараз ти на ${g.place} місці`)));
       return;
     }
     if (g.given !== null) { inner.replaceChildren(top, big($('Відповідь прийнято'), $('Чекаємо на інших'), '🎯')); return; }
