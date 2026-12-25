@@ -54,7 +54,7 @@ export async function teams(path, back) {
     const step = (n) => {
       stopTimers();
       if (n >= total) { finale(team); return; }
-      const q = view.items[n], first = n % team.length, tried = [], options = view.type === 'groups' ? view.groups.map((v) => ({ v })) : q.options?.map((o) => (typeof o === 'string' ? { v: o } : o));
+      const q = view.items[n], first = n % team.length, tried = [], options = ['groups', 'paint'].includes(view.type) ? view.groups.map((v) => ({ v })) : q.options?.map((o) => (typeof o === 'string' ? { v: o } : o));
       turn = first; drawRace();
       const say = h('p', { class: 't-turn', role: 'status' }), foot = h('div', { class: 'l-bar' }), clockBox = h('div');
       const turnText = () => { say.style.setProperty('--tone', COLORS[turn]); say.replaceChildren(heroPic({ kind: team[turn].kind, wear: [] }), h('span', null, tried.length ? $('Шанс для команди ') : $('Відповідає команда '), h('b', null, team[turn].name))); };

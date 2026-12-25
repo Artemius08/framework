@@ -8,7 +8,7 @@ const DAY = 864e5;
 /** Помилку виправлено, коли на неї двічі відповіли правильно, і між цими відповідями минуло щонайменше два дні. */
 export const GAP = 2 * DAY, ENOUGH = 2, SIZE = 10;
 const SEQUENTIAL = ['quiz', 'wheel', 'truefalse', 'typing', 'anagram', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', 'order', 'rank', 'phrase'];
-const PLAIN = ['match', 'twins', 'guess', 'flash', 'groups', 'gaps', 'crossword', 'sort', 'links'];
+const PLAIN = ['match', 'twins', 'guess', 'flash', 'groups', 'paint', 'gaps', 'crossword', 'sort', 'links'];
 /** Лабіринт, обведення й пари зараховуються за завершення, а пошук слів і підписи не мають сенсу окремо від поля. */
 /** Пункти цих видів ідуть групами або парами, тож поодинці їх треба перемішати. */
 export const isLoose = (type) => PLAIN.includes(type);
@@ -27,6 +27,7 @@ function drill(type, content, item, seed) {
   }
   const others = itemsOf(type, content).map((x) => x.answer);
   if (type === 'crossword' || type === 'guess') return { kind: 'typing', prompt: it.prompt };
+  if (type === 'paint') return { kind: 'ask', prompt: it.prompt, options: content.groups.map((g) => g.name) };
   if (type === 'groups') return { kind: 'ask', prompt: $`До якої групи належить «${it.prompt}»?`, options: content.groups.map((g) => g.name) };
   if (type === 'sort') return { kind: 'ask', prompt: $`Куди покласти: ${content.baskets.map((b) => b.name.toLowerCase()).join($(' чи '))}?`, scene: { pics: [content.baskets.flatMap((b) => b.pics)[item]] }, options: content.baskets.map((b) => ({ v: b.name, text: b.name })) };
   if (type === 'links') return { kind: 'ask', prompt: content.q || $('З’єднай пари'), scene: { pics: [content.links[item].a] }, options: pickFrom(others, 3).map(picOpt) };

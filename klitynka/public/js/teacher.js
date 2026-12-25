@@ -25,6 +25,7 @@ import { assignDialog, termDialog, remindDialog, commentDialog, levelTable, LEVE
 import { remakeDialog } from './remake.js';
 import { examDialog, canExam } from './exam.js';
 import { answerTable } from './answers.js';
+import { ARTS, artFor } from './arts.js';
 
 const pct = (it) => (it.total ? Math.round((it.correct / it.total) * 100) : 0);
 const reason = (r) => (r.kind === 'low' ? h('span', { class: 'tag bad' }, $`Середня ${gradeText(r.avg, true)}`)
@@ -206,6 +207,13 @@ export async function editor(id, user) {
       kids = [h('h2', null, $('Групи')), h('div', { class: 'two' }, c.groups.map((g, i) => h('div', { class: 'stack' }, field($`Назва групи ${i + 1}`, bind(g, 'name', { 'data-first': true, maxlength: 60 })),
         field($('Слова, кожне з нового рядка'), h('textarea', { value: g.words.join('\n'), rows: 6, oninput: (e) => { g.words = e.target.value.split('\n'); } })), h('div', null, del(c.groups, i, 2, $`групу ${i + 1}`))))),
       c.groups.length < 6 && add($('Додати групу'), c.groups, blank.group)];
+    } else if (type === 'paint') {
+      const n = () => c.groups.reduce((q, g) => q + g.words.filter((w) => w.trim()).length, 0), all = h('p', { class: 'small soft', role: 'status' }), count = () => { all.textContent = $`Завдань: ${n()} із 24`; };
+      kids = [h('h2', null, $('Малюнок')), h('div', { class: 'artpick', role: 'group', 'aria-label': $('Малюнок') }, Object.entries(ARTS).map(([k, x]) => h('button', { type: 'button', 'aria-pressed': String(artFor(c.art) === k), onclick: () => { c.art = k; dirty = true; draw(); } }, h('img', { src: `/game/art-${k}.webp`, alt: '', loading: 'lazy', width: 320, height: 240 }), x.name))),
+        h('h2', null, $('Відповіді та завдання')), h('p', { class: 'soft small' }, $('Кожна відповідь дістане свою фарбу. Учень розв’язує завдання й зафарбовує частину малюнка.')),
+        h('div', { class: 'two' }, c.groups.map((g, i) => h('div', { class: 'stack' }, field($`Відповідь ${i + 1}`, bind(g, 'name', { 'data-first': true, maxlength: 60, placeholder: ['5', '6', '7', '8', '9', '10'][i] })),
+          field($('Завдання, кожне з нового рядка'), h('textarea', { value: g.words.join('\n'), rows: 5, placeholder: ['2 + 3\n4 + 1', '3 + 3\n5 + 1', '3 + 4\n6 + 1', '4 + 4\n6 + 2', '5 + 4\n8 + 1', '5 + 5\n7 + 3'][i], oninput: (e) => { g.words = e.target.value.split('\n'); count(); } })), h('div', null, del(c.groups, i, 2, $`відповідь ${i + 1}`))))),
+        c.groups.length < 6 && add($('Додати відповідь'), c.groups, blank.group), all]; count();
     } else if (type === 'rank') {
       kids = [h('h2', null, $('Що розставити')), h('p', { class: 'soft small' }, $('Впишіть рядки в правильному порядку, від першого до останнього. Учень побачить їх перемішаними.')), h('div', { class: 'stack' }, c.ranks.map((x, i) => h('div', { class: 'eq' },
         h('div', { class: 'row', style: 'flex-wrap:nowrap' }, bind(x, 'q', { placeholder: $('Наприклад: Розставте події від найдавнішої'), 'aria-label': $`Завдання ${i + 1}`, 'data-first': true, maxlength: 300 }), del(c.ranks, i, 1, $`завдання ${i + 1}`)),
@@ -310,6 +318,7 @@ export async function editor(id, user) {
     }
     if (type === 'truefalse') return { statements: c.statements.filter((x) => x.q.trim()).map((x) => ({ q: x.q, answer: x.answer, ...plus(x) })) };
     if (type === 'groups') return { groups: c.groups.map((g) => ({ name: g.name, words: g.words.filter((w) => w.trim()) })) };
+    if (type === 'paint') return { art: artFor(c.art), groups: c.groups.map((g) => ({ name: g.name, words: g.words.filter((w) => w.trim()) })) };
     if (type === 'gaps') return { text: c.text };
     return { pairs: c.pairs.filter((p) => p.a.trim() || p.b.trim()) };
   }
@@ -338,7 +347,7 @@ export async function editor(id, user) {
   };
   // ── Приклади з математики ──
   const mathBtn = btn($('Приклади з математики'), async () => (await import('./maths.js')).mathDialog(type, speech, (content) => {
-    for (const [k, v] of Object.entries(content)) c[k] = [...c[k].filter((x) => !isBlank(x)), ...v];
+    for (const [k, v] of Object.entries(content)) c[k] = joined(k, c[k], v);
     if (!subject.value.trim()) subject.value = speech === 'en' ? 'Maths' : 'Математика';
     dirty = true; draw();
   }));
@@ -354,7 +363,7 @@ export async function editor(id, user) {
     const file = h('input', { type: 'file', class: 'sr', accept: '.xlsx,.docx,.csv,.tsv,.txt', onchange: async () => { if (!file.files[0]) return; try { t.value = await readFile(file.files[0]); check(); } catch (e) { seen.replaceChildren(h('p', { class: 'err' }, e.message)); } file.value = ''; } });
     const d = modal($('Імпорт списком'), h('div', { class: 'stack' }, h('p', null, about), h('div', { class: 'row adder' }, h('label', { class: 'btn' }, file, $('Обрати файл')), h('span', { class: 'small soft' }, $('Excel, Word, CSV або текст'))), t, seen), { ok: $('Додати до вправи'), onok: () => {
       if (!got?.n) throw new Error($('Спершу вставте список або оберіть файл'));
-      for (const [k, v] of Object.entries(got.content)) c[k] = typeof v === 'string' ? [c[k].trim(), v].filter(Boolean).join('\n\n') : [...c[k].filter((x) => !isBlank(x)), ...v];
+      for (const [k, v] of Object.entries(got.content)) c[k] = typeof v === 'string' ? [c[k].trim(), v].filter(Boolean).join('\n\n') : joined(k, c[k], v);
       dirty = true; draw(); toast($`Додано: ${got.n}. Перегляньте перед збереженням`);
     } });
     d.classList.add('wide-dialog');
@@ -364,6 +373,13 @@ export async function editor(id, user) {
   const level = h('select', null, [['preschool', $('Дошкільнята')], ['primary', $('1–4 класи')], ['middle', $('5–9 класи')], ['senior', $('10–11 класи')]].map(([v, t]) => h('option', { value: v }, t)));
   const count = h('input', { type: 'number', min: 3, max: 15, value: 6 });
   const wait = h('p', { class: 'small', role: 'status' });
+  /** Додати нове до вже введеного. Групи з однаковою назвою зливаються в одну. */
+  const joined = (k, old, add) => {
+    const now = old.filter((x) => !isBlank(x)); if (k !== 'groups') return [...now, ...add];
+    const out = now.map((g) => ({ ...g, words: g.words.filter((w) => w.trim()) }));
+    for (const g of add) { const same = out.find((x) => x.name.trim().toLowerCase() === g.name.trim().toLowerCase()); if (same) same.words.push(...g.words.filter((w) => !same.words.includes(w))); else out.push(g); }
+    return out;
+  };
   const isBlank = (x) => (Array.isArray(x) ? x.every(isBlank) : x && typeof x === 'object' ? ['q', 'a', 'b', 'name', 'text', 'words', 'options', 'seq', 'pics'].every((k) => !(k in x) || isBlank(x[k])) : x === null || !String(x).trim());
   const aiBox = h('section', { class: 'sheet ai', id: 'aibox', hidden: true }, h('h2', null, $('Скласти за допомогою ШІ')), aiOn ? [
     h('div', { class: 'ai-form' }, field($('Тема'), topic), field($('Вік'), level), field($('Пунктів'), count),
@@ -390,7 +406,7 @@ export async function editor(id, user) {
   const aiBtn = h('button', { type: 'button', class: 'btn', 'aria-expanded': 'false', 'aria-controls': 'aibox', onclick: () => { showAi(aiBox.hidden); if (!aiBox.hidden && aiOn) topic.focus(); } }, picture('🪄', '', ''), $('Скласти за допомогою ШІ'));
   const helpBox = h('section', { class: 'sheet helpers' }, h('h2', null, $('Швидке наповнення')), h('div', { class: 'help-row' }, aiBtn, listBtn, mathBtn));
   listBtn.prepend(picture('📝', '', '')); mathBtn.prepend(picture('🔢', '', ''));
-  const syncLevel = () => { listBtn.hidden = !IMPORTS[type]; mathBtn.hidden = !['quiz', 'wheel', 'typing', 'truefalse', 'match'].includes(type); aiBtn.hidden = ['maze', 'puzzle', 'labels'].includes(type); if (aiBtn.hidden) showAi(false); helpBox.hidden = aiBtn.hidden && listBtn.hidden && mathBtn.hidden; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
+  const syncLevel = () => { listBtn.hidden = !IMPORTS[type]; mathBtn.hidden = !['quiz', 'wheel', 'typing', 'truefalse', 'match', 'paint'].includes(type); aiBtn.hidden = ['maze', 'puzzle', 'labels'].includes(type); if (aiBtn.hidden) showAi(false); helpBox.hidden = aiBtn.hidden && listBtn.hidden && mathBtn.hidden; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
 
   // ── Оформлення ──
   const lookBox = h('section', { class: 'sheet' }), rulesBox = h('section', { class: 'sheet' });
@@ -448,7 +464,7 @@ export async function editor(id, user) {
       h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах герой біжить унизу екрана, а фон лишається спокійним.')),
       group($('Герой вправи'), 'hero', HEROES, 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : null, n]),
       group($('Святковий ефект наприкінці'), 'fx', FX, 'chips', (v, n) => n), look.bg !== 'zoshyt' && group($('Рух фону'), 'motion', MOTION, 'chips', (v, n) => n)].filter(Boolean));
-    const seq = !['match', 'groups', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'twins', 'sort', 'links', 'trace', 'maze', 'puzzle'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
+    const seq = !['match', 'groups', 'paint', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'twins', 'sort', 'links', 'trace', 'maze', 'puzzle'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
     rulesBox.replaceChildren(...[h('h2', null, $('Ігрові режими')), h('div', { class: 'row' }, RULES.map(([n, v]) => h('button', { type: 'button', class: 'btn', onclick: () => setLook({ ...v, pace: isKid(type) ? 'auto' : v.pace }) }, n))),
       type !== 'flash' && group($('Наступне завдання відкривається'), 'pace', PACE, 'chips', (v, n) => n),
       type !== 'flash' && look.pace === 'auto' && h('div', { class: 'waits' }, slider('wait', $('Пауза після правильної відповіді')), slider('waitBad', $('Пауза після помилки'), $('Залиште час, щоб учень побачив правильну відповідь і прочитав пояснення.'))),

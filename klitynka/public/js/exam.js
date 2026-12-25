@@ -3,7 +3,7 @@ import { $ } from './i18n.js';
 import { h, get, post, modal, typeName, go, toast, pl, field } from './ui.js';
 import { questionsOf, draw } from './convert.js';
 
-const FROM = new Set(['quiz', 'truefalse', 'wheel', 'match', 'twins', 'flash', 'groups', 'gaps', 'typing', 'anagram', 'guess', 'crossword']);
+const FROM = new Set(['quiz', 'truefalse', 'wheel', 'match', 'twins', 'flash', 'groups', 'paint', 'gaps', 'typing', 'anagram', 'guess', 'crossword']);
 export const canExam = (list) => list.filter((a) => FROM.has(a.type)).length > 1;
 const MOST = 60;
 /** chosen — номери вправ, позначених одразу (наприклад, уся папка). */

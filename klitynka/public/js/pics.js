@@ -221,6 +221,6 @@ export const picsSpeak = (l) => { told = l; };
 export const picName = (p, l = told ?? lang()) => (l === 'en' ? PICS_EN[p] : undefined) ?? PICS[p];
 export const nameOf = (p) => picName(p) ?? NAMES.get(p) ?? ((told ?? lang()) === 'en' ? 'picture' : 'картинка');
 export const isOwn = (e) => typeof e === 'string' && /^my:[a-f0-9]{32}$/.test(e);
-export const picUrl = (e) => isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.webp`;
+export const picUrl = (e) => String(e).startsWith('art:') ? `/game/art-${e.slice(4)}.webp` : isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.webp`;
 export const isPic = (e) => Object.hasOwn(PICS, e);
 export { PICS_EN };

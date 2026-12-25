@@ -6,6 +6,7 @@ export const TYPES = {
   quiz: [$('Вікторина'), $('Запитання з варіантами відповіді'), '🏆', '#2447d8'],
   match: [$('Знайди пару'), $('З’єднати слово з поясненням'), '🧩', '#7440c9'],
   groups: [$('Групування'), $('Розкласти слова за групами'), '🧺', '#0b7285'],
+  paint: [$('Розфарбуй за відповідями'), $('Розв’язати й зафарбувати частину малюнка'), '🎨', '#c2255c'],
   gaps: [$('Пропущені слова'), $('Вставити слова в текст'), '✏', '#b3401a'],
   truefalse: [$('Правда чи неправда'), $('Оцінити твердження'), '⚖', '#a61e4d'],
   anagram: [$('Анаграма'), $('Скласти слово з літер за підказкою'), '🔤', '#1c6b45'],
@@ -38,7 +39,7 @@ export const KID_TYPES = {
 };
 /** Види для командної гри на дошці. У SPOKEN команда відповідає вголос, а зараховує вчитель. */
 export const SPOKEN = ['match', 'twins', 'guess', 'anagram', 'typing', 'crossword', 'flash', 'rank', 'phrase'];
-export const canTeams = (type) => ['quiz', 'truefalse', 'wheel', 'groups', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', ...SPOKEN].includes(type);
+export const canTeams = (type) => ['quiz', 'truefalse', 'wheel', 'groups', 'paint', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', ...SPOKEN].includes(type);
 /** Інструменти для уроку: назва, опис, картинка. Адреса кожного потрібна й серверу. */
 export const TOOLS = {
   wheel: [$('Колесо імен'), $('Хто відповідає наступним? Колесо обере чесно й без образ.'), '🎡'],

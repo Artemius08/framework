@@ -283,3 +283,19 @@ export function ghost(i) {
   const o = group(mesh(shade(weld(put(g, c), [-1, 1].map((k) => put(sph(16, 12), c, [k * 0.92, -0.05, 0.25], [0.17, 0.26, 0.17], [0, 0, k * 0.9]))), 0.6), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, side: T.DoubleSide })), mesh(weld([-1, 1].map((k) => [put(sph(24, 18), '#ffffff', [k * 0.3, 0.3, 0.68], [0.22, 0.28, 0.14]), put(sph(20, 14), '#1b2350', [k * 0.27 + 0.05, 0.28, 0.79], [0.11, 0.14, 0.06]), put(sph(16, 12), '#ff6f9a', [k * 0.52, 0.02, 0.66], [0.11, 0.07, 0.05])]), put(sph(20, 14), '#8c2a55', [0.02, -0.06, 0.8], [0.12, i === 1 ? 0.13 : 0.08, 0.05])), MAT.shiny));
   o.rotation.y = 0.35; return o;
 }
+
+// ── Фарби й пензель ──
+const PAINT = ['#ef4444', '#fb923c', '#ffc93c', '#43b86a', '#3b8af2', '#9368e8', '#f77fb2', '#b07a4a'];
+export function pot(i) {
+  const c = PAINT[i], tin = '#dfe6f4', r = dice(i + 31);
+  const drips = Array.from({ length: 9 }, (_, k) => { const a = k * TAU / 9 + r(-0.12, 0.12), L = r(0.12, 0.62), x = Math.cos(a) * 0.99, z = Math.sin(a) * 0.99; return [put(cap(0.13, L), c, [x, 0.86 - L / 2, z], [1, 1, 0.8], [0, -a + 1.5708, 0]), put(sph(16, 12), c, [x * 1.01, 0.84 - L, z * 1.01], [0.155, 0.18, 0.14], [0, -a + 1.5708, 0])]; });
+  const body = mesh(shade(weld(put(lathe(round([[0.0001, -0.96], [0.86, -0.96], [0.9, -0.9], [0.98, 0.84], [1.04, 0.9], [0.98, 0.95], [0.92, 0.88], [0.9, 0.7], [0.0001, 0.7]], 2, false), 72), tin), put(ring(0.045, TAU, 60), '#b9c5dc', [0, -0.86, 0], [0.92, 0.92, 1], [1.5708, 0, 0]), [-1, 1].map((k) => put(sph(16, 12), '#a9b6d1', [k * 1.02, 0.5, 0], 0.1))), 0.7), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.25 }));
+  const wet = mesh(weld(put(cyl(1, 1, 60), c, [0, 0.86, 0], [0.95, 0.08, 0.95]), put(ring(0.09, TAU, 60), c, [0, 0.9, 0], [0.97, 0.97, 1], [1.5708, 0, 0]), drips), MAT.shiny);
+  const grip = mesh(put(ring(0.04, Math.PI, 40), '#8794b3', [0, 0.52, 0], [1.04, 1.12, 1], [-0.42, 0, 0]));
+  const o = group(body, wet, grip); o.rotation.set(0.34, 0.3, 0); return o;
+}
+export function brush() {
+  const hair = lathe(round([[0.0001, 0.98], [0.1, 0.84], [0.25, 0.5], [0.27, 0.2], [0.2, 0]], 2, false), 40);
+  const o = group(mesh(shade(weld(put(lathe(round([[0.0001, -1.7], [0.08, -1.66], [0.15, -1.1], [0.1, -0.5], [0.17, -0.2], [0.17, 0]], 2, false), 40), '#ffb01f'), put(cyl(0.21, 0.18, 40), '#cfd8ea', [0, 0.06, 0], [1, 0.36, 1]), put(ring(0.03, TAU, 40), '#96a3c0', [0, 0.16, 0], [0.2, 0.2, 1], [1.5708, 0, 0])), 0.6), MAT.shiny), mesh(shade(put(hair, '#7a4a2b', [0, 0.2, 0]), 0.6)));
+  o.rotation.set(0, 0.4, Math.PI - 0.6); return o;
+}

@@ -3,6 +3,7 @@ import { seal } from '../public/js/seal.js';
 import { $, lang } from '../public/js/i18n.js';
 import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
 import { PUZZLE_BGS } from '../public/js/looks.js';
+import { artFor, shares } from '../public/js/arts.js';
 import { inLang } from './lang.js';
 import { crossword, wordsearch } from './grids.js';
 
@@ -399,6 +400,16 @@ const TYPES = {
       items: shuffle(c.groups.flatMap((g) => g.words).map((w, i) => ({ i, prompt: w })), rng),
     }),
   },
+  // Те саме групування, тільки кожна відповідь має свою фарбу, а кожне завдання — частину малюнка.
+  paint: {
+    clean: (c) => {
+      const { groups } = TYPES.groups.clean({ groups: c.groups });
+      if (groups.reduce((n, g) => n + g.words.length, 0) > 24) bad($('На малюнку вистачить місця для 24 завдань'));
+      return { art: artFor(c.art), groups };
+    },
+    items: (c) => TYPES.groups.items(c),
+    view: (c, rng) => { const { paints, cells, flags } = shares(c.art, c.groups.map((g) => g.words.length)), v = TYPES.groups.view(c, rng); return { ...v, items: v.items.map((x) => ({ ...x, cells: cells[x.i] })), art: c.art, paints, flags }; },
+  },
   gaps: {
     clean: (c) => {
       if (typeof c.text !== 'string' || !c.text.trim()) bad($('Введіть текст'));
@@ -436,6 +447,7 @@ export const isKid = (t) => Object.hasOwn(KID_TYPES, t);
 /** Перша картинка вправи — для обкладинки. */
 export const coverPic = (type, c) => {
   if (type === 'labels') return c.pic;
+  if (type === 'paint') return `art:${c.art}`;
   if (!isKid(type) || type === 'trace') return null;
   const x = Object.values(c).find(Array.isArray)[0];
   return typeof x === 'string' ? x : x.pic ?? x.options?.[x.correct] ?? x.next ?? x.seq?.at(-1) ?? x.hero ?? x.pics?.[0] ?? x.a;
@@ -485,6 +497,6 @@ export function partOf(type, content, order, n) {
 }
 /** Та сама вправа, але лише з пунктами, де були помилки. null, якщо так повторити не можна. */
 export function onlyItems(view, keep) {
-  if (['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'].includes(view.type)) return null;
+  if (['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels', 'paint'].includes(view.type)) return null;
   return { ...view, items: view.items.filter((x) => keep.has(x.i)) };
 }

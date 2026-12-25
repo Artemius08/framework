@@ -60,6 +60,7 @@ const out = await page.evaluate(async ([only, samples]) => {
     A.TONES.forEach((_, i) => { shot(`door-${i}`, () => A.door(i), A.DOOR_SHOT); shot(`caps-${i}`, () => { const b = makeHero({ kind: ['bunny', 'cat', 'bear', 'unicorn', 'penguin', 'panda'][i] }); b.pose('cheer'); for (let n = 0; n < 5; n++) b.tick(0.05); return A.capsule(i, b); }, { size: 2.35, y: 0, px: 190 }); shot(`food-${i}`, () => A.food(i, NEW), { size: 2.5, y: 0, px: 170 }); });
     [0, 1, 2].forEach((k) => { shot(`yum-${k}`, () => A.yum(k), { size: 3.7, y: 0.2, px: 300 }); shot(`ghost-${k}`, () => A.ghost(k), { size: 2.35, y: 0.06, px: 110 }); });
   }
+  if (want('paint')) { const A = await import('/arcade.js'); for (let i = 0; i < 8; i++) shot(`pot-${i}`, () => A.pot(i), { size: 3.0, y: 0.34, px: 220 }); shot('brush', () => A.brush(), { size: 2.7, x: 0.3, y: 0.42, px: 180 }); }
   Math.random = still; return pics;
 }, [only.filter((x) => !/^\d/.test(x)), Number(only.find((x) => /^\d/.test(x)) ?? 24)]);
 mkdirSync(`${pub}/game`, { recursive: true });

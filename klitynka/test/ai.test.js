@@ -103,3 +103,26 @@ test('нові дошкільні шаблони: межі, лабіринт і 
   assert.deepEqual(salvage('links', { q: 'Хто?', links: [{ a: '🐰', b: '🥕' }, { a: '🐰', b: '🍌' }, { a: '🐵', b: '🍌' }] }).links.length, 2);
   assert.deepEqual(salvage('memory', { memory: ['🐱', '✂️', '🛸'] }).memory, ['🐱', '✂']);
 });
+
+test('розмальовка: кожна частина має рівно одне завдання, а кожне завдання має свою частину', async () => {
+  const { ARTS, PAINTS, shares } = await import('../public/js/arts.js');
+  for (const art of Object.keys(ARTS)) for (const sizes of [[1, 1], [2, 2], [7, 7], [4, 4, 4, 4], [3, 3, 3, 3, 3], [4, 4, 4, 4, 4, 4], [19, 1, 1, 1, 1, 1], [1, 2, 3, 4, 5, 6]]) {
+    const { paints, cells, flags } = shares(art, sizes), n = ARTS[art].parts.length, all = cells.flat();
+    assert.equal(cells.length, sizes.reduce((a, b) => a + b), art);
+    assert.ok(cells.every((x) => x.length > 0), `${art} ${sizes}`);
+    assert.deepEqual(all.toSorted((a, b) => a - b), Array.from({ length: n + flags }, (_, i) => i), `${art} ${sizes}`);
+    assert.equal(new Set(paints).size, sizes.length); assert.ok(paints.every((x) => PAINTS[x]));
+  }
+});
+
+test('розмальовка: перевірка, картинка, переробка з вікторини й приклади', async () => {
+  const { cleanContent, viewOf, judge, coverPic } = await import('../server/content.js'), { convert } = await import('../public/js/convert.js'), { alike, contentOf } = await import('../public/js/maths.js');
+  const c = cleanContent('paint', { art: 'хтозна', groups: [{ name: '5', words: ['2 + 3', '4 + 1'] }, { name: '6', words: ['3 + 3'] }] }), v = viewOf('paint', c, 7);
+  assert.equal(c.art, 'butterfly'); assert.equal(coverPic('paint', c), 'art:butterfly'); assert.ok(!JSON.stringify(v.items).includes('answer'));
+  assert.equal(judge('paint', c, 0, '5').correct, true); assert.deepEqual([judge('paint', c, 2, '5').correct, judge('paint', c, 2, '5').answer], [false, '6']);
+  assert.throws(() => cleanContent('paint', { groups: [{ name: 'а', words: Array.from({ length: 20 }, (_, i) => `x${i}`) }, { name: 'б', words: Array.from({ length: 20 }, (_, i) => `y${i}`) }] }), /24/);
+  const quiz = { questions: [['2 + 3', '5'], ['1 + 4', '5'], ['3 + 3', '6'], ['4 + 3', '7']].map(([q, a]) => ({ q, options: [a, '9'], correct: 0 })) }, made = convert('quiz', quiz, 'paint');
+  assert.deepEqual(made.content.groups, [{ name: '5', words: ['2 + 3', '1 + 4'] }, { name: '6', words: ['3 + 3'] }, { name: '7', words: ['4 + 3'] }]);
+  cleanContent('paint', made.content); assert.equal(convert('paint', c, 'groups').n, 3); assert.equal(convert('paint', c, 'typing'), null);
+  for (const o of [{ ops: ['add', 'sub'], max: 10 }, { ops: ['mul'], max: 100 }, { ops: ['div'], max: 20 }, { ops: ['add', 'sub', 'mul', 'div'], max: 1000 }]) { const l = alike({ ...o, n: 16 }); assert.ok(l.length > 5); assert.ok(cleanContent('paint', contentOf('paint', l, false)).groups.length <= 6); }
+});

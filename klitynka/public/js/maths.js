@@ -25,10 +25,20 @@ export function examples({ ops, max, n, hole = false, lang = 'uk' }, rnd = Math.
   }
   return out;
 }
-export const MATHS = ['quiz', 'wheel', 'typing', 'truefalse', 'match'];
+export const MATHS = ['quiz', 'wheel', 'typing', 'truefalse', 'match', 'paint'];
+/** Для розмальовки приклади мають збігатися відповідями: добираємо кілька чисел і до кожного по кілька прикладів. */
+export function alike({ n, ...opts }, rnd = Math.random) {
+  const by = new Map(); for (const x of examples({ ...opts, n: 400 }, rnd)) by.set(x.answer, [...(by.get(x.answer) ?? []), x]);
+  const want = Math.min(24, n), colours = Math.min(6, Math.max(2, Math.round(want / 3))), each = Math.ceil(want / colours);
+  const best = [...by.values()].map((l) => l.slice(0, each)).sort((a, b) => b.length - a.length || rnd() - 0.5).slice(0, colours).sort((a, b) => a[0].answer - b[0].answer);
+  return Array.from({ length: each }, (_, k) => best.map((l) => l[k])).flat().filter(Boolean).slice(0, want);
+}
+/** Приклади, що пасують виду вправи. */
+export const listFor = (type, opts, rnd) => (type === 'paint' ? alike : examples)(opts, rnd);
 /** Зміст вправи обраного виду. */
 export function contentOf(type, list, hole, rnd = Math.random) {
   const ask = (x) => (hole ? x.text : `${x.text} = ?`);
+  if (type === 'paint') return { groups: Object.entries(Object.groupBy(list, (x) => x.answer)).map(([name, xs]) => ({ name, words: xs.map((x) => x.text) })) };
   if (type === 'typing') return { pairs: list.map((x) => ({ a: String(x.answer), b: ask(x) })) };
   if (type === 'match') return { pairs: list.map((x) => ({ a: x.text, b: String(x.answer) })) };
   if (type === 'truefalse') return { statements: list.map((x, i) => { const ok = (i + (rnd() < 0.3)) % 2 === 0, v = ok ? x.answer : x.near[0]; return { q: hole ? x.text.replace('?', v) : `${x.text} = ${v}`, answer: ok }; }) };
@@ -40,11 +50,11 @@ export function mathDialog(type, lang, done) {
   const NAMES = [['add', $('Додавання')], ['sub', $('Віднімання')], ['mul', $('Множення')], ['div', $('Ділення')]];
   const ops = NAMES.map(([v, t], i) => { const box = h('input', { type: 'checkbox', value: v, checked: i < 2, onchange: () => show() }); return { v, box, el: h('label', { class: 'pick-op' }, box, h('b', { 'aria-hidden': 'true' }, SIGNS[lang][v]), t) }; });
   const max = h('select', { onchange: () => show() }, [10, 20, 100, 1000].map((v) => h('option', { value: v, selected: v === 100 }, $`до ${v}`)));
-  const count = h('input', { type: 'number', min: 2, max: 40, value: 10, oninput: () => show() }), hole = h('input', { type: 'checkbox', onchange: () => show() });
+  const count = h('input', { type: 'number', min: 2, max: type === 'paint' ? 24 : 40, value: type === 'paint' ? 16 : 10, oninput: () => show() }), hole = h('input', { type: 'checkbox', onchange: () => show() });
   const view = h('p', { class: 'math-view', role: 'status' }); let list = [];
   const show = () => {
     const chosen = ops.filter((o) => o.box.checked).map((o) => o.v);
-    list = chosen.length ? examples({ ops: chosen, max: Number(max.value), n: Math.min(40, Math.max(2, Number(count.value) || 2)), hole: hole.checked, lang }) : [];
+    list = chosen.length ? listFor(type, { ops: chosen, max: Number(max.value), n: Math.min(40, Math.max(2, Number(count.value) || 2)), hole: hole.checked, lang }) : [];
     view.replaceChildren(...(list.length ? [...list.slice(0, 6).map((x) => h('span', { class: 'num' }, hole.checked ? x.text : `${x.text} = ${x.answer}`)), list.length > 6 && h('span', { class: 'soft' }, $`і ще ${list.length - 6}`)].filter(Boolean) : [h('span', { class: 'soft' }, $('Оберіть хоча б одну дію'))]));
   };
   show();
@@ -52,7 +62,7 @@ export function mathDialog(type, lang, done) {
     h('div', { class: 'two-in' }, field($('Усі числа'), max), field($('Скільки прикладів'), count)), h('label', { class: 'check' }, hole, h('span', null, $('Шукати невідоме число: 7 + ? = 12'))), view), {
     ok: $('Додати до вправи'), onok: () => {
       if (!list.length) throw new Error($('Оберіть хоча б одну дію'));
-      const wants = Math.min(40, Math.max(2, Number(count.value) || 2)); done(contentOf(type, list, hole.checked), list.length);
+      const wants = Math.min(type === 'paint' ? 24 : 40, Math.max(2, Number(count.value) || 2)); done(contentOf(type, list, hole.checked), list.length);
       toast(list.length < wants ? $`У цих межах є лише ${list.length} різних прикладів` : $`Додано прикладів: ${list.length}`);
     } }).classList.add('mid-dialog');
 }

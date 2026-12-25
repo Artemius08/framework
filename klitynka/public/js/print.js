@@ -3,6 +3,8 @@ import { $ } from './i18n.js';
 import { h, s, link, btn, get, picture, rich, isKid } from './ui.js';
 import { learnNames } from './pics.js';
 import { puzzlePart, wholePuzzle } from './kidplay.js';
+import { canvas } from './paint.js';
+import { PAINTS } from './arts.js';
 
 /** Сітка філворда для вчителя: літери знайдених слів виділено. */
 function foundGrid(v) {
@@ -32,11 +34,19 @@ function mazeSvg({ size: n, cells, hero, goal }) {
 const cards = (list) => h('ul', { class: 'p-cards' }, list.map((x) => h('li', null, x)));
 const two = (a, b) => h('div', { class: 'p-two' }, h('ol', null, a.map((x) => h('li', null, x))), h('ul', null, b.map((x) => h('li', null, x))));
 
+/** Білий малюнок із номерами завдань або, для ключа, вже зафарбований. */
+function numbered(v, items = null) {
+  const c = canvas(v.art, v.flags);
+  v.items.forEach((x, n) => { for (const k of x.cells) if (items) c.fill(k, v.paints[v.groups.indexOf(items[x.i].answer)]); else c.label(k, String(n + 1)); });
+  c.svg.classList.add('still'); return c.svg;
+}
 function body(v) {
   const seq = (fn) => h('ol', { class: 'p-list' }, v.items.map((x) => h('li', null, fn(x))));
   switch (v.type) {
     case 'match': return [h('p', { class: 'p-task' }, $('З’єднай лініями слово та пояснення.')), two(v.items.map((x) => x.prompt), v.pool)];
     case 'groups': return [h('p', { class: 'p-task' }, $('Випиши слова у відповідні групи.')), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, x.prompt))), h('div', { class: 'p-groups' }, v.groups.map((g) => h('div', null, h('h3', null, g))))];
+    case 'paint': return [h('p', { class: 'p-task' }, $('Розв’яжи завдання. Знайди частину з таким самим номером і зафарбуй її кольором відповіді.')), h('ul', { class: 'p-paints' }, v.groups.map((g, i) => h('li', null, s('svg', { viewBox: '0 0 20 20' }, s('circle', { cx: 10, cy: 10, r: 8.5, fill: PAINTS[v.paints[i]][1], stroke: '#000', 'stroke-width': 1.2 })), h('b', null, rich(g)), ` — ${PAINTS[v.paints[i]][0]}`))),
+      h('div', { class: 'p-art' }, numbered(v)), h('ol', { class: 'p-tasks' }, v.items.map((x) => h('li', null, rich(x.prompt), line('short'))))];
     case 'gaps': return [h('p', { class: 'p-task' }, $('Встав пропущені слова.')), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, x))), h('p', { class: 'p-gaps' }, v.parts.map((p) => (typeof p === 'string' ? p : line())))];
     case 'anagram': return [h('p', { class: 'p-task' }, $('Склади слово з літер.')), seq((x) => [h('div', null, x.prompt), h('div', { class: 'p-letters' }, x.letters.map((c) => h('span', null, c.toUpperCase()))), h('div', { class: 'p-letters' }, x.letters.map(() => h('span', { class: 'void' })))])];
     case 'rank': return [h('p', { class: 'p-task' }, $('Постав номери по порядку.')), seq((x) => [rich(x.prompt), h('ul', { class: 'p-ranks' }, x.steps.map((t) => h('li', null, h('i', { class: 'p-box' }), rich(t))))])];
@@ -75,7 +85,7 @@ export async function sheetPage(id) {
   const draw = () => {
     const both = !!pair?.checked;
     key.hidden = !box.checked;
-    key.replaceChildren(...[h('h2', null, $`Відповіді: ${r.title}`), type === 'wordsearch' && foundGrid(r.view), both && h('h3', null, $`Варіант ${1}`), h('ol', null, r.items.map((x, i) => answer(x, r.view.items?.find((q) => q.i === i)))), both && h('h3', null, $`Варіант ${2}`), both && h('ol', null, r.second.items.map((q) => answer(r.items[q.i], q)))].filter(Boolean));
+    key.replaceChildren(...[h('h2', null, $`Відповіді: ${r.title}`), type === 'wordsearch' && foundGrid(r.view), both && h('h3', null, $`Варіант ${1}`), type === 'paint' && h('div', { class: 'p-art key' }, numbered(r.view, r.items)), h('ol', null, type === 'paint' ? r.view.items.map((q) => answer(r.items[q.i], q)) : r.items.map((x, i) => answer(x, r.view.items?.find((q) => q.i === i)))), both && h('h3', null, $`Варіант ${2}`), both && h('ol', null, r.second.items.map((q) => answer(r.items[q.i], q)))].filter(Boolean));
     out.replaceChildren(...(both ? [sheet(r.view, 1), sheet(r.second, 2)] : [sheet(r.view, 0)]), key);
   };
   draw();

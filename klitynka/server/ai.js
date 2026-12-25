@@ -26,6 +26,7 @@ const SPEC = {
   rank: [obj({ ranks: arr(obj({ q: str, seq: arr(str), hint: str, why: str })) }), (n) => `${n} завдань на впорядкування: q — за якою ознакою розставити (від найдавнішого, від найменшого, за кроками), seq — 4–6 коротких різних рядків у єдино можливому правильному порядку.${EXTRA}`],
   phrase: [obj({ phrases: arr(obj({ q: str, text: str, hint: str, why: str })) }), (n) => `${n} природних речень: text — речення на 4–10 слів, у якого лише один правильний порядок слів; q — переклад, зміст або умова, що допомагає його скласти.${EXTRA}`],
   groups: [obj({ groups: arr(obj({ name: str, words: arr(str) })) }), (n) => `2–4 групи, разом приблизно ${n} слів. Кожне слово належить лише до однієї групи й не повторюється.`],
+  paint: [obj({ groups: arr(obj({ name: str, words: arr(str) })) }), (n) => `розмальовка «колір за відповіддю»: 4–6 відповідей (name — коротка відповідь до 14 символів: число, частина мови, літера), разом приблизно ${Math.min(n, 20)} коротких завдань (words — приклади чи слова до 24 символів, без самої відповіді). Кожне завдання має рівно одну правильну відповідь із цих name і не повторюється.`],
   flash: [pairs, (n) => `${n} карток: a — слово, термін або коротке запитання, b — відповідь чи пояснення до 12 слів.`],
   crossword: [pairs, (n) => `${n} пар: a — одне слово на 3–12 літер без пробілів, b — питання для кросворда, яке не містить самого слова. Добирай слова зі спільними літерами.`],
   wordsearch: [obj({ find: arr(str) }), (n) => `${Math.min(n, 14)} слів за темою, кожне на 3–12 літер, без пробілів і повторів.`],
@@ -57,7 +58,7 @@ const fixAll = (v) => (typeof v === 'string' ? (isPic(fixPic(v)) ? fixPic(v) : v
 export function salvage(type, raw) {
   raw = isKid(type) ? fixAll(raw) : raw;
   const key = Object.keys(SPEC[type][0].properties).find((k) => Array.isArray(raw?.[k]));
-  if (!key || type === 'groups') return cleanContent(type, raw);
+  if (!key || type === 'groups' || type === 'paint') return cleanContent(type, raw);
   const list = raw[key];
   if (['shadow', 'letter', 'memory'].includes(type)) return cleanContent(type, { [key]: [...new Set(list.filter(isPic))] });
   if (type === 'wordsearch') return cleanContent(type, { find: list.filter((w) => { try { cleanContent(type, { find: [w, w === 'слово' ? 'інше' : 'слово'] }); return true; } catch (e) { if (e instanceof BadInput) return false; throw e; } }) });

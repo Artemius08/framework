@@ -13,6 +13,7 @@ import { learnNames, isPic, isOwn, picsSpeak } from './pics.js';
 import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { rank, phrase } from './arrange.js';
 import { guess, twins } from './guess.js';
+import { paint } from './paint.js';
 import { trace, maze, puzzle, order, memory, sortBoard, linkBoard } from './kidplay.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -359,7 +360,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     body.replaceChildren(view.kid ? askRow(view.ask) : h('p', { class: 'q' }, title), h('div', { class: 'enter' }, area), fb);
     after(null); if (view.kid) say(view.ask);
   }
-  const whole = { memory: [memory], twins: [twins, $('Знайдіть кожному слову пару')], sort: [sortBoard], links: [linkBoard], crossword: [crossword, $('Розгадайте кросворд')], wordsearch: [wordsearch, $('Знайдіть усі слова')] };
+  const whole = { memory: [memory], paint: [paint, $('Розв’яжіть і зафарбуйте малюнок')], twins: [twins, $('Знайдіть кожному слову пару')], sort: [sortBoard], links: [linkBoard], crossword: [crossword, $('Розгадайте кросворд')], wordsearch: [wordsearch, $('Знайдіть усі слова')] };
   if (whole[view.type]) wholeBoard(...whole[view.type]); else if (['match', 'groups', 'gaps', 'labels'].includes(view.type)) board(); else sequential();
   return root;
 }

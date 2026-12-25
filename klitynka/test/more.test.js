@@ -141,14 +141,14 @@ test('порядок і речення: перевірка змісту, оці�
   assert.deepEqual(parseList('phrase', '1. I like green apples; Я люблю зелені яблука\nкоротке').content.phrases, [{ q: 'Я люблю зелені яблука', text: 'I like green apples', also: '' }]);
 });
 test('приклади з математики: обчислення правильні, числа в межах, зміст проходить перевірку', async () => {
-  const { examples, contentOf, MATHS } = await import('../public/js/maths.js');
+  const { listFor, contentOf, MATHS } = await import('../public/js/maths.js');
   for (const max of [10, 20, 100, 1000]) for (const hole of [false, true]) {
-    const list = examples({ ops: ['add', 'sub', 'mul', 'div'], max, n: 20, hole }); assert.ok(list.length >= 8, `${max}`);
-    for (const x of list) {
+    const opts = { ops: ['add', 'sub', 'mul', 'div'], max, n: 20, hole }, list = listFor('quiz', opts), same = listFor('paint', opts); assert.ok(list.length >= 8 && same.length >= 8, `${max}`);
+    for (const x of [...list, ...same]) {
       const m = /^(\?|\d+) ([+−·:]) (\?|\d+)(?: = (\d+))?$/.exec(x.text), n = (v) => (v === '?' ? x.answer : Number(v)), a = n(m[1]), b = n(m[3]), r = m[4] ? Number(m[4]) : x.answer;
       assert.equal({ '+': a + b, '−': a - b, '·': a * b, ':': a / b }[m[2]], r, x.text); assert.ok([a, b, r].every((v) => Number.isInteger(v) && v >= 0 && v <= max), x.text); assert.ok(!x.near.includes(x.answer) && x.near.length > 2);
     }
-    for (const type of MATHS) { const c = cleanContent(type, contentOf(type, list, hole)); assert.ok(c); if (type === 'truefalse') for (const [i, s] of c.statements.entries()) assert.equal(s.q === (hole ? list[i].text.replace('?', list[i].answer) : `${list[i].text} = ${list[i].answer}`), s.answer); }
+    for (const type of MATHS) { const c = cleanContent(type, contentOf(type, type === 'paint' ? same : list, hole)); assert.ok(c); if (type === 'truefalse') for (const [i, s] of c.statements.entries()) assert.equal(s.q === (hole ? list[i].text.replace('?', list[i].answer) : `${list[i].text} = ${list[i].answer}`), s.answer); }
   }
 });
 
