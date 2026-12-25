@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
-import { cleanContent, viewOf, judge } from '../server/content.js';
+import { cleanContent, viewOf, judge, itemsOf, isCorrect } from '../server/content.js';
 import { BGS } from '../public/js/looks.js';
 import { LIBRARY } from '../server/library.js';
 import { convert, kindsFor } from '../public/js/convert.js';
@@ -201,4 +201,16 @@ test('клас із назви вправи: один, діапазон або �
   assert.deepEqual(g('Відсотки, 6 клас'), [6]); assert.deepEqual(g('Книжки та їхні автори, 5–7 клас'), [5, 6, 7]); assert.deepEqual(g('Лінія часу: світ, 8–10 клас'), [8, 9, 10]);
   assert.deepEqual(g('Додавання до 10, 1 клас'), [1]); assert.deepEqual(g('Перша допомога'), []);
   assert.equal(listPath(), '/training'); assert.equal(listPath({ grade: 5, cat: 'school:math' }), '/training?s=math&g=5'); assert.equal(listPath({ cat: 'kid:count', q: ' ' }), '/training?s=kid%3Acount');
+});
+
+test('пазли: частини перемішано, розмір і тло перевіряються, відповіді на друк немає', () => {
+  const c = cleanContent('puzzle', { puzzles: [{ pic: '🐱', bg: 'sea', size: 9 }, { pic: '🐶', bg: 'хтозна', size: 5 }, { pic: '🦁', size: 6 }] });
+  assert.deepEqual(c.puzzles.map((x) => [x.bg, x.size]), [['sea', 9], ['meadow', 4], ['meadow', 6]]);
+  for (let seed = 1; seed < 40; seed++) for (const { puzzle: p } of viewOf('puzzle', c, seed).items) {
+    const n = p.cols * p.rows, plain = Array.from({ length: n }, (_, k) => k);
+    assert.deepEqual([...p.parts].sort((a, b) => a - b), plain); assert.notDeepEqual(p.parts, plain);
+  }
+  assert.throws(() => cleanContent('puzzle', { puzzles: [] })); assert.throws(() => cleanContent('puzzle', { puzzles: [{ pic: 'не картинка' }] }));
+  const done = viewOf('puzzle', c, 1).items[0].puzzle.done;
+  assert.equal(isCorrect('puzzle', itemsOf('puzzle', c)[0].answer, done), true);
 });

@@ -31,7 +31,7 @@ export function pack() {
   for (const [lang, set] of Object.entries(LINES)) for (const [kind, all] of Object.entries(set)) for (const t of all) put(lang, t, moodOf(kind));
   const ABC = { uk: 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ', en: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' }, two = Object.keys(PICS).slice(0, 2);
   for (const lang of ['uk', 'en']) {
-    const kinds = [['trace', { glyphs: [...ABC[lang], ...'0123456789'] }], ['letter', { words: Object.keys(PICS) }], ['sums', { sums: [{ pic: two[0], a: 2, b: 1, op: '+' }, { pic: two[0], a: 2, b: 1, op: '-' }] }], ['maze', { mazes: [{ hero: two[0], goal: two[1], size: 4 }] }],
+    const kinds = [['trace', { glyphs: [...ABC[lang], ...'0123456789'] }], ['letter', { words: Object.keys(PICS) }], ['sums', { sums: [{ pic: two[0], a: 2, b: 1, op: '+' }, { pic: two[0], a: 2, b: 1, op: '-' }] }], ['puzzle', { puzzles: [{ pic: two[0], bg: 'meadow', size: 4 }] }], ['maze', { mazes: [{ hero: two[0], goal: two[1], size: 4 }] }],
       ['memory', { memory: two }], ['links', { q: '', links: [{ a: two[0], b: two[1] }, { a: two[1], b: two[0] }] }], ['count', { counts: [{ pic: two[0], n: 2 }] }], ['compare', { compares: [{ pic: two[0], a: 2, b: 1 }] }], ['pattern', { rows: [{ seq: [...two, ...two], next: two[0] }] }], ['shadow', { shadows: Object.keys(PICS).slice(0, 3) }]];
     for (const [type, c] of kinds) for (const x of linesOf(type, { ...c, lang })) put(lang, x.text);
   }

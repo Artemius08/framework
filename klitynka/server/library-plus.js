@@ -233,3 +233,17 @@ export const PLUS_EN = [
     ['Rinse a small graze with clean water first', true],
     ['If someone is unresponsive and not breathing, call an ambulance and start CPR', true]), { bg: 'school' }],
 ];
+
+// Пазли для дошкільнят: від чотирьох частин до дев’яти.
+const zoo = [['🐱', 'meadow', 4], ['🦁', 'autumn', 4], ['🐘', 'forest', 6]], ocean = [['🐙', 'sea', 4], ['🐬', 'sea', 6], ['🐢', 'sea', 9]], rides = [['🚒', 'autumn', 4], ['🚂', 'winter', 6], ['🚀', 'space', 9]];
+const puzzles = (list) => ({ puzzles: list.map(([pic, bg, size]) => ({ pic, bg, size })) });
+export const PUZZLES_UK = [
+  ['Пазли: звірята', 'Логіка', 'puzzle', puzzles(zoo), { bg: 'meadow', music: 'calm' }],
+  ['Пазли: морські друзі', 'Логіка', 'puzzle', puzzles(ocean), { bg: 'sea', music: 'dream' }],
+  ['Пазли: що їздить і літає', 'Логіка', 'puzzle', puzzles(rides), { bg: 'autumn', music: 'happy' }],
+];
+export const PUZZLES_EN = [
+  ['Animal puzzles', 'Logic', 'puzzle', puzzles(zoo), { bg: 'meadow', music: 'calm' }],
+  ['Sea friends puzzles', 'Logic', 'puzzle', puzzles(ocean), { bg: 'sea', music: 'dream' }],
+  ['Things that go puzzles', 'Logic', 'puzzle', puzzles(rides), { bg: 'autumn', music: 'happy' }],
+];

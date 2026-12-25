@@ -3,6 +3,8 @@ import { $ } from './i18n.js';
 export const BGS = {
   zoshyt: $('Шкільна парта'), meadow: $('Галявина'), school: $('Шкільне подвір’я'), forest: $('Ліс'), sea: $('Море'), space: $('Космос'), winter: $('Зима'), autumn: $('Осінь'), rainbow: $('Веселка'),
 };
+/** Сцени, на яких складають пазл. */
+export const PUZZLE_BGS = ['meadow', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow'];
 export const MUSIC = { none: $('Без музики'), happy: $('Весела'), calm: $('Спокійна'), march: $('Похідна'), dream: $('Чарівна') };
 /** Герой рухається доріжкою до мети з кожною відповіддю. */
 export const HEROES = {

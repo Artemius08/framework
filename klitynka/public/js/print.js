@@ -2,6 +2,7 @@
 import { $ } from './i18n.js';
 import { h, s, link, btn, get, picture, rich, isKid } from './ui.js';
 import { learnNames } from './pics.js';
+import { puzzlePart, wholePuzzle } from './kidplay.js';
 
 /** Сітка філворда для вчителя: літери знайдених слів виділено. */
 function foundGrid(v) {
@@ -53,6 +54,7 @@ function body(v) {
     case 'wordsearch': return [h('p', { class: 'p-task' }, $('Знайди слова: вони йдуть праворуч, вниз і навскіс.')), h('div', { class: 'p-search', style: `--n:${v.size}` }, [...v.grid].map((c) => h('span', null, c.toUpperCase()))), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, x.prompt)))];
     case 'labels': return [h('p', { class: 'p-task' }, $('Підпиши позначки на малюнку.')), h('div', { class: 'p-pic' }, picture(v.pic), v.items.map((x, k) => h('b', { style: `left:${x.x}%;top:${x.y}%` }, String(k + 1)))), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, x))), h('ol', { class: 'p-names' }, v.items.map(() => h('li', null, line())))];
     case 'trace': return [h('p', { class: 'p-task' }, $('Обведи олівцем.')), h('div', { class: 'p-trace' }, v.items.map((x) => s('svg', { viewBox: '0 0 460 120' }, [60, 175, 290, 405].map((cx, k) => s('text', { x: cx, y: 100, 'text-anchor': 'middle', class: k ? 'dash' : 'full' }, x.glyph)))))];
+    case 'puzzle': return [h('p', { class: 'p-task' }, $('Розріж по лініях і склади картинку.')), v.items.map(({ puzzle: p }) => h('div', { class: 'p-puzzle' }, h('div', { class: 'p-parts', style: `--c:${p.cols}` }, p.parts.map((k) => puzzlePart(p, k))), wholePuzzle(p, 'p-whole')))];
     case 'maze': return [h('p', { class: 'p-task' }, $('Проведи героя до мети.')), h('div', { class: 'p-mazes' }, v.items.map((x) => mazeSvg(x.maze)))];
     case 'memory': return [h('p', { class: 'p-task' }, $('Розріж картки, поклади малюнком донизу й шукай пари.')), cards(v.cards.map((p) => picture(p)))];
     case 'sort': return [h('p', { class: 'p-task' }, v.ask ?? $('Розклади по кошиках: проведи лінії.')), h('p', { class: 'p-pics' }, v.items.map((x) => picture(x.pic))), h('div', { class: 'p-groups' }, v.baskets.map((g) => h('div', null, h('h3', null, g))))];
@@ -65,7 +67,7 @@ export async function sheetPage(id) {
   const r = await get(`/activities/${id}/print`);
   learnNames(r.view.names);
   const key = h('section', { class: 'paper answers' }, h('h2', null, $`Відповіді: ${r.title}`), r.view.type === 'wordsearch' && foundGrid(r.view), h('ol', null, r.items.map((x) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(r.view.type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, rich(x.answer)), x.why && h('span', { class: 'soft' }, `. ${x.why}`)))));
-  const box = h('input', { type: 'checkbox', checked: r.view.type !== 'maze', onchange: () => { key.hidden = !box.checked; } }); key.hidden = !box.checked;
+  const box = h('input', { type: 'checkbox', checked: !['maze', 'puzzle'].includes(r.view.type), onchange: () => { key.hidden = !box.checked; } }); key.hidden = !box.checked;
   return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До вправи'), `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Друк вправи')), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, h('label', { class: 'check' }, box, $('Окремий аркуш із відповідями')), btn($('Друкувати'), () => { window.print(); }, 'main')))),
     h('section', { class: `paper ${isKid(r.view.type) ? 'p-kid' : ''}` }, h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title), body(r.view)), key);
 }

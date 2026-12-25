@@ -2,7 +2,7 @@ import { $, lang, LANGS, locale } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
-import { BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
+import { BGS, PUZZLE_BGS, MUSIC, HEROES, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
@@ -106,7 +106,7 @@ export async function preview(id) {
 // ── Редактор ──
 const blank = {
   quiz: () => ({ q: '', options: ['', '', '', ''], correct: 0 }), statement: () => ({ q: '', answer: true }), pair: () => ({ a: '', b: '' }), group: () => ({ name: '', words: [] }),
-  sum: () => ({ pic: '🍎', a: 2, b: 1, op: '+' }), order: () => ({ q: '', seq: [null, null, null] }), maze: () => ({ hero: '🐝', goal: '🌻', size: 5 }), basket: () => ({ name: '', pics: [] }), link: () => ({ a: null, b: null }),
+  sum: () => ({ pic: '🍎', a: 2, b: 1, op: '+' }), order: () => ({ q: '', seq: [null, null, null] }), maze: () => ({ hero: '🐝', goal: '🌻', size: 5 }), puzzle: () => ({ pic: '🐱', bg: 'meadow', size: 4 }), basket: () => ({ name: '', pics: [] }), link: () => ({ a: null, b: null }),
   mark: (x, y) => ({ x, y, name: '' }), rank: () => ({ q: '', seq: ['', '', '', ''] }), phrase: () => ({ q: '', text: '', also: '' }),
   count: () => ({ pic: '🍎', n: 3 }), compare: () => ({ pic: '🍎', a: 2, b: 4 }), card: () => ({ q: '', options: [null, null, null], correct: 0 }), row: () => ({ seq: [null, null, null, null], next: null }),
 };
@@ -143,7 +143,7 @@ export async function editor(id, user) {
   // Пари спільні для трьох шаблонів, тож при зміні шаблону введене не губиться.
   const fresh = (from) => ({ questions: [blank.quiz()], statements: [blank.statement()], pairs: [blank.pair(), blank.pair(), blank.pair()], groups: [blank.group(), blank.group()], ranks: [blank.rank()], text: '', find: [], marks: [], pic: null,
     counts: [blank.count()], compares: [blank.compare()], cards: [blank.card()], rows: [blank.row()], shadows: [], words: [],
-    glyphs: [], sums: [blank.sum()], orders: [blank.order()], mazes: [blank.maze()], memory: [], baskets: [blank.basket(), blank.basket()], links: [blank.link(), blank.link(), blank.link()], q: '', ...from, phrases: from.phrases?.map((x) => ({ q: '', ...x, also: (x.also ?? []).join('\n') })) ?? [blank.phrase()] });
+    glyphs: [], sums: [blank.sum()], orders: [blank.order()], mazes: [blank.maze()], puzzles: [blank.puzzle()], memory: [], baskets: [blank.basket(), blank.basket()], links: [blank.link(), blank.link(), blank.link()], q: '', ...from, phrases: from.phrases?.map((x) => ({ q: '', ...x, also: (x.also ?? []).join('\n') })) ?? [blank.phrase()] });
   // Рівні складності: у кожного свій вміст, решта вправи спільна.
   const levels = { base: fresh(a.content), ...Object.fromEntries(Object.entries(a.variants ?? {}).map(([l, v]) => [l, fresh(v)])) };
   let at = 'base', c = levels.base;
@@ -259,6 +259,10 @@ export async function editor(id, user) {
     } else if (type === 'maze') {
       kids = [h('h2', null, $('Лабіринти')), h('p', { class: 'soft small' }, $('Хто йде, куди йде і наскільки складний шлях. Щоразу лабіринт новий.')), h('div', { class: 'stack' }, c.mazes.map((x, i) => h('div', { class: 'kline' }, slotPic(x, 'hero'), h('span', null, $('до')), slotPic(x, 'goal'),
         h('select', { style: 'width:auto', 'aria-label': $`Лабіринт ${i + 1}, складність`, onchange: (e) => { x.size = Number(e.target.value); } }, [[4, $('Легкий')], [5, $('Середній')], [7, $('Складний')], [9, $('Дуже складний')]].map(([v, l], k, all) => h('option', { value: v, selected: x.size <= v && !(all[k - 1]?.[0] >= x.size) }, l))), del(c.mazes, i, 1, $`лабіринт ${i + 1}`))), c.mazes.length < 10 && h('div', null, add($('Додати лабіринт'), c.mazes, blank.maze)))];
+    } else if (type === 'puzzle') {
+      const pick = (x, k, label, list) => h('select', { style: 'width:auto', 'aria-label': label, onchange: (e) => { x[k] = k === 'size' ? Number(e.target.value) : e.target.value; } }, list.map(([v, l]) => h('option', { value: v, selected: x[k] === v }, l)));
+      kids = [h('h2', null, $('Пазли')), h('p', { class: 'soft small' }, $('Оберіть картинку або власне фото, тло й скільки буде частин.')), h('div', { class: 'stack' }, c.puzzles.map((x, i) => h('div', { class: 'kline' }, slotPic(x, 'pic'),
+        pick(x, 'size', $`Пазл ${i + 1}, частин`, [4, 6, 9].map((n) => [n, pl(n, $('частина'), $('частини'), $('частин'))])), !isOwn(x.pic) && pick(x, 'bg', $`Пазл ${i + 1}, тло`, PUZZLE_BGS.map((b) => [b, BGS[b]])), del(c.puzzles, i, 1, $`пазл ${i + 1}`))), c.puzzles.length < 10 && h('div', null, add($('Додати пазл'), c.puzzles, blank.puzzle)))];
     } else if (type === 'memory') {
       kids = [h('h2', null, $('Картинки для пар')), h('p', { class: 'soft small' }, $('Від 2 до 10. Кожна картинка з’явиться на двох картках.')), picSet(c.memory)];
     } else if (type === 'sort') {
@@ -292,7 +296,7 @@ export async function editor(id, user) {
     if (type === 'phrase') return { phrases: c.phrases.filter((x) => x.q.trim() || x.text.trim()).map((x) => ({ q: x.q, text: x.text, also: x.also.split('\n').filter((t) => t.trim()), ...plus(x) })) };
     if (type === 'count') return { counts: c.counts };
     if (type === 'compare') return { compares: c.compares };
-    if (['trace', 'sums', 'order', 'maze', 'memory', 'sort'].includes(type)) { const k = { trace: 'glyphs', sums: 'sums', order: 'orders', maze: 'mazes', memory: 'memory', sort: 'baskets' }[type]; return { [k]: c[k] }; }
+    if (['trace', 'sums', 'order', 'maze', 'puzzle', 'memory', 'sort'].includes(type)) { const k = { trace: 'glyphs', sums: 'sums', order: 'orders', maze: 'mazes', puzzle: 'puzzles', memory: 'memory', sort: 'baskets' }[type]; return { [k]: c[k] }; }
     if (type === 'links') return { q: c.q, links: c.links.filter((x) => x.a || x.b) };
     if (type === 'pattern') return { rows: c.rows };
     if (type === 'shadow') return { shadows: c.shadows };
@@ -385,7 +389,7 @@ export async function editor(id, user) {
   const aiBtn = h('button', { type: 'button', class: 'btn', 'aria-expanded': 'false', 'aria-controls': 'aibox', onclick: () => { showAi(aiBox.hidden); if (!aiBox.hidden && aiOn) topic.focus(); } }, picture('🪄', '', ''), $('Скласти за допомогою ШІ'));
   const helpBox = h('section', { class: 'sheet helpers' }, h('h2', null, $('Швидке наповнення')), h('div', { class: 'help-row' }, aiBtn, listBtn, mathBtn));
   listBtn.prepend(picture('📝', '', '')); mathBtn.prepend(picture('🔢', '', ''));
-  const syncLevel = () => { listBtn.hidden = !IMPORTS[type]; mathBtn.hidden = !['quiz', 'wheel', 'typing', 'truefalse', 'match'].includes(type); aiBtn.hidden = type === 'maze' || type === 'labels'; if (aiBtn.hidden) showAi(false); helpBox.hidden = aiBtn.hidden && listBtn.hidden && mathBtn.hidden; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
+  const syncLevel = () => { listBtn.hidden = !IMPORTS[type]; mathBtn.hidden = !['quiz', 'wheel', 'typing', 'truefalse', 'match'].includes(type); aiBtn.hidden = ['maze', 'puzzle', 'labels'].includes(type); if (aiBtn.hidden) showAi(false); helpBox.hidden = aiBtn.hidden && listBtn.hidden && mathBtn.hidden; if (isKid(type)) level.value = 'preschool'; else if (level.value === 'preschool') level.value = 'primary'; };
 
   // ── Оформлення ──
   const lookBox = h('section', { class: 'sheet' }), rulesBox = h('section', { class: 'sheet' });
@@ -442,12 +446,12 @@ export async function editor(id, user) {
       h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах герой біжить унизу екрана, а фон лишається спокійним.')),
       group($('Герой вправи'), 'hero', HEROES, 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : null, n]),
       group($('Святковий ефект наприкінці'), 'fx', FX, 'chips', (v, n) => n), look.bg !== 'zoshyt' && group($('Рух фону'), 'motion', MOTION, 'chips', (v, n) => n)].filter(Boolean));
-    const seq = !['match', 'groups', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'twins', 'sort', 'links', 'trace', 'maze'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
+    const seq = !['match', 'groups', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'twins', 'sort', 'links', 'trace', 'maze', 'puzzle'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
     rulesBox.replaceChildren(...[h('h2', null, $('Ігрові режими')), h('div', { class: 'row' }, RULES.map(([n, v]) => h('button', { type: 'button', class: 'btn', onclick: () => setLook({ ...v, pace: isKid(type) ? 'auto' : v.pace }) }, n))),
       type !== 'flash' && group($('Наступне завдання відкривається'), 'pace', PACE, 'chips', (v, n) => n),
       type !== 'flash' && look.pace === 'auto' && h('div', { class: 'waits' }, slider('wait', $('Пауза після правильної відповіді')), slider('waitBad', $('Пауза після помилки'), $('Залиште час, щоб учень побачив правильну відповідь і прочитав пояснення.'))),
       seq && group($('Час на кожне запитання'), 'timer', TIMER, 'chips', (v, n) => n),
-      !['memory', 'twins', 'wordsearch', 'maze', 'flash'].includes(type) && group($('Скільки разів можна помилитися'), 'lives', LIVES, 'chips', (v, n) => n),
+      !['memory', 'twins', 'wordsearch', 'maze', 'puzzle', 'flash'].includes(type) && group($('Скільки разів можна помилитися'), 'lives', LIVES, 'chips', (v, n) => n),
       group($('Бали за швидкість і серії'), 'points', POINTS, 'chips', (v, n) => n), h('p', { class: 'small soft' }, $('Бали бачить лише учень. На оцінку вони не впливають.')),
       helps && group($('Підказки'), 'hint', HINT, 'chips', (v, n) => n), helps && h('p', { class: 'small soft' }, $('Якщо своєї підказки немає, у запитаннях із варіантами зникне частина неправильних, а в словах відкриється перша літера.'))].filter(Boolean));
   }

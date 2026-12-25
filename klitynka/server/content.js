@@ -82,6 +82,8 @@ function carve(n, rng) {
   return cells;
 }
 const DONE = () => $('Пройдено');
+/** Пазл: скільки частин і як вони лежать, у стовпцях і рядках. Тло — одна зі сцен. */
+const PUZZLES = { 4: [2, 2], 6: [3, 2], 9: [3, 3] }, PUZZLE_BGS = ['meadow', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow'];
 
 export const KID_TYPES = {
   trace: {
@@ -116,6 +118,17 @@ export const KID_TYPES = {
     clean: (c) => ({ mazes: list(c.mazes, $('Лабіринти'), 1, 10).map((x, i) => ({ hero: pic(x?.hero, $`Лабіринт ${i + 1}, герой`), goal: pic(x.goal, $`Лабіринт ${i + 1}, мета`), size: int(x.size, $`Лабіринт ${i + 1}, розмір`, 3, 9) })) }),
     items: (c) => c.mazes.map((x) => ({ prompt: $`Лабіринт ${x.hero} ${x.goal}`, answer: DONE() })),
     view: (c, rng) => ({ items: c.mazes.map((x, i) => ({ i, prompt: $('Проведи героя до мети'), maze: { ...x, cells: carve(x.size, rng), done: DONE() } })) }),
+  },
+  // Пазл: частини перемішано на сервері, а складену картинку, як і пройдений лабіринт, підтверджує сама вправа.
+  puzzle: {
+    clean: (c) => ({ puzzles: list(c.puzzles, $('Картинки для пазлів'), 1, 10).map((x, i) => ({ pic: pic(x?.pic, $`Пазл ${i + 1}`), bg: PUZZLE_BGS.includes(x.bg) ? x.bg : 'meadow', size: Object.hasOwn(PUZZLES, x.size) ? Number(x.size) : 4 })) }),
+    items: (c) => c.puzzles.map((x) => ({ prompt: $`Пазл ${x.pic} ${called(c, x.pic)}`, answer: DONE() })),
+    view: (c, rng) => ({ items: c.puzzles.map((x, i) => {
+      const [cols, rows] = PUZZLES[x.size], n = cols * rows, first = Array.from({ length: n }, (_, k) => k);
+      let mixed;
+      do mixed = shuffle(first, rng); while (mixed.join() === first.join());
+      return { i, prompt: $('Склади картинку'), puzzle: { pic: x.pic, bg: x.bg, cols, rows, parts: mixed, done: DONE() } };
+    }) }),
   },
   memory: {
     clean: (c) => ({ memory: distinct(c.memory, $('Пари'), 2, 10) }),
@@ -454,7 +467,7 @@ export function hintFor(type, content, item, options) {
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Де у вмісті лежить список, кожен елемент якого — один пункт. У решти видів пункти пов’язані між собою, тож частину взяти не можна. */
-const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
+const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
 /**
  * Нова вправа з частини пунктів. order — номери пунктів, найпотрібніші спершу; беремо перші n, а якщо для цього виду замало, то й наступні.
  * null, якщо вправу так поділити не можна.

@@ -1,7 +1,7 @@
 // Дошкільні вправи, де малюють, тягнуть і з’єднують. Кожну можна пройти й дотиком, і мишею, і з клавіатури.
 import { $ } from './i18n.js';
 import { h, s, picture, rich, toast } from './ui.js';
-import { nameOf } from './pics.js';
+import { nameOf, isOwn, picUrl } from './pics.js';
 
 /** Перетягування для миші й пальця. Короткий дотик залишається звичайним натисканням. */
 function draggable(el, { pick, drop }) {
@@ -126,6 +126,55 @@ export function maze(item, answer) {
   s('rect', { x: 0, y: 0, width: n * U, height: n * U, rx: 14, class: 'ground' }), s('path', { d: Array.from({ length: n * n }, (_, i) => ((i + Math.floor(i / n)) % 2 ? '' : `M${(i % n) * U} ${Math.floor(i / n) * U}h${U}v${U}h${-U}z`)).join(''), class: 'checks' }), line, dots, img(goal, end, 'target'),
   ['shade', 'side', 'top', 'shine'].map((c) => s('path', { d: `${walls.join('')}M7 0H${n * U - 7}Q${n * U} 0 ${n * U} 7V${n * U - 7}Q${n * U} ${n * U} ${n * U - 7} ${n * U}H7Q0 ${n * U} 0 ${n * U - 7}V7Q0 0 7 0z`, class: `walls ${c}` })), who);
   return h('div', { class: 'mazebox' }, svg);
+}
+
+// ── Склади картинку ──
+const EDGE = 22;
+let cuts = 0;
+/** Контур частини пазла: сторона 100, виступи й западини чергуються. */
+function outline(k, cols, rows) {
+  const x = k % cols, y = Math.floor(k / cols), X = x * 100, Y = y * 100, even = (x + y) % 2 ? -1 : 1;
+  // Від кута вздовж сторони. out: 1 — виступ, -1 — западина, 0 — рівний край.
+  const side = (ax, ay, ux, uy, out) => {
+    const at = (a, b) => `${ax + ux * a + uy * b * out} ${ay + uy * a - ux * b * out}`;
+    return out ? `L${at(38, 0)}C${at(43, 2)} ${at(41, 8)} ${at(38, 12)}C${at(32, 22)} ${at(68, 22)} ${at(62, 12)}C${at(59, 8)} ${at(57, 2)} ${at(62, 0)}L${at(100, 0)}` : `L${ax + ux * 100} ${ay + uy * 100}`;
+  };
+  return `M${X} ${Y}${side(X, Y, 1, 0, y ? even : 0)}${side(X + 100, Y, 0, 1, x < cols - 1 ? -even : 0)}${side(X + 100, Y + 100, -1, 0, y < rows - 1 ? even : 0)}${side(X, Y + 100, 0, -1, x ? -even : 0)}Z`;
+}
+/** Малюнок пазла: сцена, а на ній картинка. Власне фото вчителя займає все поле. */
+const puzzlePicture = ({ pic, bg, cols, rows }) => {
+  const W = cols * 100, H = rows * 100, a = Math.min(W, H) * 0.86, src = picUrl(pic);
+  return isOwn(pic) ? [s('image', { href: src, width: W, height: H, preserveAspectRatio: 'xMidYMid slice' })]
+    : [s('image', { href: `/bg/${bg}.webp`, width: W, height: H, preserveAspectRatio: 'xMidYMid slice' }), s('ellipse', { cx: W / 2, cy: H / 2 + a * 0.45, rx: a * 0.38, ry: a * 0.07, class: 'pz-shade' }), s('image', { href: src, x: (W - a) / 2, y: (H - a) / 2, width: a, height: a })];
+};
+export const wholePuzzle = (p, cls = '') => s('svg', { viewBox: `0 0 ${p.cols * 100} ${p.rows * 100}`, class: cls, role: 'img', 'aria-label': nameOf(p.pic) }, ...puzzlePicture(p));
+export function puzzlePart(p, k) {
+  const id = `pz${++cuts}`, d = outline(k, p.cols, p.rows), x = (k % p.cols) * 100, y = Math.floor(k / p.cols) * 100;
+  return s('svg', { viewBox: `${x - EDGE} ${y - EDGE} ${100 + EDGE * 2} ${100 + EDGE * 2}`, class: 'pz-part', 'aria-hidden': 'true' }, s('clipPath', { id }, s('path', { d })), s('g', { 'clip-path': `url(#${id})` }, ...puzzlePicture(p)), s('path', { d, class: 'pz-line' }));
+}
+export function puzzle(item, answer, sound) {
+  const p = item.puzzle, n = p.cols * p.rows, put = new Set();
+  let picked = null, over = false;
+  const choose = (k) => { picked = picked === k ? null : k; for (const b of tray.children) b.setAttribute('aria-pressed', String(Number(b.dataset.k) === picked)); board.classList.toggle('armed', picked !== null); };
+  const place = (at) => {
+    if (over || put.has(at)) return;
+    if (picked === null) { toast($('Спершу обери частину')); return; }
+    const k = picked, part = tray.querySelector(`[data-k="${k}"]`);
+    choose(k);
+    if (k !== at) { sound('no'); part.classList.remove('miss'); void part.offsetWidth; part.classList.add('miss'); return; }
+    put.add(k); part.remove(); slots[at].append(puzzlePart(p, k)); slots[at].classList.add('full'); slots[at].disabled = true; sound('tap');
+    if (put.size < n) { tray.querySelector('button')?.focus({ preventScroll: true }); return; }
+    over = true; box.classList.add('ok'); setTimeout(() => answer(p.done, () => {}), 700);
+  };
+  const slots = Array.from({ length: n }, (_, at) => h('button', { type: 'button', class: 'pz-slot', 'data-drop': at, 'aria-label': $`Місце ${at + 1} з ${n}`, onclick: () => place(at) }));
+  const tray = h('div', { class: 'pz-tray' }, p.parts.map((k, i) => {
+    const b = h('button', { type: 'button', class: 'pz-piece', 'data-k': k, 'aria-pressed': 'false', 'aria-label': $`Частина ${i + 1}`, onclick: () => { if (!over) choose(k); } }, puzzlePart(p, k));
+    draggable(b, { pick: () => { if (picked !== k) choose(k); }, drop: (at) => place(Number(at)) });
+    return b;
+  }));
+  const board = h('div', { class: 'pz-board' }, wholePuzzle(p, 'pz-ghost'), h('div', { class: 'pz-slots' }, slots));
+  const box = h('div', { class: `pz-box ${n > 4 ? 'many' : ''}`, style: `--c:${p.cols};--r:${p.rows}` }, h('div', { class: 'pz-in' }, board, tray));
+  return box;
 }
 
 // ── Що спочатку ──
