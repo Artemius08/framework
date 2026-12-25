@@ -107,6 +107,8 @@ const palsFor = (me, n, seed) => { const l = Object.keys(CHARS).filter((k) => k 
 // ── Смужка гри для школи (і запасний варіант для дошкільнят) ──
 const RACERS = ['panda', 'dino', 'cat', 'penguin', 'monkey', 'lion', 'frog', 'hedgehog', 'koala', 'dragon'];
 const rivalsFor = (me, seed) => { const l = RACERS.filter((k) => k !== me), a = (seed * 7) % l.length; return [l[a], l[(a + 3) % l.length]]; };
+/** Яка споруда стоїть на фініші: та сама, що й у тривимірному світі. */
+export const HOUSE = { meadow: 'mill', school: 'school', forest: 'tree', sea: 'pearl', space: 'rocket', winter: 'ice', autumn: 'pumpkin', rainbow: 'dream', zoshyt: 'books', jungle: 'temple', desert: 'pyramid', candy: 'ginger', city: 'high', farm: 'barn', castle: 'castle' };
 export function strip(look, total) {
   const game = look.game, who = heroOf(look), el = h('div', { class: `strip g-${game}`, 'aria-hidden': 'true' });
   const hero = h('span', { class: 's-hero' }, petPic(who), heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'), petPic(x));
@@ -114,7 +116,7 @@ export function strip(look, total) {
   const fly = (k, cls = '') => { const s = h('i', { class: `s-fly ${cls}` }, picture(k, '', '')); el.append(s); setTimeout(() => s.remove(), 900); };
   // Смужка землі під героєм має колір самого світу.
   const soil = { space: '#8a5fd0', winter: '#eef6ff', autumn: '#d99a3c', sea: '#f0d58f', rainbow: '#e8a9d8', jungle: '#a8794a', desert: '#e0a45c', candy: '#a5643a', city: '#5f6490', farm: '#cf9d5e', castle: '#d9b98a' }[look.bg]; if (soil) el.style.setProperty('--soil', soil);
-  const scene = isMine(look.bg) || look.bg === 'zoshyt' ? 'meadow' : look.bg, build = { space: 'rocket', school: 'town', autumn: 'town', jungle: 'temple', desert: 'pyramid', candy: 'ginger', city: 'high', farm: 'barn' }[scene] ?? 'castle';
+  const build = HOUSE[isMine(look.bg) ? 'meadow' : look.bg] ?? 'castle';
   let n = 0, right = 0, draw = () => {}, react = () => {}, end = () => {};
   if (game === 'quest') {
     const way = h('div', { class: 's-way' }, Array.from({ length: total }, (_, k) => [h('span', { style: `left:${k * 170 + 95}px` }, img(isMine(look.bg) ? `ob-${k % 3}` : `ob-${look.bg}-${k % 3}`)), h('b', { style: `left:${k * 170 + 95}px` })]), h('span', { class: 's-goal', style: `left:${total * 170 + 40}px` }, img(`build-${build}`)));
