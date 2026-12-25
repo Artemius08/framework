@@ -266,3 +266,26 @@ test('сюжети гри: у кожного є картинка, тривимі
   }
   for (const a of LIBRARY) if (a.look?.game) assert.ok(GAMES[a.look.game], a.title);
 });
+
+test('знайди відмінності: їх рівно стільки, скільки задано, а картинки не злипаються', async () => {
+  const { SCENES, DIFFS, sceneOf, pairOf, gapsOf } = await import('../public/js/scenes-by.js'), { isPic } = await import('../public/js/pics.js'), { PUZZLE_BGS } = await import('../public/js/looks.js');
+  assert.deepEqual(Object.keys(SCENES).sort(), [...PUZZLE_BGS].sort());
+  for (const bg of Object.keys(SCENES)) {
+    const pics = sceneOf(bg); assert.equal(new Set(pics).size, pics.length, bg); assert.deepEqual(pics.filter((p) => !isPic(p)), [], bg); assert.ok(pics.length >= 14, bg);
+    for (const n of DIFFS) for (let seed = 1; seed < 25; seed++) {
+      const { diff: d } = viewOf('diff', { scenes: [{ bg, n }] }, seed).items[0], gaps = gapsOf(d);
+      assert.equal(gaps.length, n, `${bg} ${n} ${seed}`);
+      for (const side of ['a', 'b']) {
+        const on = d[side].filter(Boolean); assert.ok(on.length >= 5);
+        assert.equal(new Set(on.map((x) => x.pic)).size, on.length, 'однакових предметів немає');
+        on.forEach((x, i) => on.slice(i + 1).forEach((y) => assert.ok(Math.hypot(x.x - y.x, x.y - y.y) > 62, 'предмети не перекриваються')));
+        assert.ok(on.every((x) => x.x > 36 && x.x < 364 && x.y > 36 && x.y < 264));
+      }
+      // Різницю має бути видно: іншу картинку, порожнє місце, розмір або поворот догори дриґом.
+      for (const i of gaps) { const [x, y] = [d.a[i], d.b[i]]; assert.ok(!x || !y || x.pic !== y.pic || Math.abs(x.turn - y.turn) === 180 || Math.max(x.size, y.size) / Math.min(x.size, y.size) > 1.6); }
+    }
+  }
+  const c = cleanContent('diff', { scenes: [{ bg: 'toString', n: 4 }, { bg: 'sea', n: 5 }] }); assert.deepEqual(c.scenes, [{ bg: 'meadow', n: 4 }, { bg: 'sea', n: 5 }]);
+  assert.throws(() => cleanContent('diff', { scenes: [{ bg: 'sea', n: 99 }] })); assert.throws(() => cleanContent('diff', { scenes: [] }));
+  assert.equal(isCorrect('diff', itemsOf('diff', c)[0].answer, viewOf('diff', c, 3).items[0].diff.done), true);
+});

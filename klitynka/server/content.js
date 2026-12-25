@@ -2,9 +2,10 @@
 import { seal } from '../public/js/seal.js';
 import { $, lang } from '../public/js/i18n.js';
 import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
-import { PUZZLE_BGS } from '../public/js/looks.js';
+import { PUZZLE_BGS, BGS } from '../public/js/looks.js';
 import { artFor, shares } from '../public/js/arts.js';
 import { SHAPES, DOTS_BY, ringOf } from '../public/js/dots-by.js';
+import { SCENES, DIFFS, pairOf, sceneOf } from '../public/js/scenes-by.js';
 import { inLang } from './lang.js';
 import { crossword, wordsearch } from './grids.js';
 
@@ -134,6 +135,11 @@ export const KID_TYPES = {
     }) }),
   },
   // Крапки: контур і написи складає сервер, а сама лінія, як і лабіринт, підтверджує себе в браузері.
+  diff: {
+    clean: (c) => ({ scenes: list(c.scenes, $('Сцени'), 1, 10).map((x, i) => ({ bg: Object.hasOwn(SCENES, x?.bg ?? '') ? x.bg : 'meadow', n: int(x?.n, $`Сцена ${i + 1}, скільки відмінностей`, DIFFS[0], DIFFS.at(-1)) })) }),
+    items: (c) => c.scenes.map((x) => ({ prompt: $`Відмінності: ${$(BGS[x.bg])}`, answer: DONE() })),
+    view: (c, rng) => ({ items: c.scenes.map((x, i) => ({ i, prompt: $('Знайди відмінності'), diff: { bg: x.bg, n: x.n, ...pairOf(sceneOf(x.bg), x.n, rng), done: DONE() } })) }),
+  },
   dots: {
     clean: (c) => ({ dots: list(c.dots, $('Картинки для крапок'), 1, 10).map((x, i) => {
       if (!Object.hasOwn(SHAPES, x?.pic ?? '')) bad($`Картинка ${i + 1}: оберіть картинку, яку можна обвести крапками`);
@@ -459,6 +465,8 @@ export const coverPic = (type, c) => {
   if (type === 'labels') return c.pic;
   if (type === 'paint') return `art:${c.art}`;
   if (!isKid(type) || type === 'trace') return null;
+  // Обкладинка сцени — її перший предмет: бджола для галявини, рибка для моря.
+  if (type === 'diff') return sceneOf(c.scenes[0].bg)[0];
   const x = Object.values(c).find(Array.isArray)[0];
   return typeof x === 'string' ? x : x.pic ?? x.options?.[x.correct] ?? x.next ?? x.seq?.at(-1) ?? x.hero ?? x.pics?.[0] ?? x.a;
 };
@@ -490,7 +498,7 @@ export function hintFor(type, content, item, options) {
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Де у вмісті лежить список, кожен елемент якого — один пункт. У решти видів пункти пов’язані між собою, тож частину взяти не можна. */
-const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'dots', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
+const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'dots', 'scenes', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
 /**
  * Нова вправа з частини пунктів. order — номери пунктів, найпотрібніші спершу; беремо перші n, а якщо для цього виду замало, то й наступні.
  * null, якщо вправу так поділити не можна.

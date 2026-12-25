@@ -2,6 +2,7 @@
 import { $ } from './i18n.js';
 import { h, s, picture, rich, toast } from './ui.js';
 import { nameOf, isOwn, picUrl } from './pics.js';
+import { SCENE, gapsOf } from './scenes-by.js';
 
 /** Перетягування для миші й пальця. Короткий дотик залишається звичайним натисканням. */
 function draggable(el, { pick, drop }) {
@@ -365,5 +366,34 @@ export function linkBoard(view, { send, results, after }) {
   const box = h('div', { class: 'linkbox' }, svg, h('div', null, left), h('div', null, right));
   new ResizeObserver(() => wires()).observe(box);
   draw();
+  return box;
+}
+
+// ── Знайди відмінності ──
+/** Одна з двох картинок: тло й предмети-наліпки на своїх місцях. */
+const spotSheet = (d, side, attrs, each) => s('svg', { viewBox: `0 0 ${SCENE.w} ${SCENE.h}`, ...attrs }, s('image', { href: `/bg/${d.bg}.webp`, width: SCENE.w, height: SCENE.h, preserveAspectRatio: 'xMidYMid slice', class: 'df-bg' }),
+  ...d[side].map((x, i) => { const at = x ?? d[side === 'a' ? 'b' : 'a'][i]; return s('g', { class: 'df-it', 'data-i': i, transform: `translate(${at.x} ${at.y})`, ...each?.(x, i) }, ...[x && s('ellipse', { cx: 0, cy: x.size * 0.47, rx: x.size * 0.36, ry: x.size * 0.08, class: 'df-shade' }), x && s('image', { href: picUrl(x.pic), x: -x.size / 2, y: -x.size / 2, width: x.size, height: x.size, transform: `rotate(${x.turn})`, class: 'df-pic' }), each && s('circle', { r: 43, class: 'df-hit' }), each && s('circle', { r: 41, class: 'df-ring', pathLength: 100 })].filter(Boolean)); }));
+export const spotPaper = (d, side) => spotSheet(d, side, { class: 'p-spot' });
+export function spot(item, answer, sound) {
+  const d = item.diff, gaps = gapsOf(d), found = new Set();
+  let over = false, slips = 0, idle = 0;
+  const both = (i) => box.querySelectorAll(`.df-it[data-i="${i}"]`);
+  // Довго не виходить — одна з відмінностей сама тихенько підморгне.
+  const call = () => { const i = gaps.find((k) => !found.has(k)); if (i !== undefined && box.isConnected) for (const g of both(i)) g.classList.add('call'); };
+  const wait = () => { clearTimeout(idle); for (const g of box.querySelectorAll('.call')) g.classList.remove('call'); idle = setTimeout(call, 16000); };
+  const tap = (i) => {
+    if (over || found.has(i)) return;
+    if (!gaps.includes(i)) { sound('no'); for (const g of both(i)) { g.classList.remove('miss'); void g.getBoundingClientRect(); g.classList.add('miss'); } if (++slips >= 4) { slips = 0; call(); } return; }
+    found.add(i); slips = 0; sound(9 + found.size * 3); wait();
+    for (const g of both(i)) { g.classList.remove('miss'); g.classList.add('found'); g.setAttribute('aria-label', $('Відмінність знайдено')); }
+    tally.children[found.size - 1].classList.add('on'); said.textContent = $`Знайдено ${found.size} з ${gaps.length}`;
+    if (found.size < gaps.length) return;
+    over = true; clearTimeout(idle); box.classList.add('ok'); setTimeout(() => { if (box.isConnected) sound('coin'); }, 350); setTimeout(() => answer(d.done, () => {}), 1500);
+  };
+  const titled = (x) => (x ? nameOf(x.pic) + (Math.abs(x.turn) > 90 ? `, ${$('догори дриґом')}` : x.size < 50 ? `, ${$('маленьке')}` : '') : $('порожнє місце'));
+  const half = (side, label) => { const el = spotSheet(d, side, { class: 'df-one', role: 'group', 'aria-label': label }, (x) => ({ role: 'button', tabindex: 0, 'aria-label': titled(x) })); el.querySelectorAll('.df-it').forEach((g, i) => { g.addEventListener('click', () => tap(i)); g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(i); } }); }); return el; };
+  const said = h('span', { class: 'sr', role: 'status' }), tally = h('div', { class: 'df-tally', 'aria-hidden': 'true' }, gaps.map(() => h('i', null, picture('⭐', '', ''))));
+  const box = h('div', { class: 'df-box' }, h('div', { class: 'df-two' }, half('a', $('Перша картинка')), half('b', $('Друга картинка'))), tally, said);
+  idle = setTimeout(call, 22000);
   return box;
 }

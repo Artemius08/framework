@@ -444,6 +444,18 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 .dt-box.ok .dt-fill{animation:dt-flash .7s}.dt-box.ok .dt-art{opacity:1;animation:dt-born .9s cubic-bezier(.3,1.7,.5,1)}.dt-box.ok .dt,.dt-box.ok .dt-line{opacity:0;transition:opacity .5s .15s}.dt-box.ok .dt-board{cursor:default}
 @keyframes dt-flash{40%{opacity:1}}@keyframes dt-call{50%{scale:1.6}}@keyframes dt-ring{50%{scale:1.35;opacity:.5}}@keyframes dt-miss{25%{translate:-1.6px 0}50%{translate:1.5px 0}75%{translate:-1px 0}}@keyframes dt-born{0%{opacity:0;scale:.86}45%{opacity:1;scale:1.12;rotate:-3deg}70%{scale:.97;rotate:2deg}}
 @media(prefers-reduced-motion:reduce){.dt.next .dt-dot,.dt.next .dt-hit,.dt.miss,.dt-box.ok .dt-art,.dt-box.ok .dt-fill{animation:none}}
+
+/* Знайди відмінності: дві картинки в рамках, зелене коло замикається навколо знайденого */
+.df-box{container-type:inline-size;width:100%;display:grid;justify-items:center;gap:16px}.df-two{display:grid;grid-template-columns:repeat(2,minmax(0,clamp(210px,calc((100svh - 190px)*1.33),500px)));gap:26px;justify-content:center;width:100%;box-sizing:border-box;padding:7px}
+.df-one{width:100%;aspect-ratio:4/3;border-radius:24px;background:#fff;box-shadow:0 0 0 7px #fff,0 9px 0 7px #14204a24,0 22px 34px #0b153a47;touch-action:manipulation;overflow:hidden}.df-bg{filter:blur(2.6px) saturate(.72) brightness(1.1);opacity:.72}
+.df-it{cursor:pointer;outline:none}.df-hit{fill:#0000}.df-shade{fill:#0b153a;opacity:.2}.df-pic{filter:drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 2px 1.5px #0b153a59)}
+.df-ring{fill:none;stroke:#17904b;stroke-width:5.5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;opacity:0;rotate:-90deg}.df-it.found{cursor:default}.df-it.found .df-ring{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .5s ease-out}.df-it.found .df-hit{fill:#ffffff38;animation:df-pop .5s}
+.df-it:hover .df-hit{fill:#ffffff40}.df-it:focus-visible .df-hit{fill:#ffffff5c;stroke:#2447d8;stroke-width:3}.df-it.miss .df-pic{animation:df-miss .36s}.df-it.call .df-hit{fill:#ffb40080;animation:df-call 1s ease-in-out infinite}
+.df-tally{display:flex;gap:8px;padding:7px 14px;border-radius:99px;background:#ffffffe8;box-shadow:0 4px 0 #14204a24}.df-tally i{display:block;width:32px;height:32px;filter:grayscale(1) brightness(1.15);opacity:.4}.df-tally img{width:100%;height:100%;display:block}.df-tally i.on{filter:none;opacity:1;animation:df-star .5s cubic-bezier(.3,1.8,.5,1)}
+.df-box.ok .df-one{animation:pz-done .6s cubic-bezier(.3,1.5,.5,1)}.scene-th{width:76px;height:52px;border-radius:12px;background-size:cover;background-position:center;flex:none}
+@keyframes df-pop{40%{fill:#fffd}}@keyframes df-miss{25%{translate:-6px 0}50%{translate:6px 0}75%{translate:-3px 0}}@keyframes df-call{50%{opacity:.25}}@keyframes df-star{0%{scale:.3}60%{scale:1.4}}
+@container(max-width:640px){.df-two{grid-template-columns:minmax(0,min(400px,34svh));gap:20px}.df-one{border-radius:18px}}
+@media(prefers-reduced-motion:reduce){.df-it.miss .df-pic,.df-it.call .df-hit,.df-it.found .df-hit,.df-tally i.on,.df-box.ok .df-one{animation:none}.df-it.found .df-ring{transition:none}}
 @media(max-width:560px){.slots li{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:8px}.airy .slots .p{padding:11px 9px;font-size:.94rem;letter-spacing:-.01em}}
 
 /* ── Об’ємні шкільні ігри ── */

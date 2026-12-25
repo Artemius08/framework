@@ -587,7 +587,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'POST', '/api/ai/generate', async (ctx) => {
     if (!generator) fail(503, $('Генерацію не ввімкнено: на сервері немає ключа Claude API'));
     const { type, level, count } = ctx.body;
-    if (!isType(type) || ['maze', 'puzzle', 'dots', 'labels'].includes(type)) fail(400, $('Для цього шаблону генерації немає'));
+    if (!isType(type) || ['maze', 'puzzle', 'dots', 'diff', 'labels'].includes(type)) fail(400, $('Для цього шаблону генерації немає'));
     if (!Object.hasOwn(LEVELS, level)) fail(400, $('Оберіть вік учнів'));
     if (!Number.isInteger(count) || count < 3 || count > 15) fail(400, $('Кількість: від 3 до 15'));
     const topic = cleanText(ctx.body.topic, $('Тема'), 300);
