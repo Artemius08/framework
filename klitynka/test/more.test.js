@@ -151,3 +151,24 @@ test('приклади з математики: обчислення прави�
     for (const type of MATHS) { const c = cleanContent(type, contentOf(type, list, hole)); assert.ok(c); if (type === 'truefalse') for (const [i, s] of c.statements.entries()) assert.equal(s.q === (hole ? list[i].text.replace('?', list[i].answer) : `${list[i].text} = ${list[i].answer}`), s.answer); }
   }
 });
+
+test('вгадай слово: слова у відповіді сервера не видно, але правильну літеру сторінка впізнає; пари на картках', async () => {
+  const { seal } = await import('../public/js/seal.js'), c = cleanContent('guess', { pairs: [{ a: 'Нова Пошта', b: 'служба' }, { a: 'п’ять', b: 'число' }] }), v = viewOf('guess', c, 9), [x, y] = v.items;
+  assert.ok(!/нова|пошта|п.ять/i.test(JSON.stringify(v))); assert.deepEqual([x.slots.length, x.slots[4], y.slots[1]], [10, { c: ' ' }, { c: '’' }]);
+  assert.equal(x.slots.map((s, k) => s.c ?? [...x.abc].find((l) => seal(x.salt, k, l) === s.m)).join(''), 'нова пошта', 'слово складається з літер на клавішах');
+  assert.notEqual(x.slots[1].m, x.slots[6].m, 'однакові літери мають різні печатки'); assert.equal(judge('guess', c, 0, 'нова пошта').correct, true); assert.equal(judge('guess', c, 0, 'нова пош_а').correct, false);
+  assert.throws(() => cleanContent('guess', { pairs: [{ a: '12', b: 'а' }, { a: 'дім', b: 'б' }] }));
+  const p = cleanContent('twins', { pairs: [{ a: 'go', b: 'went' }, { a: 'see', b: 'saw' }] }), t = viewOf('twins', p, 3); assert.equal(t.cards.length, 4); assert.deepEqual(t.cards.filter((k) => k.i === 1).map((k) => k.t).sort(), ['saw', 'see']); assert.equal(judge('twins', p, 1, 'saw').correct, true);
+  assert.throws(() => cleanContent('twins', { pairs: [{ a: 'go', b: 'x' }, { a: 'see', b: 'x' }] })); assert.throws(() => cleanContent('twins', { pairs: Array.from({ length: 11 }, (_, i) => ({ a: `a${i}`, b: `b${i}` })) }));
+});
+test('зміна виду: пропуски стають реченнями, речення пропусками, пари — картками й словом по літерах', () => {
+  const gaps = convert('gaps', { text: 'Восени листя [жовтіє] і падає. Взимку [йде] сніг.' }, 'phrase').content; assert.deepEqual(gaps.phrases.map((x) => x.text), ['Восени листя жовтіє і падає.', 'Взимку йде сніг.']); assert.ok(cleanContent('phrase', gaps));
+  const back = convert('phrase', { phrases: [{ text: 'She goes to school.', q: 'x' }] }, 'gaps'); assert.equal(back.content.text, 'She goes to [school].'); assert.ok(cleanContent('gaps', convert('phrase', { phrases: [{ text: 'She goes to school.', q: 'x' }, { text: 'We like green apples.', q: '' }] }, 'gaps').content));
+  const pairs = { pairs: [{ a: 'сонце', b: 'зоря' }, { a: 'місяць', b: 'супутник' }, { a: '1991', b: 'рік' }] }; assert.equal(convert('match', pairs, 'twins').n, 3); assert.equal(convert('match', pairs, 'guess').n, 2);
+  // Кожне перетворення готових вправ має проходити ту саму перевірку, що й вправа вчителя.
+  for (const a of LIBRARY.filter((x) => !x.kid)) for (const [to, r] of kindsFor(a.type, a.content, a.lang)) if (['phrase', 'twins', 'guess', 'gaps'].includes(to)) assert.doesNotThrow(() => cleanContent(to, { ...r.content, lang: a.lang }), `${a.title} → ${to}`);
+});
+test('картки, що перевертаються, не мають фільтрів: фільтр робить їх пласкими, і видно лише сорочку', () => {
+  const css = ['style.css', 'play.css', 'home.css', 'arcade.css'].map((f) => readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8')).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [, sel, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (sel.split(',').some((s) => /\.(flip|flashcard)(\.[\w-]+|:[\w-]+(\([^)]*\))?)*$/.test(s.trim()))) assert.ok(!/(^|;)(filter|opacity|overflow|mix-blend-mode|clip-path|mask):/.test(body.replace(/\s/g, '')), `${sel.trim()} { ${body} }`);
+});

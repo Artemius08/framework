@@ -11,6 +11,7 @@ import { arcade } from './arcade.js';
 import { learnNames, isPic, isOwn, picsSpeak } from './pics.js';
 import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { rank, phrase } from './arrange.js';
+import { guess, twins } from './guess.js';
 import { trace, maze, order, memory, sortBoard, linkBoard } from './kidplay.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -191,7 +192,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       if (kind === 'flash') { if (last || dead()) end(); else sequential(); return; }
       onward(fb, r, () => sequential(), last, told);
     };
-    const area = kind === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : kind === 'anagram' ? anagram(next, answer) : kind === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.cards ? order(next, answer) : next.steps ? rank(next, answer) : next.words ? phrase(next, answer) : options(next, answer);
+    const area = kind === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : kind === 'anagram' ? anagram(next, answer) : kind === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.cards ? order(next, answer) : next.slots ? guess(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.steps ? rank(next, answer) : next.words ? phrase(next, answer) : options(next, answer);
     const help = kind === 'flash' || next.glyph || next.maze ? null : hintBtn(() => next, next.options?.map((o) => o.v ?? o), area.drop);
     body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind !== 'flash' && h('p', { class: 'q' }, rich(next.prompt))]), next.pic && h('div', { class: 'qpic' }, picture(next.pic)), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
     if (view.kid) say(next.prompt);
@@ -355,7 +356,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     body.replaceChildren(view.kid ? askRow(view.ask) : h('p', { class: 'q' }, title), h('div', { class: 'enter' }, area), fb);
     after(null); if (view.kid) say(view.ask);
   }
-  const whole = { memory: [memory], sort: [sortBoard], links: [linkBoard], crossword: [crossword, $('Розгадайте кросворд')], wordsearch: [wordsearch, $('Знайдіть усі слова')] };
+  const whole = { memory: [memory], twins: [twins, $('Знайдіть кожному слову пару')], sort: [sortBoard], links: [linkBoard], crossword: [crossword, $('Розгадайте кросворд')], wordsearch: [wordsearch, $('Знайдіть усі слова')] };
   if (whole[view.type]) wholeBoard(...whole[view.type]); else if (['match', 'groups', 'gaps', 'labels'].includes(view.type)) board(); else sequential();
   return root;
 }

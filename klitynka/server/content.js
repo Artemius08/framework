@@ -1,4 +1,5 @@
 // Формати вправ: перевірка введеного вчителем, розбиття на пункти, вигляд для учня без відповідей.
+import { seal } from '../public/js/seal.js';
 import { $, lang } from '../public/js/i18n.js';
 import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
 import { inLang } from './lang.js';
@@ -336,6 +337,32 @@ const TYPES = {
     }),
     same: (a, b) => letters(a) === letters(b),
   },
+  guess: {
+    clean: (c) => {
+      const r = cleanPairs(c);
+      r.pairs.forEach((p, i) => { const n = cells(p.a).length; if (n < 2 || n > 24 || [...p.a].length > 40) bad($`Рядок ${i + 1}: у слові має бути від 2 до 24 літер`); if (!/\p{L}/u.test(p.a)) bad($`Рядок ${i + 1}: потрібне слово, а не число`); });
+      return r;
+    },
+    items: (c) => c.pairs.map((p) => ({ prompt: p.b, answer: p.a })),
+    // Літери йдуть під печаткою: сторінка звіряє натиснуту, але слова не знає.
+    view: (c, rng) => {
+      const words = c.pairs.map((p) => [...p.a.toLowerCase()]), base = words.some((w) => w.some((x) => /[а-яіїєґ]/.test(x))) ? 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя' : 'abcdefghijklmnopqrstuvwxyz';
+      const abc = base + [...new Set(words.flat().filter((x) => /\p{L}/u.test(x) && !base.includes(x)))].sort().join('');
+      return { items: c.pairs.map((p, i) => { const salt = Math.floor(rng() * 1e9).toString(36); return { i, prompt: p.b, salt, abc, slots: words[i].map((x, k) => (/\p{L}/u.test(x) ? { m: seal(salt, k, x) } : { c: x })) }; }) };
+    },
+    same: (a, b) => letters(a) === letters(b),
+  },
+  twins: {
+    clean: (c) => {
+      const r = cleanPairs(c);
+      if (r.pairs.length > 10) bad($('Пари на картках: не більше 10 пар'));
+      r.pairs.forEach((p, i) => { if (p.a.length > 60 || p.b.length > 60) bad($`Рядок ${i + 1}: на картці вміщається до 60 символів`); });
+      unique(r.pairs.map((p) => p.b), $('Пояснення в парах повторюються'));
+      return r;
+    },
+    items: (c) => c.pairs.map((p) => ({ prompt: p.a, answer: p.b })),
+    view: (c, rng) => ({ items: c.pairs.map((p, i) => ({ i, prompt: p.a })), cards: shuffle(c.pairs.flatMap((p, i) => [{ i, t: p.a }, { i, t: p.b, b: true }]), rng) }),
+  },
   typing: {
     // Та сама відповідь на різні запитання можлива: 2 + 3 і 1 + 4.
     clean: (c) => cleanPairs(c, (p) => `${p.a}\n${p.b}`),
@@ -421,13 +448,13 @@ export function hintFor(type, content, item, options) {
     const wrong = options.filter((o) => typeof o === 'string' && !isCorrect(type, it.answer, o));
     return { drop: wrong.slice(0, Math.max(1, Math.floor(options.length / 2))) };
   }
-  if (['anagram', 'typing', 'crossword'].includes(type)) return { text: $`Перша літера: ${[...it.answer][0].toUpperCase()}` };
+  if (['anagram', 'typing', 'crossword', 'guess'].includes(type)) return { text: $`Перша літера: ${[...it.answer][0].toUpperCase()}` };
   if (type === 'rank') return { text: $`На першому місці: ${it.answer.split(STEP)[0]}` };
   if (type === 'phrase') return { text: $`Перше слово: ${wordsOf(it.answer)[0]}` };
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Та сама вправа, але лише з пунктами, де були помилки. null, якщо так повторити не можна. */
 export function onlyItems(view, keep) {
-  if (['gaps', 'memory', 'crossword', 'wordsearch', 'labels'].includes(view.type)) return null;
+  if (['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'].includes(view.type)) return null;
   return { ...view, items: view.items.filter((x) => keep.has(x.i)) };
 }

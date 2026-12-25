@@ -1,6 +1,6 @@
 // Той самий зміст в іншому виді вправи: учитель склав вікторину — і вже має кросворд, картки й анаграми.
 const GAP = /\[([^[\]]+)\]/g, HOLE = /_{2,}|…{1}(?=\s*$)/;
-const PAIRED = ['match', 'flash', 'typing', 'anagram', 'crossword'];
+const PAIRED = ['match', 'twins', 'flash', 'typing', 'anagram', 'guess', 'crossword'];
 const YES = { uk: ['Правда', 'Неправда'], en: ['True', 'False'] };
 const flat = (s) => String(s ?? '').normalize('NFC').toLowerCase().replace(/[’ʼ‘`´]/g, "'").replace(/\s+/g, ' ').trim();
 const say = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -14,7 +14,8 @@ function facts(type, c, lang) {
   if (type === 'quiz' || type === 'wheel') return (c.questions ?? []).map((x) => ({ text: say(x.q), word: say(x.options?.[x.correct]), wrong: (x.options ?? []).filter((_, i) => i !== x.correct).map(say).filter(Boolean), hint: x.hint, why: x.why, pic: x.pic })).filter((x) => x.word && x.text);
   if (type === 'truefalse') return (c.statements ?? []).map((x) => { const [yes, no] = YES[lang] ?? YES.uk; return { text: say(x.q), word: x.answer ? yes : no, wrong: [x.answer ? no : yes], hint: x.hint, why: x.why, pic: x.pic }; }).filter((x) => x.text);
   if (type === 'groups') { const names = (c.groups ?? []).map((g) => say(g.name)); return (c.groups ?? []).flatMap((g) => (g.words ?? []).map((w) => ({ text: say(w), word: say(g.name), wrong: names.filter((n) => n && n !== say(g.name)) }))).filter((x) => x.word && x.text); }
-  if (type === 'gaps') return String(c.text ?? '').split(/(?<=[.!?…])\s+|\n+/).flatMap((s) => [...s.matchAll(GAP)].map((m) => ({ word: say(m[1]), text: say(`${s.slice(0, m.index).replace(/[[\]]/g, '')}___${s.slice(m.index + m[0].length).replace(/[[\]]/g, '')}`) })));
+  if (type === 'gaps') return String(c.text ?? '').split(/(?<=[.!?…])\s+|\n+/).flatMap((s) => [...s.matchAll(GAP)].map((m) => ({ word: say(m[1]), whole: say(s.replace(GAP, '$1')), text: say(`${s.slice(0, m.index).replace(/[[\]]/g, '')}___${s.slice(m.index + m[0].length).replace(/[[\]]/g, '')}`) })));
+  if (type === 'phrase') return (c.phrases ?? []).map((x) => { const t = say(x.text), w = t.match(/[\p{L}'’ʼ-]+/gu)?.reduce((a, b) => (b.length > a.length ? b : a), ''); return w && { word: w, text: t.replace(w, '___'), whole: t, note: say(x.q), hint: x.hint, why: x.why }; }).filter(Boolean);
   return [];
 }
 const extras = (x) => ({ ...(x.pic && { pic: x.pic }), ...(x.hint && { hint: x.hint }), ...(x.why && { why: x.why }) });
@@ -40,10 +41,17 @@ function make(from, list, to, lang) {
     const fits = list.every((x) => x.text.length <= 120);
     return { pairs: uniq(pairs ? list.map((x) => ({ a: x.word, b: x.text })) : list.map((x) => (fits ? { a: x.text, b: x.word } : { a: x.word, b: x.text })), (p) => flat(p.a)).filter((p) => p.a.length <= 120).slice(0, to === 'match' ? 12 : 40) };
   }
+  if (to === 'twins') { const both = PAIRED.includes(from) || ['quiz', 'wheel', 'gaps', 'phrase'].includes(from); return both ? { pairs: uniq(uniq(list.map((x) => (pairs ? { a: x.word, b: x.text } : { a: x.text, b: x.word })), (p) => flat(p.a)), (p) => flat(p.b)).filter((p) => p.a.length <= 60 && p.b.length <= 60).slice(0, 10) } : null; }
+  // Речення збираємо зі слів: із пропусків повертаємо слово на місце.
+  if (to === 'phrase') {
+    const full = from === 'gaps' ? uniq(list.map((x) => ({ text: x.whole })), (x) => x.text) : from === 'phrase' ? list : list.filter((x) => HOLE.test(x.text)).map((x) => ({ text: x.text.replace(HOLE, x.word), q: '' }));
+    return { phrases: full.filter((x) => { const w = x.text.split(/\s+/); return w.length > 2 && w.length < 15 && x.text.length <= 200 && new Set(w.map(flat)).size > 1; }).slice(0, 40).map((x) => ({ q: x.q ?? '', text: x.text, also: [] })) };
+  }
   if (from === 'truefalse' && to !== 'groups') return null;
   const single = (w) => /^[\p{L}'’ʼ-]+$/u.test(w), source = from === 'groups' ? list.map((x) => ({ word: x.text, text: x.word })) : list;
   if (to === 'typing') return from === 'groups' ? null : { pairs: uniq(source, (x) => flat(x.word)).filter((x) => x.word.length <= 60).slice(0, 40).map((x) => ({ a: x.word, b: x.text })) };
   if (to === 'anagram') return { pairs: uniq(source, (x) => flat(x.word)).filter((x) => single(x.word) && new Set(cells(x.word)).size > 1 && cells(x.word).length > 2 && x.word.length <= 24).slice(0, 40).map((x) => ({ a: x.word, b: x.text })) };
+  if (to === 'guess') return { pairs: uniq(source, (x) => flat(x.word)).filter((x) => /\p{L}/u.test(x.word) && cells(x.word).length > 1 && cells(x.word).length < 25 && x.word.length <= 40).slice(0, 40).map((x) => ({ a: x.word, b: x.text })) };
   if (to === 'crossword') return from === 'groups' ? null : { pairs: uniq(source, (x) => cells(x.word)).filter((x) => single(x.word) && cells(x.word).length > 1 && cells(x.word).length < 15).slice(0, 20).map((x) => ({ a: x.word, b: x.text })) };
   if (to === 'wordsearch') return { find: uniq(source, (x) => cells(x.word)).filter((x) => single(x.word) && cells(x.word).length > 2 && cells(x.word).length < 13).slice(0, 14).map((x) => x.word) };
   if (to === 'gaps') { const full = list.filter((x) => HOLE.test(x.text) && !/[[\]]/.test(x.text + x.word)).slice(0, 40); return { text: full.map((x) => x.text.replace(HOLE, `[${x.word}]`)).join('\n') }; }
@@ -64,9 +72,9 @@ const DRAW = {
   count: (p) => p.length && { counts: p.slice(0, 20).map((pic, i) => ({ pic, n: [3, 5, 2, 7, 4, 6, 1, 8, 9, 10][i % 10] })) },
   compare: (p) => p.length && { compares: p.slice(0, 20).map((pic, i) => ({ pic, a: [3, 6, 2, 7, 5][i % 5], b: [5, 4, 4, 5, 8][i % 5] })) },
 };
-const SCHOOL = ['quiz', 'truefalse', 'match', 'groups', 'gaps', 'typing', 'anagram', 'crossword', 'wordsearch', 'flash', 'wheel'];
+const SCHOOL = ['quiz', 'truefalse', 'match', 'groups', 'gaps', 'phrase', 'typing', 'anagram', 'guess', 'crossword', 'wordsearch', 'twins', 'flash', 'wheel'];
 const size = (c) => (c.text !== undefined ? [...c.text.matchAll(GAP)].length : c.groups ? c.groups.reduce((n, g) => n + g.words.length, 0) : Object.values(c)[0].length);
-const LEAST = { quiz: 1, wheel: 1, truefalse: 1, gaps: 1, groups: 2 };
+const LEAST = { quiz: 1, wheel: 1, truefalse: 1, gaps: 1, phrase: 1, groups: 2 };
 
 /** { content, n, of } — новий зміст, скільки пунктів перенесено й скільки було. null, якщо цей вид не підходить. */
 export function convert(from, content, to, lang = 'uk') {

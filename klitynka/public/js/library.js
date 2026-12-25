@@ -8,7 +8,7 @@ import { gradeOf } from './scale.js';
 import { PICKS, canPick } from './looks.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
-const SOLID = ['gaps', 'memory', 'crossword', 'wordsearch', 'labels'];
+const SOLID = ['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'];
 /** Обраний спосіб гри діє, доки людина ходить від вправи до вправи. */
 let way = null;
 /** «Грати інакше»: та сама вправа кульками, рибками чи скриньками. */

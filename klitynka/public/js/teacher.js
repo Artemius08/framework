@@ -268,7 +268,7 @@ export async function editor(id, user) {
       kids = [h('h2', null, $('Картинки')), h('p', { class: 'soft small' }, type === 'shadow' ? $('Щонайменше три. Дитина бачить силует і шукає, чий він.') : $('Дитина чує назву й обирає першу літеру. Назва видно, якщо навести на картинку.')),
         picSet(arr), arr.length > 0 && h('p', { class: 'soft small', style: 'margin-top:10px' }, $('Натисніть картинку, щоб прибрати її.'))];
     } else {
-      kids = [h('h2', null, $('Слова та пояснення')), h('p', { class: 'soft small' }, { match: $('Учень добирає пояснення до слова.'), anagram: $('Учень бачить пояснення й складає слово з літер.'), typing: $('Учень бачить пояснення й пише слово. Великі літери та вид апострофа не важать.'), flash: $('Ліворуч лицьова сторона, праворуч зворотна. Учень сам каже, чи знав відповідь, тож результат показує його власну оцінку.'), crossword: $('Слово вписують у сітку за поясненням. Від 2 до 14 літер у слові, до 20 слів. Сітка складається сама.') }[type]),
+      kids = [h('h2', null, $('Слова та пояснення')), h('p', { class: 'soft small' }, { match: $('Учень добирає пояснення до слова.'), guess: $('Учень бачить пояснення й відкриває слово по літерах. Шість помилок, і кульки скінчилися.'), twins: $('Слово й пояснення лежать на різних картках донизу написом. До 10 пар, до 60 символів на картці.'), anagram: $('Учень бачить пояснення й складає слово з літер.'), typing: $('Учень бачить пояснення й пише слово. Великі літери та вид апострофа не важать.'), flash: $('Ліворуч лицьова сторона, праворуч зворотна. Учень сам каже, чи знав відповідь, тож результат показує його власну оцінку.'), crossword: $('Слово вписують у сітку за поясненням. Від 2 до 14 літер у слові, до 20 слів. Сітка складається сама.') }[type]),
         h('div', { class: 'stack' }, c.pairs.map((p, i) => h('div', { class: 'epair' }, bind(p, 'a', { placeholder: $('Слово'), 'aria-label': $`Рядок ${i + 1}, слово`, 'data-first': true, maxlength: 120 }), bind(p, 'b', { placeholder: $('Пояснення, переклад або підказка'), 'aria-label': $`Рядок ${i + 1}, пояснення`, maxlength: 300 }), del(c.pairs, i, 2, $`рядок ${i + 1}`))),
           h('div', { class: 'row' }, add($('Додати рядок'), c.pairs, blank.pair)))];
     }
@@ -434,12 +434,12 @@ export async function editor(id, user) {
       h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах герой біжить унизу екрана, а фон лишається спокійним.')),
       group($('Герой вправи'), 'hero', HEROES, 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : null, n]),
       group($('Святковий ефект наприкінці'), 'fx', FX, 'chips', (v, n) => n), look.bg !== 'zoshyt' && group($('Рух фону'), 'motion', MOTION, 'chips', (v, n) => n)].filter(Boolean));
-    const seq = !['match', 'groups', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'sort', 'links', 'trace', 'maze'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
+    const seq = !['match', 'groups', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'twins', 'sort', 'links', 'trace', 'maze'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
     rulesBox.replaceChildren(...[h('h2', null, $('Ігрові режими')), h('div', { class: 'row' }, RULES.map(([n, v]) => h('button', { type: 'button', class: 'btn', onclick: () => setLook({ ...v, pace: isKid(type) ? 'auto' : v.pace }) }, n))),
       type !== 'flash' && group($('Наступне завдання відкривається'), 'pace', PACE, 'chips', (v, n) => n),
       type !== 'flash' && look.pace === 'auto' && h('div', { class: 'waits' }, slider('wait', $('Пауза після правильної відповіді')), slider('waitBad', $('Пауза після помилки'), $('Залиште час, щоб учень побачив правильну відповідь і прочитав пояснення.'))),
       seq && group($('Час на кожне запитання'), 'timer', TIMER, 'chips', (v, n) => n),
-      !['memory', 'wordsearch', 'maze', 'flash'].includes(type) && group($('Скільки разів можна помилитися'), 'lives', LIVES, 'chips', (v, n) => n),
+      !['memory', 'twins', 'wordsearch', 'maze', 'flash'].includes(type) && group($('Скільки разів можна помилитися'), 'lives', LIVES, 'chips', (v, n) => n),
       group($('Бали за швидкість і серії'), 'points', POINTS, 'chips', (v, n) => n), h('p', { class: 'small soft' }, $('Бали бачить лише учень. На оцінку вони не впливають.')),
       helps && group($('Підказки'), 'hint', HINT, 'chips', (v, n) => n), helps && h('p', { class: 'small soft' }, $('Якщо своєї підказки немає, у запитаннях із варіантами зникне частина неправильних, а в словах відкриється перша літера.'))].filter(Boolean));
   }

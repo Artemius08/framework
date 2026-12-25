@@ -81,3 +81,20 @@ export const ORDER_EN = [
     ['Two heads are better than one.', 'It is easier to solve a problem together'],
     ['Every cloud has a silver lining.', 'There is something good in every trouble']), { bg: 'forest', game: 'quest' }],
 ];
+
+// Вгадай слово й пари на картках. Нові вправи додаємо лише в кінець: номер вправи є її адресою.
+const P = (...rows) => ({ pairs: rows.map(([a, b]) => ({ a, b })) });
+export const WORDS_UK = [
+  ['Вгадай тварину', NAT, 'guess', P(['їжак', 'Має голки й уночі шукає їжу'], ['білка', 'Збирає горіхи на зиму'], ['лелека', 'Білий птах, що будує гніздо на стовпі чи даху'], ['видра', 'Живе біля річки й спритно ловить рибу'], ['зубр', 'Найбільший дикий звір українських лісів'], ['дельфін', 'Живе в морі, але дихає повітрям']), { bg: 'forest' }],
+  ['Вгадай країну Європи', 'Географія', 'guess', P(['Португалія', 'Столиця — Лісабон'], ['Норвегія', 'Країна фіордів'], ['Греція', 'Батьківщина Олімпійських ігор'], ['Швейцарія', 'Славиться Альпами, годинниками й шоколадом'], ['Ісландія', 'Острів гейзерів і вулканів'], ['Угорщина', 'Столиця — Будапешт']), { bg: 'space' }],
+  ['Числові терміни', MATHS, 'guess', P(['периметр', 'Сума довжин усіх сторін'], ['чисельник', 'Верхнє число звичайного дробу'], ['добуток', 'Результат множення'], ['остача', 'Лишається, коли число не ділиться націло'], ['радіус', 'Відрізок від центра кола до його точки']), { bg: 'school' }],
+  ['Множення на картках', MATHS, 'twins', P(['6 · 7', '42'], ['8 · 9', '72'], ['7 · 7', '49'], ['6 · 9', '54'], ['8 · 7', '56'], ['9 · 9', '81'], ['8 · 4', '32'], ['6 · 6', '36']), { bg: 'space' }],
+  ['Антоніми на картках', UKR, 'twins', P(['день', 'ніч'], ['сміливий', 'боязкий'], ['початок', 'кінець'], ['швидко', 'повільно'], ['дружба', 'ворожнеча'], ['щедрий', 'скупий']), { bg: 'autumn' }],
+  ['Irregular verbs: пари форм', ENG, 'twins', P(['go', 'went'], ['buy', 'bought'], ['see', 'saw'], ['take', 'took'], ['write', 'wrote'], ['eat', 'ate'], ['think', 'thought'], ['make', 'made']), { bg: 'rainbow' }],
+];
+export const WORDS_EN = [
+  ['Guess the animal', 'Science', 'guess', P(['hedgehog', 'It has spines and curls into a ball'], ['squirrel', 'It stores nuts for the winter'], ['penguin', 'A bird that swims but cannot fly'], ['dolphin', 'It lives in the sea but breathes air'], ['giraffe', 'The tallest animal on land'], ['octopus', 'It has eight arms']), { bg: 'forest' }],
+  ['Guess the country', 'Geography', 'guess', P(['Portugal', 'Its capital is Lisbon'], ['Norway', 'The land of fjords'], ['Greece', 'The Olympic Games began here'], ['Switzerland', 'Famous for the Alps, watches and chocolate'], ['Iceland', 'An island of geysers and volcanoes'], ['Hungary', 'Its capital is Budapest']), { bg: 'space' }],
+  ['Times tables on cards', 'Maths', 'twins', P(['6 × 7', '42'], ['8 × 9', '72'], ['7 × 7', '49'], ['6 × 9', '54'], ['8 × 7', '56'], ['9 × 9', '81'], ['8 × 4', '32'], ['6 × 6', '36']), { bg: 'space' }],
+  ['Opposites on cards', 'English', 'twins', P(['brave', 'cowardly'], ['ancient', 'modern'], ['begin', 'finish'], ['generous', 'mean'], ['shallow', 'deep'], ['noisy', 'quiet']), { bg: 'autumn' }],
+];

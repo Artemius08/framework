@@ -16,7 +16,7 @@ export const sceneOf = (x) => x && h('div', { class: 'l-scene' }, x.shadow ? pic
   : [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, '+'), Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', ''))]) : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('b', null, '?')]);
 export const backdrop = (el, look) => { const bg = look.bg === 'zoshyt' ? 'space' : look.bg; el.style.cssText = bgStyle(bg); return airOf(bg, look.motion); };
 /** Пояснення над запитанням, коли саме слово ще не каже, що робити. */
-export const leadOf = (type) => ({ match: $('Що це означає?'), crossword: $('Яке це слово?'), anagram: $('Яке це слово?'), rank: $('Який порядок правильний?'), phrase: $('Складіть речення'), typing: $('Впишіть відповідь'), gaps: $('Яке слово пропущено?') })[type];
+export const leadOf = (type) => ({ match: $('Що це означає?'), crossword: $('Яке це слово?'), anagram: $('Яке це слово?'), guess: $('Яке це слово?'), twins: $('Що підходить у пару?'), rank: $('Який порядок правильний?'), phrase: $('Складіть речення'), typing: $('Впишіть відповідь'), gaps: $('Яке слово пропущено?') })[type];
 /** Літери, рядки чи слова, з яких складають відповідь. */
 export const partsOf = (q) => (q.letters ? h('div', { class: 't-letters' }, q.letters.map((c) => h('span', null, c.toUpperCase()))) : (q.steps ?? q.words) && h('div', { class: `t-words ${q.steps ? 'rows' : ''}` }, (q.steps ?? q.words).map((w) => h('span', null, rich(w)))));
 const rightOf = (g) => (g.question.steps ? h('ol', null, g.answer.split(' → ').map((t) => h('li', null, rich(t)))) : h('b', null, rich(g.answer)));

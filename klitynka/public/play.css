@@ -285,9 +285,9 @@ button.l-opt{cursor:pointer;box-shadow:0 6px 0 #0003}button.l-opt:active{transla
 .maze:focus-visible{outline:4px solid var(--pen);outline-offset:4px}
 
 /* Картки пам’яті: сорочка з клітинок, товстий край, переворот із підйомом */
-.airy .memo{gap:14px;grid-template-columns:repeat(var(--n),minmax(0,112px))}.airy .flip{transition:transform .45s cubic-bezier(.35,1.4,.5,1);filter:drop-shadow(0 8px 8px #0b153a4a)}
-.airy .back-side{border:0;background:url(/icon.svg) center/46% no-repeat,linear-gradient(#ffffff2b 1.5px,#0000 1.5px) 0 0/20% 20%,linear-gradient(90deg,#ffffff2b 1.5px,#0000 1.5px) 0 0/20% 20%,radial-gradient(120% 90% at 50% 0,#6c8bff,#2447d8 70%);box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 7px #17309e,0 6px 0 #17309e}
-.airy .face{border:0;background:linear-gradient(#fff,#eef4ff);box-shadow:inset 0 0 0 5px #ffc928,0 6px 0 #c08f00}.airy .face .pic{width:72%;height:72%;filter:drop-shadow(0 4px 4px #14204a40)}
+.airy .memo{gap:14px;grid-template-columns:repeat(var(--n),minmax(0,112px))}.airy .flip{transition:transform .45s cubic-bezier(.35,1.4,.5,1)}
+.airy .back-side{border:0;background:url(/icon.svg) center/46% no-repeat,linear-gradient(#ffffff2b 1.5px,#0000 1.5px) 0 0/20% 20%,linear-gradient(90deg,#ffffff2b 1.5px,#0000 1.5px) 0 0/20% 20%,radial-gradient(120% 90% at 50% 0,#6c8bff,#2447d8 70%);box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 7px #17309e,0 6px 0 #17309e,0 14px 12px #0b153a3d}
+.airy .face{border:0;background:linear-gradient(#fff,#eef4ff);box-shadow:inset 0 0 0 5px #ffc928,0 6px 0 #c08f00,0 14px 12px #0b153a3d}.airy .face .pic{width:72%;height:72%;filter:drop-shadow(0 4px 4px #14204a40)}
 .airy .flip:not(.up):hover{transform:translateY(-6px) rotate(-1.5deg)}.airy .flip.got .face{border:0;background:linear-gradient(#f2fff6,#d3f5e0);box-shadow:inset 0 0 0 5px #17904b,0 6px 0 #0b5c2d}.airy .flip.got .face .pic{animation:hooray .7s cubic-bezier(.3,1.5,.5,1)}
 
 /* Картки, які тягнуть */
