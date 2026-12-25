@@ -7,10 +7,11 @@ import { learnNames, isPic, isOwn } from './pics.js';
 import { airOf, effect } from './stage.js';
 import { bgStyle } from './looks.js';
 import { qr } from './qr.js';
+import { CHARS } from './heroes.js';
 import { sfx, playMusic, stopMusic } from './audio.js';
 
 // Кожному гравцеві свій герой: за номером або ім’ям, щоб він не мінявся від запитання до запитання
-const CREW = ['fox', 'bunny', 'dino', 'panda', 'robot', 'bear', 'cat'];
+const CREW = Object.keys(CHARS);
 const heroOf = (key) => CREW[[...String(key)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % CREW.length];
 
 export const SHAPES = [['#d6284b', 'M12 3L22 20H2Z'], ['#1d5fd6', 'M12 2L22 12L12 22L2 12Z'], ['#9a6400', 'M12 2.5a9.5 9.5 0 1 0 .01 0Z'], ['#1c7c3c', 'M3 3H21V21H3Z'], ['#7337c7', 'M12 2l3 7 7 .6-5.4 4.7L18.300 22 12 17.700 5.700 22l1.700-7.700L2 9.600 9 9Z'], ['#0c7285', 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6Z']];
@@ -76,7 +77,7 @@ export async function host(code) {
     const bar = (...kids) => h('div', { class: 'l-bar' }, kids);
     if (g.phase === 'lobby') {
       inner.replaceChildren(h('div', { class: 'l-lobby' }, h('div', { class: 'l-join' }, qr(url), h('div', null, h('h1', null, g.title), h('p', null, $('Наведіть камеру на код або відкрийте '), h('b', null, `${base.replace(/^https?:\/\//, '')}/g`), $(' і введіть:')), h('div', { class: 'l-digits', role: 'img', 'aria-label': $`Код гри: ${code}` }, [...String(code)].map((d, i) => h('b', { style: `--i:${i}` }, d))), isLocal(base) && localNote())),
-        h('div', { class: `l-who ${g.players.length ? 'has' : ''}` }, h('div', { class: 'l-crew', 'aria-hidden': 'true' }, ['bunny', 'fox', 'dino', 'panda', 'robot'].map((k, i) => h('img', { src: `/game/big-${k}.webp`, alt: '', style: `--i:${i}` }))), h('h2', null, g.players.length ? $`У грі ${pl(g.players.length, $('учень'), $('учні'), $('учнів'))}` : $('Чекаємо на учнів')), h('ul', null, g.players.map((p) => h('li', null, h('button', { type: 'button', title: $('Прибрати з гри'), 'aria-label': $`Прибрати з гри: ${p.name}`, onclick: () => post(`/live/${code}/kick`, { player: p.id }).catch((e) => toast(e.message)) }, p.name)))))),
+        h('div', { class: `l-who ${g.players.length ? 'has' : ''}` }, h('div', { class: 'l-crew', 'aria-hidden': 'true' }, ['bunny', 'fox', 'kozachka', 'dino', 'penguin', 'lion', 'robot'].map((k, i) => h('img', { src: `/game/big-${k}.webp`, alt: '', style: `--i:${i}` }))), h('h2', null, g.players.length ? $`У грі ${pl(g.players.length, $('учень'), $('учні'), $('учнів'))}` : $('Чекаємо на учнів')), h('ul', null, g.players.map((p) => h('li', null, h('button', { type: 'button', title: $('Прибрати з гри'), 'aria-label': $`Прибрати з гри: ${p.name}`, onclick: () => post(`/live/${code}/kick`, { player: p.id }).catch((e) => toast(e.message)) }, p.name)))))),
       bar(quit(), g.players.length > 0 && next($('Почати гру'))));
       return;
     }

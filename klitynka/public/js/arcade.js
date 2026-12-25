@@ -6,7 +6,7 @@ import { pilot } from './game.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TONES = [['#2368dd', '#1a4fae'], ['#c25a00', '#8a3f00'], ['#157f42', '#0d5c2f'], ['#c92f7d', '#8f1d57'], ['#7040dd', '#4c26a3'], ['#0b7f8e', '#075a66']];
-const FRIENDS = ['bunny', 'panda', 'cat', 'bear', 'unicorn', 'dino', 'turtle', 'robot', 'bee', 'fox'];
+const FRIENDS = ['bunny', 'penguin', 'cat', 'owl', 'unicorn', 'lion', 'turtle', 'frog', 'koala', 'fox', 'panda', 'hedgehog', 'dino', 'monkey', 'bear', 'elephant', 'robot', 'dragon', 'bee', 'alien', 'kozak', 'kozachka'];
 const HOLES = { winter: 'winter', space: 'space', sea: 'sea', autumn: 'autumn', rainbow: 'rainbow' };
 const img = (n, cls = '') => h('img', { src: `/game/${n}.webp`, alt: '', class: cls, draggable: 'false' });
 const bits = (n = 9) => Array.from({ length: n }, (_, k) => h('u', { style: `--a:${k * 360 / n + (k % 2) * 14}deg;--l:${70 + (k % 3) * 26}px` }));

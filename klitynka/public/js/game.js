@@ -1,6 +1,6 @@
 // Гра навколо вправи. Дошкільнятам — живий 3D-світ, школі — спокійна смужка над завданням. Сюжет однаковий, оцінка від нього не залежить.
 import { h, picture } from './ui.js';
-import { isMine, thumbStyle } from './looks.js';
+import { isMine, thumbStyle, BOSSES } from './looks.js';
 import { ITEMS } from './heroes.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -101,6 +101,8 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
 }
 
 // ── Смужка гри для школи (і запасний варіант для дошкільнят) ──
+const RACERS = ['panda', 'dino', 'cat', 'penguin', 'monkey', 'lion', 'frog', 'hedgehog', 'koala', 'dragon'];
+const rivalsFor = (me, seed) => { const l = RACERS.filter((k) => k !== me), a = (seed * 7) % l.length; return [l[a], l[(a + 3) % l.length]]; };
 export function strip(look, total) {
   const game = look.game, who = heroOf(look), el = h('div', { class: `strip g-${game}`, 'aria-hidden': 'true' });
   const hero = h('span', { class: 's-hero' }, heroPic(who)), kart = (x, c) => h('span', { class: `s-kart k-${c}` }, heroPic(x), img(`kart-${c}`, 'body'));
@@ -117,14 +119,14 @@ export function strip(look, total) {
     react = (ok) => { again(hero, ok ? 'jump' : 'trip'); if (ok) way.querySelectorAll('b')[n - 1]?.classList.add('got'); };
     end = () => { way.style.transform = `translateX(${-total * 170 + 60}px)`; again(hero, 'win'); };
   } else if (game === 'race') {
-    const rivals = [['b', 0.8], ['c', 0.62]].map(([c, rate], i) => ({ rate, el: kart({ kind: ['panda', 'dino', 'cat'].filter((k) => k !== who.kind)[i] }, c) })), me = kart(who, 'a');
+    const rivals = [['b', 0.8], ['c', 0.62]].map(([c, rate], i) => ({ rate, el: kart({ kind: rivalsFor(who.kind, total)[i] }, c) })), me = kart(who, 'a');
     let p = 0; el.append(h('i', { class: 's-road' }), h('i', { class: 's-line' }), rivals[0].el, me, rivals[1].el);
     const at = (e, v) => { e.style.left = `calc(${Math.min(1, v / total) * 100}% * .82)`; };
     draw = () => { at(me, p); rivals.forEach((r, i) => at(r.el, n * r.rate + (n ? Math.sin(n * 2.1 + i * 2) * 0.16 : 0))); };
     react = (ok) => { p += ok ? 1 : 0.42; again(me, ok ? 'jump' : 'trip'); };
     end = () => { again(me, 'win'); };
   } else if (game === 'boss') {
-    const boss = h('span', { class: 's-boss' }, img(`boss-${scene}`)), bar = h('i'), hud = h('span', { class: 's-hp' }, bar);
+    const bossBg = isMine(look.bg) ? 'meadow' : look.bg, boss = h('span', { class: 's-boss' }, img(`boss-${bossBg}`)), bar = h('i'), hud = h('span', { class: 's-hp' }, h('b', null, BOSSES[bossBg]), bar);
     el.append(hero, boss, hud); draw = () => { bar.style.width = `${(1 - right / total) * 100}%`; boss.style.setProperty('--k', String(0.72 + 0.28 * (1 - right / total))); };
     react = (ok) => { if (ok) { again(hero, 'jump'); fly('⭐'); setTimeout(() => again(boss, 'shake'), 420); } else { again(boss, 'laugh'); again(hero, 'trip'); } };
     end = () => { hud.remove(); boss.classList.add('friend'); again(hero, 'win'); };

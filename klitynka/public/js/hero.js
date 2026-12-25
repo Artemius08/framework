@@ -10,7 +10,8 @@ export const coins = (n, cls = '') => h('span', { class: `coins ${cls}`, role: '
 
 export async function heroPage(user, onchange) {
   Object.assign(user, await get('/me'));
-  const show = h('div', { class: 'hero-show' }), shop = h('div', { class: 'stack' }), purse = h('div'), look = { bg: 'rainbow', game: 'show', hero: 'none', motion: 'on' };
+  const show = h('div', { class: 'hero-show' }), shop = h('section', { class: 'sheet hero-shop' }), purse = h('div'), look = { bg: 'rainbow', game: 'show', hero: 'none', motion: 'on' };
+  let tab = 'hero';
   const has = (id, price) => !price || user.owned.includes(id);
   const stand = () => {
     setMine(user.hero);
@@ -22,14 +23,15 @@ export async function heroPage(user, onchange) {
   const buy = async (id, use) => { Object.assign(user, await post('/my/hero/buy', { id })); sfx('boost'); await use(); toast($`Відкрито: ${(CHARS[id] ?? ITEMS[id])[0]}`); };
   const card = (id, name, price, art, on, use) => {
     const mine = has(id, price), poor = !mine && user.coins < price;
-    return h('li', { class: on ? 'on' : mine ? '' : 'shut' }, art, h('b', null, name),
-      btn(on ? (CHARS[id] ? $('Обрано') : $('Зняти')) : mine ? (CHARS[id] ? $('Обрати') : $('Вдягти')) : poor ? $`Ще ${price - user.coins}` : $('Відкрити'), () => (mine ? use() : buy(id, use)), on || poor ? 'quiet' : mine ? '' : 'main', { disabled: poor || (on && !!CHARS[id]), 'aria-label': `${name}: ${on ? (CHARS[id] ? $('обрано') : $('зняти')) : mine ? $('обрати') : poor ? $`бракує ${pl(price - user.coins, $('монети'), $('монет'), $('монет'))}` : $`відкрити за ${pl(price, $('монету'), $('монети'), $('монет'))}`}` }),
-      !mine && coins(price, 'price'));
+    return h('li', { class: on ? 'on' : mine ? 'mine' : poor ? 'poor' : 'shut' }, h('span', { class: 's-art' }, art), h('b', null, name),
+      btn(on ? (CHARS[id] ? $('Обрано') : $('Зняти')) : mine ? (CHARS[id] ? $('Обрати') : $('Вдягти')) : [h('img', { src: '/game/coin.webp', alt: '' }), String(price)], () => (mine ? use() : buy(id, use)), on ? 'quiet' : mine ? '' : 'buy', { disabled: poor || (on && !!CHARS[id]), 'aria-label': `${name}: ${on ? (CHARS[id] ? $('обрано') : $('зняти')) : mine ? $('обрати') : poor ? $`бракує ${pl(price - user.coins, $('монети'), $('монет'), $('монет'))}` : $`відкрити за ${pl(price, $('монету'), $('монети'), $('монет'))}`}` }),
+      poor && h('span', { class: 's-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(user.coins / price) * 100}%` })));
   };
   const draw = () => {
     purse.replaceChildren(coins(user.coins, 'big'));
-    shop.replaceChildren(h('section', { class: 'sheet' }, h('h2', null, $('Герої')), h('ul', { class: 'shop' }, Object.entries(CHARS).map(([id, [n, p]]) => card(id, n, p, heroPic({ kind: id, wear: [] }), user.hero.kind === id, () => wear({ ...user.hero, kind: id }))))),
-      ...Object.entries(SLOTS).map(([slot, title]) => h('section', { class: 'sheet' }, h('h2', null, title), h('ul', { class: 'shop' }, Object.entries(ITEMS).filter(([, x]) => x[2] === slot).map(([id, [n, p]]) => card(id, n, p, heroPic({ kind: user.hero.kind, wear: [id] }), user.hero.wear.includes(id), () => put(id)))))));
+    const of = (t) => (t === 'hero' ? Object.entries(CHARS) : Object.entries(ITEMS).filter(([, x]) => x[2] === t)), mine = (t) => of(t).filter(([id, [, p]]) => has(id, p)).length;
+    shop.replaceChildren(h('div', { class: 'shop-tabs', role: 'group', 'aria-label': $('Що обираємо') }, Object.entries({ hero: $('Герої'), ...SLOTS }).map(([t, title]) => h('button', { type: 'button', 'aria-pressed': String(tab === t), onclick: () => { tab = t; draw(); shop.querySelector('[aria-pressed=true]').focus(); } }, title, h('small', null, $`${mine(t)} з ${of(t).length}`)))),
+      h('ul', { class: `shop ${tab === 'hero' ? 'of-hero' : 'of-wear'}` }, of(tab).map(([id, [n, p]]) => (tab === 'hero' ? card(id, n, p, h('img', { src: `/game/big-${id}.webp`, alt: '', loading: 'lazy' }), user.hero.kind === id, () => wear({ ...user.hero, kind: id })) : card(id, n, p, heroPic({ kind: user.hero.kind, wear: [id] }), user.hero.wear.includes(id), () => put(id))))));
   };
   const quality = h('select', { onchange: (e) => { setGraphics(e.target.value); stand(); } }, [['auto', $('Сама обирається під пристрій')], ['high', $('Гарна')], ['low', $('Проста')], ['off', $('Без тривимірного світу')]].map(([v, t]) => h('option', { value: v, selected: graphics() === v }, t)));
   draw(); requestAnimationFrame(stand);

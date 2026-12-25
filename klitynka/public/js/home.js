@@ -59,7 +59,7 @@ const lessons = () => {
     h('article', null, h('div', { class: 'm-box' }, h('div', { class: 'm-paper under', 'aria-hidden': 'true' }), sheet), h('h3', null, $('На папері')), h('p', null, $('Та сама вправа стає охайним аркушем із відповідями окремо.'))))));
 };
 
-const CREW = ['robot', 'turtle', 'cat', 'bear', 'fox', 'bunny', 'panda', 'dino', 'unicorn', 'bee'];
+const CREW = ['robot', 'owl', 'kozak', 'penguin', 'fox', 'kozachka', 'lion', 'dino', 'unicorn', 'elephant'];
 const kids = (library) => {
   const L = LINES[lang()], say = [[L.yes[2], 'joy'], [L.no[0], 'soft'], [L.end3[0], 'joy']], shelf = h('div', { class: 'h-shelf' });
   const talk = say.map(([t]) => h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; talk.forEach((x) => x.classList.toggle('on', x === b)); await speak(t, { lang: lang(), asked: true }); b.classList.remove('on'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M8 5.5v13l11-6.5z' })), t));

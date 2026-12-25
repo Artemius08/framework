@@ -2,6 +2,7 @@
 import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, lerp, clamp, ease, bounce, dice, TAU } from './kit.js';
 import { THEMES, MODELS, blueprint } from './themes.js';
 import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
+import { makeBoss } from './boss.js';
 export { quality };
 
 const FOV = 30, STEP = 7, FEET = 0.42;
@@ -69,26 +70,6 @@ function critter(kind, i) {
   return g;
 }
 export const COIN = () => weld(put(cyl(1, 1, 22), '#ffc21f', [0, 0, 0], [0.25, 0.07, 0.25], [1.57, 0, 0]), put(star(1, 0.3), '#fff3a8', [0, 0, 0], [0.12, 0.12, 0.17]));
-const SKIN = { meadow: ['#8d6be8', '#cdb9ff'], school: ['#ff8a3c', '#ffd2a8'], forest: ['#4fb39a', '#bdf0dd'], sea: ['#ff6f91', '#ffc9d6'], space: ['#5ed6a8', '#cffbe6'], winter: ['#6db4f2', '#dcefff'], autumn: ['#9b5bd0', '#e2c4fa'], rainbow: ['#ff7eb0', '#ffd6e7'], zoshyt: ['#5a86f0', '#cfdcff'] };
-/** Велике кумедне чудовисько: сердиться лише про людське око. */
-export function makeBoss(bg) {
-  const [c, b] = SKIN[bg] ?? SKIN.meadow, k2 = (f) => [f(-1), f(1)];
-  const body = mesh(shade(weld(put(blob(1, 2, 0.05), c, [0, 1, 0], [1.12, 1.04, 0.95]), put(sph(22, 16), b, [0, 0.8, 0.38], [0.72, 0.66, 0.62]), k2((k) => [put(cone(10), '#fff3d6', [k * 0.55, 1.98, 0], [0.16, 0.44, 0.16], [0, 0, -k * 0.35]), put(sph(12, 8), c, [k * 0.5, 0.07, 0.3], [0.34, 0.14, 0.42])]), [[0.75, 1.5, 0.35], [-0.8, 1.25, 0.35], [0.45, 1.75, 0.4]].map(([x, y, z]) => put(sph(10, 8), b, [x, y, z], 0.12)), [-0.34, 0, 0.34].map((x) => put(cone(6), b, [x * 0.6, 2.08 - Math.abs(x) * 0.2, -0.1], [0.12, 0.3, 0.12]))), 0.75), plush());
-  const eyes = group(k2((k) => at(mesh(weld(put(sph(18, 14), '#ffffff', [0, 0, 0], 0.27), put(sph(12, 10), '#1b2140', [0, -0.01, 0.17], [0.14, 0.16, 0.12]), put(sph(8, 6), '#ffffff', [0.05, 0.06, 0.27], 0.045))), k * 0.31, 1.4, 0.76)));
-  const brows = k2((k) => at(mesh(put(cap(0.05, 0.26), '#2b2350', [0, 0, 0], 1, [0, 0, 1.57]), MAT.solid, false), k * 0.31, 1.74, 0.92)), mouth = at(mesh(weld(put(sph(18, 12), '#5b1f4a', [0, 0, 0], [0.33, 0.17, 0.08]), put(sph(12, 8), '#ff7e9a', [0, -0.07, 0.045], [0.18, 0.07, 0.06]), k2((k) => put(cone(4), '#ffffff', [k * 0.16, 0.1, 0.05], [0.055, 0.1, 0.03], [Math.PI, 0, 0]))), MAT.solid, false), 0, 0.98, 0.98);
-  const arms = k2((k) => at(mesh(weld(put(cap(0.13, 0.4), c, [k * 0.12, -0.2, 0.05], 1, [0, 0, k * 0.4]), put(sph(12, 8), b, [k * 0.24, -0.46, 0.08], 0.17))), k * 0.98, 1.05, 0.1));
-  const g = group(body, eyes, brows, mouth, arms); let t = 0; g.mood = 'idle'; g.squash = 0;
-  g.tick = (dt) => {
-    t += dt; g.squash *= Math.exp(-dt * 5);
-    const laugh = g.mood === 'laugh', happy = g.mood === 'friend', breathe = Math.sin(t * (laugh ? 18 : 2.4)) * (laugh ? 0.05 : 0.025) - g.squash;
-    body.scale.set(1 - breathe * 0.7, 1 + breathe, 1 - breathe * 0.7); eyes.position.y = breathe * 1.3; mouth.scale.set(happy ? 1.25 : 1, laugh || happy ? 1.5 : g.squash > 0.1 ? 0.5 : 0.9 + Math.sin(t * 1.4) * 0.12, 1);
-    eyes.children.forEach((e) => { e.scale.y = g.squash > 0.08 ? 0.25 : (t % 3.1) < 0.12 ? 0.1 : 1; });
-    brows.forEach((x, i) => { x.rotation.z = (i ? 1 : -1) * (happy ? -0.35 : 0.42 - g.squash * 2); });
-    arms.forEach((x, i) => { x.rotation.z = (i ? 1 : -1) * (happy ? 1.9 + Math.sin(t * 9 + i) * 0.35 : 0.25 + Math.sin(t * 2.4 + i) * 0.12 + (laugh ? 0.5 : 0)); });
-  };
-  return g;
-}
-
 export class World {
   constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null }) {
     const th = THEMES[THEMES[bg] ? bg : 'my'](), moving = game === 'quest' || game === 'race'; th.obstacle.forEach((g) => shade(g, 0.8));

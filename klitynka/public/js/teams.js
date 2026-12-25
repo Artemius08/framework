@@ -10,7 +10,7 @@ import { sfx, playMusic, stopMusic } from './audio.js';
 import { CHARS } from './heroes.js';
 import { canTeams } from './types.js';
 
-const COLORS = ['#d6284b', '#1d5fd6', '#1c7c3c', '#b45f00'], START = [[$('Лисички'), 'fox'], [$('Ведмеді'), 'bear'], [$('Панди'), 'panda'], [$('Динозаври'), 'dino']], POINTS = 100;
+const COLORS = ['#d6284b', '#1d5fd6', '#1c7c3c', '#b45f00'], START = [[$('Лисички'), 'fox'], [$('Ведмеді'), 'bear'], [$('Панди'), 'panda'], [$('Дракончики'), 'dragon']], POINTS = 100;
 
 export async function teams(path, back) {
   const view = await get(`${path}/preview`), root = h('div', { class: 'live-host teams' }), inner = h('div', { class: 'l-in' });

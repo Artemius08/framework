@@ -1,5 +1,5 @@
 // Малює картинки героїв, речей, чудовиськ і споруд для шкільної смужки гри та «Мого героя» з тих самих 3D-моделей.
-// Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear big kart boss build thing arcade], частину картинок можна назвати так: arcade:chest
+// Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear big kart boss build thing arcade], частину картинок можна назвати так: arcade:chest або wear:w-owl,w-lion
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -11,11 +11,11 @@ await page.route('http://sprites/**', (r) => { const p = new URL(r.request().url
 await page.goto('http://sprites/');
 const out = await page.evaluate(async ([only, samples]) => {
   const { softShot } = await import('/soft.js');
-  const { makeHero, makeRide, WEAR, KIND_NAMES } = await import('/js/world/hero.js'), { T, weld, mesh, MAT, shade, studio } = await import('/js/world/kit.js'), { makeBoss, COIN } = await import('/js/world/world.js'), { blueprint, THEMES } = await import('/js/world/themes.js');
+  const { makeHero, makeRide, WEAR, KIND_NAMES } = await import('/js/world/hero.js'), { T, weld, mesh, MAT, shade, studio } = await import('/js/world/kit.js'), { COIN } = await import('/js/world/world.js'), { makeBoss, BOSS_BGS } = await import('/js/world/boss.js'), { blueprint, THEMES } = await import('/js/world/themes.js');
   const S = 960, r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; const env = studio(r, '#a9d2ff', '#e6dcec', '#fff2dc');
-  const pics = {}, part = only.find((x) => x.includes(':'))?.split(':')[1], want = (k) => !only.length || only.some((x) => x.split(':')[0] === k);
+  const pics = {}, part = only.filter((x) => x.includes(':')).flatMap((x) => x.split(':')[1].split(',')), wanted = (n) => !part.length || part.some((x) => n.startsWith(x)), want = (k) => !only.length || only.some((x) => x.split(':')[0] === k);
   const shot = (name, obj, { w = 1, h = 1, size = 3, y = 1.28, px = 240, hold } = {}) => {
-    if (part && !name.startsWith(part)) return;
+    if (!wanted(name)) return; if (typeof obj === 'function') obj = obj();
     const s = new T.Scene(), c = new T.PerspectiveCamera(16, w / h, 0.1, 60), d = size / 2 / Math.tan(Math.PI / 22.5), sun = new T.DirectionalLight('#fff0dc', 2.5); r.setSize(S * w, S * h, false); s.environment = env.texture; s.environmentIntensity = 0.5; sun.target.position.set(0, y, 0); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3; Object.assign(sun.shadow.camera, { left: -size * 0.8, right: size * 0.8, top: size * 0.8, bottom: -size * 0.8, near: 1, far: 26 });
     s.add(new T.HemisphereLight('#eef5ff', '#d5cbe0', 0.5), sun, sun.target, obj); sun.position.set(-4, 7, 8); c.position.set(0, y + 0.5, d); c.lookAt(0, y, 0);
     // Речі: сам герой лише закриває їх собою, кольору не лишає.
@@ -25,13 +25,13 @@ const out = await page.evaluate(async ([only, samples]) => {
   const pose = (o, yaw) => { o.pose('idle'); for (let i = 0; i < 4; i++) o.tick(0); o.rotation.y = yaw; return o; };
   const still = Math.random; Math.random = () => 0;
   for (const kind of KIND_NAMES) {
-    if (want('hero')) shot(`h-${kind}`, pose(makeHero({ kind }), 0.62));
+    if (want('hero')) shot(`h-${kind}`, () => pose(makeHero({ kind }), 0.62));
     // Річ — це різниця між одягненим і звичайним героєм: малюємо одягненого, а звичайний закриває все своє.
-    if (want('wear')) for (const w of Object.keys(WEAR)) { const o = pose(makeHero({ kind, wear: [w], bare: true }), 0.62), base = pose(makeHero({ kind }), 0.62); shot(`w-${kind}-${w}`, o, { hold: base }); }
+    if (want('wear')) for (const w of Object.keys(WEAR)) if (wanted(`w-${kind}-${w}`)) { const o = pose(makeHero({ kind, wear: [w], bare: true }), 0.62), base = pose(makeHero({ kind }), 0.62); shot(`w-${kind}-${w}`, o, { hold: base }); }
   }
-  if (want('big')) for (const [i, kind] of KIND_NAMES.entries()) { const o = makeHero({ kind }); o.pose(['cheer', 'wave', 'wave', 'cheer', 'idle', 'wave', 'idle', 'wave', 'cheer', 'idle'][i]); for (let k = 0; k < 40; k++) o.tick(0.0205); o.rotation.y = -0.35; shot(`big-${kind}`, o, { size: 2.95, y: 1.27, px: 560 }); }
+  if (want('big')) for (const [i, kind] of KIND_NAMES.entries()) if (wanted(`big-${kind}`)) { const o = makeHero({ kind }); o.pose(['cheer', 'wave', 'wave', 'cheer', 'idle', 'wave', 'idle', 'wave', 'cheer', 'idle'][i % 10]); for (let k = 0; k < 40; k++) o.tick(0.0205); o.rotation.y = -0.35; shot(`big-${kind}`, o, { size: 2.95, y: 1.27, px: 560 }); }
   if (want('kart')) for (const [n, c] of [['a', '#e5383b'], ['b', '#2f7de1'], ['c', '#38b27a']]) { const o = makeRide('kart', c, makeHero()); o.hero.visible = false; o.rotation.y = -0.45; shot(`kart-${n}`, o, { w: 1.4, size: 2.1, y: 0.75, px: 168 }); }
-  if (want('boss')) for (const bg of Object.keys(THEMES)) if (bg !== 'my') { const o = makeBoss(bg); o.tick(0.4); o.rotation.y = -0.4; shot(`boss-${bg}`, o, { size: 2.9, y: 1.15 }); }
+  if (want('boss')) for (const bg of BOSS_BGS) if (wanted(`boss-${bg}`)) { const o = makeBoss(bg); o.tick(0.4); o.rotation.y = -0.4; shot(`boss-${bg}`, o, { size: 3.9, y: 1.36, px: 340 }); }
   if (want('build')) for (const k of ['castle', 'town', 'rocket']) { const o = mesh(shade(weld(blueprint(k)), 0.7), MAT.solid); o.rotation.y = -0.25; shot(`build-${k}`, o, { size: 5, y: 2.25, px: 300 }); }
   if (want('thing')) { const o = mesh(COIN()); o.rotation.y = 0.5; shot('coin', o, { size: 0.62, y: 0, px: 96 }); const T0 = THEMES.meadow(), T1 = THEMES.school(); [T0.obstacle[0], T0.obstacle[1], T1.obstacle[0]].forEach((g, i) => { const o = mesh(shade(g, 0.7)); o.rotation.y = 0.5; shot(`ob-${i}`, o, { size: 1.7, y: 0.36, px: 130 }); }); }
   if (want('arcade')) {
