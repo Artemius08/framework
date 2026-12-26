@@ -247,7 +247,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   };
   on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used, (SELECT COUNT(*) FROM reports WHERE activity_id = a.id) reports
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
-    .map(({ content, teacher_id, variants, reports, ...a }) => ({ ...a, hidden: reports >= MAX_REPORTS && !a.vetted, levels: variants ? Object.keys(JSON.parse(variants)) : [], look: lookOf(a), live: canLive(a.type), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content)) })));
+    .map(({ content, teacher_id, variants, reports, ...a }) => ({ ...a, hidden: reports >= MAX_REPORTS && !a.vetted, levels: variants ? Object.keys(JSON.parse(variants)) : [], look: lookOf(a), live: canLive(a.type), items: itemsOf(a.type, JSON.parse(content)).length, pic: coverPic(a.type, JSON.parse(content), a) })));
   const ownFolder = (ctx, id) => db.get('SELECT * FROM folders WHERE id = ? AND teacher_id = ?', Number(id), ctx.user.id) ?? fail(404, $('Такої папки вже немає'));
   const folderInput = (ctx, v) => (v === null || v === undefined || v === '' ? null : ownFolder(ctx, v).id);
   const toFolder = (id, folder) => { if (folder) db.run('UPDATE activities SET folder = ? WHERE id = ?', folder, id); return { id }; };
@@ -338,7 +338,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const from = `FROM activities a JOIN users u ON u.id = a.teacher_id WHERE ${where.join(' AND ')}`, total = db.get(`SELECT COUNT(*) n ${from}`, ...args).n, pages = Math.max(1, Math.ceil(total / PAGE));
     const page = Math.min(pages, Math.max(1, Math.floor(Number(q('page'))) || 1));
     const rows = db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.look, a.variants, a.taken, a.lang, a.teacher_id, u.name author ${from} ORDER BY ${SORTS[q('sort')] ?? SORTS.popular} LIMIT ${PAGE} OFFSET ?`, ...args, (page - 1) * PAGE)
-      .map(({ content, variants, teacher_id, ...a }) => { const c = JSON.parse(content); return { ...a, mine: teacher_id === ctx.user.id, levels: variants ? Object.keys(JSON.parse(variants)).length : 0, look: lookOf(a), items: itemsOf(a.type, c).length, pic: coverPic(a.type, c) }; });
+      .map(({ content, variants, teacher_id, ...a }) => { const c = JSON.parse(content); return { ...a, mine: teacher_id === ctx.user.id, levels: variants ? Object.keys(JSON.parse(variants)).length : 0, look: lookOf(a), items: itemsOf(a.type, c).length, pic: coverPic(a.type, c, a) }; });
     const subjects = db.all(`SELECT a.subject name, COUNT(*) n FROM activities a WHERE a.published IS NOT NULL AND a.type NOT IN (${KIDS}) GROUP BY fold(a.subject) ORDER BY n DESC LIMIT 30`);
     return { rows, total, page, pages, subjects };
   });
@@ -427,7 +427,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   const fromLibrary = (id) => LIBRARY[Number(id)] ?? missing();
   // Готові вправи показуємо мовою сайту. Учитель може перемкнути: наприклад, узяти англійські для уроку англійської.
   on(null, 'GET', '/api/library', (ctx) => { const want = ctx.query.get('lang'), l = isLang(want) ? want : lang();
-    return LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, lang: a.lang, kid: isKid(a.type), look: lookOf(a), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content) })).filter((a) => a.lang === l); });
+    return LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, lang: a.lang, kid: isKid(a.type), look: lookOf(a), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content, a) })).filter((a) => a.lang === l); });
   on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = fromLibrary(id); return { title: a.title, look: lookOf(a), ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
   on(null, 'POST', '/api/library/:id/check', (ctx, id) => {
     const a = fromLibrary(id);
@@ -475,7 +475,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   }
 
   // ── Добірка: уся папка одним посиланням. Ім’я учень пише один раз, далі його впізнаємо за ключем visit. ──
-  const kitItems = (f) => { const ord = JSON.parse(f.ord ?? '[]'), at = (id) => { const i = ord.indexOf(id); return i < 0 ? 1e6 : i; }; return db.all('SELECT id, title, type, content, look FROM activities WHERE folder = ? ORDER BY id', f.id).sort((a, b) => at(a.id) - at(b.id)); };
+  const kitItems = (f) => { const ord = JSON.parse(f.ord ?? '[]'), at = (id) => { const i = ord.indexOf(id); return i < 0 ? 1e6 : i; }; return db.all('SELECT id, title, subject, type, content, look FROM activities WHERE folder = ? ORDER BY id', f.id).sort((a, b) => at(a.id) - at(b.id)); };
   const kitOf = (code) => db.get('SELECT f.* FROM folders f JOIN users u ON u.id = f.teacher_id WHERE f.code = ? AND u.blocked = 0', code) ?? fail(404, $('Це посилання вже не діє. Попросіть у вчителя нове'));
   const visitOf = (v) => (/^[a-f0-9]{32}$/.test(v ?? '') ? v : null);
   /** Найкраще завершене проходження кожної вправи, а якщо його немає, то розпочате. */
@@ -503,7 +503,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on(null, 'GET', '/api/kit/:share', (ctx, code) => {
     const f = kitOf(code), visit = visitOf(ctx.query.get('visit')), rows = visit ? db.all('SELECT token, activity_id, name, finished, score, max FROM runs WHERE kit = ? AND visit = ? ORDER BY started', f.id, visit) : [], at = kitDone(rows);
     knowScale(db.get('SELECT scale FROM users WHERE id = ?', f.teacher_id).scale);
-    return { title: f.name, scale: scale(), name: rows[0]?.name ?? null, items: kitItems(f).map((a) => ({ id: a.id, title: a.title, type: a.type, look: lookOf(a), pic: coverPic(a.type, JSON.parse(a.content)), items: itemsOf(a.type, JSON.parse(a.content)).length, mine: at(a.id) })) };
+    return { title: f.name, scale: scale(), name: rows[0]?.name ?? null, items: kitItems(f).map((a) => ({ id: a.id, title: a.title, type: a.type, look: lookOf(a), pic: coverPic(a.type, JSON.parse(a.content), a), items: itemsOf(a.type, JSON.parse(a.content)).length, mine: at(a.id) })) };
   });
   on(null, 'POST', '/api/kit/:share/start', (ctx, code) => {
     const f = kitOf(code), a = db.get('SELECT * FROM activities WHERE id = ? AND folder = ?', Number(ctx.body.activity), f.id) ?? fail(404, $('Цієї вправи в добірці вже немає'));
@@ -617,7 +617,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     (SELECT COUNT(*) FROM members WHERE class_id = c.id) students,
     (SELECT COUNT(DISTINCT t.user_id) FROM attempts t JOIN members m ON m.user_id = t.user_id AND m.class_id = c.id
       WHERE t.assignment_id = a.id AND t.finished IS NOT NULL) done
-    FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content, ...a }) => ({ ...a, look: lookOf(a), pic: coverPic(a.type, JSON.parse(content)) })));
+    FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? ORDER BY a.created DESC, a.id DESC`, ctx.user.id).map(({ content, ...a }) => ({ ...a, look: lookOf(a), pic: coverPic(a.type, JSON.parse(content), a) })));
   /** Рівні окремих учнів: {номер учня: easy | hard}. Решта отримує основний. */
   const levelsInput = (v, classId, variants) => {
     if (!v || typeof v !== 'object' || !variants) return null;
@@ -751,7 +751,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
         const t = mine.filter((x) => x.assignment_id === a.id);
         const done = t.filter((x) => x.finished);
         const best = done.reduce((b, x) => (!b || x.score / x.max > b.score / b.max ? x : b), null);
-        return { ...a, look: lookOf(a), items: itemsOf(a.type, content).length, pic: coverPic(a.type, content), used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
+        return { ...a, look: lookOf(a), items: itemsOf(a.type, content).length, pic: coverPic(a.type, content, a), used: t.length, open: t.find((x) => !x.finished)?.id ?? null,
           best: best && { id: best.id, grade: grade(best.score, best.max) } };
       }),
     };

@@ -1,4 +1,5 @@
 // Формати вправ: перевірка введеного вчителем, розбиття на пункти, вигляд для учня без відповідей.
+import { topicPic, hashOf } from './topics.js';
 import { seal } from '../public/js/seal.js';
 import { $, lang } from '../public/js/i18n.js';
 import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
@@ -474,14 +475,17 @@ const TYPES = {
 
 export const isKid = (t) => Object.hasOwn(KID_TYPES, t);
 /** Перша картинка вправи — для обкладинки. */
-export const coverPic = (type, c) => {
+/** Картинка обкладинки. У шкільних вправах її підказує тема, у дошкільних — щоразу інша з картинок самої вправи. */
+export const coverPic = (type, c, { title, subject } = {}) => {
   if (type === 'labels') return c.pic;
   if (type === 'paint') return `art:${c.art}`;
-  if (!isKid(type) || type === 'trace') return null;
-  // Обкладинка сцени — її перший предмет: бджола для галявини, рибка для моря.
-  if (type === 'diff') return sceneOf(c.scenes[0].bg)[0];
-  const x = Object.values(c).find(Array.isArray)[0];
-  return typeof x === 'string' ? x : x.pic ?? x.options?.[x.correct] ?? x.next ?? x.seq?.at(-1) ?? x.hero ?? x.pics?.[0] ?? x.a;
+  if (type === 'trace') return null;
+  if (!isKid(type)) return title === undefined ? null : topicPic(title, subject);
+  const n = title ? hashOf(title) : 0, any = (list) => list[n % list.length];
+  // Обкладинка сцени — її предмет: бджола для галявини, рибка для моря.
+  if (type === 'diff') return any(sceneOf(c.scenes[0].bg).slice(0, 4));
+  const x = any(Object.values(c).find(Array.isArray));
+  return typeof x === 'string' ? x : x.pic ?? x.options?.[x.correct] ?? x.next ?? x.seq?.at(-1) ?? x.hero ?? (x.pics && any(x.pics)) ?? x.a;
 };
 export const isType = (t) => Object.hasOwn(TYPES, t);
 export const cleanContent = (type, c) => TYPES[type].clean(c && typeof c === 'object' ? c : {});

@@ -1,6 +1,6 @@
 // Каталог вправ: спершу для кого, потім категорія, вид вправи й пошук. Спільний для вчителя й учня.
 import { $, locale } from './i18n.js';
-import { h, btn, notebook, picture, categoryOf, typeName, isKid, SKILLS, pl, here, href } from './ui.js';
+import { h, s, btn, notebook, picture, categoryOf, typeName, isKid, SKILLS, pl, here, href } from './ui.js';
 
 const FOR = [['', $('Усі вправи')], ['kid', $('Підготовка до школи')], ['school', $('Школа')]];
 const ROW = 5;
@@ -8,6 +8,7 @@ const ROW = 5;
 export const gradesIn = (a) => { const m = /(\d{1,2})(?:\s?[–-]\s?(\d{1,2}))?[ -]?(?:й )?клас/i.exec(a.title), from = Number(m?.[1]), to = Number(m?.[2] ?? from); return m && to - from < 12 ? Array.from({ length: Math.max(1, to - from + 1) }, (_, i) => from + i) : []; };
 /** Вибір пам’ятається, доки сайт відкрито: після перегляду вправи вчитель повертається туди, де був. */
 const kept = new Map();
+let unfolded = false;
 
 const CLEAR = { who: '', cat: '', type: '', q: '', grade: 0 };
 /** Фільтри в адресі: /training?g=5&s=математика. Таким посиланням можна поділитися, а «Назад» повертає той самий вибір. */
@@ -48,8 +49,11 @@ export function catalog(name, list, card, { simple = false, url = false, l = '' 
   const shelf = (items) => h('div', { class: 'shelf' }, items.map((a) => notebook(a, card(a))));
   const reset = () => { Object.assign(f, CLEAR); search.value = ''; draw(); };
 
+  // На телефоні все, крім пошуку, сховано за однією кнопкою: інакше до першої вправи треба гортати цілий екран.
+  const tune = h('button', { type: 'button', class: 'btn cat-tune', 'aria-expanded': String(unfolded), onclick: () => { unfolded = !unfolded; el.classList.toggle('open', unfolded); tune.setAttribute('aria-expanded', String(unfolded)); } });
   const show = () => {
     keepPath();
+    const on = [f.who, f.type, f.grade, l].filter(Boolean).length; tune.replaceChildren(s('svg', { viewBox: '0 0 20 20', 'aria-hidden': 'true' }, s('path', { d: 'M2 5h9M16 5h2M2 15h3M10 15h8' }), s('circle', { cx: 13.5, cy: 5, r: 2.5 }), s('circle', { cx: 7.5, cy: 15, r: 2.5 })), $('Фільтри'), on > 0 && h('b', { class: 'num' }, String(on)) || '');
     const q = f.q.trim().toLowerCase(), narrow = () => q || f.type || f.cat || f.grade;
     const fits = (a) => (!f.type || a.type === f.type) && (!f.grade || gradesIn(a).includes(f.grade)) && (!q || `${a.title} ${a.subject} ${typeName(a.type)} ${categoryOf(a).name}`.toLowerCase().includes(q));
     const groups = all.filter((c) => inWho(c) && (!f.cat || c.key === f.cat)).map((c) => ({ ...c, items: c.items.filter(fits) })).filter((c) => c.items.length);
@@ -78,6 +82,8 @@ export function catalog(name, list, card, { simple = false, url = false, l = '' 
     if (grade) { grade.replaceChildren(...[0, ...grades].map((g) => h('option', { value: g, selected: g === f.grade }, g ? $`${g} клас` : $('Усі класи')))); grade.hidden = f.who === 'kid'; if (grade.hidden) f.grade = 0; }
     show();
   };
+  const el = h('div', { class: `catalog ${simple ? 'simple' : ''} ${unfolded ? 'open' : ''}` });
   draw();
-  return h('div', { class: `catalog ${simple ? 'simple' : ''}` }, h('div', { class: 'cat-top' }, both && seg, search, grade, !simple && kind), h('div', { class: 'cat-body' }, side, out));
+  el.append(h('div', { class: 'cat-top' }, both && seg, search, tune, grade, !simple && kind), h('div', { class: 'cat-body' }, side, out));
+  return el;
 }

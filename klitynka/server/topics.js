@@ -1,0 +1,153 @@
+// Картинка на обкладинку шкільної вправи: за темою в назві, а якщо теми не впізнано — за предметом.
+// Дошкільні вправи мають власні картинки, тож сюди потрапляють лише шкільні.
+const T = `
+НМТ: дати|календар|calendar|дні тижн|days of the week|days, months|дні, місяц|wochentage=🗓
+НМТ: лінія|лінія часу|timeline|century|століт=⌛
+символи україни=🌾
+діяч|гетьман|монарх|\\bkings?\\b=👑
+незалежн|independ=🌻
+революц|війна|війни|\\bwar\\b=🛡
+козац|битв|cossack=⚔
+київська русь|замк|фортец|лицар|castle=🏰
+дати історії|події|events=📜
+єгипет|egypt|пустел|desert=🐪
+чудес світу|wonders=🗿
+відкритт|мандрівник|explorer|discover=🧭
+греці|рим\\b|рим,|rome|greece|антич=🏛
+римські числ|roman num=🏛
+винаход|invention=💡
+подвоєн|doubl|на картках|on cards=🃏
+апостроф|розділов|punctuation=✒
+голосні|vowel|звук.* і літер=🎙
+скільки складів|поділ на склади|syllab=🧱
+збери слово|unscramble|склади слово=🧩
+навпаки|оборот=🪞
+близькі слова|синонім|similar mean=🖇
+антонім|opposites=🎚
+хто\\? що=❓
+рід іменник=👗
+прислів|proverb=🦉
+будова слова|prefix|суфікс|корін=🧱
+числівник|numbers 1|zahlen|numerals=🔢
+відмінк=🪆
+наголос|stress=📣
+м’який знак|мʼякий знак=🍞
+члени речення|граматичн|build the question|порядок слів|word order=🚂
+разом, окремо|дефіс|hyphen=🔗
+фразеолог|idiom=🎩
+службов|сполучник|прийменник|conjunct=🧷
+речення за метою|запитанн|question=❓
+чергуванн|homophon|пароніми|false friends|there or=🪀
+складн.* речен|складні речення=⛓
+односкладн=🕯
+частини мови|parts of speech=📒
+more than one|множин=🐑
+ступені порівн|comparing=🪜
+word search|пошук слів=🔍
+з хребтом|backbone=🐢
+вгадай тварину|guess the animal=🦁
+animal|тварин.* англ=🦁
+colou?r|кольор|farben=🎨
+музичн|instruments$|music=🎺
+family|сім’|родин|familie=🏘
+food|їжа|drinks=🍲
+\\bjobs?\\b|професі=💼
+prepositions of time|часи доби=🕰
+irregular verb|неправильні дієсл=📔
+am, is|to be=☎
+modal|should|must=🪧
+conditional|умовн=☔
+phrasal=📰
+use of english=🗽
+present simple|past simple|теперішн|continuous=⏱
+figures of speech|художні засоб|epithet|метафор=🪶
+who wrote|хто це написав|твори й автор=✒
+шевченк|франк|українк|письменник|shakespeare|шекспір=📜
+епос|драм|лірик|герої та=🎭
+книжк|books|автор=📚
+decimal|десятков.. дроб=🪙
+дроб|fraction=🥧
+відсотк|percent=🛒
+додаван|adding|через десяток|плюс=➕
+віднім|subtract|від’ємн|negative=➖
+дерево фактів|множенн|times table|multipl=✖
+ділен|ділимо|подільн|division=➗
+більше, менше|greater than=⚖
+сусіди числа|one more=🐥
+міри|одиниці довж|measures|довжин|length=📏
+порядок дій|order of oper=🪜
+периметр|perimeter|площ|\\barea=🪟
+кут|obtuse|acute|angle=📐
+від найменш|order the numbers=📊
+числові терміни|терміни=🧮
+задач|word problem|шлях, час|speed=🏎
+рівнян|equation=⚖
+степен|powers|показник|логариф|exponent=📈
+корен|root|формули скор=🧱
+послідовн|прогрес|sequence=🪜
+тригоном|синус|sine=🌊
+похідн|derivat=🏔
+ймовірн|probab|комбінатор=🎲
+трикутник|triangle=🔺
+піфагор|pythag=📐
+об’єм|volume|тіл\\b=📦
+географія україни|ukraine=🌻
+міста|столиц|capital|cities=🏙
+материк|океан|continent|ocean=🌍
+рекорд|record=🏆
+план і карт|(?<![а-яіїєґ])карт[аиу](?![а-яіїєґ])|maps?\\b=🗺
+(?<![а-яіїєґ])країн|country|countries=🧳
+(?<![а-яіїєґ])(?:гори|гір|гора)|mountain=🏔
+вулкан|volcano=🌋
+метеоролог|погод|weather=🌡
+клітин|\\bcell\\b=🦠
+будова рослин|parts of a plant|рослин=🪴
+фотосинтез|photosynth=🍃
+органи|organs|тіло людини=🧠
+екосистем|ecosystem=🦊
+кров|heart|серце=🫀
+спадковіст|inherit=🧬
+генетик|genes=🔬
+пори року|season=🍁
+безпека на дорозі|road safety|дорожн=🚦
+вода|water=💧
+соняч|solar|planet|космос=🪐
+колесо знань|wheel of know=🎡
+станів речов|states? of|changes of state=🧊
+фізичні велич|units in=🌡
+електричн|electric|(?<!ін)струм=🔋
+сил[аи]|ньютон|force|motion=🧲
+світло|light|хвил=🔦
+елемент|chemical symb=🧪
+формули речов=⚗
+метал|metal=🔩
+кислот|оксид|acid=🍋
+атом|atom=⚛
+органічн|organic=🕯
+інтернет|online=🔐
+введення|input=⌨
+одиниці інф|байт=💾
+розширення файл|файл=📑
+алгоритм|algorithm=🤖
+жанри|живопис|paint=🖼
+художник|artist|famous=🖌
+екстрен|emergency=🚑
+тарілк|здорове харч|healthy=🥗
+перша допомога|first aid=🩹
+природа|nature=🌲
+держава|громадян|vote|вибори=🗳
+`.trim().split('\n').map((x) => { const i = x.lastIndexOf('='); return [new RegExp(x.slice(0, i), 'i'), x.slice(i + 1).replace(/\uFE0F/g, '')]; });
+const S = [
+  ['алгеб|algebr', '📈🧮⚖✖📊'], ['геометр|geometr', '📐📦📏🧊🪟'], ['матем|math', '🧮📐📏➕✖➗📊🪜🎲'], ['літерат|читан|literat|reading', '📚📖🪶🎭📜🕯'], ['англ|english', '💬🎩📔📣☎📰🗽'], ['німец|german|deutsch', '🥨🏰💬'],
+  ['франц|польс|іспан|italian|french|polish|spanish|language|vocabul', '💬🧳📔🔤'], ['укр|мова|spelling|grammar', '📖🔤✒📒💬📜📣🌻'], ['істор|histor', '🏰📜⚔🛡👑🏺⌛'], ['географ|geograph', '🌍🧭🗺🏔🌋🏝🧳'], ['біолог|biolog', '🌱🧬🦠🔬🍃🐢'],
+  ['фізик|physic', '🧲⚙🔋💡🌡⏱🔭'], ['хімі|chemi', '🧪⚗💎🫙🔩'], ['інформ|програм|comput', '💻💾🤖⌨🔐📱'], ['музи|music', '🎼🎺🎹🎻🥁'], ['мистец|малюв|трудов|\\bart|drawing|craft', '🎨🖼🖌✂'], ['громад|право|civic|law', '⚖🗳🏛'], ['здоров|безпек|health|safety', '🩹🩺🧯🥗🛡'],
+  ['фізкульт|спорт|sport|^pe$', '⚽🏹⏱🏅'], ['астроном|space', '🪐🔭🛰🚀'], ['економ|фінанс|money|business', '🪙🏦📈💼'], ['природ|світ|science|nature|world|general', '🌍🌱🔬🧭🌧☀🦋'], ['', '📚🎒💡🎯⭐✏📒🚀'],
+].map(([rx, p]) => [new RegExp(rx, 'i'), [...p.replace(/\uFE0F/g, '')]]);
+export const hashOf = (t) => { let n = 7; for (const c of String(t)) n = (n * 31 + c.codePointAt(0)) >>> 0; return n; };
+/** Без номера класу в назві: «Кути, 5 клас» і «Кути, 6 клас» — одна тема. */
+export function topicPic(title = '', subject = '') {
+  const t = title.replace(/,?\s*\d+(?:\s?[–-]\s?\d+)?\s*клас.*$/i, '').replace(/,?\s*grades?\s.*$/i, '');
+  const own = T.find(([rx]) => rx.test(t))?.[1]; if (own) return own;
+  const list = S.find(([rx]) => rx.test(subject))[1]; return list[hashOf(t) % list.length];
+}
+export const TOPIC_PICS = [...new Set([...T.map((x) => x[1]), ...S.flatMap((x) => x[1])])];

@@ -2133,6 +2133,7 @@ export default {
   "Ферма": "Farm",
   "Фея": "Fairy",
   "Фізика": "Physics",
+  "Фільтри": "Filters",
   "фіолетова": "purple",
   "Фон": "Background",
   "Фон додано": "Background added",

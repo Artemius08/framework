@@ -6,14 +6,22 @@ import { createGenerator, salvage } from '../server/ai.js';
 import { LIBRARY } from '../server/library.js';
 import { itemsOf, viewOf, isCorrect, isKid, coverPic, cleanContent } from '../server/content.js';
 import { PICS, picUrl } from '../public/js/pics.js';
+import { topicPic, TOPIC_PICS } from '../server/topics.js';
 
 test('кожна картинка має файл', () => {
   for (const p of Object.keys(PICS)) assert.ok(existsSync(new URL(`../public${picUrl(p)}`, import.meta.url)), p);
 });
 
+test('обкладинки: тема з назви дає доречну картинку, кожна картинка має файл, сусідні вправи різні', () => {
+  for (const p of TOPIC_PICS) assert.ok(existsSync(new URL(`../public${picUrl(p)}`, import.meta.url)), p);
+  assert.equal(topicPic('Відсотки, 6 клас', 'Математика'), '🛒'); assert.equal(topicPic('Алгоритми, 6 клас', 'Інформатика'), '🤖'); assert.equal(topicPic('Символи України', ''), '🌾');
+  assert.equal(topicPic('Моя вправа', 'Хімія'), topicPic('Моя вправа, 8 клас', 'Хімія')); assert.ok(topicPic('', ''));
+  for (const l of ['uk', 'en']) { const s = LIBRARY.filter((a) => a.lang === l && !isKid(a.type)).map((a) => coverPic(a.type, a.content, a)); assert.ok(new Set(s).size > 60, `${l}: ${new Set(s).size}`); }
+});
+
 test('готові вправи: правильна відповідь завжди є серед варіантів і лише одна', () => {
   for (const a of LIBRARY.filter((x) => isKid(x.type))) {
-    if (a.type !== 'trace') assert.ok(PICS[coverPic(a.type, a.content)], a.title);
+    if (a.type !== 'trace') { assert.ok(PICS[coverPic(a.type, a.content)], a.title); assert.ok(PICS[coverPic(a.type, a.content, a)], a.title); }
     const items = itemsOf(a.type, a.content);
     for (let seed = 1; seed < 30; seed++) for (const it of viewOf(a.type, a.content, seed).items.filter((x) => x.options)) {
       assert.equal(it.options.filter((o) => isCorrect(a.type, items[it.i].answer, o.v)).length, 1, a.title);

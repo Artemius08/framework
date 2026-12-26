@@ -116,7 +116,7 @@ export const cell = (bg, pic, cls = '') => h('span', { class: `cell ${cls}`, 'ar
 /** Картка вправи: світ, у якому вона відбувається, і предмет, про який вона. */
 export function notebook(a, { href: to, note, actions } = {}) {
   const [name, , icon, color] = ALL[a.type], bg = a.look?.bg ?? 'zoshyt';
-  const art = h(to ? 'a' : 'div', { class: `cover ${isMine(bg) ? 'mine-bg' : `w-${bg}`}`, href: to && href(to), tabindex: to && -1, 'aria-hidden': 'true', style: isMine(bg) ? coverStyle(bg) : null }, cell(bg, a.pic ?? icon));
+  const art = h(to ? 'a' : 'div', { class: `cover ${isMine(bg) ? 'mine-bg' : `w-${bg}`}`, href: to && href(to), tabindex: to && -1, 'aria-hidden': 'true', style: isMine(bg) ? coverStyle(bg) : null }, cell(bg, a.pic ?? icon), h('span', { class: 'how', title: name }, picture(icon, '', '')));
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
     h('div', { class: 'under' }, h('h3', null, to ? link(a.title, to) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), note, actions && h('div', { class: 'row' }, actions)));
 }
