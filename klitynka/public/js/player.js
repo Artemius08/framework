@@ -343,7 +343,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       field.classList.toggle('armed', !!picked);
       const all = results.size === total;
       body.replaceChildren(
-        h('p', { class: 'q' }, all ? $('Усе на місцях') : dead() ? $('Життя закінчилися') : isGroups ? $('Розкладіть слова за групами') : view.type === 'match' ? $('Доберіть пару до кожного слова') : isLabels ? $('Поставте підписи на малюнок') : $('Вставте слова в текст')),
+        h('p', { class: 'q' }, all ? $('Усе на місцях') : dead() ? $('Життя закінчилися') : isGroups ? $('Розкладіть картки за групами') : view.type === 'match' ? $('Доберіть кожній картці пару') : isLabels ? $('Поставте підписи на малюнок') : $('Вставте слова в текст')),
         ...(isGroups ? [all ? null : tiles, field] : [field, all ? null : tiles]).filter(Boolean),
         fb);
       if (all || (r && dead())) onward(fb, r, end, all);
@@ -367,7 +367,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     body.replaceChildren(view.kid ? askRow(view.ask) : h('p', { class: 'q' }, title), h('div', { class: 'enter' }, area), fb);
     after(null); if (view.kid) say(view.ask);
   }
-  const whole = { memory: [memory], paint: [paint, $('Розв’яжіть і зафарбуйте малюнок')], twins: [twins, $('Знайдіть кожному слову пару')], sort: [sortBoard], links: [linkBoard], crossword: [crossword, $('Розгадайте кросворд')], wordsearch: [wordsearch, $('Знайдіть усі слова')] };
+  const whole = { memory: [memory], paint: [paint, $('Розв’яжіть і зафарбуйте малюнок')], twins: [twins, $('Знайдіть усі пари')], sort: [sortBoard], links: [linkBoard], crossword: [crossword, $('Розгадайте кросворд')], wordsearch: [wordsearch, $('Знайдіть усі слова')] };
   if (whole[view.type]) wholeBoard(...whole[view.type]); else if (['match', 'groups', 'gaps', 'labels'].includes(view.type)) board(); else sequential();
   return root;
 }
