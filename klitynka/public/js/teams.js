@@ -57,7 +57,7 @@ export async function teams(path, back) {
     const drawRace = () => {
       const top = Math.max(POINTS * Math.ceil(total / team.length), ...team.map((t) => t.score));
       race.replaceChildren(...team.map((t, i) => h('div', { class: `t-lane ${i === turn ? 'now' : ''}`, role: 'listitem', style: `--tone:${COLORS[i]};--at:${Math.max(0, t.score) / top}` },
-        h('b', null, t.name), h('div', { class: 't-road' }, h('span', null, heroPic({ kind: t.kind, wear: [] }))), h('span', { class: 't-score num', 'aria-label': $`Балів: ${t.score}` }, String(t.score)),
+        h('b', null, t.name), h('div', { class: 't-road' }, h('span', { class: mode === 'race' ? 't-kart' : null }, heroPic({ kind: t.kind, wear: [] }), mode === 'race' && h('img', { class: 'body', src: `/game/kart-${'abcd'[i]}.webp`, alt: '' }))), h('span', { class: 't-score num', 'aria-label': $`Балів: ${t.score}` }, String(t.score)),
         h('span', { class: 't-fix' }, [['+', 50], ['−', -50]].map(([s, d]) => h('button', { type: 'button', title: $`${s}50 балів`, 'aria-label': $`${t.name}: ${s}50 балів`, onclick: () => { t.score = Math.max(0, t.score + d); drawRace(); } }, s))))));
     };
     // Стіна: команда сама обирає скриньку або клітинку поля.

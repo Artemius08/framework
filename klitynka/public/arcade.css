@@ -167,6 +167,7 @@
   .a-plane,.arc.long.a-plane{grid-template-columns:86px minmax(0,1fr);gap:6px}.a-plane .sky{gap:8px}.a-plane .aop,.a-plane.n2 .aop,.a-plane.n3 .aop{flex-basis:100%;min-height:66px;padding:10px 26px;translate:none!important}.a-plane .aop .lab .pic{width:60px;height:60px;font-size:60px}.kid .a-plane.n4 .aop{flex-basis:calc(50% - 4px);padding:14px 10px}
   .arc.long.a-plane .aop{justify-content:center}.arc.long.a-plane .aop .prop{width:auto}.arc.long.a-plane .aop .lab{flex:none;max-width:100%}
 }
+@media(max-width:620px) and (max-height:900px){.a-potion:is(.n2,.n4){--p:66px}.brew{width:92px;height:76px;margin-top:10px}.a-road .rd,.a-road>.view{max-height:30svh}}
 @media(prefers-reduced-motion:reduce){.a-balloons .aop.hit.y .prop img,.a-balloons .aop.n .prop{opacity:.25}}
 
 /* «Грати інакше» над вправою */

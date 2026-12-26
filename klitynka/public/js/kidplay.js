@@ -261,6 +261,9 @@ export function order(item, answer) {
 }
 
 // ── Знайди пари ──
+/** Скільки карток у ряду: на вузькому екрані й на широкому. */
+export const memoCols = (n) => `--n:${n <= 6 ? 3 : n <= 16 ? 4 : 5};--wide:${n <= 6 ? n : n <= 16 ? n / 2 : Math.ceil(n / 3)}`;
+
 export function memory(view, { send, results, after, tap }) {
   const found = new Set([...results.keys()].map((i) => view.items.find((x) => x.i === i).pic));
   let open = [], busy = false;
@@ -281,7 +284,7 @@ export function memory(view, { send, results, after, tap }) {
     b.setAttribute('aria-label', up ? nameOf(p) : $`Закрита картка ${k + 1}`);
   });
   draw();
-  return h('div', { class: 'memo', style: `--n:${cards.length <= 6 ? 3 : cards.length <= 16 ? 4 : 5}` }, cards);
+  return h('div', { class: 'memo', style: memoCols(cards.length) }, cards);
 }
 
 // ── Розклади по кошиках ──

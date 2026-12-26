@@ -30,7 +30,7 @@ const out = await page.evaluate(async ([only, samples]) => {
     if (want('wear')) for (const w of Object.keys(WEAR)) if (wanted(`w-${kind}-${w}`)) { const o = pose(makeHero({ kind, wear: [w], bare: true }), 0.62), base = pose(makeHero({ kind }), 0.62); shot(`w-${kind}-${w}`, o, { hold: base }); }
   }
   if (want('big')) for (const [i, kind] of KIND_NAMES.entries()) if (wanted(`big-${kind}`)) { const o = makeHero({ kind }); o.pose(['cheer', 'wave', 'wave', 'cheer', 'idle', 'wave', 'idle', 'wave', 'cheer', 'idle'][i % 10]); for (let k = 0; k < 40; k++) o.tick(0.0205); o.rotation.y = -0.35; shot(`big-${kind}`, o, { size: 2.95, y: 1.27, px: 560 }); }
-  if (want('kart')) for (const [n, c] of [['a', '#e5383b'], ['b', '#2f7de1'], ['c', '#38b27a']]) { const o = makeRide('kart', c, makeHero()); o.hero.visible = false; o.rotation.y = -0.45; shot(`kart-${n}`, o, { w: 1.4, size: 2.1, y: 0.75, px: 168 }); }
+  if (want('kart')) for (const [n, c] of [['a', '#e5383b'], ['b', '#2f7de1'], ['c', '#38b27a'], ['d', '#ff9a2e']]) { const o = makeRide('kart', c, makeHero()); o.hero.visible = false; o.rotation.y = -0.45; shot(`kart-${n}`, o, { w: 1.4, size: 2.1, y: 0.75, px: 168 }); }
   // Машинка з кожним героєм, якщо дивитися ззаду: для траси.
   if (want('rear')) for (const kind of KIND_NAMES) if (wanted(`rear-${kind}`)) { const o = makeRide('kart', '#e5383b', makeHero({ kind })); for (let i = 0; i < 3; i++) o.tick(0); o.rotation.y = Math.PI / 2;
     const K = await import('/js/world/kit.js'), tube = (z) => K.put(new T.CylinderGeometry(0.075, 0.095, 0.34, 14).rotateZ(Math.PI / 2), '#cfd7e8', [-1.06, 0.2, z]), hole = (z) => K.put(new T.CylinderGeometry(0.05, 0.05, 0.02, 14).rotateZ(Math.PI / 2), '#1b2140', [-1.236, 0.2, z]);

@@ -3,6 +3,7 @@ import { $ } from './i18n.js';
 import { h, picture, rich } from './ui.js';
 import { isPic, isOwn } from './pics.js';
 import { seal, BALLOONS } from './seal.js';
+import { memoCols } from './kidplay.js';
 
 export function guess(item, answer, cue = () => {}) {
   const open = item.slots.map((x) => x.c ?? null), tried = new Map(); let misses = 0, locked = false, truth = null;
@@ -66,5 +67,5 @@ export function twins(view, { send, results, after, tap }) {
     b.setAttribute('aria-label', up ? x.t : x.b ? $`Жовта картка ${k + 1}` : $`Синя картка ${k + 1}`);
   });
   draw();
-  return h('div', { class: 'twinbox' }, h('div', { class: 'memo words', style: `--n:${n <= 6 ? 3 : n <= 16 ? 4 : 5}` }, cards), count);
+  return h('div', { class: 'twinbox' }, h('div', { class: 'memo words', style: memoCols(n) }, cards), count);
 }

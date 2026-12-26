@@ -12,6 +12,7 @@ body:has(.landing) .bar{position:relative;z-index:5}
 .h-hero .in{position:relative;z-index:2;pointer-events:none}
 .h-pitch{max-width:min(640px,43vw)}.h-pitch>*{pointer-events:auto}
 .h-pitch h1{font-size:clamp(2.7rem,5.05vw,5.6rem);font-weight:860;line-height:.97;letter-spacing:-.058em}
+html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
 .h-pitch .lead{margin:26px 0 32px;max-width:36ch}
 .h-code{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:34px;font-weight:600}
 .h-code input{width:128px!important;font-weight:750;font-size:1.15rem;letter-spacing:.06em;text-align:center;border-radius:12px}.h-code input::placeholder{color:#7587ad;opacity:1}
