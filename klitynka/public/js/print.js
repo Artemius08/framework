@@ -1,6 +1,6 @@
 // Аркуш для друку. У вікні друку браузера можна зберегти його і як PDF.
-import { $ } from './i18n.js';
-import { h, s, pl, link, btn, get, picture, rich, isKid, head, empty } from './ui.js';
+import { $, lang } from './i18n.js';
+import { h, s, pl, link, btn, get, picture, rich, isKid, head, empty, SKILLS, skillOf } from './ui.js';
 import { learnNames } from './pics.js';
 import { puzzlePart, wholePuzzle, dotsPaper, spotPaper } from './kidplay.js';
 import { canvas } from './paint.js';
@@ -79,7 +79,11 @@ function body(v) {
     case 'trace': return [h('p', { class: 'p-task' }, $('Обведи олівцем.')), h('div', { class: 'p-trace' }, v.items.map((x) => s('svg', { viewBox: '0 0 580 120' }, [60, 175, 290, 405, 520].map((cx, k) => s('text', { x: cx, y: 100, 'text-anchor': 'middle', class: k ? 'dash' : 'full' }, x.glyph)))))];
     case 'puzzle': return [h('p', { class: 'p-task' }, $('Розріж по лініях і склади картинку.')), v.items.map(({ puzzle: p }) => h('div', { class: 'p-puzzle' }, h('div', { class: 'p-parts', style: `--c:${p.cols}` }, p.parts.map((k) => puzzlePart(p, k))), wholePuzzle(p, 'p-whole')))];
     case 'diff': return [h('div', { class: 'p-spots' }, v.items.map((x) => h('div', null, h('p', { class: 'p-task' }, $`Знайди й обведи ${pl(x.diff.n, $('відмінність'), $('відмінності'), $('відмінностей'))}.`), h('div', null, spotPaper(x.diff, 'a'), spotPaper(x.diff, 'b')))))];
-    case 'dots': return [h('div', { class: 'p-dotted' }, v.items.map((x) => h('div', null, h('p', { class: 'p-task' }, `${x.prompt}.`), dotsPaper(x.dots))))];
+    case 'dots': {
+      // Однакове завдання пишемо один раз: тоді п’ять картинок уміщаються на сторінку.
+      const same = v.items.every((x) => x.prompt === v.items[0].prompt), task = (t) => h('p', { class: 'p-task' }, `${t}.`);
+      return [same && task(v.items[0].prompt), h('div', { class: 'p-dotted' }, v.items.map((x) => h('div', null, !same && task(x.prompt), dotsPaper(x.dots))))].filter(Boolean);
+    }
     case 'maze': return [h('p', { class: 'p-task' }, $('Проведи героя до мети.')), h('div', { class: 'p-mazes' }, v.items.map((x) => mazeSvg(x.maze)))];
     case 'memory': return [h('p', { class: 'p-task' }, $('Розріж картки, поклади малюнком донизу й шукай пари.')), cards(v.cards.map((p) => picture(p)))];
     case 'sort': return [h('p', { class: 'p-task' }, v.ask ?? $('Розклади по кошиках: проведи лінії.')), h('p', { class: 'p-pics' }, v.items.map((x) => picture(x.pic))), h('div', { class: 'p-groups' }, v.baskets.map((g) => h('div', null, h('h3', null, g))))];
@@ -117,16 +121,48 @@ export async function sheetPage(id, ready = false, open = false) {
   return printPage(link($('До вправи'), open ? `/try/${id}` : ready ? `/library/${id}` : `/activities/${id}/preview`, 'back'), $('Друк вправи'), [r.second && ['both', $('Два варіанти'), false], online && ['code', $('QR-код вправи'), isKid(type)], ['key', $('Окремий аркуш із відповідями'), !PLAIN.includes(type)]].filter(Boolean),
     (want) => { const { sheets, key } = papers(r, online, want); return [...sheets, ...answers(key || [])]; });
 }
+const cover = (name, sub, second, list) => h('section', { class: 'paper p-cover' }, picture('🎒', '', ''), h('h2', null, name), h('p', null, sub), h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, second, ' ', line('short'))), h('ol', null, list.map((r) => h('li', null, r.title))));
 /** Робочий зошит: уся папка одним документом, з обкладинкою і відповідями в кінці. */
 export async function bookPage(id) {
   const [f, base] = await Promise.all([get(`/folders/${id}/print`), siteBase()]);
   for (const r of f.list) learnNames(r.view.names);
   const back = link($('До моїх вправ'), '/activities', 'back');
   if (!f.list.length) return h('div', { class: 'page' }, back, head($('Робочий зошит')), empty($('У папці поки порожньо'), $('Покладіть у папку вправи, і вони стануть зошитом.')));
-  const cover = () => h('section', { class: 'paper p-cover' }, picture('🎒', '', ''), h('h2', null, f.name), h('p', null, $('Робочий зошит')), h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Клас'), ' ', line('short'))), h('ol', null, f.list.map((r) => h('li', null, r.title))));
   return printPage(back, $`Робочий зошит «${f.name}»`, [['cover', $('Обкладинка'), true], f.list.some((r) => r.second) && ['both', $('Два варіанти'), false], f.list.some((r) => onlineOf(base, r)) && ['code', $('QR-код вправи'), true], f.list.filter((r) => !isKid(r.view.type)).length > 1 && ['flow', $('Економити папір'), false], ['key', $('Відповіді в кінці'), true]].filter(Boolean),
     (want) => {
       // Економно – коли шкільні вправи йдуть одна за одною, а не кожна з нової сторінки. Дитячі аркуші й два варіанти завжди окремо.
       const flow = (r, i) => want.flow && !want.both && i > 0 && !isKid(r.view.type) && !isKid(f.list[i - 1].view.type);
-      const all = f.list.map((r, i) => papers(r, onlineOf(base, r), { ...want, key: want.key && !PLAIN.includes(r.view.type) }, flow(r, i) ? 'flow' : i > 0 || want.cover)); return [...(want.cover ? [cover()] : []), ...all.flatMap((x) => x.sheets), ...answers(all.flatMap((x) => x.key || []))]; });
+      const all = f.list.map((r, i) => papers(r, onlineOf(base, r), { ...want, key: want.key && !PLAIN.includes(r.view.type) }, flow(r, i) ? 'flow' : i > 0 || want.cover)); return [...(want.cover ? [cover(f.name, $('Робочий зошит'), $('Клас'), f.list)] : []), ...all.flatMap((x) => x.sheets), ...answers(all.flatMap((x) => x.key || []))]; });
+}
+/** Вправи, яким папір не підходить: картки й пазли треба спершу вирізати. */
+const SCREEN = ['memory', 'puzzle'];
+const mix = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+/** Зошит для дошкільняти: батьки обирають, що тренувати, а сайт складає аркуші з готових вправ. Кабінет не потрібен. */
+export async function kidBook() {
+  const [all, base] = await Promise.all([get(`/library?lang=${lang()}`), siteBase()]), pool = all.filter((a) => a.kid && !SCREEN.includes(a.type));
+  const on = new Set(Object.keys(SKILLS)), want = { cover: true, code: !isLocal(base), key: false }, out = h('div', { class: 'kb-out' }), saved = new Map(); let size = 10, order = mix(pool), turn = 0;
+  // Навички йдуть по черзі, і однакові види вправ не стоять поруч, доки є з чого вибирати.
+  const pick = () => {
+    const rows = Object.keys(SKILLS).filter((k) => on.has(k)).map((k) => { const seen = {}; return order.filter((a) => skillOf(a.type) === k).map((a) => [seen[a.type] = (seen[a.type] ?? 0) + 1, a]).sort((x, y) => x[0] - y[0]).map((x) => x[1]); }), list = [];
+    for (let i = 0; list.length < size && rows.some((r) => r.length > i); i++) for (const r of rows) if (r[i] && list.length < size) list.push(r[i]);
+    return list;
+  };
+  const draw = async () => {
+    const now = ++turn, list = pick();
+    await Promise.all(list.filter((a) => !saved.has(a.id)).map(async (a) => { const r = await get(`/library/${a.id}/print`); learnNames(r.view.names); saved.set(a.id, r); }));
+    if (now !== turn) return;
+    const done = list.map((a, i) => papers(saved.get(a.id), isLocal(base) ? '' : `${base}/try/${a.id}`, { ...want, key: want.key && !PLAIN.includes(a.type) }, i > 0 || want.cover));
+    out.replaceChildren(...(want.cover ? [cover($('Готуюся до школи'), $('Зошит для дошкільняти'), $('Вік'), list)] : []), ...done.flatMap((x) => x.sheets), ...answers(done.flatMap((x) => x.key || [])));
+  };
+  const chips = Object.entries(SKILLS).map(([k, [name, icon]]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': 'true', onclick: (e) => {
+    if (on.has(k)) { if (on.size === 1) return; on.delete(k); } else on.add(k);
+    e.currentTarget.setAttribute('aria-pressed', String(on.has(k))); draw();
+  } }, picture(icon, '', ''), name));
+  const tick = (k, name) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: want[k], onchange: (e) => { want[k] = e.target.checked; draw(); } }), name);
+  await draw();
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, head($('Зошит для дошкільняти'), $('Оберіть, що тренувати, і надрукуйте. Безкоштовно й без реєстрації.')),
+    h('div', { class: 'chipset', role: 'group', 'aria-label': $('Що тренувати') }, chips),
+    h('div', { class: 'row kb-row' }, h('label', { class: 'check' }, $('Скільки вправ'), ' ', h('select', { onchange: (e) => { size = Number(e.target.value); draw(); } }, [5, 10, 15, 20].map((n) => h('option', { value: n, selected: n === size }, String(n))))),
+      tick('cover', $('Обкладинка')), !isLocal(base) && tick('code', $('QR-код вправи')), tick('key', $('Відповіді в кінці')), btn($('Інші вправи'), () => { order = mix(pool); return draw(); }), btn($('Друкувати'), () => { window.print(); }, 'main')),
+    h('p', { class: 'small soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), out);
 }

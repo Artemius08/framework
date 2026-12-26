@@ -17,13 +17,14 @@ const CABINET = /^\/(account|site|folders\/\d+\/(runs|print)|activities(\/new|\/
 /** Добірки з власною адресою: за класом, предметом і для дошкільнят. */
 const SHELVES = new Map(['uk', 'en'].flatMap((l) => shelves(LIBRARY.map((a, id) => ({ ...a, id })).filter((a) => a.lang === l), l)).map((x) => [shelfPath(x), x]));
 /** Відкриті сторінки, які варто знаходити через пошук. */
-export const FOUND = ['/', '/training', ...SHELVES.keys(), '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
+export const FOUND = ['/', '/training', '/worksheets', ...SHELVES.keys(), '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
 
 /** Що відомо про сторінку за її адресою. share — функція, що знаходить вправу за кодом посилання. */
 function about(path, share) {
   const site = $('Клітинка');
   if (path === '/') return { title: $('Клітинка: інтерактивні завдання для уроків'), text: $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.'), open: true };
   if (path === '/training') return { title: `${$('Інтерактивні вправи для школи й підготовки до неї')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
+  if (path === '/worksheets') return { title: `${$('Робочі аркуші для дошкільнят: надрукувати безкоштовно')} – ${site}`, text: $('Оберіть лічбу, логіку, увагу чи літери, і сайт складе зошит із картинками. Можна надрукувати або зберегти як PDF. Без реєстрації.'), open: true };
   const shelf = SHELVES.get(path);
   if (shelf) return inLang(shelf.lang, () => {
     const n = shelf.items.length, what = shelf.kind === 'grade' ? [...new Set(shelf.items.map((a) => a.subject))] : shelf.items.map((a) => a.title.replace(/^(НМТ|Зимові свята|Winter holidays): /, '').replace(/, [\d–-]+ клас.*/, ''));

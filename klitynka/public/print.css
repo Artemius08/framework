@@ -99,3 +99,11 @@
 .paper h2,.answers h3,.p-task{break-after:avoid}.answers li{break-inside:avoid}
 @media print{.p-flow{margin-top:20px;padding-top:14px!important;border-top:1.2px dashed #9aa5bd!important}.p-flow .p-list>li{padding-bottom:12px}.p-flow .p-top{display:none}}
 @media screen{.p-flow{margin-top:24px}}
+/* Зошит для дошкільняти: навички й кнопки над аркушами */
+.printing .chipset{margin:18px 0 14px}.kb-row{gap:10px 18px;margin-bottom:8px;align-items:center}.kb-row .check{margin:0;align-items:center}.kb-row select{width:auto;min-width:76px}.kb-row .main{margin-left:auto}@media(max-width:700px){.kb-row .main{margin-left:0;flex:1 0 100%}}
+.kb-out{margin-top:18px}
+/* Довгі дитячі аркуші вміщаються на одну сторінку */
+.p-kid .p-trace:has(>:nth-child(6)) svg{display:block;width:74%;margin-inline:auto}.p-kid .p-spots:has(>:nth-child(3))>div{width:80%;margin:0 auto 14px}.p-kid .p-dotted{gap:16px 26px}.p-kid .p-dotted:has(>:nth-child(5))>div{width:78%;margin-inline:auto}
+/* Непарна кількість картинок лишає порожнє місце праворуч унизу: там стоять зірочки */
+.p-kid:has(.p-dotted>:nth-child(5):last-child) .p-stars{margin:-190px 0 90px 50%;width:50%;flex-wrap:wrap;text-align:center}
+@media(max-width:700px){.p-kid:has(.p-dotted) .p-stars{margin:14px 0 0;width:auto}}

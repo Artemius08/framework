@@ -327,6 +327,9 @@ test('готову вправу можна надрукувати одразу �
   assert.equal((await fetch(`${base}/library/76/print`)).status, 200);
   // Дошкільний аркуш друкують і батьки без кабінету. Сторінка друку не потрібна пошуковикам.
   const kid = (await client()('GET', '/api/library/0/print')).body; assert.ok(kid.view.items.length && kid.items.every((x) => x.answer)); assert.equal((await s('GET', '/api/library/0/print')).status, 200);
+  // Зошит для дошкільняти – відкрита сторінка, яку знаходять через пошук.
+  const book = await fetch(`${base}/worksheets`); assert.equal(book.status, 200); const html = await book.text(); assert.match(html, /<title>Робочі аркуші для дошкільнят/); assert.doesNotMatch(html, /noindex/);
+  assert.match(await (await fetch(`${base}/sitemap.xml`)).text(), /\/worksheets/);
   const page = await fetch(`${base}/try/0/print`); assert.equal(page.status, 200); assert.match(await page.text(), /name="robots" content="noindex"/);
 });
 
