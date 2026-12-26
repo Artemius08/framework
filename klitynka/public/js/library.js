@@ -14,7 +14,7 @@ const SOLID = ['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'];
 let way = null;
 /** «Грати інакше»: та сама вправа кульками, рибками чи скриньками. */
 function ways(now, plays, pick) {
-  const art = (k) => (plays[k][2] ? h('img', { src: `/game/${plays[k][2]}.webp`, alt: '' }) : h('i', null, h('b'), h('b'), h('b'), h('b')));
+  const art = (k) => (plays[k][2] ? h('img', { src: `/game/${plays[k][2]}.webp`, alt: '', loading: 'lazy' }) : h('i', null, h('b'), h('b'), h('b'), h('b')));
   // На телефоні всі способи лежать смужкою, на широкому екрані — у списку за однією кнопкою: інакше вони забирають місце в назви.
   const list = h('div', { class: 'way-list', role: 'group', 'aria-label': $('Грати інакше') }, Object.entries(plays).map(([k, [name]]) => h('button', { type: 'button', 'data-k': k, title: name, 'aria-label': name, 'aria-pressed': String(k === now), onclick: () => {
     for (const b of list.children) b.setAttribute('aria-pressed', String(b.dataset.k === k));
