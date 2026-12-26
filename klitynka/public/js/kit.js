@@ -1,6 +1,6 @@
 // Добірка: уся папка вправ одним посиланням. Учень пише ім’я один раз і проходить вправи одну за одною.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, toast, refresh, picture, pl, mark, stars, isKid, head, empty, dateTime, cell, gradeText, kindOf, saveCsv } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, toast, refresh, picture, pl, mark, stars, isKid, head, empty, vacant, dateTime, cell, gradeText, kindOf, saveCsv } from './ui.js';
 import { gate, nameField, remember, siteBase, isLocal, localNote, sendLinks, copy, startKit, visitIn, forgetVisit } from './share.js';
 import { qr } from './qr.js';
 import { setScale } from './scale.js';
@@ -48,7 +48,7 @@ export async function kitRuns(id) {
   const r = await get(`/folders/${id}/runs`), share = () => kitDialog(r), when = (x) => dateTime(x.started);
   const csv = () => saveCsv($`Добірка ${r.name}`, [[$('Ім’я'), $('Коли'), $('Зроблено'), ...r.items.map((a) => a.title)], ...r.rows.map((x) => [x.name, when(x), `${x.done}/${r.items.length}`, ...x.cells.map((c) => (c?.state === 'done' ? gradeText(c.grade) : ''))])]);
   return h('div', { class: 'page' }, link($('До вправ'), '/activities', 'back'), head($`Добірка «${r.name}»`, $('Хто пройшов вправи за посиланням'), r.rows.length > 0 && btn($('Завантажити CSV'), csv), btn(r.code ? $('Посилання й QR-код') : $('Відкрити доступ'), share, 'main')),
-    !r.rows.length ? empty($('Ще ніхто не проходив'), $('Надішліть посилання учням або покажіть QR-код на екрані. Результати з’являться тут самі.'), btn($('Показати QR-код'), share, 'main big'))
+    !r.rows.length ? vacant('mountains', '🎯', $('Ще ніхто не проходив'), $('Надішліть посилання учням або покажіть QR-код на екрані. Результати з’являться тут самі.'), btn($('Показати QR-код'), share, 'main big'))
       : h('section', { class: 'sheet' }, h('p', { class: 'soft small' }, $('У клітинці найкращий результат учня. Імена учні пишуть самі.')), h('div', { class: 'scroll' }, h('table', { class: 'k-table' },
         h('thead', null, h('tr', null, h('th', null, $('Ім’я')), h('th', { class: 'r' }, $('Зроблено')), r.items.map((a) => h('th', { class: 'r' }, link(a.title, `/activities/${a.id}/runs`))), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
         h('tbody', null, r.rows.map((x) => h('tr', null, h('td', null, h('b', null, x.name), h('small', { class: 'soft', style: 'display:block' }, when(x))), h('td', { class: 'r num' }, `${x.done} / ${r.items.length}`),

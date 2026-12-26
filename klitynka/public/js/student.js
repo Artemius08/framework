@@ -1,5 +1,5 @@
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell, folded } from './ui.js';
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell, folded } from './ui.js';
 import { player, resultView } from './player.js';
 import { heroPic, petPic } from './game.js';
 import { gradeLine, bars, daysBoard } from './charts.js';
@@ -13,7 +13,7 @@ import { said, opensTag } from './said.js';
 function joinDialog() {
   const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
   modal($('Приєднатися до класу'), field($('Код класу'), input, $('Шість символів, які дав учитель')), {
-    ok: $('Приєднатися'), onok: async () => { const c = await post('/join', { code: input.value }); toast($`Ви в класі «${c.name}»`); refresh(); },
+    ok: $('Приєднатися'), onok: async () => { const c = await post('/join', { code: input.value }); toast($`Ти в класі «${c.name}»`); refresh(); },
   });
 }
 const start = (id) => async () => go(`/play/${(await post(`/my/assignments/${id}/start`)).id}`);
@@ -38,7 +38,7 @@ export async function tasks(user) {
   const limit = (a) => a.time_limit && h('p', { class: 'small soft' }, $`${a.time_limit / 60} хв на виконання`);
   return h('div', { class: 'page' },
     h('div', { class: 'hello-row' }, banner($`Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? $`Чекає ${pl(todo.length, $('завдання'), $('завдання'), $('завдань'))}` : $('Усі завдання виконано')}. ${classes.map((c) => c.name).join(', ')}` : $('Приєднайся до класу, щоб побачити завдання'), classes.length > 0 && btn($('Приєднатися до класу'), joinDialog)), path && classes.length > 0 && weekCard(path)),
-    !classes.length ? empty($('Почніть із коду класу'), $('Учитель має код із шести символів. Введіть його, і завдання класу з’являться тут.'), btn($('Ввести код'), joinDialog, 'main big'))
+    !classes.length ? vacant('school', '🎒', $('Почни з коду класу'), $('Учитель має код із шести символів. Введи його, і завдання класу з’являться тут.'), h('div', { class: 'row' }, btn($('Ввести код'), joinDialog, 'main big'), link($('Поки що потренуватися'), '/training', 'btn big')))
       : [news.length > 0 && h('section', { class: 'news', 'aria-label': $('Новий коментар учителя') }, picture('🔔', '', ''), h('div', null, news.map((a) => h('p', null, h('b', null, `${a.title}: `), a.comment))), btn($('Прочитано'), async () => { await post('/my/comments/seen'); refresh(); })), h('h2', { class: 'sr' }, $('Треба зробити')),
         todo.length ? trail(todo, user.hero, (a) => [due(a), limit(a), said(a.note), said(a.comment)])
           : h('div', { class: 'done-all' }, greeter(user.hero), picture('🎈', '', ''), h('p', null, h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
@@ -108,5 +108,5 @@ export async function progress() {
       h('div', { class: 'sheet' }, h('ul', { class: 'list' }, r.results.map((x) => h('li', { class: 'keep' }, h('span', { class: 't' }, x.title), stars(x.grade))))));
   }
   return h('div', { class: 'page' }, head($('Мій прогрес'), $('Враховується найкраща спроба кожного завдання')), mistakesCard(wrong), r.done > 0 && [badgeBoard(path), daysBoard(cal, $('Мої заняття'))],
-    r.done ? statBlocks(r, { mistakesTitle: $('Варто повторити') }) : empty($('Поки немає результатів'), $('Виконайте перше завдання, і тут з’являться оцінки та графік.'), link($('До завдань'), '/', 'btn main')));
+    r.done ? statBlocks(r, { mistakesTitle: $('Варто повторити') }) : vacant('rainbow', '⭐', $('Поки немає результатів'), $('Виконай перше завдання, і тут з’являться оцінки та графік.'), link($('До завдань'), '/', 'btn main')));
 }

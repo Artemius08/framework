@@ -1,6 +1,6 @@
 // Робота над помилками: коротке тренування з того, де учень помилився в різних вправах.
 import { $, quoted } from './i18n.js';
-import { h, link, btn, get, post, picture, pl, day, banner, empty } from './ui.js';
+import { h, link, btn, get, post, picture, pl, day, banner, vacant } from './ui.js';
 import { newBadges } from './path.js';
 import { player, resultView } from './player.js';
 import { gradeOf } from './scale.js';
@@ -16,7 +16,7 @@ export async function mistakes() {
     const m = await get('/my/mistakes');
     if (!m.now) {
       root.replaceChildren(back(), banner($('Робота над помилками'), $('Тут збираються завдання, де були помилки')), m.later + m.fixed ? facts(m) : '',
-        empty(m.later ? $('На сьогодні все') : $('Помилок для повторення немає'), m.later ? $`Повернися ${day(m.next)}: перевіримо, чи запам’яталося.` : $('Коли в якійсь вправі буде помилка, завдання з’явиться тут.'), link($('До завдань'), '/', 'btn main')));
+        vacant('candy', '⭐', m.later ? $('На сьогодні все') : $('Помилок для повторення немає'), m.later ? $`Повернися ${day(m.next)}: перевіримо, чи запам’яталося.` : $('Коли в якійсь вправі буде помилка, завдання з’явиться тут.'), link($('До завдань'), '/', 'btn main')));
       return;
     }
     const v = await get('/my/mistakes/preview'), news = { gift: 0, badges: [] };

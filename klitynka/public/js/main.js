@@ -1,7 +1,7 @@
 import { $, lang, setLang, LANGS } from './i18n.js';
 import { setScale } from './scale.js';
 import { picsSpeak } from './pics.js';
-import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, refresh, picture, runLeave, cell } from './ui.js';
+import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell } from './ui.js';
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
@@ -102,7 +102,7 @@ async function render() {
     view = hit ? await hit() : h('div', { class: 'page lost' }, cell('zoshyt', '🔍'), h('h1', null, $('Такої сторінки немає')), h('p', { class: 'soft' }, $('Перевірте адресу або поверніться на головну.')), h('div', { class: 'row' }, link($('На головну'), '/', 'btn main'), link($('Готові вправи'), user?.role === 'teacher' ? '/library' : '/training', 'btn')));
   } catch (e) {
     if (e.status === 401 && user) { ready(); setUser(null); wanted.page = shown; go('/login'); return; }
-    view = h('div', { class: 'page' }, empty($('Не вдалося відкрити сторінку'), e.message, btn($('Спробувати ще раз'), refresh, 'main')));
+    view = h('div', { class: 'page' }, vacant('sea', '⚓', $('Не вдалося відкрити сторінку'), e.message, btn($('Спробувати ще раз'), refresh, 'main')));
     if (!e.status && e.status !== 0) { console.error(e); oops(e); }
   }
   ready();

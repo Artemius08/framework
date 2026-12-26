@@ -121,7 +121,7 @@ main:focus{outline:none}
 .sheet>h2+.soft{margin:-10px 0 16px}
 .two{display:grid;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px;margin-bottom:20px}
 .empty{background:var(--paper);border-radius:20px;padding:48px 24px;text-align:center;display:grid;gap:14px;justify-items:center}
-.empty p{max-width:52ch}
+.empty p{max-width:52ch}.empty>.cell{width:min(100%,250px);margin:-14px 0 -6px}.empty>.row{justify-content:center}
 
 /* Форми */
 label.f{display:grid;gap:6px;font-weight:550;font-size:.94rem}
@@ -432,7 +432,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 @media(max-width:640px){
   :root{--c:20px}
   .shelf{grid-template-columns:1fr 1fr;gap:12px}.cover{height:134px}.cover .cell{width:min(112%,210px);margin-bottom:-14px}.under{padding:12px}.under .row{flex-wrap:wrap}.under .btn{padding-inline:12px}
-  .stage.scenic{margin-inline:-8px}.track-way{flex-basis:100%;order:2}.pbar{margin-bottom:14px}.sticky{bottom:74px}
+  .stage.scenic{margin-inline:-8px}.track-way{flex-basis:100%;order:2}.pbar{margin-bottom:14px}.sticky{bottom:0;padding-bottom:86px}
   .tabs{gap:2px;padding:4px}.tabs button{font-size:.84rem;padding:4px 2px}.tabs i{display:none}.memo{gap:8px}.chipset{gap:6px}.chip{padding:4px 12px;font-size:.93rem}
   .kid .opts:not(:has(.many)){grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:10px}.see{display:none}
   .kid .opt{min-height:104px}.kid .opt .pic{width:62px;height:62px}
@@ -736,3 +736,7 @@ body.wait::before{content:"";position:fixed;z-index:999;left:0;top:0;height:4px;
 .days-win{overflow:hidden;display:flex;justify-content:flex-end;padding:0 4px 4px 0;margin:0 -4px -4px 0}.days-win>*{flex:0 0 100%}
 @media(max-width:1000px){.days .days-in ul{display:flex;gap:18px 40px;flex-wrap:wrap}}
 @media(max-width:640px){.days-win>*{flex-basis:187%}.days-grid,.days-w{gap:4px}.days .days-in ul{gap:22px}.days li b{font-size:1.6rem}.days li span{max-width:12ch;line-height:1.25}}
+
+/* Довга підказка в полі закінчується трьома крапками, а не половиною літери. */
+input{text-overflow:ellipsis}
+@media(max-width:480px){.under .btn{padding-inline:6px;font-size:.9rem;white-space:nowrap}}

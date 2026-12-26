@@ -1,7 +1,7 @@
 // Папки для вправ учителя: рядок папок над каталогом, переміщення однієї вправи або кількох одразу.
 import { examDialog, canExam } from './exam.js';
 import { $ } from './i18n.js';
-import { h, btn, link, post, api, field, modal, ask, refresh, toast, picture, pl, empty, typeName, more } from './ui.js';
+import { h, btn, link, post, api, field, modal, ask, refresh, toast, picture, pl, vacant, typeName, more } from './ui.js';
 import { assignDialog } from './assign.js';
 import { kitDialog } from './kit.js';
 import { catalog } from './catalog.js';
@@ -44,7 +44,7 @@ export function withFolders(list, folders, card) {
       btn($('Видалити папку'), () => ask($('Видалити папку?'), $`Вправи з папки «${f.name}» залишаться у списку, лише без папки.`, $('Видалити папку'), async () => { await api('DELETE', `/folders/${f.id}`); open = ''; refresh(); }), 'quiet danger'))));
     const note = (a) => { const c = card(a); return open === '' && a.folder ? { ...c, note: [h('p', { class: 'small in-folder' }, picture('🗂', '', ''), names.get(a.folder)), c.note] } : c; };
     out.replaceChildren(...[tools, items.length ? catalog(`mine:${open}`, items, note)
-      : empty($('У папці поки порожньо'), $('Покладіть сюди наявні вправи або створіть нову: вона одразу потрапить у цю папку.'), h('div', { class: 'row' }, list.length > 0 && btn($('Додати вправи'), () => fillDialog(f, list, folders), 'main'), link($('Створити вправу'), '/activities/new', 'btn')))].filter(Boolean));
+      : vacant('forest', '📚', $('У папці поки порожньо'), $('Покладіть сюди наявні вправи або створіть нову: вона одразу потрапить у цю папку.'), h('div', { class: 'row' }, list.length > 0 && btn($('Додати вправи'), () => fillDialog(f, list, folders), 'main'), link($('Створити вправу'), '/activities/new', 'btn')))].filter(Boolean));
   };
   draw();
   return h('div', null, bar, out);

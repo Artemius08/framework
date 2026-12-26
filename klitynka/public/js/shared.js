@@ -1,6 +1,6 @@
 // Спільна бібліотека: вправи, якими вчителі поділилися одне з одним.
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, get, post, go, toast, head, empty, modal, field, refresh, notebook, pl, TYPES, KID_TYPES } from './ui.js';
+import { h, link, btn, get, post, go, toast, head, vacant, modal, field, refresh, notebook, pl, TYPES, KID_TYPES } from './ui.js';
 import { practice } from './library.js';
 
 export const libraryTabs = (at) => h('nav', { class: 'seg lib-tabs', 'aria-label': $('Чиї вправи') }, [['/library', $('Від «Клітинки»')], ['/library/shared', $('Від учителів')]].map(([p, t]) => h('a', { href: p, 'aria-current': p === at ? 'page' : null }, t)));
@@ -31,8 +31,8 @@ export async function sharedLibrary() {
     const step = (d, t) => btn(t, async () => { f.page = r.page + d; await draw(); out.scrollIntoView({ block: 'start' }); }, '', { disabled: r.page + d < 1 || r.page + d > r.pages });
     out.replaceChildren(...(r.total ? [h('p', { class: 'found', role: 'status' }, $`Знайдено: ${pl(r.total, $('вправа'), $('вправи'), $('вправ'))}`), h('div', { class: 'shelf' }, r.rows.map((a) => notebook(a, card(a)))),
       r.pages > 1 && h('nav', { class: 'pager', 'aria-label': $('Сторінки') }, step(-1, $('Назад')), h('span', { class: 'num' }, $`Сторінка ${r.page} з ${r.pages}`), step(1, $('Вперед')))].filter(Boolean)
-      : [f.q || f.who || f.type || f.lang || f.subject ? empty($('Нічого не знайдено'), $('Змініть слово в пошуку або приберіть фільтри.'), btn($('Показати всі вправи'), reset, 'main'))
-        : empty($('Тут ще немає вправ'), $('Станьте першим: у «Моїх вправах» відкрийте меню «Ще» біля вправи й оберіть «Поділитися з учителями».'), link($('До моїх вправ'), '/activities', 'btn main'))]));
+      : [f.q || f.who || f.type || f.lang || f.subject ? vacant('desert', '⛵', $('Нічого не знайдено'), $('Змініть слово в пошуку або приберіть фільтри.'), btn($('Показати всі вправи'), reset, 'main'))
+        : vacant('rainbow', '🎁', $('Тут ще немає вправ'), $('Станьте першим: у «Моїх вправах» відкрийте меню «Ще» біля вправи й оберіть «Поділитися з учителями».'), link($('До моїх вправ'), '/activities', 'btn main'))]));
   };
   const bar = h('div', { class: 'cat-top' }, seg, search, kind, side, select($('Мова вправ'), 'lang', [['', $('Будь-яка мова')], ...Object.entries(LANGS)]), select($('Порядок'), 'sort', [['popular', $('Спершу популярні')], ['fresh', $('Спершу нові')]]));
   await draw();

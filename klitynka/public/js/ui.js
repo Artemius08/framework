@@ -138,6 +138,8 @@ export const field = (label, input, hint) => h('label', { class: 'f' }, label, h
 export const gradeText = (g, average = false) => { if (g === null || g === undefined) return '–'; const v = gradeView(g, average); return typeof v === 'number' ? fmt(v) : v; };
 export const mark = (g, type) => (type && isKid(type) ? stars(g) : h('span', { class: 'mark', role: 'img', 'aria-label': $`Оцінка ${gradeText(g)}` }, gradeText(g)));
 export const empty = (title, text, ...actions) => h('div', { class: 'empty' }, h('h2', null, title), h('p', { class: 'soft' }, text), ...actions);
+/** Те саме з острівцем: на порожній сторінці видно, чого тут чекати. */
+export const vacant = (bg, pic, ...rest) => { const box = empty(...rest); box.prepend(cell(bg, pic)); return box; };
 /** Привітання на сторінках учня: лежить просто на тлі світу. */
 export const banner = (title, sub, ...actions) => h('section', { class: 'hello' }, h('div', null, h('h1', null, title), sub && h('p', null, sub), actions.length > 0 && h('div', { class: 'row' }, actions)));
 export const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), sub && h('p', { class: 'soft' }, sub)), h('div', { class: 'row' }, ...actions));

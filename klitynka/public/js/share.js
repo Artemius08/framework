@@ -1,6 +1,6 @@
 // Вправа за посиланням: спершу ім’я, потім гра. Облікового запису не потрібно.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, go, refresh, field, modal, toast, api, picture, pl, clock, mark, stars, isKid, head, empty, dateTime, rich } from './ui.js';
+import { h, link, btn, get, post, go, refresh, field, modal, toast, api, picture, pl, clock, mark, stars, isKid, head, vacant, dateTime, rich } from './ui.js';
 import { player, resultView } from './player.js';
 import { airOf } from './stage.js';
 import { bgStyle } from './looks.js';
@@ -98,7 +98,7 @@ export async function runs(id) {
   const r = await get(`/activities/${id}/runs`), done = r.runs.filter((x) => x.finished);
   const wrong = (x) => modal(x.name, x.wrong.length ? h('ul', { class: 'items' }, x.wrong.map((w) => h('li', null, h('b', null, rich(w.prompt)), h('div', { class: 'small' }, h('span', { class: 'err' }, w.given ? [$('Відповідь: '), rich(w.given)] : $('Без відповіді')), h('span', { class: 'ok' }, $(' Правильно: '), rich(w.answer)))))) : h('p', null, $('Усі відповіді правильні.')), { ok: $('Закрити'), cancel: null });
   return h('div', { class: 'page' }, link($('До вправ'), '/activities', 'back'), head(r.title, $('Хто пройшов вправу за посиланням'), btn(r.share ? $('Посилання й QR-код') : $('Відкрити доступ'), () => shareDialog({ id, title: r.title }), 'main')),
-    !r.runs.length ? empty($('Ще ніхто не проходив'), $('Надішліть посилання учням або покажіть QR-код на екрані. Результати з’являться тут самі.'), btn($('Показати QR-код'), () => shareDialog({ id, title: r.title }), 'main big'))
+    !r.runs.length ? vacant('mountains', '🎯', $('Ще ніхто не проходив'), $('Надішліть посилання учням або покажіть QR-код на екрані. Результати з’являться тут самі.'), btn($('Показати QR-код'), () => shareDialog({ id, title: r.title }), 'main big'))
       : h('section', { class: 'sheet' }, h('p', { class: 'soft small' }, $`Почали ${r.runs.length}, завершили ${done.length}. Імена учні пишуть самі.`), h('div', { class: 'scroll' }, h('table', null,
         h('thead', null, h('tr', null, h('th', null, $('Ім’я')), h('th', null, $('Коли')), h('th', { class: 'r' }, $('Правильно')), h('th', { class: 'r' }, $('Час')), h('th', { class: 'r' }, isKid(r.type) ? $('Зірки') : $('Оцінка')), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
         h('tbody', null, r.runs.map((x) => h('tr', null, h('td', null, h('b', null, x.name)), h('td', null, dateTime(x.started)), x.finished ? [h('td', { class: 'r num' }, $`${x.score} з ${x.max}`), h('td', { class: 'r num' }, clock(x.finished - x.started)), h('td', { class: 'r' }, isKid(x.type) ? stars(x.grade) : mark(x.grade, x.type))] : h('td', { colspan: 3 }, h('span', { class: 'tag' }, $('Не завершено'))),

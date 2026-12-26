@@ -1,5 +1,5 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
 import { BGS, PUZZLE_BGS, MUSIC, HEROES, isTale, residentOf, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, HEAR, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
@@ -53,7 +53,7 @@ export async function overview(q, user) {
     h('div', { class: 'head sub' }, h('h2', null, $('Огляд')), h('div', { class: 'row' }, select($('Клас'), 'class', cls, [['', $('Усі класи')], ...r.classes.map((c) => [c.id, c.name])]),
       select($('Період'), 'days', days, [[7, $('Останні 7 днів')], [30, $('Останні 30 днів')], [90, $('Останні 90 днів')], [0, $('Увесь час')]]))),
     h('div', { class: 'kpis' }, kpi(gradeText(r.avg, true), $('середня оцінка'), '⭐'), kpi(String(r.submitted), $('зданих робіт'), '📝'), kpi(String(r.active), $('активних завдань'), '🎯'), kpi(String(r.students), $('учнів'), '🎓')),
-    !r.submitted ? empty($('За цей період робіт немає'), $('Оберіть довший період або задайте класу вправу.'), link($('До вправ'), '/activities', 'btn main')) : [
+    !r.submitted ? vacant('desert', '⛵', $('За цей період робіт немає'), $('Оберіть довший період або задайте класу вправу.'), link($('До вправ'), '/activities', 'btn main')) : [
       h('div', { class: 'two' },
         h('section', { class: 'sheet' }, h('h2', null, $('Середня оцінка за тижнями')), gradeLine(r.trend.map((p) => ({ ...p, title: $`тиждень до ${day(p.t)}, ${pl(p.n, $('робота'), $('роботи'), $('робіт'))}` })), { label: $('Середня оцінка за тижнями') })),
         h('section', { class: 'sheet' }, h('h2', null, $('Рівні досягнень')), h('p', { class: 'soft small' }, $('Скільки робіт на кожному рівні, за найкращою спробою')), levelBars(r.levels))),
@@ -102,9 +102,9 @@ export async function activities() {
       btn($('Копіювати'), async () => { await post(`/activities/${a.id}/copy`); toast($('Копію створено')); refresh(); }, 'quiet'),
       btn($('Видалити'), () => ask($('Видалити вправу?'), $`«${a.title}» 30 днів чекатиме в кошику. Уже задані завдання та їхні результати залишаться.`, $('Видалити'), () => toBin(`/activities/${a.id}`, $('Вправу видалено'), refresh)), 'quiet danger'))],
   });
-  return h('div', { class: 'page wide' }, head($('Мої вправи'), tariff.limited ? $`Безкоштовний тариф: ${tariff.used.activities} з ${tariff.free.activities} власних вправ` : null, canExam(list) && btn($('Скласти контрольну'), () => examDialog(list)), link($('Створити вправу'), '/activities/new', 'btn main')),
+  return h('div', { class: 'page wide' }, head($('Мої вправи'), tariff.limited ? $`Безкоштовний тариф: ${tariff.used.activities} з ${tariff.free.activities} власних вправ` : null, canExam(list) && btn($('Скласти контрольну'), () => examDialog(list)), list.length > 0 && link($('Створити вправу'), '/activities/new', 'btn main')),
     list.length ? withFolders(list, folders, card)
-      : empty($('Тут будуть ваші вправи'), $('Візьміть готову або створіть свою: вручну чи за допомогою ШІ.'), h('div', { class: 'row' }, link($('Обрати готову'), '/library', 'btn main big'), link($('Створити вправу'), '/activities/new', 'btn big'))), binLine());
+      : vacant('autumn', '📚', $('Тут будуть ваші вправи'), $('Візьміть готову або створіть свою: вручну чи за допомогою ШІ.'), h('div', { class: 'row' }, link($('Обрати готову'), '/library', 'btn main big'), link($('Створити вправу'), '/activities/new', 'btn big'))), binLine());
 }
 export async function preview(id) {
   const [{ title, stage, switcher }, { live, type }] = await Promise.all([practice(`/activities/${id}`), get(`/activities/${id}/runs`)]);
@@ -585,11 +585,11 @@ export async function editor(id, user) {
 export async function classes() {
   const list = await get('/classes');
   const create = () => { const n = h('input', { maxlength: 60, placeholder: $('7-Б') }); modal($('Новий клас'), field($('Назва'), n), { ok: $('Створити клас'), onok: async () => { const r = await post('/classes', { name: n.value }); go(`/classes/${r.id}`); } }); };
-  return h('div', { class: 'page' }, head($('Класи'), null, btn($('Створити клас'), create, 'main')), list.length ? h('ul', { class: 'classes' }, list.map((c) => h('li', null,
+  return h('div', { class: 'page' }, head($('Класи'), null, list.length > 0 && btn($('Створити клас'), create, 'main')), list.length ? h('ul', { class: 'classes' }, list.map((c) => h('li', null,
     h('div', { class: 'class-photo', 'aria-hidden': 'true' }, c.faces.map((x) => heroPic(x)), c.students > c.faces.length && h('b', { class: 'num' }, `+${c.students - c.faces.length}`)),
     h('h2', null, link(c.name, `/classes/${c.id}`)), h('div', { class: 'meta' }, h('span', null, pl(c.students, $('учень'), $('учні'), $('учнів'), '🎓')), h('span', null, pl(c.assignments, $('завдання'), $('завдання'), $('завдань')))),
     h('div', { class: 'row' }, h('span', { class: 'soft small' }, $('Код')), h('span', { class: 'code' }, c.code)))))
-    : empty($('Створіть перший клас'), $('Кожен клас отримує код. Учні вводять його у своєму кабінеті й одразу бачать ваші завдання.'), btn($('Створити клас'), create, 'main big')), binLine());
+    : vacant('school', '🏫', $('Створіть перший клас'), $('Кожен клас отримує код. Учні вводять його у своєму кабінеті й одразу бачать ваші завдання.'), btn($('Створити клас'), create, 'main big')), binLine());
 }
 const csv = (r) => saveCsv(journalSpan === 'all' ? $`Журнал ${r.name}` : $`Журнал ${r.name}, ${SPANS[journalSpan]}`, [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g === null ? '' : gradeText(g))), gradeText(s.avg, true).replace('–', '')])]);
 let journalOrder = 'name', journalSpan = 'all';
@@ -619,7 +619,7 @@ export async function classPage(id) {
     head(r.name, h('span', null, $('Код для учнів '), h('span', { class: 'code' }, r.code)),
       btn($('Додати учнів'), () => rosterDialog(r, r.students), 'main'), r.students.length > 0 && btn($('Картки для входу'), () => cardsDialog(r, r.students)), r.students.length > 0 && r.assignments.length > 0 && btn($('Завантажити CSV'), () => csv(r), 'quiet'), r.students.length > 0 && link($('Грамоти'), `/classes/${id}/diplomas`, 'btn quiet'), btn($('Перейменувати'), rename, 'quiet'),
       btn($('Видалити клас'), () => ask($('Видалити клас?'), $`Клас «${r.name}» разом із завданнями й результатами перейде в кошик. Повернути його можна протягом 30 днів.`, $('Видалити клас'), () => toBin(`/classes/${id}`, $('Клас видалено'), () => go('/classes'))), 'quiet danger')),
-    !r.students.length ? empty($('У класі ще немає учнів'), $`Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn($('Додати учнів списком'), () => rosterDialog(r, r.students), 'main big'))
+    !r.students.length ? vacant('meadow', '🎒', $('У класі ще немає учнів'), $`Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn($('Додати учнів списком'), () => rosterDialog(r, r.students), 'main big'))
       : h('section', { class: 'sheet' }, h('div', { class: 'jour-top' }, h('div', null, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.'))), h('div', { class: 'row' }, r.all > 1 && span, r.students.length > 2 && order)), r.all > 0 && !r.assignments.length && h('p', { class: 'soft' }, $('За цей період завдань не задавали.')), into(h('table', { class: 'grid' },
         h('thead', null, h('tr', null, h('th', null, $('Учень')), r.assignments.map((a) => h('th', { class: 'a' }, h('a', { href: `/assignments/${a.id}`, title: a.title }, a.title))), h('th', { class: 'r' }, $('Середня')), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
         body))));
@@ -632,8 +632,8 @@ const sift = { cls: '', state: '', q: '' }, PAGE = 40;
 const over = (a) => !!a.due && a.due < Date.now();
 export async function assignments() {
   const list = await get('/assignments');
-  return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), link($('Задати вправу'), '/activities', 'btn main')), list.length ? assignmentList(list)
-    : empty($('Ще нічого не задано'), $('Відкрийте вправу й натисніть «Задати класу».'), link($('До вправ'), '/activities', 'btn main big')), binLine());
+  return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), list.length > 0 && link($('Задати вправу'), '/activities', 'btn main')), list.length ? assignmentList(list)
+    : vacant('space', '🚀', $('Ще нічого не задано'), $('Відкрийте вправу й натисніть «Задати класу».'), link($('До вправ'), '/activities', 'btn main big')), binLine());
 }
 function assignmentList(list) {
   const row = (a) => h('li', null, cell(a.look.bg, a.pic ?? kindOf(a.type)[2]),
@@ -668,7 +668,7 @@ export async function assignmentPage(id) {
       done.length < r.students.length && !(r.due && r.due < Date.now()) && !(r.opens > Date.now()) && btn($('Нагадати'), () => remindDialog(r)), btn($('Термін і слово'), () => termDialog(r)), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Воно перейде в кошик разом із результатами учнів. Повернути його можна протягом 30 днів.'), $('Видалити завдання'), () => toBin(`/assignments/${id}`, $('Завдання видалено'), () => go('/assignments'))), 'quiet danger')),
     said(r.note),
     h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали'), '🎓'), kpi(gradeText(r.avg, true), $('середня оцінка'), '⭐'), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'), '⏰')),
-    !done.length ? h('div', { style: 'margin-bottom:20px' }, empty($('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
+    !done.length ? h('div', { style: 'margin-bottom:20px' }, vacant('meadow', '🌱', $('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
       h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total)), r.hard > 0 && h('p', { class: 'unfold' }, btn($('Зібрати вправу з найважчих'), async () => { const x = await post(`/assignments/${id}/hard`, {}); toast($('Вправу для повторення створено')); go(`/activities/${x.id}/edit`); }))),
       h('section', { class: 'sheet', style: 'align-self:start' }, h('h2', null, $('Рівні досягнень')), levelBars(r.levels))),
     answerTable(answers, r.type),
@@ -684,7 +684,7 @@ export async function studentPage(id) {
   const r = await get(`/students/${id}`);
   return h('div', { class: 'page' }, h('a', { class: 'back', href: '#', onclick: (e) => { e.preventDefault(); history.back(); } }, $('Назад')),
     head(r.name, r.reasons.length ? h('span', { class: 'row' }, r.reasons.map(reason)) : $('Результати у ваших класах'), r.drill.left + r.drill.fixed + r.memory.n > 0 && h('div', { class: 'small soft' }, r.drill.left + r.drill.fixed > 0 && h('div', null, $`Робота над помилками: виправлено ${r.drill.fixed}, залишилося ${r.drill.left}`), r.memory.n > 0 && h('div', null, $`Розминки: ${pl(r.memory.days, $('день'), $('дні'), $('днів'))}, пригадано ${r.memory.ok} з ${r.memory.n}`)), link($('Звіт для батьків'), `/students/${id}/month`, 'btn')),
-    r.done && r.results.every((x) => isKid(x.type)) ? readiness(r) : r.total ? statBlocks(r, { mistakesTitle: $('Останні помилки'), resultHref: (x) => `/assignments/${x.id}` }) : empty($('Завдань ще не було'), $('Задайте вправу класу, у якому навчається учень.'), link($('До вправ'), '/activities', 'btn main')),
+    r.done && r.results.every((x) => isKid(x.type)) ? readiness(r) : r.total ? statBlocks(r, { mistakesTitle: $('Останні помилки'), resultHref: (x) => `/assignments/${x.id}` }) : vacant('forest', '🎒', $('Завдань ще не було'), $('Задайте вправу класу, у якому навчається учень.'), link($('До вправ'), '/activities', 'btn main')),
     r.done > 0 && daysBoard(r.calendar, $('Коли займається')));
 }
 

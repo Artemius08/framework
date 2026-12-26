@@ -1,6 +1,6 @@
 // Кошик учителя: видалені вправи, класи й завдання чекають тут 30 днів.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, api, picture, head, empty, ask, toast, go, refresh, pl, dateTime, kindOf } from './ui.js';
+import { h, link, btn, get, post, api, picture, head, vacant, ask, toast, go, refresh, pl, dateTime, kindOf } from './ui.js';
 
 const HOME = { activity: () => '/activities', class: (id) => `/classes/${id}`, assignment: (id) => `/assignments/${id}` };
 const putBack = async (id) => { const r = await post(`/trash/${id}`, {}), to = HOME[r.kind](r.id); toast($('Повернуто з усіма результатами')); if (location.pathname === to) refresh(); else go(to); };
@@ -24,5 +24,5 @@ export async function trash() {
     h('div', { class: 'bin-text' }, h('h2', null, t.title), h('p', { class: 'meta' }, about(t).map((x) => h('span', null, x))), h('p', { class: 'small soft' }, $`Видалено ${dateTime(t.at)}`, '. ', left(t))),
     h('div', { class: 'row' }, btn($('Повернути'), () => putBack(t.id), 'main', { 'aria-label': $`Повернути: ${t.title}` }),
       btn($('Стерти назавжди'), () => ask($('Стерти назавжди?'), $`«${t.title}» зникне разом із результатами. Повернути буде неможливо.`, $('Стерти назавжди'), async () => { await api('DELETE', `/trash/${t.id}`); refresh(); }), 'quiet danger', { 'aria-label': $`Стерти назавжди: ${t.title}` })))))
-    : empty($('Кошик порожній'), $('Сюди потрапляють видалені вправи, класи й завдання.'), link($('До моїх вправ'), '/activities', 'btn main big')));
+    : vacant('winter', '🎁', $('Кошик порожній'), $('Сюди потрапляють видалені вправи, класи й завдання.'), link($('До моїх вправ'), '/activities', 'btn main big')));
 }

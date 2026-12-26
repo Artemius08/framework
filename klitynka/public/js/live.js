@@ -1,6 +1,6 @@
 // Жива гра: великий екран учителя та пульт учня.
 import { $, lang } from './i18n.js';
-import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, rich, pl, empty, saveCsv } from './ui.js';
+import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, rich, pl, vacant, saveCsv } from './ui.js';
 import { rank, phrase, ticks } from './arrange.js';
 import { gate, nameField, nameKey, siteBase, isLocal, localNote } from './share.js';
 import { learnNames, isPic, isOwn } from './pics.js';
@@ -98,7 +98,7 @@ export async function host(code) {
       !ask && g.why && h('p', { class: 'l-why' }, picture('💡', 'inline', ''), g.why),
       !ask && h('ol', { class: 'l-table' }, g.players.slice(0, 5).map((p, i) => h('li', { style: `--i:${i};--w:${Math.round((p.score / Math.max(1, g.players[0].score)) * 100)}%` }, h('i', { class: 'l-place' }, String(i + 1)), h('img', { src: `/game/h-${heroOf(p.id ?? p.name)}.webp`, alt: '' }), h('b', null, p.name), p.gain > 0 && h('span', { class: 'gain' }, `+${p.gain}`), h('span', { class: 'num' }, String(p.score))))),
       bar(quit(), next(ask ? $('Показати відповідь') : g.at + 1 === g.total ? $('Підсумки') : $('Наступне запитання')))].filter(Boolean));
-  }, () => inner.replaceChildren(empty($('Гру завершено'), $('Цієї гри вже немає. Створіть нову зі списку вправ.'), link($('До вправ'), '/activities', 'btn main'))));
+  }, () => inner.replaceChildren(vacant('castle', '⭐', $('Гру завершено'), $('Цієї гри вже немає. Створіть нову зі списку вправ.'), link($('До вправ'), '/activities', 'btn main'))));
   root.append(inner);
   return root;
 }

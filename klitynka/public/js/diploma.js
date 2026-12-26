@@ -1,6 +1,6 @@
 // Грамоти: аркуш А4 на кожного обраного учня. Усе збирається в браузері, на сервері нічого не зберігається.
 import { $, locale } from './i18n.js';
-import { h, link, btn, get, field, head, empty, picture, pl, isKid } from './ui.js';
+import { h, link, btn, get, field, head, empty, vacant, picture, pl, isKid } from './ui.js';
 
 const FRAMES = { gala: [$('Урочиста'), '🏅'], meadow: [$('Галявина'), '🌻'], space: [$('Космос'), '🚀'], plain: [$('Для чорно-білого принтера'), '🖨'] };
 const HERO = { meadow: 'fox', space: 'robot' };
@@ -16,7 +16,7 @@ function sheet(o, name) {
 }
 export async function diplomaPage(from, id, user) {
   const r = await get(`/${from}/${id}`), work = from === 'assignments', back = link(work ? $('До завдання') : $('До класу'), `/${from}/${id}`, 'back');
-  if (!r.students.length) return h('div', { class: 'page' }, back, empty($('У класі ще немає учнів'), $('Спершу додайте учнів до класу.')));
+  if (!r.students.length) return h('div', { class: 'page' }, back, vacant('meadow', '🎒', $('У класі ще немає учнів'), $('Спершу додайте учнів до класу.')));
   // Найкращих позначено одразу: 10–12 балів або три зірки. Учитель може змінити вибір.
   const mark = (s) => (work ? s.best?.grade ?? null : s.avg), best = r.students.filter((s) => mark(s) !== null && mark(s) >= 10);
   const chosen = new Set((best.length ? best : work ? r.students.filter((s) => s.best) : r.students).map((s) => s.id));

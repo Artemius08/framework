@@ -1,6 +1,6 @@
 // Розминка дня: кілька запитань із того, що учень уже знав. Сайт сам вирішує, коли про щось спитати знову.
 import { $ } from './i18n.js';
-import { h, link, get, post, pl, cell, empty } from './ui.js';
+import { h, link, get, post, pl, cell, vacant } from './ui.js';
 import { newBadges } from './path.js';
 import { player, resultView } from './player.js';
 import { gradeOf } from './scale.js';
@@ -18,7 +18,7 @@ export function warmCard(w) {
 
 export async function warmup() {
   const root = h('div', { class: 'page' }), back = link($('До завдань'), '/', 'back'), w = await get('/my/warmup');
-  if (!w.left) { root.append(back, empty(w.n ? $('На сьогодні розминку пройдено') : $('Розминки поки немає'), w.n ? $`Пригадано ${w.ok} з ${w.n}. Наступна розминка буде завтра.` : $('Вона з’явиться через кілька днів після перших виконаних завдань.'), link($('До завдань'), '/', 'btn main'))); return root; }
+  if (!w.left) { root.append(back, vacant('meadow', '🎯', w.n ? $('На сьогодні розминку пройдено') : $('Розминки поки немає'), w.n ? $`Пригадано ${w.ok} з ${w.n}. Наступна розминка буде завтра.` : $('Вона з’явиться через кілька днів після перших виконаних завдань.'), link($('До завдань'), '/', 'btn main'))); return root; }
   const v = await get('/my/warmup/preview'), won = { coins: 0, gift: 0, badges: [] };
   root.append(back, h('div', { class: 'head' }, h('div', null, h('h1', null, $('Розминка дня')), h('p', { class: 'soft' }, $('Пригадай те, що вже знаєш. На оцінки це не впливає')))), player(v, {
     check: async (item, answer) => { const r = await post('/my/warmup/check', { item, answer }); won.coins += r.coins; if (r.news) { won.gift += r.news.gift; won.badges.push(...r.news.badges); } return r; },
