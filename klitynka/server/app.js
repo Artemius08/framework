@@ -12,6 +12,7 @@ import { mountAccount, dropUser } from './account.js';
 import { mountOwner } from './owner.js';
 import { createMail } from './mail.js';
 import { LIMITS, sniff, range, newFileId } from './files.js';
+import { voicedOf } from './voice-lines.js';
 import { LIBRARY } from './library.js';
 import { pageOf, robots, sitemap } from './pages.js';
 import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
@@ -229,10 +230,17 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   const LEVEL_NAMES = { easy: $('Легший рівень'), hard: $('Складніший рівень') };
   /** Мова вправи: нею озвучуються завдання й підписані картинки. Українська — звичайна, тож її не зберігаємо. */
   const spoken = (content, b) => { const l = isLang(b.lang) ? b.lang : lang(); return l === 'uk' ? content : { ...content, lang: l }; };
+  /** Записи вчителя, які справді належать йому й потрібні цим завданням. Зниклий запис не заважає зберегти: фразу прочитає голос сайту. */
+  const withVoices = (type, content, b, userId) => {
+    const got = b.voices && typeof b.voices === 'object' ? b.voices : {}, out = {};
+    if (Object.keys(got).length) for (const { id } of voicedOf(type, content).slice(0, 100)) if (Object.hasOwn(got, id) && isMine(got[id]) && db.get("SELECT 1 FROM files WHERE id = ? AND teacher_id = ? AND kind = 'voice'", got[id].slice(3), userId)) out[id] = got[id];
+    return Object.keys(out).length ? { ...content, voices: out } : content;
+  };
+  const filled = (b, content, userId) => withVoices(b.type, spoken(withNames(cleanContent(b.type, content), userId), b), b, userId);
   const variantsInput = (b, userId) => {
     const out = {};
     for (const l of LEVEL_IDS) if (b.variants?.[l]) {
-      try { out[l] = spoken(withNames(cleanContent(b.type, b.variants[l]), userId), b); } catch (e) { if (e instanceof BadInput) throw new BadInput(`${LEVEL_NAMES[l]}. ${e.message}`); throw e; }
+      try { out[l] = filled(b, b.variants[l], userId); } catch (e) { if (e instanceof BadInput) throw new BadInput(`${LEVEL_NAMES[l]}. ${e.message}`); throw e; }
     }
     return Object.keys(out).length ? JSON.stringify(out) : null;
   };
@@ -243,7 +251,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       const v = b.look?.[kind];
       if (isMine(v) && !db.get('SELECT 1 FROM files WHERE id = ? AND teacher_id = ? AND kind = ?', v.slice(3), ctx.user.id, kind)) fail(400, kind === 'bg' ? $('Цього фону вже немає. Оберіть інший') : $('Цієї мелодії вже немає. Оберіть іншу'));
     }
-    return [cleanText(b.title, $('Назва'), 120), cleanText(b.subject, $('Предмет'), 60), b.type, JSON.stringify(spoken(withNames(cleanContent(b.type, b.content), ctx.user.id), b)), JSON.stringify(cleanLook(b.look, isKid(b.type))), variantsInput(b, ctx.user.id), isLang(b.lang) ? b.lang : lang()];
+    return [cleanText(b.title, $('Назва'), 120), cleanText(b.subject, $('Предмет'), 60), b.type, JSON.stringify(filled(b, b.content, ctx.user.id)), JSON.stringify(cleanLook(b.look, isKid(b.type))), variantsInput(b, ctx.user.id), isLang(b.lang) ? b.lang : lang()];
   };
   on('teacher', 'GET', '/api/activities', (ctx) => db.all(`SELECT a.*, (SELECT COUNT(*) FROM assignments WHERE activity_id = a.id) used, (SELECT COUNT(*) FROM reports WHERE activity_id = a.id) reports
     FROM activities a WHERE teacher_id = ? ORDER BY updated DESC, id DESC`, ctx.user.id)
@@ -374,14 +382,19 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   // ── Власні фони й музика ──
   const filesLimit = () => (Number(process.env.FILES_LIMIT_MB) || 5000) * 1048576;
   on('teacher', 'GET', '/api/files', (ctx) => ({ limits: LIMITS, files: db.all('SELECT id, kind, name, size FROM files WHERE teacher_id = ? ORDER BY created DESC, rowid DESC', ctx.user.id) }));
+  /** Перезаписані фрази, яких уже немає в жодній вправі чи завданні, за тиждень звільняють місце. */
+  const dropSpare = (me) => { const uses = (t) => `COALESCE(${t}.content, '') || COALESCE(${t}.variants, '') LIKE '%' || f.id || '%'`;
+    db.run(`DELETE FROM files WHERE id IN (SELECT f.id FROM files f WHERE f.teacher_id = ? AND f.kind = 'voice' AND f.created < ? AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.teacher_id = f.teacher_id AND ${uses('a')})
+      AND NOT EXISTS (SELECT 1 FROM assignments s JOIN classes c ON c.id = s.class_id WHERE c.teacher_id = f.teacher_id AND ${uses('s')}))`, me, Date.now() - 7 * 864e5); };
   // Тип application/octet-stream чужий сайт не може надіслати без дозволу браузера, тож підробити завантаження не вийде.
   on('teacher', 'POST', '/api/files', async (ctx) => {
     const kind = ctx.query.get('kind');
-    if (!['bg', 'pic', 'music'].includes(kind)) fail(400, $('Невідомий вид файлу'));
+    if (!['bg', 'pic', 'music', 'voice'].includes(kind)) fail(400, $('Невідомий вид файлу'));
     if (ctx.req.headers['content-type'] !== 'application/octet-stream') fail(415, $('Очікується файл'));
     const name = cleanText(ctx.query.get('name'), $('Назва файлу'), 80);
     const data = await readBody(ctx.req, LIMITS[kind]);
-    const mime = sniff(kind, data) ?? fail(400, kind !== 'music' ? $('Підходять лише зображення JPG, PNG або WebP') : $('Підходять лише аудіо MP3, M4A, OGG або WAV'));
+    const mime = sniff(kind, data) ?? fail(400, kind === 'voice' ? $('Запис пошкоджено. Спробуйте ще раз') : kind !== 'music' ? $('Підходять лише зображення JPG, PNG або WebP') : $('Підходять лише аудіо MP3, M4A, OGG або WAV'));
+    if (kind === 'voice') dropSpare(ctx.user.id);
     if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files WHERE teacher_id = ?', ctx.user.id).n + data.length > LIMITS.teacher) fail(413, $('Місце для файлів закінчилося (150 МБ). Видаліть непотрібні'));
     if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > filesLimit()) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
     const id = newFileId();
@@ -401,9 +414,9 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on('teacher', 'DELETE', '/api/files/:file', (ctx, id) => {
     const f = db.get('SELECT id, kind FROM files WHERE id = ? AND teacher_id = ?', id, ctx.user.id) ?? missing();
-    if (f.kind === 'pic') {
+    if (f.kind === 'pic' || f.kind === 'voice') {
       const used = db.get('SELECT title FROM activities WHERE teacher_id = ? AND content || COALESCE(variants, \'\') LIKE ?', ctx.user.id, `%${f.id}%`) ?? db.get('SELECT a.title FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND a.content || COALESCE(a.variants, \'\') LIKE ?', ctx.user.id, `%${f.id}%`);
-      if (used) fail(409, $`Картинка потрібна для «${used.title}». Спершу приберіть її звідти`);
+      if (used) fail(409, f.kind === 'voice' ? $`Запис потрібен для «${used.title}»` : $`Картинка потрібна для «${used.title}». Спершу приберіть її звідти`);
     }
     // Вправи й завдання з цим файлом повертаються до типового оформлення.
     for (const [table, rows] of [['activities', db.all('SELECT id, type, look FROM activities WHERE teacher_id = ? AND look LIKE ?', ctx.user.id, `%${f.id}%`)],
@@ -415,10 +428,10 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
 
   // Живий перегляд у конструкторі: показує ще не збережену вправу.
-  const draft = (b, userId) => (isType(b.type) ? spoken(withNames(cleanContent(b.type, b.content), userId), b) : fail(400, $('Невідомий шаблон')));
+  const draft = (b, userId) => (isType(b.type) ? filled(b, b.content, userId) : fail(400, $('Невідомий шаблон')));
   on('teacher', 'POST', '/api/draft/view', (ctx) => {
     // Незаповнена вправа під час набору — звичайний стан, а не помилка запиту.
-    try { return viewOf(ctx.body.type, draft(ctx.body, ctx.user.id), 7); } catch (e) { if (e instanceof BadInput) return { problem: e.message }; throw e; }
+    try { const c = draft(ctx.body, ctx.user.id); return { ...viewOf(ctx.body.type, c, 7), lines: voicedOf(ctx.body.type, c) }; } catch (e) { if (e instanceof BadInput) return { problem: e.message }; throw e; }
   });
   on('teacher', 'POST', '/api/draft/check', (ctx) => judged(ctx.body.type, draft(ctx.body, ctx.user.id), ctx.body));
   on('teacher', 'POST', '/api/draft/hint', (ctx) => hinted(ctx.body.type, draft(ctx.body, ctx.user.id), ctx.body));
@@ -834,7 +847,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     // Дошкільні й шкільні завдання виглядають по-різному, тож за один раз беремо один вид.
     const list = mixed(due.filter((x) => x.kid === kid)); if (!list.length) fail(404, $('Помилок для повторення зараз немає'));
     const seed = Date.now() % 1e6;
-    return { type: 'mixed', kid, look: cleanLook(null, kid), names: Object.assign({}, ...list.map((x) => x.content.names)), items: list.map((x, n) => ({ ...drillItem(x.type, x.content, x.item, seed + n), i: x.key, from: x.title })) };
+    return { type: 'mixed', kid, look: cleanLook(null, kid), names: Object.assign({}, ...list.map((x) => x.content.names)), voices: Object.assign({}, ...list.map((x) => x.content.voices)), items: list.map((x, n) => ({ ...drillItem(x.type, x.content, x.item, seed + n), i: x.key, from: x.title })) };
   });
   on('student', 'POST', '/api/my/mistakes/check', (ctx) => {
     const x = mistakesOf(db, ctx.user.id).find((m) => m.key === ctx.body.item) ?? missing(), given = answerOf(ctx.body), correct = isCorrect(x.type, x.answer, given, x.also);
@@ -917,7 +930,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const embed = /^\/s\/[A-Z2-9]{8}$/.test(url.pathname);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
     res.setHeader('Content-Security-Policy', `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; frame-ancestors ${embed ? '*' : "'none'"}; base-uri 'none'; form-action 'self'`);
     if (secure(req)) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     const json = async (status, v) => {

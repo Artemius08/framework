@@ -1,7 +1,7 @@
 // Командна гра на одній дошці: 2–4 команди відповідають по черзі. Телефони не потрібні, на сервері нічого не зберігається.
 import { $ } from './i18n.js';
 import { h, link, btn, get, post, field, toast, go, onLeave, picture, rich, pl, empty } from './ui.js';
-import { speak } from './voice.js';
+import { speak, learnVoices, hasVoice } from './voice.js';
 import { learnNames } from './pics.js';
 import { shape, SHAPES, optionBody, sceneOf, backdrop, timer, leadOf, partsOf } from './live.js';
 import { effect, toggleZen } from './stage.js';
@@ -21,7 +21,7 @@ const LOOT = [100, 200, 300, 100, 'take', 200, 100, 500, 200, 300], mix = (a) =>
 export async function teams(path, back) {
   const view = await get(`${path}/preview`), root = h('div', { class: 'live-host teams' }), inner = h('div', { class: 'l-in' });
   if (!canTeams(view.type)) return h('div', { class: 'page' }, empty($('Для цього шаблону командної гри немає'), $('Оберіть вікторину, правду чи неправду, пари, групи, картки або вправу для дошкільнят із варіантами.'), link($('Назад'), back, 'btn main')));
-  learnNames(view.names);
+  learnNames(view.names); learnVoices(view.voices);
   root.append(backdrop(root, view.look) ?? h('i'), inner);
   const timers = [], stopTimers = () => timers.splice(0).forEach(clearInterval);
   onLeave(() => { stopTimers(); stopMusic(); });
@@ -126,7 +126,7 @@ export async function teams(path, back) {
         h('div', { class: 'l-q' }, h('div', null, lead && h('p', { class: 'l-lead' }, lead), mode === 'boxes' && h('p', { class: 't-prize' }, h('img', { src: '/game/coin.webp', alt: '' }), take ? $('100 балів і ще 100 у суперника') : $`${worth} балів`), h('h1', null, rich(q.prompt))), clockBox), q.pic && h('div', { class: 'l-pic' }, picture(q.pic)), sceneOf(q.scene),
         partsOf(q), grid, foot].filter(Boolean));
       foot.replaceChildren(btn($('Завершити гру'), () => finale(team), 'quiet'));
-      turnText(); if (!options) spoken(); startClock(); if (view.kid) speak(q.prompt, { lang: view.lang });
+      turnText(); if (!options) spoken(); startClock(); if (view.kid || hasVoice(view.lang, q.prompt)) speak(q.prompt, { lang: view.lang });
     };
     inner.replaceChildren(race, box); on(0);
   }

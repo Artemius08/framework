@@ -1,7 +1,7 @@
 import { $, quoted } from './i18n.js';
 import { h, s, btn, toast, clock, pl, picture, rich, stars, starsOf, gradeText } from './ui.js';
 import { scale, levelOfGrade } from './scale.js';
-import { speak, hush, prepare } from './voice.js';
+import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
 import { cleanLook } from './looks.js';
 import { playMusic, stopMusic, sfx, isMuted, setMuted } from './audio.js';
@@ -26,7 +26,7 @@ const LATE = $('Час вийшов');
  * Однаково працює для демо, перегляду вчителем і спроби учня.
  */
 export function player(view, { check, finish, hint = null, left = null, answered = [], finishLabel = $('Показати результат'), quiet = false, host = null }) {
-  learnNames(view.names);
+  learnNames(view.names); learnVoices(view.voices);
   // Завдання, репліки й назви картинок звучать мовою вправи, кнопки лишаються мовою сайту.
   let tongue = view.lang ?? 'uk'; picsSpeak(tongue);
   const look = { ...cleanLook(view.look, view.kid), ...(easy() && { motion: 'off' }) }, loud = view.kid || look.music !== 'none';
@@ -183,6 +183,8 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const kind = next.kind ?? view.type;
     current = next.i; drawCells(); tongue = next.lang ?? view.lang ?? 'uk'; picsSpeak(tongue);
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
+    // Запитання, яке вчитель начитав: його можна послухати, а в аудіюванні — лише почути.
+    const voiced = !view.kid && !!next.prompt && hasVoice(tongue, next.prompt), ear = voiced && look.hear === 'ear' && kind !== 'flash', ask = h('p', { class: 'q' }, ear ? $('Послухайте й дайте відповідь') : rich(next.prompt ?? ''));
     let busy = false;
     let shown = null;
     const answer = async (value, paint) => {
@@ -190,7 +192,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       busy = true; stopClock();
       const r = await send(next.i, value);
       if (!r) { busy = false; return; }
-      paint(r); help?.remove(); shown?.reveal();
+      paint(r); help?.remove(); shown?.reveal(); if (ear) ask.replaceChildren(...rich(next.prompt));
       let told = null;
       if (view.kid && !r.saved) { r.say = line(tongue, r.correct ? 'yes' : value === LATE ? 'late' : 'no'); told = say(r.say); }
       const last = results.size === total;
@@ -201,13 +203,14 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const help = kind === 'flash' || next.glyph || next.maze || next.puzzle || next.dots || next.diff ? null : hintBtn(() => next, next.options?.map((o) => o.v ?? o), area.drop);
     // Поки картинки на виду, варіантів ще немає: інакше дитина дивилася б на них, а не запам’ятовувала.
     shown = next.scene?.peek ? peek(next.scene, (on) => { area.inert = !on; area.classList.toggle('pk-wait', !on); }, (n) => { if (loud && !quiet) sfx(n); }) : null;
-    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), shown ?? scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind !== 'flash' && h('p', { class: 'q' }, rich(next.prompt))]), next.pic && h('div', { class: 'qpic' }, picture(next.pic)), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
-    if (view.kid) say(next.prompt);
+    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), shown ?? scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind === 'flash' ? voiced && h('div', { class: 'flash-say' }, sayBtn(next.prompt)) : voiced ? h('div', { class: 'askrow voiced' }, sayBtn(next.prompt), ask) : ask]), next.pic && h('div', { class: 'qpic' }, picture(next.pic)), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
+    if (view.kid || voiced) say(next.prompt);
     // Коли час вийшов, пункт зараховується як помилка.
     if (!['flash'].includes(kind) && !next.glyph && !next.maze && !next.puzzle && !next.dots && !next.diff && !next.scene?.peek) startClock(() => answer(LATE, area.lock ?? (() => { area.inert = true; })));
     if (kind === 'typing' && root.isConnected) area.querySelector('input').focus();
   }
-  const askRow = (t) => h('div', { class: 'askrow' }, h('button', { type: 'button', class: 'say', 'aria-label': $('Послухати завдання'), onclick: () => speak(t, { lang: tongue, asked: true }) }, picture('🔊', '', '')), h('p', { class: 'q' }, t));
+  const sayBtn = (t) => h('button', { type: 'button', class: 'say', 'aria-label': $('Послухати завдання'), onclick: () => speak(t, { lang: tongue, asked: true }) }, picture('🔊', '', ''));
+  const askRow = (t) => h('div', { class: 'askrow' }, sayBtn(t), h('p', { class: 'q' }, t));
   const scene = (x) => x && (x.sum ? sumScene(x.sum) : pictureScene(x));
   const sumScene = ({ pic, a, b, op }) => h('div', { class: 'scene sum', role: 'img', 'aria-label': `${a} ${op === '-' ? $('мінус') : $('плюс')} ${b}` }, op === '-'
     ? h('div', null, Array.from({ length: a }, (_, k) => h('span', { class: k >= a - b ? 'gone' : '' }, picture(pic, '', ''))))
@@ -247,6 +250,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     return el;
   }
   root.tabIndex = -1;
+  if (!view.kid && !quiet && view.voices) setTimeout(() => { if (root.isConnected) prepare(tongue, view.items.map((x) => x.prompt).filter((t) => t && hasVoice(tongue, t)).slice(0, 12)); }, 600);
   if (view.kid && !quiet) setTimeout(() => { if (root.isConnected) prepare(tongue, [...view.items.slice(0, 4).map((x) => x.prompt), ...LINES[tongue].yes, ...LINES[tongue].no]); }, 1200);
   const onKey = (e) => {
     if (!root.isConnected) return document.removeEventListener('keydown', onKey);

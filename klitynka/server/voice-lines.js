@@ -26,6 +26,13 @@ export function linesOf(type, content) {
   const again = type === 'sort' ? drillItem(type, content, 0, 1).prompt : null;
   return [...new Set([v.ask, ...v.items.map((x) => x.prompt), again].filter(Boolean).map(cleanLine))].map((text) => ({ lang, text }));
 }
+/** Шкільні види, де запитання показують по одному: його можна начитати вголос. */
+const HEARD = ['quiz', 'wheel', 'truefalse', 'typing', 'anagram', 'rank', 'phrase', 'guess', 'flash'];
+/** Фрази, які вчитель може записати своїм голосом. */
+export function voicedOf(type, content) {
+  const lines = isKid(type) ? linesOf(type, content) : HEARD.includes(type) ? [...new Set(viewOf(type, content, 1).items.map((x) => cleanLine(x.prompt ?? '')).filter((t) => /[\p{L}\d]/u.test(t)))].map((text) => ({ lang: content.lang ?? 'uk', text })) : [];
+  return lines.map(({ lang, text }) => ({ id: lineId(lang, text), text }));
+}
 /** Готовий набір: репліки, усі готові вправи, усі літери та назви всіх картинок. */
 export function pack() {
   const out = new Map(), put = (lang, text, mood = 'ask') => { const id = lineId(lang, text); if (!out.has(id)) out.set(id, { id, lang, text: forVoice(lang, text), mood }); };

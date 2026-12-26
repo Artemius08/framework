@@ -159,7 +159,7 @@ test('готові вправи відкриті всім, генерація л
 
 test('оформлення зберігається й доходить до учня; чернетку видно без збереження', async () => {
   const t = await person('teacher'), s = await person('student');
-  const look = { bg: 'sea', music: 'calm', hero: 'boat', game: 'boss', pick: 'cards', fx: 'balloons', motion: 'off', timer: '20', lives: '3', points: 'on', hint: 'on', order: 'same', pace: 'auto', wait: '4.5', waitBad: '8' };
+  const look = { bg: 'sea', music: 'calm', hero: 'boat', game: 'boss', pick: 'cards', fx: 'balloons', motion: 'off', timer: '20', lives: '3', points: 'on', hint: 'on', order: 'same', hear: 'both', pace: 'auto', wait: '4.5', waitBad: '8' };
   const content = { sums: [{ pic: '🍎', a: 2, b: 1, op: '+' }] };
   const id = (await t('POST', '/api/activities', { title: 'Море', subject: 'Лічба', type: 'sums', content, look })).body.id;
   assert.deepEqual((await t('GET', `/api/activities/${id}`)).body.look, look);

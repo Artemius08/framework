@@ -677,6 +677,16 @@ body:has(main .sticky) #toast{bottom:92px}@media(max-width:900px){body.teacher:h
 .artpick button:hover{translate:0 -3px}.artpick button[aria-pressed=true]{border-color:var(--blue,#2447d8);background:#fff}.artpick img{width:100%;height:auto;border-radius:11px}
 
 /* Телефон: спершу вправи, а налаштування пошуку — за кнопкою */
+/* Голос учителя */
+.rec-h{display:flex;gap:14px;align-items:center;margin-bottom:8px}.rec-h .pic{width:46px;height:46px}.rec-h h2{margin:0}
+.recs{display:grid;gap:8px;margin-top:14px}.rec{display:flex;gap:12px;align-items:center;padding:8px 12px 8px 8px;border-radius:16px;background:#f4f7fc;min-width:0}
+.rec-b{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:var(--pen);box-shadow:0 0 0 1.5px #c9d6ea;cursor:pointer;display:grid;place-items:center}.rec-b svg,.rec-s svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rec-b:hover{background:var(--pen);color:#fff;box-shadow:none}
+.rec-w{flex:1;min-width:0;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.rec-w small{display:block;font-weight:400;color:var(--soft)}
+.rec-has{background:#e8f7ec}.rec-has .rec-b{color:#3b5b46;box-shadow:0 0 0 1.5px #a9d3b7}.rec-has .rec-b:hover{color:#fff;box-shadow:none}
+.rec-s{flex:none;width:40px;height:40px;border:0;border-radius:12px;background:none;color:#46566f;cursor:pointer;display:grid;place-items:center}.rec-s:hover{background:#14204a12}.rec-s.go{color:var(--ok)}.rec-s.go svg{fill:currentColor}
+.rec-f{flex:none;color:var(--pen);font-weight:600;font-size:.92rem;padding:10px 6px;cursor:pointer;border-radius:10px}.rec-f:hover{text-decoration:underline}.rec-f:focus-within{outline:3px solid var(--pen);outline-offset:1px}
+.rec-on{background:#ffeceb}.rec-on .rec-b{background:#d92d20;color:#fff;box-shadow:0 0 0 calc(3px + 14px*var(--v,0)) #d92d2033;transition:box-shadow .08s linear}.rec-on .rec-b i{width:16px;height:16px;border-radius:4px;background:#fff}.rec-t{color:#b42318;font-weight:700}
+.askrow.voiced .q{margin:0}.flash-say{display:grid;place-items:center;margin-bottom:12px}
 @media(max-width:700px){
 .how{width:32px;height:32px;right:7px;top:7px;border-radius:11px}.how .pic{width:21px;height:21px}
 .page{padding-top:18px}.head{margin-bottom:18px;gap:12px}.head>.row{gap:8px;width:100%}.head>.row .btn{padding-inline:12px;flex:0 1 auto}.head>.row>.btn:nth-last-child(2):first-child,.head>.row>.btn:nth-last-child(2):first-child+.btn{flex:1 1 0;padding-inline:6px;white-space:nowrap}

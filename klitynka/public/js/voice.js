@@ -5,12 +5,18 @@ import { decode, playClip, stopClip, duck, isMuted } from './audio.js';
 import { lineId, cleanLine } from './lines.js';
 
 const clips = new Map();
+/** Записи вчителя для цієї вправи: відбиток фрази → файл. Вони важать більше за готовий голос. */
+let own = {};
+export const learnVoices = (v) => { own = v && typeof v === 'object' ? v : {}; };
+export const voiceUrl = (v) => `/api/files/${v.slice(3)}`;
+export const hasVoice = (lang, text) => Object.hasOwn(own, lineId(lang, text));
+export const forget = (v) => clips.delete(voiceUrl(v));
 /** Запис фрази або null, якщо його немає. Невдалу спробу не запам’ятовуємо: інтернет може повернутися. */
 function clip(lang, text) {
-  const key = `${lang}/${lineId(lang, text)}`;
+  const id = lineId(lang, text), key = Object.hasOwn(own, id) ? voiceUrl(own[id]) : `/voice/${lang}/${id}.mp3`;
   if (!clips.has(key)) {
     if (clips.size > 80) clips.delete(clips.keys().next().value);
-    clips.set(key, fetch(`/voice/${key}.mp3`).then(async (r) => (r.status === 200 ? decode(await r.arrayBuffer()) : null)).catch(() => { clips.delete(key); return null; }));
+    clips.set(key, fetch(key).then(async (r) => (r.status === 200 ? decode(await r.arrayBuffer()) : null)).catch(() => { clips.delete(key); return null; }));
   }
   return clips.get(key);
 }

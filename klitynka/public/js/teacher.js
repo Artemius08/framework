@@ -2,7 +2,7 @@ import { $, lang, LANGS, locale } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
-import { BGS, PUZZLE_BGS, MUSIC, HEROES, isTale, residentOf, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
+import { BGS, PUZZLE_BGS, MUSIC, HEROES, isTale, residentOf, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, HEAR, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
@@ -23,6 +23,7 @@ import { withFolders, moveDialog, openFolder } from './folders.js';
 import { publishDialog, publishTag } from './shared.js';
 import { rosterDialog, cardsDialog } from './classlist.js';
 import { convert } from './convert.js';
+import { recorder } from './record.js';
 import { assignDialog, termDialog, remindDialog, commentDialog, levelTable, LEVELS, opensTag, said } from './assign.js';
 import { remakeDialog } from './remake.js';
 import { examDialog, canExam } from './exam.js';
@@ -152,6 +153,8 @@ export async function editor(id, user) {
   // Рівні складності: у кожного свій вміст, решта вправи спільна.
   const levels = { base: fresh(a.content), ...Object.fromEntries(Object.entries(a.variants ?? {}).map(([l, v]) => [l, fresh(v)])) };
   let at = 'base', c = levels.base;
+  // Записи вчителя спільні для всіх рівнів: їх упізнають за текстом фрази.
+  const voices = Object.assign({}, a.content.voices, ...Object.values(a.variants ?? {}).map((v) => v.voices)), rec = recorder(voices, () => { dirty = true; drawLook(); show(); });
   learnNames(a.content.names); for (const v of Object.values(a.variants ?? {})) learnNames(v.names); learnNames(Object.fromEntries(store.files.map((f) => [`my:${f.id}`, f.name])));
   let look = a.look ?? cleanLook(null, isKid(a.type)), styled = !!id;
   let type = a.type, dirty = false;
@@ -358,7 +361,7 @@ export async function editor(id, user) {
   const save = (then) => async () => {
     err.textContent = '';
     try {
-      const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, lang: speech, ...(!id && { folder: openFolder() }), content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
+      const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, lang: speech, voices, ...(!id && { folder: openFolder() }), content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
       dirty = false; clearTimeout(wait2); draft.drop(); toast($('Вправу збережено')); go(then(r.id));
     } catch (e) { err.textContent = e.message; if (step !== 1) openStep(1); const l = e.message.startsWith($('Легший рівень')) ? 'easy' : e.message.startsWith($('Складніший рівень')) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
   };
@@ -487,6 +490,7 @@ export async function editor(id, user) {
     rulesBox.replaceChildren(...[h('h2', null, $('Ігрові режими')), h('div', { class: 'row' }, RULES.map(([n, v]) => h('button', { type: 'button', class: 'btn', onclick: () => setLook({ ...v, pace: isKid(type) ? 'auto' : v.pace }) }, n))),
       type !== 'flash' && group($('Наступне завдання відкривається'), 'pace', PACE, 'chips', (v, n) => n),
       type !== 'flash' && look.pace === 'auto' && h('div', { class: 'waits' }, slider('wait', $('Пауза після правильної відповіді')), slider('waitBad', $('Пауза після помилки'), $('Залиште час, щоб учень побачив правильну відповідь і прочитав пояснення.'))),
+      !isKid(type) && type !== 'flash' && Object.keys(voices).length > 0 && group($('Як учень отримує запитання'), 'hear', HEAR, 'chips', (v, n) => n), !isKid(type) && type !== 'flash' && Object.keys(voices).length > 0 && h('p', { class: 'small soft' }, $('«Лише звук» — це аудіювання або диктант: запитання, які ви записали, учень чує, а прочитати їх може після відповіді.')),
       seq && group($('Час на кожне запитання'), 'timer', TIMER, 'chips', (v, n) => n),
       !['memory', 'twins', 'wordsearch', 'maze', 'puzzle', 'dots', 'diff', 'flash'].includes(type) && group($('Скільки разів можна помилитися'), 'lives', LIVES, 'chips', (v, n) => n),
       canOrder(type) && group($('Порядок запитань'), 'order', ORDER, 'chips', (v, n) => n), canOrder(type) && h('p', { class: 'small soft' }, $('Свій порядок стане в пригоді на контрольній: відповідь не підглянути в сусіда. У грі з класом порядок однаковий для всіх.')),
@@ -501,7 +505,7 @@ export async function editor(id, user) {
   async function show() {
     clearTimeout(wait2);
     if (dirty) keep();
-    const my = ++turn, body = { type, content: payload(), lang: speech };
+    const my = ++turn, body = { type, content: payload(), lang: speech, voices };
     try {
       let view = await post('/draft/view', body), check = (item, answer) => post('/draft/check', { ...body, item, answer });
       const { problem } = view;
@@ -512,6 +516,7 @@ export async function editor(id, user) {
         hintPath = `${path}/hint`; view = await get(`${path}/preview`); check = (item, answer) => post(`${path}/check`, { item, answer });
       }
       if (my !== turn) return;
+      rec.set(problem ? [] : view.lines, isKid(type));
       preview.replaceChildren(player({ ...view, look }, { quiet: true, finishLabel: $('Спочатку'), check, hint: (item, options) => post(hintPath, hintPath === '/draft/hint' ? { ...body, item, options } : { item, options }), finish: () => { effect(preview, look.fx); setTimeout(show, look.fx === 'none' ? 0 : 1800); } }));
       note.textContent = problem ? $`Поки що це приклад. Щоб побачити свою вправу, заповніть крок «Завдання». ${problem}` : $('Можна натискати й проходити, як учень');
     } catch (e) { if (my === turn) note.textContent = e.message; }
@@ -536,7 +541,7 @@ export async function editor(id, user) {
   }
   drawTypes();
   const steps = [[$('Шаблон'), typeBox],
-  [$('Завдання'), h('div', { class: 'stack' }, h('section', { class: 'sheet about' }, field($('Назва'), title), field($('Предмет'), subject), field($('Мова вправи'), tongue, $('Нею звучать завдання й похвала')), h('datalist', { id: 'subjects' }, [$('Лічба'), $('Логіка'), $('Грамота'), $('Увага'), $('Світ навколо'), $('Українська мова'), $('Українська література'), $('Математика'), $('Англійська мова'), $('Історія України'), $('Біологія'), $('Географія'), $('Фізика'), $('Хімія'), $('Інформатика'), $('Я досліджую світ')].map((x) => h('option', { value: x })))), helpBox, aiBox, levelBox, area)],
+  [$('Завдання'), h('div', { class: 'stack' }, h('section', { class: 'sheet about' }, field($('Назва'), title), field($('Предмет'), subject), field($('Мова вправи'), tongue, $('Нею звучать завдання й похвала')), h('datalist', { id: 'subjects' }, [$('Лічба'), $('Логіка'), $('Грамота'), $('Увага'), $('Світ навколо'), $('Українська мова'), $('Українська література'), $('Математика'), $('Англійська мова'), $('Історія України'), $('Біологія'), $('Географія'), $('Фізика'), $('Хімія'), $('Інформатика'), $('Я досліджую світ')].map((x) => h('option', { value: x })))), helpBox, aiBox, levelBox, area, rec.el)],
   [$('Оформлення'), lookBox], [$('Правила'), rulesBox]];
   let step = id ? 1 : 0;
   const tabs = steps.map(([n], i) => h('button', { type: 'button', role: 'tab', id: `tab${i}`, 'aria-controls': `step${i}`, onclick: () => openStep(i), onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { openStep((i + d + 4) % 4); tabs[step].focus(); } } }, h('i', null, String(i + 1)), n));
@@ -547,9 +552,10 @@ export async function editor(id, user) {
     tabs.forEach((b, k) => { b.setAttribute('aria-selected', String(k === i)); b.tabIndex = k === i ? 0 : -1; panes[k].hidden = k !== i; });
     next.hidden = i === 3; next.textContent = $`Далі: ${steps[i + 1]?.[0].toLowerCase()}`;
   }
-  function keep() { if (draft.keep({ title: title.value, subject: subject.value, type, lang: speech, look, levels })) kept.textContent = $('Чернетку збережено на цьому пристрої'); }
+  function keep() { if (draft.keep({ title: title.value, subject: subject.value, type, lang: speech, look, levels, voices })) kept.textContent = $('Чернетку збережено на цьому пристрої'); }
   function restore(d) {
     title.value = d.title; subject.value = d.subject; type = d.type; look = cleanLook(d.look, isKid(type)); styled = dirty = true; speech = tongue.value = d.lang; picsSpeak(speech); forKid = isKid(type);
+    for (const k of Object.keys(voices)) delete voices[k]; Object.assign(voices, d.voices);
     for (const l of Object.keys(levels)) delete levels[l];
     for (const [l, v] of Object.entries(d.levels)) levels[l] = fresh(v);
     at = 'base'; c = levels.base; drawTypes(); syncLevel(); drawLevels(); draw(); drawLook(); openStep(1); show();

@@ -70,12 +70,14 @@ export const POINTS = { off: $('Без балів'), on: $('Бали й сері
 /** Порядок запитань: у кожного учня свій, щоб відповіді не можна було підглянути в сусіда. */
 export const ORDER = { same: $('Однаковий в усіх'), mix: $('У кожного свій') };
 export const canOrder = (type) => ['quiz', 'truefalse', 'typing', 'anagram', 'guess'].includes(type);
+/** Аудіювання: запитання можна лише почути, текст відкривається після відповіді. */
+export const HEAR = { both: $('Текст і звук'), ear: $('Лише звук') };
 export const HINT = { off: $('Без підказок'), on: $('З підказками') };
 
-const PLAY = { pick: 'cards', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', order: 'same' };
+const PLAY = { pick: 'cards', motion: 'on', timer: 'none', lives: 'none', points: 'off', hint: 'off', order: 'same', hear: 'both' };
 export const KID_LOOK = { bg: 'meadow', music: 'happy', hero: 'local', game: 'quest', fx: 'confetti', ...PLAY, pace: 'auto', wait: '1.5', waitBad: '3.5' };
 export const SCHOOL_LOOK = { bg: 'zoshyt', music: 'none', hero: 'none', game: 'none', fx: 'confetti', ...PLAY, pace: 'hand', wait: '2', waitBad: '5' };
-const SETS = { bg: BGS, music: MUSIC, hero: HEROES, game: GAMES, pick: PICKS, fx: FX, motion: MOTION, timer: TIMER, lives: LIVES, points: POINTS, hint: HINT, order: ORDER, pace: PACE };
+const SETS = { bg: BGS, music: MUSIC, hero: HEROES, game: GAMES, pick: PICKS, fx: FX, motion: MOTION, timer: TIMER, lives: LIVES, points: POINTS, hint: HINT, order: ORDER, hear: HEAR, pace: PACE };
 /** Невідомі значення замінює типовими, тож старі вправи теж мають оформлення. */
 export function cleanLook(v, kid) {
   const base = kid ? KID_LOOK : SCHOOL_LOOK, from = v && typeof v === 'object' ? v : {};

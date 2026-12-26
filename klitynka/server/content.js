@@ -491,7 +491,7 @@ export const isType = (t) => Object.hasOwn(TYPES, t);
 export const cleanContent = (type, c) => TYPES[type].clean(c && typeof c === 'object' ? c : {});
 // Слова, які додає сам сайт («Скільки тут предметів?»), мають бути мовою вправи, а не мовою того, хто її відкрив.
 export const itemsOf = (type, content) => inLang(content.lang, () => TYPES[type].items(content));
-export const viewOf = (type, content, seed) => inLang(content.lang, () => ({ type, kid: isKid(type), names: content.names, lang: content.lang ?? 'uk', ...TYPES[type].view(content, seeded(seed)) }));
+export const viewOf = (type, content, seed) => inLang(content.lang, () => ({ type, kid: isKid(type), names: content.names, voices: content.voices, lang: content.lang ?? 'uk', ...TYPES[type].view(content, seeded(seed)) }));
 /** also — інші відповіді, які теж правильні. */
 export const isCorrect = (type, expected, given, also = []) => [expected, ...also].some((x) => (TYPES[type].same ?? ((a, b) => norm(a) === norm(b)))(x, given));
 export const cleanText = text;

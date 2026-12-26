@@ -2,10 +2,11 @@
 import { randomBytes } from 'node:crypto';
 
 const MB = 1024 * 1024;
-export const LIMITS = { bg: 5 * MB, pic: 5 * MB, music: 15 * MB, teacher: 150 * MB };
+export const LIMITS = { bg: 5 * MB, pic: 5 * MB, music: 15 * MB, voice: MB, teacher: 150 * MB };
 
 export function sniff(kind, b) {
   const at = (from, text) => b.length >= from + text.length && b.toString('latin1', from, from + text.length) === text;
+  if (kind === 'voice') return at(0, 'RIFF') && at(8, 'WAVE') ? 'audio/wav' : null;
   if (kind !== 'music') {
     if (at(0, '\x89PNG\r\n\x1a\n')) return 'image/png';
     if (at(0, '\xff\xd8\xff')) return 'image/jpeg';
