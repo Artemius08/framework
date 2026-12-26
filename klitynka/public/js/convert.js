@@ -14,6 +14,7 @@ const uniq = (list, key) => { const seen = new Set(); return list.filter((x) => 
 function facts(type, c, lang) {
   if (PAIRED.includes(type)) return (c.pairs ?? []).map((p) => ({ word: say(p.a), text: say(p.b) })).filter((x) => x.word && x.text);
   if (type === 'quiz' || type === 'wheel') return (c.questions ?? []).map((x) => ({ text: say(x.q), word: say(x.options?.[x.correct]), wrong: (x.options ?? []).filter((_, i) => i !== x.correct).map(say).filter(Boolean), hint: x.hint, why: x.why, pic: x.pic })).filter((x) => x.word && x.text);
+  if (type === 'multi') return (c.choices ?? []).flatMap((x) => { const right = (x.right ?? []).map((k) => say(x.options[k])).filter(Boolean), wrong = (x.options ?? []).filter((_, i) => !x.right?.includes(i)).map(say).filter(Boolean); return right.length ? [{ text: say(x.q), word: right[0], wrong, hint: x.hint, why: x.why, pic: x.pic }] : []; }).filter((x) => x.text);
   if (type === 'truefalse') return (c.statements ?? []).map((x) => { const [yes, no] = YES[lang] ?? YES.uk; return { text: say(x.q), word: x.answer ? yes : no, wrong: [x.answer ? no : yes], hint: x.hint, why: x.why, pic: x.pic }; }).filter((x) => x.text);
   if (type === 'groups' || type === 'paint') { const names = (c.groups ?? []).map((g) => say(g.name)); return (c.groups ?? []).flatMap((g) => (g.words ?? []).map((w) => ({ text: say(w), word: say(g.name), wrong: names.filter((n) => n && n !== say(g.name)) }))).filter((x) => x.word && x.text); }
   if (type === 'gaps') return String(c.text ?? '').split(/(?<=[.!?…])\s+|\n+/).flatMap((s) => [...s.matchAll(GAP)].map((m) => ({ word: say(m[1]), whole: say(s.replace(GAP, '$1')), text: say(`${s.slice(0, m.index).replace(/[[\]]/g, '')}___${s.slice(m.index + m[0].length).replace(/[[\]]/g, '')}`) })));
@@ -25,6 +26,8 @@ const extras = (x) => ({ ...(x.pic && { pic: x.pic }), ...(x.hint && { hint: x.h
 const claim = (x, answer) => (HOLE.test(x.text) ? x.text.replace(HOLE, answer) : /= ?\?$/.test(x.text) ? x.text.replace(/\?$/, answer) : /[?.!…]$/.test(x.text) ? `${x.text} ${answer}` : `${x.text} — ${answer}`);
 
 function make(from, list, to, lang) {
+  // Тут правильних кілька, а запитання множинне: «Які з них річки?». Одну відповідь мають лише варіанти на вибір.
+  if (from === 'multi' && !['quiz', 'wheel'].includes(to)) return null;
   // У парах «слово — пояснення» питаємо пояснення; якщо воно не довше за слово («Польща — Варшава»), питаємо слово.
   const pairs = PAIRED.includes(from), turn = pairs && mean(list.map((x) => x.text)) <= mean(list.map((x) => x.word)) * 1.5 + 2;
   const asked = turn ? list.map((x) => ({ ...x, text: x.word, word: x.text })) : list;
@@ -79,7 +82,7 @@ const DRAW = {
   count: (p) => p.length && { counts: p.slice(0, 20).map((pic, i) => ({ pic, n: [3, 5, 2, 7, 4, 6, 1, 8, 9, 10][i % 10] })) },
   compare: (p) => p.length && { compares: p.slice(0, 20).map((pic, i) => ({ pic, a: [3, 6, 2, 7, 5][i % 5], b: [5, 4, 4, 5, 8][i % 5] })) },
 };
-const SCHOOL = ['quiz', 'truefalse', 'match', 'groups', 'paint', 'gaps', 'phrase', 'typing', 'anagram', 'guess', 'crossword', 'wordsearch', 'twins', 'flash', 'wheel'];
+const SCHOOL = ['quiz', 'multi', 'truefalse', 'match', 'groups', 'paint', 'gaps', 'phrase', 'typing', 'anagram', 'guess', 'crossword', 'wordsearch', 'twins', 'flash', 'wheel'];
 const size = (c) => (c.text !== undefined ? [...c.text.matchAll(GAP)].length : c.groups ? c.groups.reduce((n, g) => n + g.words.length, 0) : Object.values(c)[0].length);
 const LEAST = { quiz: 1, wheel: 1, truefalse: 1, gaps: 1, phrase: 1, groups: 2, paint: 4 };
 

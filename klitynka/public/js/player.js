@@ -11,7 +11,7 @@ import { live, strip, has3d } from './game.js';
 import { arcade } from './arcade.js';
 import { learnNames, isPic, isOwn, picsSpeak } from './pics.js';
 import { wheel, flash, crossword, wordsearch } from './boards.js';
-import { rank, phrase } from './arrange.js';
+import { rank, phrase, ticks } from './arrange.js';
 import { guess, twins } from './guess.js';
 import { paint } from './paint.js';
 import { trace, maze, puzzle, dots, spot, peek, order, memory, sortBoard, linkBoard } from './kidplay.js';
@@ -199,7 +199,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       if (kind === 'flash') { if (last || dead()) end(); else sequential(); return; }
       onward(fb, r, () => sequential(), last, told);
     };
-    const area = kind === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : kind === 'anagram' ? anagram(next, answer) : kind === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.puzzle ? puzzle(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.dots ? dots(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.diff ? spot(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.cards ? order(next, answer) : next.slots ? guess(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.steps ? rank(next, answer) : next.words ? phrase(next, answer) : options(next, answer);
+    const area = kind === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : kind === 'anagram' ? anagram(next, answer) : kind === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.puzzle ? puzzle(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.dots ? dots(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.diff ? spot(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.cards ? order(next, answer) : next.slots ? guess(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.steps ? rank(next, answer) : next.ticks ? ticks(next, answer) : next.words ? phrase(next, answer) : options(next, answer);
     const help = kind === 'flash' || next.glyph || next.maze || next.puzzle || next.dots || next.diff ? null : hintBtn(() => next, next.options?.map((o) => o.v ?? o), area.drop);
     // Поки картинки на виду, варіантів ще немає: інакше дитина дивилася б на них, а не запам’ятовувала.
     shown = next.scene?.peek ? peek(next.scene, (on) => { area.inert = !on; area.classList.toggle('pk-wait', !on); }, (n) => { if (loud && !quiet) sfx(n); }) : null;
@@ -255,7 +255,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const onKey = (e) => {
     if (!root.isConnected) return document.removeEventListener('keydown', onKey);
     if (e.target.matches?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    if (/^[1-6]$/.test(e.key)) root.querySelectorAll('.opt,.aop')[e.key - 1]?.click();
+    if (/^[1-8]$/.test(e.key)) root.querySelectorAll('.opt,.aop,.tick')[e.key - 1]?.click();
   };
   document.addEventListener('keydown', onKey);
 

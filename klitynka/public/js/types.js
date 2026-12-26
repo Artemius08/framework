@@ -4,6 +4,7 @@ import { $ } from './i18n.js';
 /** Назва, опис, картинка й колір обкладинки зошита. */
 export const TYPES = {
   quiz: [$('Вікторина'), $('Запитання з варіантами відповіді'), '🏆', '#2447d8'],
+  multi: [$('Кілька правильних'), $('Позначити всі правильні відповіді'), '🗳', '#8a2f6b'],
   match: [$('Знайди пару'), $('З’єднати слово з поясненням'), '🧩', '#7440c9'],
   groups: [$('Групування'), $('Розкласти слова за групами'), '🧺', '#0b7285'],
   paint: [$('Розфарбуй за відповідями'), $('Розв’язати й зафарбувати частину малюнка'), '🎨', '#c2255c'],
@@ -41,7 +42,7 @@ export const KID_TYPES = {
   dots: [$('З’єднай крапки'), $('Вести лінію від числа до числа, доки з’явиться картинка'), '⭐', '#ffb81f'],
 };
 /** Види для командної гри на дошці. У SPOKEN команда відповідає вголос, а зараховує вчитель. */
-export const SPOKEN = ['match', 'twins', 'guess', 'anagram', 'typing', 'crossword', 'flash', 'rank', 'phrase'];
+export const SPOKEN = ['match', 'twins', 'guess', 'anagram', 'typing', 'crossword', 'flash', 'rank', 'phrase', 'multi'];
 export const canTeams = (type) => ['quiz', 'truefalse', 'wheel', 'groups', 'paint', 'count', 'compare', 'pics', 'pattern', 'shadow', 'letter', 'sums', ...SPOKEN].includes(type);
 /** Інструменти для уроку: назва, опис, картинка. Адреса кожного потрібна й серверу. */
 export const TOOLS = {

@@ -610,3 +610,5 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 .teams .t-race:has(.t-lane:nth-child(3)) .t-road .t-kart.t-kart.t-kart.t-kart{--kw:clamp(66px,10vh,112px)}.teams .t-race:has(.t-lane:nth-child(4)) .t-road .t-kart.t-kart.t-kart.t-kart{--kw:clamp(60px,9vh,100px)}
 .teams .t-lane.now .t-kart .h-pic{animation:none}.teams .t-lane.now .t-kart{animation:k-idle .5s ease-in-out infinite}@keyframes k-idle{50%{transform:translateY(-2px)}}.teams .t-lane.leap .t-kart{animation:sbounce .25s 5}.teams .t-lane.leap .t-kart .h-pic{animation:none}@media(prefers-reduced-motion:reduce){.teams .t-lane .t-kart.t-kart{animation:none}}
 @media(max-width:700px){.teams .l-opts .l-opt.l-opt,.teams .l-opt.l-opt{min-height:62px;padding-block:8px}.teams .l-in{gap:10px}}
+.t-words.twin{display:grid;margin:0 auto;justify-self:center;grid-template-columns:repeat(2,minmax(0,1fr));width:min(900px,100%)}.t-words.twin span{width:auto}@media(max-width:560px){.t-words.twin{grid-template-columns:1fr}}
+.live-pad .ticks{grid-template-columns:1fr;gap:10px}.live-pad .tickbox>p{display:none}

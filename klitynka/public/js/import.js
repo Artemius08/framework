@@ -104,6 +104,23 @@ function ranks(text) {
   }
   return { content: { ranks: out }, n: out.length, notes };
 }
+/** Запитання, під ним варіанти; зірочкою позначено всі правильні. */
+function choices(text) {
+  const out = [], notes = [];
+  for (const block of rowsOf(text).join('\n').split(/\n\s*\n/)) {
+    const lines = block.split('\n').filter((l) => clean(l)); if (!lines.length) continue;
+    const seen = new Set(), q = clean(lines[0]).replace(NUM, ''), extra = {}, opts = [];
+    for (const l of lines.slice(1)) {
+      const tip = /^(пояснення|підказка|explanation|hint)\s*[:–-]\s*(.+)$/i.exec(clean(l)); if (tip) { extra[/^(поя|exp)/i.test(tip[1]) ? 'why' : 'hint'] = tip[2]; continue; }
+      const o = option(clean(l)); if (o.text && !seen.has(o.text.toLowerCase()) && opts.length < 8) { seen.add(o.text.toLowerCase()); opts.push(o); }
+    }
+    const right = opts.flatMap((o, k) => (o.right ? [k] : []));
+    if (opts.length < 3) { notes.push($`«${q.slice(0, 40)}»: потрібно щонайменше три варіанти`); continue; }
+    if (!right.length || right.length === opts.length) { notes.push($`«${q.slice(0, 40)}»: позначте зірочкою правильні варіанти, але не всі`); continue; }
+    out.push({ q, options: opts.map((o) => o.text), right, ...extra });
+  }
+  return { content: { choices: out }, n: out.length, notes };
+}
 /** Речення, а після крапки з комою або в сусідньому стовпці його переклад чи завдання. */
 function phrases(text) {
   const out = [], notes = [];
@@ -121,6 +138,7 @@ const PAIRS = $('apple - яблуко\npear - груша');
 export const IMPORTS = {
   quiz: [quiz, $('Запитання, під ним варіанти. Правильний позначте зірочкою або плюсом. Між запитаннями порожній рядок. У таблиці: запитання, правильна відповідь, далі хибні.'), QUIZ],
   wheel: [quiz, $('Запитання, під ним варіанти. Правильний позначте зірочкою або плюсом. Між запитаннями порожній рядок. У таблиці: запитання, правильна відповідь, далі хибні.'), QUIZ],
+  multi: [choices, $('Запитання, під ним варіанти. Зірочкою або плюсом позначте всі правильні. Між запитаннями порожній рядок.'), $('Які з цих чисел парні?\n* 4\n7\n* 12\n15')],
   truefalse: [truefalse, $('Кожне твердження з нового рядка, після тире або в сусідньому стовпці: правда чи неправда.'), $('Земля обертається навколо Сонця - правда\nКит це риба - неправда')],
   ...Object.fromEntries(['match', 'twins', 'anagram', 'guess', 'typing', 'flash', 'crossword'].map((t) => [t, [pairs, $('Кожна пара з нового рядка: слово, тире, пояснення. Або два стовпці таблиці.'), PAIRS]])),
   groups: [groups, $('Назва групи, двокрапка, слова через кому. Або таблиця, де кожен стовпець є групою.'), $('Іменники: стіл, вікно, книга\nДієслова: бігти, читати')],

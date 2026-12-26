@@ -269,7 +269,7 @@ const quiz = {
 const cells = (w) => letters(w).replace(/[^\p{L}\d]/gu, '');
 
 const GAP = /\[([^[\]]+)\]/g;
-const STEP = ' → ', TAIL = /[.!?…]+$/, wordsOf = (t) => t.trim().replace(TAIL, '').split(/\s+/).filter(Boolean);
+const STEP = ' → ', MANY = '; ', TAIL = /[.!?…]+$/, wordsOf = (t) => t.trim().replace(TAIL, '').split(/\s+/).filter(Boolean);
 
 const TYPES = {
   ...KID_TYPES,
@@ -315,6 +315,20 @@ const TYPES = {
       do mixed = shuffle(x.seq, rng); while (mixed.join() === x.seq.join());
       return { i, prompt: x.q, pic: x.pic, steps: mixed };
     }) }),
+  },
+  // Кілька правильних: зараховуємо, коли позначено всі правильні й жодної зайвої.
+  multi: {
+    clean: (c) => ({ choices: list(c.choices, $('Запитання'), 1, 60).map((x, i) => {
+      const w = $`Запитання ${i + 1}`, options = list(x?.options, $`${w}, варіанти`, 3, 8).map((o) => text(o, $`${w}, варіант`, 200));
+      unique(options, $`${w}: варіанти повторюються`);
+      const right = [...new Set(Array.isArray(x.right) ? x.right : [])].filter((k) => Number.isInteger(k) && options[k]).sort((a, b) => a - b);
+      if (!right.length) bad($`${w}: позначте правильні варіанти`);
+      if (right.length === options.length) bad($`${w}: хоча б один варіант має бути неправильним`);
+      return { q: text(x.q, w), options, right, ...extras(x, w) };
+    }) }),
+    items: (c) => c.choices.map((x) => ({ prompt: x.q, answer: x.right.map((k) => x.options[k]).join(MANY), hint: x.hint, why: x.why, many: x.right.length })),
+    view: (c, rng) => ({ items: c.choices.map((x, i) => ({ i, prompt: x.q, pic: x.pic, ticks: shuffle(x.options, rng) })) }),
+    same: (a, b) => { const set = (t) => String(t).split(MANY).map(norm).sort().join('\n'); return set(a) === set(b); },
   },
   // Скласти речення: крапку наприкінці ставимо самі, інакше вона видала б останнє слово.
   phrase: {
@@ -511,11 +525,12 @@ export function hintFor(type, content, item, options) {
   }
   if (['anagram', 'typing', 'crossword', 'guess'].includes(type)) return { text: $`Перша літера: ${[...it.answer][0].toUpperCase()}` };
   if (type === 'rank') return { text: $`На першому місці: ${it.answer.split(STEP)[0]}` };
+  if (type === 'multi') return { text: $`Правильних відповідей тут ${it.many}` };
   if (type === 'phrase') return { text: $`Перше слово: ${wordsOf(it.answer)[0]}` };
   return { text: $('Прочитай завдання ще раз і не поспішай') };
 }
 /** Де у вмісті лежить список, кожен елемент якого — один пункт. У решти видів пункти пов’язані між собою, тож частину взяти не можна. */
-const LISTS = ['questions', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'dots', 'scenes', 'peeks', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
+const LISTS = ['questions', 'choices', 'statements', 'ranks', 'phrases', 'pairs', 'find', 'marks', 'cards', 'glyphs', 'sums', 'orders', 'mazes', 'puzzles', 'dots', 'scenes', 'peeks', 'links', 'counts', 'compares', 'rows', 'shadows', 'words'];
 /**
  * Нова вправа з частини пунктів. order — номери пунктів, найпотрібніші спершу; беремо перші n, а якщо для цього виду замало, то й наступні.
  * null, якщо вправу так поділити не можна.

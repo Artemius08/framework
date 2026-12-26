@@ -7,7 +7,7 @@ import { contentAt } from './stats.js';
 const DAY = 864e5;
 /** Помилку виправлено, коли на неї двічі відповіли правильно, і між цими відповідями минуло щонайменше два дні. */
 export const GAP = 2 * DAY, ENOUGH = 2, SIZE = 10;
-const SEQUENTIAL = ['quiz', 'wheel', 'truefalse', 'typing', 'anagram', 'count', 'compare', 'pics', 'pattern', 'shadow', 'peek', 'letter', 'sums', 'order', 'rank', 'phrase'];
+const SEQUENTIAL = ['quiz', 'wheel', 'truefalse', 'typing', 'anagram', 'count', 'compare', 'pics', 'pattern', 'shadow', 'peek', 'letter', 'sums', 'order', 'rank', 'phrase', 'multi'];
 const PLAIN = ['match', 'twins', 'guess', 'flash', 'groups', 'paint', 'gaps', 'crossword', 'sort', 'links'];
 /** Лабіринт, обведення й пари зараховуються за завершення, а пошук слів і підписи не мають сенсу окремо від поля. */
 /** Пункти цих видів ідуть групами або парами, тож поодинці їх треба перемішати. */

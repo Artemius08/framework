@@ -114,7 +114,7 @@ export async function preview(id) {
 const blank = {
   quiz: () => ({ q: '', options: ['', '', '', ''], correct: 0 }), statement: () => ({ q: '', answer: true }), pair: () => ({ a: '', b: '' }), group: () => ({ name: '', words: [] }),
   sum: () => ({ pic: '🍎', a: 2, b: 1, op: '+' }), order: () => ({ q: '', seq: [null, null, null] }), maze: () => ({ hero: '🐝', goal: '🌻', size: 5 }), puzzle: () => ({ pic: '🐱', bg: 'meadow', size: 4 }), dot: () => ({ pic: '🐟', n: 10, by: 'one' }), scene: () => ({ bg: 'farm', n: 4 }), peek: () => ({ pics: [null, null, null, null], out: 0 }), basket: () => ({ name: '', pics: [] }), link: () => ({ a: null, b: null }),
-  mark: (x, y) => ({ x, y, name: '' }), rank: () => ({ q: '', seq: ['', '', '', ''] }), phrase: () => ({ q: '', text: '', also: '' }),
+  mark: (x, y) => ({ x, y, name: '' }), rank: () => ({ q: '', seq: ['', '', '', ''] }), multi: () => ({ q: '', options: ['', '', '', ''], right: [] }), phrase: () => ({ q: '', text: '', also: '' }),
   count: () => ({ pic: '🍎', n: 3 }), compare: () => ({ pic: '🍎', a: 2, b: 4 }), card: () => ({ q: '', options: [null, null, null], correct: 0 }), row: () => ({ seq: [null, null, null, null], next: null }),
 };
 /** Вибір картинки: з набору або власної. */
@@ -149,7 +149,7 @@ export async function editor(id, user) {
   let speech = a.lang; picsSpeak(speech);
   const tongue = h('select', { onchange: () => { speech = tongue.value; picsSpeak(speech); dirty = true; draw(); show(); } }, Object.entries(LANGS).map(([k, n]) => h('option', { value: k, selected: k === speech }, n)));
   // Пари спільні для трьох шаблонів, тож при зміні шаблону введене не губиться.
-  const fresh = (from) => ({ questions: [blank.quiz()], statements: [blank.statement()], pairs: [blank.pair(), blank.pair(), blank.pair()], groups: [blank.group(), blank.group()], ranks: [blank.rank()], text: '', find: [], marks: [], pic: null,
+  const fresh = (from) => ({ questions: [blank.quiz()], statements: [blank.statement()], pairs: [blank.pair(), blank.pair(), blank.pair()], groups: [blank.group(), blank.group()], ranks: [blank.rank()], choices: [blank.multi()], text: '', find: [], marks: [], pic: null,
     counts: [blank.count()], compares: [blank.compare()], cards: [blank.card()], rows: [blank.row()], shadows: [], words: [],
     glyphs: [], sums: [blank.sum()], orders: [blank.order()], mazes: [blank.maze()], puzzles: [blank.puzzle()], dots: [blank.dot()], scenes: [blank.scene()], peeks: [blank.peek()], memory: [], baskets: [blank.basket(), blank.basket()], links: [blank.link(), blank.link(), blank.link()], q: '', ...from, phrases: from.phrases?.map((x) => ({ q: '', ...x, also: (x.also ?? []).join('\n') })) ?? [blank.phrase()] });
   // Рівні складності: у кожного свій вміст, решта вправи спільна.
@@ -207,6 +207,12 @@ export async function editor(id, user) {
         x.options.map((_, k) => h('div', { class: 'o' }, h('input', { type: 'radio', name: `q${i}`, checked: x.correct === k, 'aria-label': $`Варіант ${k + 1} правильний`, onchange: () => { x.correct = k; } }),
           optionInput(x, k, i))),
         x.options.length < 6 && btn($('Додати варіант'), () => { x.options.push(''); draw(); }, 'quiet'), extras(x, $`Запитання ${i + 1}`))), h('div', null, add($('Додати запитання'), c.questions, blank.quiz)))];
+    } else if (type === 'multi') {
+      kids = [h('h2', null, $('Запитання')), h('p', { class: 'soft small' }, $('Позначте галочками всі правильні варіанти. Відповідь зарахується, коли учень знайде їх усі й не позначить зайвого.')), h('div', { class: 'stack' }, c.choices.map((x, i) => h('div', { class: 'eq' },
+        h('div', { class: 'row', style: 'flex-wrap:nowrap' }, bind(x, 'q', { placeholder: $('Наприклад: Які з цих річок течуть Україною?'), 'aria-label': $`Запитання ${i + 1}`, 'data-first': true, maxlength: 300 }), del(c.choices, i, 1, $`запитання ${i + 1}`)),
+        x.options.map((_, k) => h('div', { class: 'o' }, h('input', { type: 'checkbox', checked: x.right.includes(k), 'aria-label': $`Варіант ${k + 1} правильний`, onchange: (e) => { x.right = e.target.checked ? [...x.right, k] : x.right.filter((n) => n !== k); dirty = true; } }),
+          bind(x.options, k, { placeholder: $`Варіант ${k + 1}`, 'aria-label': $`Запитання ${i + 1}, варіант ${k + 1}`, maxlength: 200 }))),
+        x.options.length < 8 && btn($('Додати варіант'), () => { x.options.push(''); draw(); }, 'quiet'), extras(x, $`Запитання ${i + 1}`))), h('div', null, add($('Додати запитання'), c.choices, blank.multi)))];
     } else if (type === 'truefalse') {
       kids = [h('h2', null, $('Твердження')), h('div', { class: 'stack' }, c.statements.map((x, i) => h('div', { class: 'epair' }, bind(x, 'q', { placeholder: $`Твердження ${i + 1}`, 'aria-label': $`Твердження ${i + 1}`, 'data-first': true, maxlength: 300 }),
         h('select', { 'aria-label': $`Твердження ${i + 1}: відповідь`, onchange: (e) => { x.answer = e.target.value === '1'; } }, h('option', { value: '1', selected: x.answer }, $('Правда')), h('option', { value: '0', selected: !x.answer }, $('Неправда'))),
@@ -322,6 +328,7 @@ export async function editor(id, user) {
         return { q: x.q, options: keep.map(([o]) => o), correct: keep.findIndex(([, k]) => k === x.correct), ...plus(x) };
       }) };
     }
+    if (type === 'multi') return { choices: c.choices.filter((x) => x.q.trim() || x.options.some((o) => o.trim())).map((x) => { const keep = x.options.map((o, k) => [o, k]).filter(([o]) => o.trim()); return { q: x.q, options: keep.map(([o]) => o), right: keep.flatMap(([, k], n) => (x.right.includes(k) ? [n] : [])), ...plus(x) }; }) };
     if (type === 'rank') return { ranks: c.ranks.filter((x) => x.q.trim() || x.seq.some((t) => t.trim())).map((x) => ({ q: x.q, seq: x.seq.filter((t) => t.trim()), ...plus(x) })) };
     if (type === 'phrase') return { phrases: c.phrases.filter((x) => x.q.trim() || x.text.trim()).map((x) => ({ q: x.q, text: x.text, also: x.also.split('\n').filter((t) => t.trim()), ...plus(x) })) };
     if (type === 'count') return { counts: c.counts };
@@ -377,7 +384,7 @@ export async function editor(id, user) {
   const listBtn = btn($('Імпорт списком'), () => importList());
   function importList() {
     const [, about, sample] = IMPORTS[type], seen = h('div', { class: 'imp-view', role: 'status' }), t = h('textarea', { rows: 9, placeholder: sample, 'aria-label': $('Текст для імпорту'), oninput: () => check() }); let got = null;
-    const show = (x) => (x.questions ?? x.statements ?? x.pairs ?? x.groups ?? x.find ?? x.ranks ?? x.phrases ?? [x.text]).slice(0, 4).map((i) => h('li', null, typeof i === 'string' ? i.slice(0, 160) : i.seq ? [h('b', null, i.q), h('span', null, i.seq.join(' → '))] : 'text' in i ? [h('b', null, i.text), i.q && h('span', null, i.q)] : i.options ? [h('b', null, i.q), h('span', null, i.options.map((o, k) => h('span', { class: k === i.correct ? 'ok' : '' }, `${k === i.correct ? '✓ ' : ''}${o}`)))] : i.words ? [h('b', null, i.name), h('span', null, i.words.join(', '))] : 'answer' in i ? [h('b', null, i.q), h('span', null, i.answer ? $('Правда') : $('Неправда'))] : [h('b', null, i.a), h('span', null, i.b)]));
+    const show = (x) => (x.questions ?? x.choices ?? x.statements ?? x.pairs ?? x.groups ?? x.find ?? x.ranks ?? x.phrases ?? [x.text]).slice(0, 4).map((i) => h('li', null, typeof i === 'string' ? i.slice(0, 160) : i.seq ? [h('b', null, i.q), h('span', null, i.seq.join(' → '))] : 'text' in i ? [h('b', null, i.text), i.q && h('span', null, i.q)] : i.options ? [h('b', null, i.q), h('span', null, i.options.map((o, k) => h('span', { class: (i.right?.includes(k) ?? k === i.correct) ? 'ok' : '' }, `${(i.right?.includes(k) ?? k === i.correct) ? '✓ ' : ''}${o}`)))] : i.words ? [h('b', null, i.name), h('span', null, i.words.join(', '))] : 'answer' in i ? [h('b', null, i.q), h('span', null, i.answer ? $('Правда') : $('Неправда'))] : [h('b', null, i.a), h('span', null, i.b)]));
     const check = () => {
       got = t.value.trim() ? parseList(type, t.value) : null;
       seen.replaceChildren(...(got ? [h('p', null, h('b', null, got.n ? $`Знайдено: ${got.n}` : $('Поки що нічого не розпізнано'))), got.n > 0 && h('ul', null, show(got.content)), got.notes.length > 0 && h('ul', { class: 'imp-notes' }, got.notes.slice(0, 4).map((n) => h('li', null, n)), got.notes.length > 4 && h('li', null, $`і ще ${got.notes.length - 4}`))].filter(Boolean) : []));

@@ -4,7 +4,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
-import { cleanContent, viewOf, judge, itemsOf, isCorrect } from '../server/content.js';
+import { cleanContent, viewOf, judge, itemsOf, isCorrect, hintFor } from '../server/content.js';
+import { canDrill, drillItem } from '../server/drill.js';
 import { BGS } from '../public/js/looks.js';
 import { LIBRARY } from '../server/library.js';
 import { CHARS, ITEMS, PETS, priceOf, cleanHero } from '../public/js/heroes.js';
@@ -307,4 +308,16 @@ test('що зникло: рівно одна картинка зі столу с
   }
   assert.ok(seen.size > 2);
   for (const bad of [{ pics: ['🐶', '🐶', '🐰'], out: 0 }, { pics: ['🐶', '🐱'], out: 0 }, { pics: ['🐶', '🐱', '🐰'], out: 3 }]) assert.throws(() => cleanContent('peek', { peeks: [bad] }));
+});
+
+test('кілька правильних: лише повний набір без зайвого, порядок не важить', () => {
+  const raw = { choices: [{ q: 'Які числа парні?', options: ['4', '7', '12', '15'], right: [2, 0, 0], why: 'Діляться на 2' }] }, c = cleanContent('multi', raw), v = viewOf('multi', c, 5).items[0], ok = (x) => judge('multi', c, 0, x).correct;
+  assert.deepEqual(c.choices[0].right, [0, 2]); assert.deepEqual([...v.ticks].sort(), ['12', '15', '4', '7']); assert.ok(!('right' in v) && !('many' in v), 'правильні й їх кількість учневі не надсилаємо');
+  assert.ok(ok('12; 4') && ok('4; 12')); for (const x of ['4', '4; 12; 7', '4; 7', '', '4; 4']) assert.equal(ok(x), false, x);
+  assert.equal(hintFor('multi', c, 0).text, 'Правильних відповідей тут 2');
+  for (const right of [[], [0, 1, 2, 3], [9], null]) assert.throws(() => cleanContent('multi', { choices: [{ q: 'x', options: ['1', '2', '3', '4'], right }] }));
+  assert.throws(() => cleanContent('multi', { choices: [{ q: 'x', options: ['1', '2'], right: [0] }] }));
+  const got = parseList('multi', '1. Які з них річки?\n* Дніпро\nКиїв\n+ Десна\nПояснення: Київ це місто\n\nБез позначок?\nа\nб\nв'); assert.deepEqual(got.content.choices, [{ q: 'Які з них річки?', options: ['Дніпро', 'Київ', 'Десна'], right: [0, 2], why: 'Київ це місто' }]); assert.equal(got.notes.length, 1);
+  const quiz = convert('multi', c, 'quiz').content; assert.equal(quiz.questions[0].options[quiz.questions[0].correct], '4'); assert.ok(!quiz.questions[0].options.includes('12'), 'друга правильна не стає хибною'); assert.equal(convert('multi', c, 'truefalse'), null); assert.equal(convert('quiz', quiz, 'multi'), null);
+  assert.ok(canDrill('multi')); assert.ok(drillItem('multi', c, 0, 3).ticks.length === 4);
 });

@@ -26,7 +26,7 @@ export function createLive(fail) {
   const find = (code) => games.get(String(code)) ?? fail(404, $('Гри з таким кодом немає. Перевірте код на екрані'));
   const own = (code, userId) => { const g = find(code); if (g.host !== userId) fail(404, $('Гру не знайдено')); return g; };
   const table = (g) => [...g.players.values()].sort((a, b) => b.score - a.score);
-  const question = (g) => { const { i, prompt, pic, scene, options, letters, steps, words, tail } = g.view.items[g.at]; return { i, prompt, pic, scene, letters, steps, words, tail, ...(options && { options: options.map((o) => (typeof o === 'string' ? { v: o } : o)) }) }; };
+  const question = (g) => { const { i, prompt, pic, scene, options, letters, steps, ticks, words, tail } = g.view.items[g.at]; return { i, prompt, pic, scene, letters, steps, ticks, words, tail, ...(options && { options: options.map((o) => (typeof o === 'string' ? { v: o } : o)) }) }; };
   const common = (g) => ({ phase: g.phase, type: g.type, title: g.title, look: g.look, kid: g.view.kid, names: g.view.names, at: g.at, total: g.view.items.length, seconds: g.seconds,
     ...(g.phase === 'ask' && { left: Math.max(0, g.until - Date.now()) }), ...((g.phase === 'ask' || g.phase === 'reveal') && { question: question(g) }),
     ...(g.phase === 'reveal' && { answer: g.items[g.view.items[g.at].i].answer, why: g.items[g.view.items[g.at].i].why }) });

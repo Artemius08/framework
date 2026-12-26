@@ -1,7 +1,7 @@
 // Жива гра: великий екран учителя та пульт учня.
 import { $, lang } from './i18n.js';
 import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, rich, pl, empty, saveCsv } from './ui.js';
-import { rank, phrase } from './arrange.js';
+import { rank, phrase, ticks } from './arrange.js';
 import { gate, nameField, nameKey, siteBase, isLocal, localNote } from './share.js';
 import { learnNames, isPic, isOwn } from './pics.js';
 import { airOf, effect } from './stage.js';
@@ -21,10 +21,10 @@ export const sceneOf = (x) => x && h('div', { class: 'l-scene' }, x.shadow ? pic
   : [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, '+'), Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', ''))]) : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('b', null, '?')]);
 export const backdrop = (el, look) => { const bg = look.bg === 'zoshyt' ? 'space' : look.bg; el.style.cssText = bgStyle(bg); return airOf(bg, look.motion); };
 /** Пояснення над запитанням, коли саме слово ще не каже, що робити. */
-export const leadOf = (type) => ({ match: $('Що це означає?'), crossword: $('Яке це слово?'), anagram: $('Яке це слово?'), guess: $('Яке це слово?'), twins: $('Що підходить у пару?'), rank: $('Який порядок правильний?'), phrase: $('Складіть речення'), typing: $('Впишіть відповідь'), gaps: $('Яке слово пропущено?') })[type];
+export const leadOf = (type) => ({ match: $('Що це означає?'), crossword: $('Яке це слово?'), anagram: $('Яке це слово?'), guess: $('Яке це слово?'), twins: $('Що підходить у пару?'), rank: $('Який порядок правильний?'), multi: $('Правильних відповідей кілька'), phrase: $('Складіть речення'), typing: $('Впишіть відповідь'), gaps: $('Яке слово пропущено?') })[type];
 /** Літери, рядки чи слова, з яких складають відповідь. */
-export const partsOf = (q) => (q.letters ? h('div', { class: 't-letters' }, q.letters.map((c) => h('span', null, c.toUpperCase()))) : (q.steps ?? q.words) && h('div', { class: `t-words ${q.steps ? 'rows' : ''}` }, (q.steps ?? q.words).map((w) => h('span', null, rich(w)))));
-const rightOf = (g) => (g.question.steps ? h('ol', null, g.answer.split(' → ').map((t) => h('li', null, rich(t)))) : h('b', null, rich(g.answer)));
+export const partsOf = (q) => (q.letters ? h('div', { class: 't-letters' }, q.letters.map((c) => h('span', null, c.toUpperCase()))) : (q.steps ?? q.ticks ?? q.words) && h('div', { class: `t-words ${q.steps ? 'rows' : q.ticks ? 'rows twin' : ''}` }, (q.steps ?? q.ticks ?? q.words).map((w) => h('span', null, rich(w)))));
+const rightOf = (g) => (g.question.ticks ? h('div', { class: 't-words rows' }, g.answer.split('; ').map((t) => h('span', null, rich(t)))) : g.question.steps ? h('ol', null, g.answer.split(' → ').map((t) => h('li', null, rich(t)))) : h('b', null, rich(g.answer)));
 /** Довге слово на кнопці в пів екрана телефону не має ламатися посередині. */
 const wordy = (o) => (String(o.text ?? o.v).split(/[\s-]+/).some((w) => w.length > 9) ? 'wordy' : '');
 const askOf = (g, ...more) => h('div', { class: 'l-q' }, h('div', null, leadOf(g.type) && h('p', { class: 'l-lead' }, leadOf(g.type)), h('h1', null, rich(g.question.prompt))), more);
@@ -126,7 +126,7 @@ export function pad(token) {
     if (g.phase === 'reveal') {
       navigator.vibrate?.(g.correct ? 60 : [40, 60, 40]);
       const a = g.answer;
-      inner.replaceChildren(top, h('div', { class: `l-msg ${g.correct ? 'good' : 'bad'}` }, h('div', { class: 'l-token', 'aria-hidden': 'true' }, picture(g.correct ? '🌟' : '🌱', '', '')), h('h1', null, g.correct ? $('Правильно!') : g.given === null ? $('Час вийшов') : $('Не цього разу')), g.correct ? h('p', null, h('b', null, `+${g.gain}`), g.streak > 1 ? $` і серія ${g.streak}` : '') : h(g.question.steps ? 'div' : 'p', { class: 'l-was' }, $('Правильно: '), g.question.steps ? rightOf(g) : isPic(a) || isOwn(a) ? picture(a) : rich(a)), h('p', null, $`Зараз ти на ${g.place} місці`)));
+      inner.replaceChildren(top, h('div', { class: `l-msg ${g.correct ? 'good' : 'bad'}` }, h('div', { class: 'l-token', 'aria-hidden': 'true' }, picture(g.correct ? '🌟' : '🌱', '', '')), h('h1', null, g.correct ? $('Правильно!') : g.given === null ? $('Час вийшов') : $('Не цього разу')), g.correct ? h('p', null, h('b', null, `+${g.gain}`), g.streak > 1 ? $` і серія ${g.streak}` : '') : h(g.question.steps || g.question.ticks ? 'div' : 'p', { class: 'l-was' }, $('Правильно: '), g.question.steps ? rightOf(g) : isPic(a) || isOwn(a) ? picture(a) : rich(a)), h('p', null, $`Зараз ти на ${g.place} місці`)));
       return;
     }
     if (g.given !== null) { inner.replaceChildren(top, big($('Відповідь прийнято'), $('Чекаємо на інших'), '🎯')); return; }
@@ -134,10 +134,10 @@ export function pad(token) {
     sent = String(g.at);
     const q = g.question, send = async (v) => { area.inert = true; try { await post(`/live/play/${token}`, { answer: v }); } catch (e) { area.inert = false; toast(e.message); } };
     const typed = () => { const input = h('input', { type: 'text', 'aria-label': $('Ваша відповідь'), placeholder: $('Ваша відповідь'), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: 200 }); return h('form', { class: 'l-type', onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } }, input, h('button', { class: 'btn main big' }, $('Відповісти'))); };
-    const area = q.options ? h('div', { class: 'l-opts' }, q.options.map((o, k) => h('button', { type: 'button', class: `l-opt ${q.options.some(wordy) ? 'wordy' : ''}`, style: `--tone:${SHAPES[k][0]}`, 'aria-label': o.pics ? o.v : null, onclick: () => send(o.v) }, shape(k), optionBody(o)))) : q.steps ? rank(q, send) : q.words ? phrase(q, send) : typed();
+    const area = q.options ? h('div', { class: 'l-opts' }, q.options.map((o, k) => h('button', { type: 'button', class: `l-opt ${q.options.some(wordy) ? 'wordy' : ''}`, style: `--tone:${SHAPES[k][0]}`, 'aria-label': o.pics ? o.v : null, onclick: () => send(o.v) }, shape(k), optionBody(o)))) : q.steps ? rank(q, send) : q.ticks ? ticks(q, send) : q.words ? phrase(q, send) : typed();
     area.classList.add('l-do');
     inner.replaceChildren(...[top, askOf(g, timer(g.left, g.seconds, timers)), q.pic && h('div', { class: 'l-pic' }, picture(q.pic)), sceneOf(q.scene), q.letters && partsOf(q), area].filter(Boolean));
-    if (!q.options && !q.steps && !q.words) area.querySelector('input').focus();
+    if (!q.options && !q.steps && !q.ticks && !q.words) area.querySelector('input').focus();
   }, over);
   inner.append(big($('Приєднуюся…')));
   root.append(inner);

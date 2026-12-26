@@ -69,7 +69,7 @@ export const LIVES = { none: $('Без обмежень'), 3: $('3 життя'),
 export const POINTS = { off: $('Без балів'), on: $('Бали й серії') };
 /** Порядок запитань: у кожного учня свій, щоб відповіді не можна було підглянути в сусіда. */
 export const ORDER = { same: $('Однаковий в усіх'), mix: $('У кожного свій') };
-export const canOrder = (type) => ['quiz', 'truefalse', 'typing', 'anagram', 'guess'].includes(type);
+export const canOrder = (type) => ['quiz', 'multi', 'truefalse', 'typing', 'anagram', 'guess'].includes(type);
 /** Аудіювання: запитання можна лише почути, текст відкривається після відповіді. */
 export const HEAR = { both: $('Текст і звук'), ear: $('Лише звук') };
 export const HINT = { off: $('Без підказок'), on: $('З підказками') };

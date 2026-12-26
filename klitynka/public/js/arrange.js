@@ -54,6 +54,23 @@ export function rank(item, answer) {
   return box;
 }
 
+/** Кілька правильних: позначити все, що підходить, і лише тоді перевірити. */
+export function ticks(item, answer) {
+  const on = new Set(); let locked = false;
+  const buttons = item.ticks.map((t, k) => h('button', { type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': 'false', onclick: () => { if (locked) return; if (!on.delete(k)) on.add(k); draw(); } }, h('i', { 'aria-hidden': 'true' }), h('span', null, rich(t))));
+  const draw = () => { buttons.forEach((b, k) => b.setAttribute('aria-checked', String(on.has(k)))); ready.disabled = locked || !on.size; };
+  const lock = (r) => {
+    locked = true; draw(); ready.remove(); buttons.forEach((b) => { b.disabled = true; });
+    if (r?.correct === undefined || r.saved) return;
+    const right = r.correct ? [...on].map((k) => item.ticks[k]) : r.answer?.split('; ');
+    if (right) buttons.forEach((b, k) => { const yes = right.includes(item.ticks[k]); if (yes || on.has(k)) b.classList.add(yes ? on.has(k) ? 'y' : 'm' : 'n'); if (yes && !on.has(k)) b.append(h('small', null, $('теж правильна'))); });
+  };
+  const ready = h('button', { type: 'button', class: 'btn main big', onclick: () => answer(item.ticks.filter((_, k) => on.has(k)).join('; '), lock) }, $('Перевірити'));
+  draw();
+  const box = h('div', { class: 'tickbox' }, h('p', { class: 'soft small' }, $('Позначте всі правильні відповіді')), h('div', { class: `ticks ${item.ticks.some((t) => t.length > 34) ? 'long' : ''}`, role: 'group', 'aria-label': $('Варіанти') }, buttons), ready); box.lock = lock;
+  return box;
+}
+
 /** Слова стають у рядок у тому порядку, у якому їх натискають. */
 export function phrase(item, answer) {
   const n = item.words.length, picked = []; let locked = false;
