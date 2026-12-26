@@ -319,6 +319,11 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return { title, subject, view, items: itemsOf(type, content), ...(second && { second }) };
   };
   on('teacher', 'GET', '/api/activities/:id/print', (ctx, id) => { const a = ownActivity(ctx, id); return { ...printed(a, JSON.parse(a.content), a.id), share: a.share ?? null }; });
+  // Робочий зошит: уся папка в тому порядку, який учитель задав для добірки.
+  on('teacher', 'GET', '/api/folders/:id/print', (ctx, id) => {
+    const f = ownFolder(ctx, id);
+    return { name: f.name, list: kitItems(f).slice(0, 60).map((x) => { const a = ownActivity(ctx, x.id); return { ...printed(a, JSON.parse(a.content), a.id), share: a.share ?? null }; }) };
+  });
   // Аркуш готової вправи містить відповіді, тож його бачать лише вчителі.
   on('teacher', 'GET', '/api/library/:id/print', (ctx, id) => { const a = fromLibrary(id); return printed(a, a.content, Number(id) + 1); });
 

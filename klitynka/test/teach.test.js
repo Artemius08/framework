@@ -326,3 +326,15 @@ test('готову вправу можна надрукувати одразу �
   assert.equal((await s('GET', '/api/library/76/print')).status, 403); assert.equal((await client()('GET', '/api/library/76/print')).status, 401); assert.equal((await t('GET', '/api/library/99999/print')).status, 404);
   assert.equal((await fetch(`${base}/library/76/print`)).status, 200);
 });
+
+test('папку можна надрукувати робочим зошитом: у заданому порядку й лише свою', async () => {
+  const t = await person('teacher'), other = await person('teacher'), s = await person('student');
+  const f = (await t('POST', '/api/folders', { name: 'Готуємось до школи' })).body.id, ids = [];
+  assert.deepEqual((await t('GET', `/api/folders/${f}/print`)).body, { name: 'Готуємось до школи', list: [] });
+  for (const k of [0, 3, 76]) ids.push((await t('POST', `/api/library/${k}/add`, {})).body.id);
+  await t('POST', '/api/activities/move', { ids, folder: f });
+  const r = await t('GET', `/api/folders/${f}/print`); assert.equal(r.status, 200); assert.equal(r.body.list.length, 3);
+  assert.ok(r.body.list.every((x) => x.title && x.view.items.length && x.items.every((i) => i.answer) && x.share === null));
+  assert.equal((await other('GET', `/api/folders/${f}/print`)).status, 404); assert.equal((await s('GET', `/api/folders/${f}/print`)).status, 403);
+  assert.equal((await fetch(`${base}/folders/${f}/print`)).status, 200);
+});
