@@ -666,6 +666,9 @@ body:has(main .sticky) #toast{bottom:92px}@media(max-width:900px){body.teacher:h
 
 /* Показники: окремі плитки з 3D-значком */
 .kpis:not(.six){gap:14px;background:none;border:0;border-radius:0;overflow:visible;padding-bottom:5px}.kpis:not(.six)>div{position:relative;border-radius:20px;padding:18px 104px 18px 22px;box-shadow:0 5px 0 #d5def0,0 14px 22px #14204a14;min-height:104px;display:grid;align-content:center}.kpis:not(.six)>div>.pic{position:absolute;right:16px;top:50%;translate:0 -50%;width:72px;height:72px;filter:drop-shadow(0 8px 7px #14204a33);transition:transform .35s cubic-bezier(.3,1.7,.5,1)}.kpis:not(.six)>div:hover>.pic{transform:scale(1.12) rotate(-7deg)}.kpis:not(.six) b{font-size:2.5rem;font-weight:800}
+/* Планшет і поділений екран: чотири плитки в ряд уміщаються без розривів у числах; на телефоні третя плитка не лишає дірки */
+.kpis:not(.six) b{white-space:nowrap}@media(max-width:1000px){.kpis:not(.six):has(>:nth-child(4))>div{padding:14px 56px 14px 14px}.kpis:not(.six):has(>:nth-child(4))>div>.pic{width:42px;height:42px;right:10px}.kpis:not(.six):has(>:nth-child(4)) b{font-size:1.75rem}}
+@media(max-width:520px){.kpis:not(.six)>:nth-child(3):last-child{grid-column:1/-1}}
 @media(max-width:760px){.kpis:not(.six){gap:10px}.kpis:not(.six)>div{padding:12px 58px 12px 14px;min-height:88px}.kpis:not(.six)>div>.pic{width:44px;height:44px;right:10px}.kpis:not(.six) b{font-size:1.8rem}}
 
 /* Інструменти для уроку: будильник і картки груп */
@@ -758,3 +761,5 @@ input{text-overflow:ellipsis}
 .shelves{margin-top:44px;padding:22px 24px 24px;background:#fff;border-radius:26px;box-shadow:0 6px 0 #14204a1f}.shelves h2,.world .shelves h2{font-size:1.3rem;margin:0 0 14px;background:none;padding:0}
 .shelves ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}.shelves a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 16px;border-radius:99px;background:var(--pen-tint);color:var(--pen-dark);font-weight:600;text-decoration:none}.shelves a:hover{background:#d3defc}.shelves a[aria-current]{background:var(--sun);color:#3a2a00}.shelves b{font-weight:600;font-size:.88rem;opacity:.8}
 @media(max-width:700px){.shelves{padding:16px;margin-top:28px}.shelves a{padding:6px 13px}}
+/* Спільна бібліотека: чотири списки мають місце для своїх назв */
+@media(min-width:701px){.cat-top.many select{flex:1 1 150px;max-width:240px}.cat-top.many select:last-child{flex:1 0 200px}.cat-top.many input{flex:1 1 220px}}

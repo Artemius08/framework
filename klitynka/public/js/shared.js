@@ -34,7 +34,7 @@ export async function sharedLibrary() {
       : [f.q || f.who || f.type || f.lang || f.subject ? vacant('desert', '⛵', $('Нічого не знайдено'), $('Змініть слово в пошуку або приберіть фільтри.'), btn($('Показати всі вправи'), reset, 'main'))
         : vacant('rainbow', '🎁', $('Тут ще немає вправ'), $('Станьте першим: у «Моїх вправах» відкрийте меню «Ще» біля вправи й оберіть «Поділитися з учителями».'), link($('До моїх вправ'), '/activities', 'btn main'))]));
   };
-  const bar = h('div', { class: 'cat-top' }, seg, search, kind, side, select($('Мова вправ'), 'lang', [['', $('Будь-яка мова')], ...Object.entries(LANGS)]), select($('Порядок'), 'sort', [['popular', $('Спершу популярні')], ['fresh', $('Спершу нові')]]));
+  const bar = h('div', { class: 'cat-top many' }, seg, search, kind, side, select($('Мова вправ'), 'lang', [['', $('Будь-яка мова')], ...Object.entries(LANGS)]), select($('Порядок'), 'sort', [['popular', $('Спершу популярні')], ['fresh', $('Спершу нові')]]));
   await draw();
   return h('div', { class: 'page wide' }, head($('Готові вправи'), $('Вправи колег. Додайте копію до своїх, змініть і задайте класу'), link($('Поділитися своєю'), '/activities', 'btn')), libraryTabs('/library/shared'), h('div', { class: 'catalog' }, bar, out));
 }
