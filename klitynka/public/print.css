@@ -109,3 +109,5 @@
 @media(max-width:700px){.p-kid:has(.p-dotted) .p-stars{margin:14px 0 0;width:auto}}
 /* Звіти всього класу: кожен учень на своїй сторінці */
 @media print{.parent+.parent{break-before:page}}@media screen{.parent+.parent{margin-top:24px}}
+/* Звіт: смужки однакової довжини, стовпчики на одній лінії навіть з довгим підписом */
+.p-bars li b{min-width:1.7em;text-align:right}.p-weeks span{text-align:center}.p-weeks span{line-height:1.35}html[lang=en] .p-weeks span{min-height:2.7em}
