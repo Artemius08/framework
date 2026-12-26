@@ -672,6 +672,7 @@ body:has(main .sticky) #toast{bottom:92px}@media(max-width:900px){body.teacher:h
 .ls-groups>li{border:0;border-radius:24px;padding:0 0 clamp(12px,1.4cqw,22px);overflow:hidden;box-shadow:0 9px 0 color-mix(in srgb,var(--c) 45%,#b9c8e8),0 22px 26px #0b153a40}.ls-groups h2{margin:0 0 10px;padding:clamp(8px,1cqw,16px) clamp(12px,1.4cqw,22px);background:color-mix(in srgb,var(--c) 26%,#fff)}.ls-groups ul{padding:0 clamp(12px,1.4cqw,22px)}
 @container (max-width:700px){.ls-clock{width:min(64cqh,82cqw)}.ls-clock b{font-size:min(14cqh,17cqw)}}
 @container (max-width:700px){.ls-clock{width:min(56cqh,66cqw)}.ls-clock b{font-size:min(12cqh,14cqw)}}
+.ls-clock b.long{font-size:min(12.5cqh,14cqw)}@container (max-width:700px){.ls-clock b.long{font-size:min(9.6cqh,11cqw)}}
 .artpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;margin-bottom:22px}
 .artpick button{border:3px solid transparent;border-radius:18px;background:var(--desk);padding:6px 6px 9px;font:inherit;font-weight:650;font-size:.95rem;color:var(--ink);cursor:pointer;display:grid;gap:5px;justify-items:center;transition:translate .15s}
 .artpick button:hover{translate:0 -3px}.artpick button[aria-pressed=true]{border-color:var(--blue,#2447d8);background:#fff}.artpick img{width:100%;height:auto;border-radius:11px}

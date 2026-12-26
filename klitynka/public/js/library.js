@@ -13,9 +13,16 @@ const SOLID = ['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'];
 let way = null;
 /** «Грати інакше»: та сама вправа кульками, рибками чи скриньками. */
 function ways(now, pick) {
-  const row = h('div', { class: 'playways', role: 'group', 'aria-label': $('Грати інакше') }, h('span', { 'aria-hidden': 'true' }, $('Грати інакше')), Object.entries(PICKS).map(([k, [name, , art]]) => h('button', { type: 'button', 'data-k': k, title: name, 'aria-label': name, 'aria-pressed': String(k === now), onclick: () => {
-    row.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k))); pick(k);
-  } }, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : h('i', null, h('b'), h('b'), h('b'), h('b')))));
+  const art = (k) => (PICKS[k][2] ? h('img', { src: `/game/${PICKS[k][2]}.webp`, alt: '' }) : h('i', null, h('b'), h('b'), h('b'), h('b')));
+  // На телефоні всі способи лежать смужкою, на широкому екрані — у списку за однією кнопкою: інакше вони забирають місце в назви.
+  const list = h('div', { class: 'way-list', role: 'group', 'aria-label': $('Грати інакше') }, Object.entries(PICKS).map(([k, [name]]) => h('button', { type: 'button', 'data-k': k, title: name, 'aria-label': name, 'aria-pressed': String(k === now), onclick: () => {
+    for (const b of list.children) b.setAttribute('aria-pressed', String(b.dataset.k === k));
+    face.replaceChildren(art(k)); open(false); pick(k);
+  } }, art(k), h('span', { 'aria-hidden': 'true' }, name))));
+  const face = h('span', { class: 'way-now', 'aria-hidden': 'true' }, art(now)), more = h('button', { type: 'button', class: 'way-open', 'aria-expanded': 'false', onclick: () => open(!row.classList.contains('open')) }, face, $('Грати інакше'));
+  const row = h('div', { class: 'playways', onkeydown: (e) => { if (e.key === 'Escape' && row.classList.contains('open')) { open(false); more.focus(); } } }, more, list);
+  const away = (e) => { if (!row.contains(e.target)) open(false); };
+  function open(on) { row.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); document[on ? 'addEventListener' : 'removeEventListener']('pointerdown', away); if (on) list.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); }
   return row;
 }
 /** Програвач без збереження результату: готові вправи та перегляд учителем. */
@@ -87,6 +94,6 @@ export async function repeat(id) {
   return h('div', { class: 'page' }, link($('До результату'), `/play/${id}`, 'back'), head(title, $('Лише те, де були помилки. На оцінку це не впливає.')), stage);
 }
 export async function tryItem(id) {
-  const { title, stage, switcher } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn main'));
+  const { title, stage, switcher } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn'));
   return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title), switcher, stage);
 }

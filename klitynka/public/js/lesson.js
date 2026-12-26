@@ -147,7 +147,7 @@ function timer() {
   const mark = () => ready.forEach((m, k) => chips.children[k].setAttribute('aria-pressed', String(time.total === m * 60000)));
   function draw() {
     const left = leftNow();
-    text.textContent = clock(Math.ceil(left / 1000) * 1000); arc.setAttribute('stroke-dashoffset', String(L * (1 - Math.min(1, left / time.total))));
+    text.textContent = clock(Math.ceil(left / 1000) * 1000); text.classList.toggle('long', text.textContent.length > 5); arc.setAttribute('stroke-dashoffset', String(L * (1 - Math.min(1, left / time.total))));
     face.classList.toggle('ls-soon', !!time.end && left < 10500); face.classList.toggle('ls-over', time.over); note.textContent = time.over ? $('Час вийшов!') : '';
     go.textContent = time.end ? $('Пауза') : time.left < time.total && time.left > 0 ? $('Продовжити') : $('Почати');
   }

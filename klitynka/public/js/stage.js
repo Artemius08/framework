@@ -12,7 +12,7 @@ const across = (p, { y = [8, 60], t = [22, 40], size = [38, 60], back = false } 
 /** Птах чи звір із моделей гри: летить праворуч, а назад — віддзеркалений. */
 const flyer = (n, { y = [10, 38], t = [22, 32], size = [44, 60], back = false } = {}) => { const time = rnd(...t); return h('i', { class: `cross-by ${back ? 'back' : ''}`, style: `top:${rnd(...y)}%;font-size:${rnd(...size)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('b', null, h('img', { class: 'flyer', src: `/game/fly-${n}.webp`, alt: '' }))); };
 const sweet = (n) => h('img', { class: 'flyer', src: `/game/fly-${n}.webp`, alt: '' });
-const cloud = () => { const time = rnd(70, 130); return h('i', { class: 'cross-by', style: `top:${rnd(2, 34)}%;font-size:${rnd(60, 130)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('img', { class: 'cloud', src: '/bg/cloud.webp', alt: '' })); };
+const cloud = () => { const time = rnd(70, 130); return h('i', { class: 'cross-by', style: `top:${rnd(0, 13)}%;font-size:${rnd(44, 92)}px;--t:${time}s;--d:${-rnd(0, time)}s` }, h('img', { class: 'cloud', src: '/bg/cloud.webp', alt: '' })); };
 const spark = (y = 100) => h('i', { class: 'spark', style: `left:${rnd(0, 100)}%;top:${rnd(0, y)}%;font-size:${rnd(4, 11)}px;--t:${rnd(1.8, 4.5)}s;--d:${-rnd(0, 4)}s` });
 const AIR = {
   meadow: () => [many(3, cloud), across('🦋', { y: [20, 70] }), across('🐝', { y: [30, 75], back: true, t: [16, 24], size: [30, 40] }), across('🦋', { y: [45, 80], back: true, size: [26, 36] })],
