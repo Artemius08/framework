@@ -83,14 +83,15 @@ export async function training([slug] = []) {
   // Добірка належить одній мові: спершу шукаємо мовою сайту, потім іншими.
   if (slug) for (const l of [lang(), ...Object.keys(LANGS).filter((x) => x !== lang())]) { mine = shelves(await get(`/library?lang=${l}`), l).find((x) => x.slug === slug); if (mine) { shelfLang = l; break; } }
   if (slug && !mine) return null;
-  const top = banner($('Тренування'), $('Обирай вправу й грай скільки хочеш. Результат тут не зберігається.')), more = h('nav', { class: 'shelves', 'aria-labelledby': 'shelves' }), title = top.querySelector('h1');
+  const top = banner($('Тренування'), $('Обирай вправу й грай скільки хочеш. Результат тут не зберігається.')), more = h('nav', { class: 'shelves', 'aria-labelledby': 'shelves' }), title = top.querySelector('h1'), about = top.querySelector('p'), plain = about.textContent, paper = $('Грайте на екрані або натисніть «Надрукувати» на сторінці вправи: буде робочий аркуш.');
   const ready = (list, l) => {
     more.replaceChildren(h('h2', { id: 'shelves' }, $('Добірки за класами й предметами')), h('ul', null, shelves(list, l).map((x) => h('li', null, h('a', { href: href(shelfPath(x)), 'aria-current': x.slug === slug && 'page' }, shelfName(x), h('b', null, String(x.items.length)))))));
     if (!mine || l !== mine.lang) return { base: null };
     const base = { kid: { who: 'kid' }, grade: { grade: mine.value }, exam: { q: mine.value }, season: { q: mine.value }, subject: { cat: categoryOf(mine.items[0]).key } }[mine.kind];
-    return { base, moved: (gone) => { title.textContent = gone ? $('Тренування') : shelfTitle(mine); } };
+    return { base, moved: (gone) => { title.textContent = gone ? $('Тренування') : shelfTitle(mine); about.textContent = !gone && mine.kind === 'kid' ? paper : plain; } };
   };
   if (mine) title.textContent = shelfTitle(mine);
+  if (mine?.kind === 'kid') about.textContent = paper;
   return h('div', { class: 'page' }, top, await byLang('training', (a) => ({ href: `/try/${a.id}` }), { simple: true, ready }), more);
 }
 

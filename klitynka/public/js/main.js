@@ -39,6 +39,12 @@ let user = null, turn = 0, shown = here();
 /** Мову зберігає кабінет: на будь-якому пристрої людина бачить свою. */
 const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
 
+const about = document.querySelector('meta[name=description]');
+/** Заголовок і опис, які сервер склав саме для цієї адреси. Пошуковики виконують скрипти, тож загальні слова не мають їх замінити. */
+const served = (() => {
+  const own = document.querySelector('link[rel=canonical]'), both = document.querySelector('link[hreflang]'), locale = document.querySelector('meta[property="og:locale"]')?.content ?? '';
+  return own && new URL(own.href).pathname === location.pathname && (!both || locale.startsWith(lang())) ? { path: location.pathname, title: document.title, about: about.content } : null;
+})();
 // Відкриті всім: вправа за посиланням і гра з класом. Гість не повинен мати облікового запису.
 const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/c/([A-Z2-9]{8})', ([c]) => kit.kitPage(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parents.parentPage(k)], ['/pricing', () => info.pricing(user)], ['/help', () => info.help(user)], ['/privacy', () => info.privacy(user)], ['/terms', () => info.terms(user)], ['/training(?:/([a-z\\d-]{2,60}))?', L.training], ['/tools(?:/(groups|timer|dice))?', ([k]) => lesson.tools(user, k)], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id)], ['/try/(\\d+)/print', ([id]) => print.sheetPage(id, true, true)]];
 /** Картку відкрили там, де вже хтось увійшов: на спільному планшеті це звична річ. */
@@ -118,7 +124,9 @@ async function render() {
   }
   document.body.classList.toggle('bare', view.matches('.live-host,.live-pad'));
   const title = view.querySelector('h1')?.textContent.replaceAll('\u2060', '');
-  document.title = title && path !== '/' ? $`${title} – Клітинка` : $('Клітинка: інтерактивні завдання для уроків');
+  const ours = served?.path === path;
+  document.title = ours ? served.title : title && path !== '/' ? $`${title} – Клітинка` : $('Клітинка: інтерактивні завдання для уроків');
+  about.content = ours ? served.about : $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.');
   window.scrollTo(0, 0);
   main.focus({ preventScroll: true });
 }
@@ -140,7 +148,6 @@ document.addEventListener('click', (e) => {
 });
 window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 document.querySelector('.skip').textContent = $('До вмісту');
-document.querySelector('meta[name=description]').content = $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.');
 startOffline(refresh);
 get('/me').then(setUser).catch(() => {}).then(() => flush()).catch(() => {}).finally(render);
 /** Після здачі роботи монет стає більше: оновлюємо гаманець у шапці. */
