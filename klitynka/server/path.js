@@ -8,15 +8,15 @@ const at0 = (d) => Date.parse(`${d}T00:00:00Z`), iso = (t) => new Date(t).toISOS
 /** Понеділок тижня, до якого належить день. */
 export const mondayOf = (d) => { const t = at0(d); return iso(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY); };
 
-/** Дні, коли учень здав роботу або виправляв помилки. */
-const activeDays = (db, id) => new Set([...db.all('SELECT finished t FROM attempts WHERE user_id = ? AND finished IS NOT NULL AND score > 0', id), ...db.all('SELECT at t FROM drills WHERE user_id = ?', id)].map((x) => dayOf(x.t)));
+/** Дні, коли учень здав роботу, виправляв помилки або пройшов розминку. */
+const activeDays = (db, id) => new Set([...db.all('SELECT finished t FROM attempts WHERE user_id = ? AND finished IS NOT NULL AND score > 0', id), ...db.all('SELECT at t FROM drills WHERE user_id = ?', id)].map((x) => dayOf(x.t)).concat(db.all('SELECT day FROM warmups WHERE user_id = ?', id).map((x) => x.day)));
 function counts(db, id) {
   const one = (sql, ...p) => db.get(sql, ...p).n ?? 0, mine = 'FROM attempts t JOIN assignments a ON a.id = t.assignment_id WHERE t.user_id = ? AND t.finished IS NOT NULL AND t.score > 0';
   const works = one(`SELECT COUNT(DISTINCT t.assignment_id) n ${mine}`, id), clean = one(`SELECT COUNT(DISTINCT t.assignment_id) n ${mine} AND t.score = t.max`, id), weeks = one('SELECT COUNT(*) n FROM weeks WHERE user_id = ?', id);
   return { first: works, works10: works, works50: works, clean1: clean, clean10: clean, types5: one(`SELECT COUNT(DISTINCT a.type) n ${mine}`, id),
     better3: one(`SELECT COUNT(*) n FROM (SELECT t.assignment_id, MAX(t.score) best, (SELECT f.score FROM attempts f WHERE f.assignment_id = t.assignment_id AND f.user_id = t.user_id AND f.finished IS NOT NULL ORDER BY f.id LIMIT 1) was ${mine} GROUP BY t.assignment_id) WHERE best > was`, id),
     fix10: one('SELECT COUNT(*) n FROM drills WHERE user_id = ? AND streak >= ?', id, ENOUGH), early5: one(`SELECT COUNT(DISTINCT t.assignment_id) n ${mine} AND a.due IS NOT NULL AND t.finished <= a.due - ${DAY}`, id),
-    week1: weeks, week4: weeks, coins500: one('SELECT SUM(coins) n FROM attempts WHERE user_id = ?', id) };
+    warm10: one('SELECT COUNT(*) n FROM warmups WHERE user_id = ?', id), keep50: one('SELECT SUM(ok) n FROM warmups WHERE user_id = ?', id), week1: weeks, week4: weeks, coins500: one('SELECT SUM(coins) n FROM attempts WHERE user_id = ?', id) };
 }
 /** Записує нові тижні й нагороди та повертає їх. Монети дає лише за поточний тиждень: минулі зараховуються без них. */
 export function award(db, id, attempt = null, now = Date.now()) {

@@ -62,6 +62,7 @@ export async function overview(q, user) {
           : h('p', { class: 'soft' }, $('Усі учні встигають.'))),
         h('section', { class: 'sheet' }, h('h2', null, $('Найважчі запитання')), h('p', { class: 'soft small' }, $('Менше ніж 60% правильних відповідей з першої спроби')), r.hardest.length
           ? itemList(r.hardest, true) : h('p', { class: 'soft' }, $('Таких запитань немає.')))),
+      r.fading.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Що забувається')), h('p', { class: 'soft small' }, $('Раніше на це відповідали правильно, а в розминці дня вже ні. Варто згадати на уроці')), itemList(r.fading, true)),
     ]);
 }
 /** Шлях нового вчителя. Зроблене позначається саме, наступний крок виділено. */
@@ -679,7 +680,7 @@ export async function assignmentPage(id) {
 export async function studentPage(id) {
   const r = await get(`/students/${id}`);
   return h('div', { class: 'page' }, h('a', { class: 'back', href: '#', onclick: (e) => { e.preventDefault(); history.back(); } }, $('Назад')),
-    head(r.name, r.reasons.length ? h('span', { class: 'row' }, r.reasons.map(reason)) : $('Результати у ваших класах'), r.drill.left + r.drill.fixed > 0 && h('span', { class: 'small soft' }, $`Робота над помилками: виправлено ${r.drill.fixed}, залишилося ${r.drill.left}`), link($('Звіт для батьків'), `/students/${id}/month`, 'btn')),
+    head(r.name, r.reasons.length ? h('span', { class: 'row' }, r.reasons.map(reason)) : $('Результати у ваших класах'), r.drill.left + r.drill.fixed + r.memory.n > 0 && h('div', { class: 'small soft' }, r.drill.left + r.drill.fixed > 0 && h('div', null, $`Робота над помилками: виправлено ${r.drill.fixed}, залишилося ${r.drill.left}`), r.memory.n > 0 && h('div', null, $`Розминки: ${pl(r.memory.days, $('день'), $('дні'), $('днів'))}, пригадано ${r.memory.ok} з ${r.memory.n}`)), link($('Звіт для батьків'), `/students/${id}/month`, 'btn')),
     r.done && r.results.every((x) => isKid(x.type)) ? readiness(r) : r.total ? statBlocks(r, { mistakesTitle: $('Останні помилки'), resultHref: (x) => `/assignments/${x.id}` }) : empty($('Завдань ще не було'), $('Задайте вправу класу, у якому навчається учень.'), link($('До вправ'), '/activities', 'btn main')));
 }
 

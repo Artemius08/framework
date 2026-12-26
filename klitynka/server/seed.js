@@ -3,6 +3,7 @@ import { openDb } from './db.js';
 import { hashPassword } from './auth.js';
 import { itemsOf, viewOf, seeded, isKid } from './content.js';
 import { LIBRARY } from './library.js';
+import { warmupOf, recalled } from './recall.js';
 import { fileURLToPath } from 'node:url';
 
 const db = openDb(process.env.DB_FILE || fileURLToPath(new URL('../data/klitynka.db', import.meta.url)));
@@ -84,5 +85,11 @@ const colleague = user('teacher', 'Демо Колега', 'teacher2');
   ['Живе чи неживе', 'Я досліджую світ', 'groups', { groups: [{ name: 'Жива природа', words: ['дуб', 'їжак', 'гриб'] }, { name: 'Нежива природа', words: ['камінь', 'вітер', 'сонце'] }] }, 'forest']]
   .forEach(([title, subject, type, c, bg], i) => db.run('INSERT INTO activities (title,subject,type,content,look,teacher_id,updated,published,taken) VALUES (?,?,?,?,?,?,?,?,?)', title, subject, type, JSON.stringify(c), JSON.stringify({ bg }), colleague, now, now - i * DAY, 5 - i));
 db.payPast();
+// Розминки за останні два тижні: хтось займається щодня, хтось зрідка, дещо вже призабулося.
+for (const k of kids) for (let d = 14; d > 0; d--) {
+  if (rnd() > (k.lazy ? .1 : .3 + k.skill * .3)) continue;
+  const at = now - d * DAY;
+  for (const x of warmupOf(db, k.id, at).list) { const w = warmupOf(db, k.id, at); recalled(db, k.id, w, x, rnd() < .45 + k.skill * .5, at); }
+}
 db.close();
 console.log('Демодані додано. Логіни: teacher, teacher2, student1 … student12 (7 клас), student13 … student16 (дошкільнята). Пароль для всіх: demo123');

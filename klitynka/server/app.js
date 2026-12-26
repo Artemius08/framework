@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, shuffle, seeded, KID_TYPES } from './content.js';
-import { cleanLook, isMine, canOrder } from '../public/js/looks.js';
+import { BGS, GAMES, cleanLook, isMine, canOrder } from '../public/js/looks.js';
 import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
 import { inRequest, knowScale } from './lang.js';
 import { $, lang, isLang } from '../public/js/i18n.js';
@@ -21,6 +21,7 @@ import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
 import { createProblems } from './problems.js';
 import { award, earned, pathOf } from './path.js';
+import { warmupOf, knownOf, recalled, memoryOf, fadingOf, COIN } from './recall.js';
 import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
 import { grade, overview, classReport, assignmentReport, answerSheet, hardItems, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
@@ -703,18 +704,19 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     // Перші кроки нового вчителя: що вже зроблено, незалежно від обраного класу й періоду.
     const has = (sql) => !!db.get(`SELECT EXISTS(${sql}) n`, ctx.user.id).n, given = 'FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ?';
     const start = { students: has('SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE c.teacher_id = ?'), activities: has('SELECT 1 FROM activities WHERE teacher_id = ?'), assignments: has(`SELECT 1 ${given}`), results: has(`SELECT 1 FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND t.finished IS NOT NULL`) };
-    return { ...overview(db, ctx.user.id, cid, Math.max(0, Number(ctx.query.get('days')) || 0)), start };
+    const days = Math.max(0, Number(ctx.query.get('days')) || 0);
+    return { ...overview(db, ctx.user.id, cid, days), fading: fadingOf(db, ctx.user.id, cid, days ? Date.now() - days * 864e5 : 0), start };
   });
   const ownStudent = (ctx, id) => db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
       JOIN classes c ON c.id = m.class_id WHERE u.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();
-  on('teacher', 'GET', '/api/students/:id', (ctx, id) => { const u = ownStudent(ctx, id); const { now, later, fixed } = summary(mistakesOf(db, u.id, ctx.user.id)); return { ...u, ...studentReport(db, u.id, ctx.user.id), drill: { left: now + later, fixed } }; });
+  on('teacher', 'GET', '/api/students/:id', (ctx, id) => { const u = ownStudent(ctx, id); const { now, later, fixed } = summary(mistakesOf(db, u.id, ctx.user.id)); return { ...u, ...studentReport(db, u.id, ctx.user.id), drill: { left: now + later, fixed }, memory: memoryOf(db, u.id) }; });
 
   // ── Звіт для батьків ──
   const monthOf = (userId, teacherId) => {
     const u = db.get('SELECT name FROM users WHERE id = ?', userId), classes = db.all('SELECT c.name FROM classes c JOIN members m ON m.class_id = c.id WHERE m.user_id = ? AND c.teacher_id = ? ORDER BY c.name', userId, teacherId).map((c) => c.name);
     if (!u || !classes.length) fail(404, $('Цей звіт уже не діє. Попросіть у вчителя новий'));
     knowScale(teacherScale(teacherId));
-    return { name: u.name, classes, teacher: db.get('SELECT name FROM users WHERE id = ?', teacherId).name, scale: scale(), ...parentReport(db, userId, teacherId) };
+    return { name: u.name, classes, teacher: db.get('SELECT name FROM users WHERE id = ?', teacherId).name, scale: scale(), memory: memoryOf(db, userId, new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)), ...parentReport(db, userId, teacherId) };
   };
   on('teacher', 'GET', '/api/students/:id/month', (ctx, id) => { const u = ownStudent(ctx, id); return { ...monthOf(u.id, ctx.user.id), key: db.get('SELECT token FROM parents WHERE teacher_id = ? AND user_id = ?', ctx.user.id, u.id)?.token ?? null }; });
   on('teacher', 'POST', '/api/students/:id/parent', (ctx, id) => {
@@ -846,13 +848,14 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('student', 'POST', '/api/my/attempts/:id/finish', (ctx, id) => { finish(ownAttempt(ctx, id).t.id, Date.now()); return {}; });
 
   // ── Робота над помилками з усіх вправ. На оцінки не впливає ──
+  /** Окремі пункти різних вправ як одне тренування. */
+  const mix = (list, kid) => { const seed = Date.now() % 1e6; return { type: 'mixed', kid, look: cleanLook(null, kid), names: Object.assign({}, ...list.map((x) => x.content.names)), voices: Object.assign({}, ...list.map((x) => x.content.voices)), items: list.map((x, n) => ({ ...drillItem(x.type, x.content, x.item, seed + n), i: x.key, from: x.title })) }; };
   on('student', 'GET', '/api/my/mistakes', (ctx) => summary(mistakesOf(db, ctx.user.id)));
   on('student', 'GET', '/api/my/mistakes/preview', (ctx) => {
     const due = mistakesOf(db, ctx.user.id).filter((x) => x.state === 'now'), kid = due.filter((x) => x.kid).length * 2 > due.length;
     // Дошкільні й шкільні завдання виглядають по-різному, тож за один раз беремо один вид.
     const list = mixed(due.filter((x) => x.kid === kid)); if (!list.length) fail(404, $('Помилок для повторення зараз немає'));
-    const seed = Date.now() % 1e6;
-    return { type: 'mixed', kid, look: cleanLook(null, kid), names: Object.assign({}, ...list.map((x) => x.content.names)), voices: Object.assign({}, ...list.map((x) => x.content.voices)), items: list.map((x, n) => ({ ...drillItem(x.type, x.content, x.item, seed + n), i: x.key, from: x.title })) };
+    return mix(list, kid);
   });
   on('student', 'POST', '/api/my/mistakes/check', (ctx) => {
     const x = mistakesOf(db, ctx.user.id).find((m) => m.key === ctx.body.item) ?? missing(), given = answerOf(ctx.body), correct = isCorrect(x.type, x.answer, given, x.also);
@@ -860,6 +863,20 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (!correct || x.state === 'now') db.run('INSERT OR REPLACE INTO drills VALUES (?,?,?,?,?)', ctx.user.id, x.assignment, x.item, correct ? Math.min(ENOUGH, x.streak + 1) : 0, Date.now());
     const news = correct && award(db, ctx.user.id);
     return { correct, answer: x.answer, why: x.why, ...(news && (news.gift || news.badges.length) && { news: { badges: news.badges, gift: news.gift } }) };
+  });
+
+  // ── Розминка дня: чи не забулося те, що вже знали. На оцінки не впливає ──
+  /** Щодня інший світ і сюжет, щоб розминка не приїдалася. */
+  const dressOf = (day, kid) => { const k = Math.round(Date.parse(day) / 864e5), bgs = Object.keys(BGS).filter((b) => b !== 'zoshyt'), games = Object.keys(GAMES).filter((g) => g !== 'none'); return cleanLook({ bg: bgs[(k * 5) % bgs.length], game: games[k % games.length], hero: 'local', ...(!kid && { points: 'on' }) }, kid); };
+  on('student', 'GET', '/api/my/warmup', (ctx) => { const w = warmupOf(db, ctx.user.id); return { n: w.n, ok: w.ok, left: w.list.length, bg: dressOf(w.day, w.kid).bg, coin: COIN }; });
+  on('student', 'GET', '/api/my/warmup/preview', (ctx) => {
+    const { list, kid, day } = warmupOf(db, ctx.user.id); if (!list.length) fail(404, $('На сьогодні розминку вже пройдено'));
+    return { ...mix(list, kid), look: dressOf(day, kid) };
+  });
+  on('student', 'POST', '/api/my/warmup/check', (ctx) => {
+    const w = warmupOf(db, ctx.user.id), x = w.due.find((m) => m.key === ctx.body.item), y = x ?? knownOf(db, ctx.user.id).find((m) => m.key === ctx.body.item) ?? missing(), given = answerOf(ctx.body), correct = isCorrect(y.type, y.answer, given, y.also);
+    const coins = recalled(db, ctx.user.id, w, y, correct), news = award(db, ctx.user.id);
+    return { correct, answer: y.answer, why: y.why, coins, ...((news.gift || news.badges.length) && { news: { badges: news.badges, gift: news.gift } }) };
   });
 
   // ── Свій герой: монети лише за виконані завдання, справжніх грошей тут немає ──

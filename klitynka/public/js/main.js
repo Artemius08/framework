@@ -13,6 +13,7 @@ import { heroPage, coins } from './hero.js';
 import { heroPic, setMine } from './game.js';
 import { sharedLibrary, sharedItem } from './shared.js';
 import { mistakes } from './mistakes.js';
+import { warmup } from './warmup.js';
 import { account, forgot, reset } from './account.js';
 import { startOffline, flush, forget } from './offline.js';
 import './install.js';
@@ -47,7 +48,7 @@ const ROUTES = {
     ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/activities/(\\d+)/print', ([id]) => print.sheetPage(id)], ['/activities/(\\d+)/runs', ([id]) => H.runs(id)], ['/folders/(\\d+)/runs', ([id]) => kit.kitRuns(id)], ['/activities/(\\d+)/teams', ([id]) => board.teams(`/activities/${id}`, `/activities/${id}/preview`)], ['/library/(\\d+)/teams', ([id]) => board.teams(`/library/${id}`, `/library/${id}`)], ['/students/(\\d+)/month', ([id]) => parents.month(id)], ['/live/(\\d{6})', ([c]) => G.host(c)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)], ['/(assignments|classes)/(\\d+)/diplomas', ([from, id]) => dip.diplomaPage(from, id, user)],
     ['/library', L.library], ['/library/(\\d+)', ([id]) => L.libraryItem(id)], ['/library/shared', sharedLibrary], ['/library/shared/(\\d+)', ([id]) => sharedItem(id)],
     ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/classes/(\\d+)/cards', ([id]) => cards.cardsPage(id)], ['/login', () => already()], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
-  student: [['/', () => S.tasks(user)], ['/account', () => account(setUser)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress], ['/mistakes', mistakes], ['/login', () => already()], ['/hero', () => heroPage(user, () => header('/hero'))]],
+  student: [['/', () => S.tasks(user)], ['/account', () => account(setUser)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress], ['/mistakes', mistakes], ['/warmup', warmup], ['/login', () => already()], ['/hero', () => heroPage(user, () => header('/hero'))]],
   guest: [['/', home.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
 };
 const NAV = {
@@ -59,7 +60,7 @@ const tune = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('
 const otherLang = () => { const to = lang() === 'uk' ? 'en' : 'uk'; return h('button', { type: 'button', class: 'btn quiet lang', lang: to, 'aria-label': LANGS[to], onclick: () => { if (leaving()) setLang(to); } }, to === 'en' ? 'EN' : 'УКР'); };
 function header(path) {
   const role = user?.role ?? 'guest', nav = user?.owner ? [...NAV.teacher, ['/site', $('Сайт'), '🏠']] : NAV[role];
-  const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat|mistakes)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : p === '/activities' ? /^\/(activities|folders)/.test(path) : path.startsWith(p));
+  const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat|mistakes|warmup)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : p === '/activities' ? /^\/(activities|folders)/.test(path) : path.startsWith(p));
   for (const r of ['teacher', 'student', 'guest']) document.body.classList.toggle(r, r === role);
   top.replaceChildren(h('div', { class: 'bar' },
     h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),

@@ -12,7 +12,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const cut = (t, n) => { if (t.length <= n) return t; const x = t.slice(0, n - 1); return `${x.slice(0, Math.max(x.lastIndexOf(' '), n * 0.6))}…`; };
 const kind = (type) => { const [name, text] = (TYPES[type] ?? KID_TYPES[type]); return { name: $(name), text: $(text) }; };
 /** Адреси кабінетів. Їхній вміст бачить лише той, хто увійшов, тому пошуковикам вони не потрібні. */
-const CABINET = /^\/(account|site|folders\/\d+\/runs|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/teams)?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|hero|login|forgot|register\/student|reset|p|r|gp)$/;
+const CABINET = /^\/(account|site|folders\/\d+\/runs|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/teams)?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|warmup|hero|login|forgot|register\/student|reset|p|r|gp)$/;
 /** Відкриті сторінки, які варто знаходити через пошук. */
 export const FOUND = ['/', '/training', '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
 

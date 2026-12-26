@@ -528,7 +528,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 .week .coins{vertical-align:middle;padding:0}.week .coins img{width:20px;height:20px}.week.met p{color:var(--ok);font-weight:600}
 @keyframes pop{from{transform:scale(0) rotate(-40deg)}}
 .badges{margin-bottom:20px}.badges-top{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
-.badges ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:22px 16px}
+.badges ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:22px 14px}
 .badges li{text-align:center;display:grid;align-content:start;justify-items:center;gap:3px}.badges li>b{line-height:1.25;margin-top:4px}
 .badges .cell,.badges .blank{width:132px;aspect-ratio:5/4}.badges li:not(.got)>b{color:var(--soft)}
 .badges .blank{position:relative;display:grid;place-items:center}.badges .blank::before{content:"";position:absolute;width:74px;height:74px;border:2px dashed #a9bede;border-radius:10px;transform:scaleY(.6) rotate(45deg);top:32px;background:var(--desk)}
@@ -720,3 +720,9 @@ body.wait::before{content:"";position:fixed;z-index:999;left:0;top:0;height:4px;
 .old-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 18px;padding:10px 16px;background:#fff3c9;color:#4a3300;font-weight:600;text-align:center}.old-bar button{border:0;border-radius:10px;background:#4a3300;color:#fff;font:inherit;padding:8px 16px;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.boot-cell i,body.wait::before{animation:none}.boot{opacity:1;animation:none}}
 @media print{.old-bar,body.wait::before{display:none}}
+
+/* Розминка дня */
+.warm{display:flex;align-items:center;gap:22px;margin:26px 0;padding:16px 26px 18px 18px;border-radius:26px;background:#fff;box-shadow:0 6px 0 #14204a1f}.warm .cell{flex:none;width:132px}.warm>div{flex:1;min-width:0}.warm h2{font-size:1.5rem;margin:0 0 4px}.world .warm h2{background:none;padding:0;box-shadow:none}.warm p{margin:0}.warm-pay{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.warm ol{list-style:none;display:flex;gap:7px;margin:12px 0 0;padding:0}.warm li{width:30px;height:12px;border-radius:5px;background:#dfe6f6}.warm li.on{background:#ffc93d}
+.warm.met{padding:8px 24px 8px 14px}.warm.met .cell{width:84px}.warm.met h2{font-size:1.15rem}.warm.met ol{display:none}
+@media(max-width:640px){.warm{flex-wrap:wrap;gap:10px 14px;padding:12px 16px 16px}.warm .cell{width:92px}.warm h2{font-size:1.25rem}.warm .btn{width:100%}.warm-pay{white-space:normal}}

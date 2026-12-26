@@ -60,6 +60,13 @@ export function openDb(file) {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
       item INTEGER NOT NULL, streak INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, assignment_id, item));
+    -- Розминка дня: на якій сходинці запитання (що вища, то рідше питаємо) і скільки відповідей було того дня.
+    CREATE TABLE IF NOT EXISTS recalls (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+      item INTEGER NOT NULL, step INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, assignment_id, item));
+    CREATE TABLE IF NOT EXISTS warmups (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, day TEXT NOT NULL, n INTEGER NOT NULL, ok INTEGER NOT NULL, PRIMARY KEY (user_id, day));
     CREATE TABLE IF NOT EXISTS reports (
       activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, reason TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (activity_id, user_id));

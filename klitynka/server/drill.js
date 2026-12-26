@@ -36,16 +36,18 @@ function drill(type, content, item, seed) {
   return options.length > 1 ? { kind: 'ask', prompt: it.prompt, options } : { kind: 'typing', prompt: it.prompt };
 }
 
-/**
- * Усі помилки з останніх спроб. state: now — час повторити, later — раз уже виправлено, чекаємо два дні, fixed — виправлено.
- * Завдання, де вчитель не показує відповідей, сюди не потрапляють: тренування їх розкрило б.
- */
-export function mistakesOf(db, userId, teacherId = null, now = Date.now()) {
-  const last = db.all(`SELECT a.*, t.id attempt, t.level, t.finished FROM attempts t JOIN assignments a ON a.id = t.assignment_id
+/** Остання здана спроба кожного завдання. Завдання, де вчитель не показує відповідей, сюди не потрапляють: тренування їх розкрило б. */
+export const lastWorks = (db, userId, teacherId = null) => db.all(`SELECT a.*, t.id attempt, t.level, t.finished FROM attempts t JOIN assignments a ON a.id = t.assignment_id
     JOIN classes c ON c.id = a.class_id JOIN members m ON m.class_id = a.class_id AND m.user_id = t.user_id
     WHERE t.user_id = ? AND a.show_answers = 1 AND (? IS NULL OR c.teacher_id = ?)
       AND t.id = (SELECT MAX(id) FROM attempts WHERE assignment_id = a.id AND user_id = t.user_id AND finished IS NOT NULL)
     ORDER BY t.finished DESC`, userId, teacherId, teacherId);
+
+/**
+ * Усі помилки з останніх спроб. state: now — час повторити, later — раз уже виправлено, чекаємо два дні, fixed — виправлено.
+ */
+export function mistakesOf(db, userId, teacherId = null, now = Date.now()) {
+  const last = lastWorks(db, userId, teacherId);
   const drills = new Map(db.all('SELECT * FROM drills WHERE user_id = ?', userId).map((d) => [`${d.assignment_id}:${d.item}`, d]));
   return last.filter((a) => canDrill(a.type)).flatMap((a) => {
     const content = contentAt(a, a.level), right = new Set(db.all('SELECT item FROM answers WHERE attempt_id = ? AND correct = 1', a.attempt).map((x) => x.item));

@@ -36,5 +36,5 @@ export async function heroPage(user, onchange) {
   const quality = h('select', { onchange: (e) => { setGraphics(e.target.value); stand(); } }, [['auto', $('Сама обирається під пристрій')], ['high', $('Гарна')], ['low', $('Проста')], ['off', $('Без тривимірного світу')]].map(([v, t]) => h('option', { value: v, selected: graphics() === v }, t)));
   draw(); requestAnimationFrame(stand);
   return h('div', { class: 'page wide hero-page' }, h('div', { class: 'hero-side' }, h('div', { class: 'hero-top' }, h('h1', null, $('Мій герой')), purse), show,
-    h('p', { class: 'small' }, $('Монети дають за виконані завдання: 5 за правильну відповідь і ще 10 за першу здачу. Краща спроба приносить різницю. За ціль тижня — ще 30.')), h('label', { class: 'f' }, $('Графіка в іграх'), quality)), shop);
+    h('p', { class: 'small' }, $('Монети дають за виконані завдання: 5 за правильну відповідь і ще 10 за першу здачу. Краща спроба приносить різницю. За кожну правильну відповідь у розминці дня – 2, за ціль тижня – ще 30.')), h('label', { class: 'f' }, $('Графіка в іграх'), quality)), shop);
 }
