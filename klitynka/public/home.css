@@ -157,3 +157,4 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
 :is(.h-memo li,.mm-grid)>i.new,.h-memo li.new>i{background:#cfe0ff}.mm-grid i.ask,.h-memo li:not(.new)>i{background:var(--sun);box-shadow:0 3px 0 #c99e00}
 @media(prefers-reduced-motion:no-preference){.mm-grid i{opacity:0;scale:.4}.go .mm-grid i,.go.mm-box i{animation:mm .32s calc(var(--d)*20ms) cubic-bezier(.3,1.5,.5,1) both}.go.mm-box i.ask{animation-duration:.6s}@keyframes mm{from{opacity:0;scale:.4}to{opacity:1;scale:1}}}
 @media(max-width:900px){.h-memo .in{grid-template-columns:minmax(0,1fr)}.h-memo ol{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
+.h-shelf .all{display:flex;flex-wrap:wrap;gap:12px}@media(max-width:560px){.h-shelf .all .btn{flex:1 0 100%}}
