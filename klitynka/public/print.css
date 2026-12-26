@@ -95,3 +95,7 @@
 
 .p-spots>div{break-inside:avoid;margin-bottom:26px}.p-spots>div>div{display:grid;grid-template-columns:1fr 1fr;gap:18px}.p-spot{width:100%;border:1.5px solid #888;border-radius:10px}.p-spot .df-bg{opacity:.35}
 .p-peek>div{display:flex;gap:6px;align-items:center;border:1.5px solid #888;border-radius:10px;padding:6px 10px}.p-peek .pic{width:44px;height:44px}
+/* Робочий зошит: заголовок не лишається сам унизу сторінки; економний друк кладе шкільні вправи одну за одною */
+.paper h2,.answers h3,.p-task{break-after:avoid}.answers li{break-inside:avoid}
+@media print{.p-flow{margin-top:20px;padding-top:14px!important;border-top:1.2px dashed #9aa5bd!important}.p-flow .p-list>li{padding-bottom:12px}.p-flow .p-top{display:none}}
+@media screen{.p-flow{margin-top:24px}}

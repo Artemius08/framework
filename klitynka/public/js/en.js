@@ -640,6 +640,7 @@ export default {
   "Дуже складний": "Very hard",
   "Дякуємо за участь": "Thank you for playing",
   "Дякуємо, скаргу надіслано": "Thank you, the report has been sent",
+  "Економити папір": "Save paper",
   "Електронна пошта": "Email",
   "Електронна пошта або адреса сторінки. Її побачать усі": "Email or page address. Everyone will see it",
   "Є за що похвалити: {0}.": "Something to praise: {0}.",
