@@ -81,7 +81,7 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
 .sheetgrid .pic{width:58px;height:58px;margin-bottom:12px;transition:transform .35s cubic-bezier(.3,1.7,.5,1)}.sheetgrid li:hover .pic{transform:translateY(-5px) scale(1.12)}
 .sheetgrid span{color:var(--soft);font-size:.93rem}.sheetgrid b{font-size:1.06rem}
 
-.h-last{background:var(--sun);overflow:clip}.h-last .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:24px;min-height:460px;padding-block:56px}.h-last .row{margin-top:30px}
+.h-last{background:var(--sun);overflow:clip}.h-last .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:24px;min-height:460px;padding-block:56px}.h-last .row{margin-top:30px}.h-last .lead{max-width:25em;text-wrap:balance}
 .h-last .btn:not(.main){border-color:#0000;background:#fff}
 .h-tiles{position:relative;align-self:stretch}.h-tiles img{position:absolute;width:min(30vw,440px);height:auto}.h-tiles img:first-child{right:0;bottom:-90px}.h-tiles img:last-child{right:min(21vw,300px);top:-70px}
 .h-foot{background:#fff;text-align:left;padding:56px 0 48px;font-size:1rem}.h-foot .in{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(4,minmax(0,1fr));gap:36px 28px}

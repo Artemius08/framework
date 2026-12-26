@@ -2095,7 +2095,7 @@ export default {
   "Сцени": "Scenes",
   "сцену {0}": "scene {0}",
   "Сюди потрапляють видалені вправи, класи й завдання.": "Deleted exercises, classes and assignments end up here.",
-  "Та сама вправа стає охайним аркушем із відповідями окремо.": "The same exercise turns into a neat worksheet with the answers on a separate page.",
+  "Та сама вправа стає охайним аркушем, а ціла папка – робочим зошитом із відповідями в кінці.": "The same exercise becomes a neat sheet, and a whole folder becomes a workbook with answers at the end.",
   "Таблицю результатів приховано": "The results table is hidden",
   "Таблиця результатів": "Results table",
   "Таємна картина": "Secret picture",

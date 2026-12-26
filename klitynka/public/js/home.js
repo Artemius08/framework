@@ -59,14 +59,14 @@ const lessons = () => {
   return h('section', { class: 'h-ways' }, h('div', { class: 'in' }, h('h2', null, $('Одна вправа, три уроки')), h('div', { class: 'ways' },
     h('article', null, h('div', { class: 'm-box' }, tv), h('h3', null, $('Гра з усім класом')), h('p', null, $('Запитання на дошці, відповіді з телефонів. Учні вводять код, змагаються на швидкість, а наприкінці на них чекає п’єдестал.'))),
     h('article', null, h('div', { class: 'm-box' }, h('div', { class: 'm-qr' }, qr(`${location.origin}/training`), h('small', null, $('Код справжній: наведіть камеру'))), phone), h('h3', null, $('За посиланням')), h('p', null, $('Учень наводить камеру, пише ім’я і починає. Реєстрації немає, а результат бачите ви.'))),
-    h('article', null, h('div', { class: 'm-box' }, h('div', { class: 'm-paper under', 'aria-hidden': 'true' }), sheet), h('h3', null, $('На папері')), h('p', null, $('Та сама вправа стає охайним аркушем із відповідями окремо.'))))));
+    h('article', null, h('div', { class: 'm-box' }, h('div', { class: 'm-paper under', 'aria-hidden': 'true' }), sheet), h('h3', null, $('На папері')), h('p', null, $('Та сама вправа стає охайним аркушем, а ціла папка – робочим зошитом із відповідями в кінці.'))))));
 };
 
 const CREW = ['robot', 'owl', 'kozak', 'penguin', 'fox', 'kozachka', 'lion', 'dino', 'unicorn', 'elephant'];
 const kids = (library) => {
   const L = LINES[lang()], say = [[L.yes[2], 'joy'], [L.no[0], 'soft'], [L.end3[0], 'joy']], shelf = h('div', { class: 'h-shelf' });
   const talk = say.map(([t]) => h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; talk.forEach((x) => x.classList.toggle('on', x === b)); await speak(t, { lang: lang(), asked: true }); b.classList.remove('on'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M8 5.5v13l11-6.5z' })), t));
-  library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 10), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'))); }).catch(() => {});
+  library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 12), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'))); }).catch(() => {});
   return h('section', { class: 'h-kids' }, h('div', { class: 'crew', 'aria-hidden': 'true' }, CREW.map((k) => h('img', { src: `/game/big-${k}.webp`, alt: '', loading: 'lazy' }))), h('div', { class: 'h-hill' }, h('div', { class: 'in' },
     h('div', { class: 'kids-top' }, h('div', null, h('h2', null, $('Готуємося до школи')), h('p', { class: 'lead' }, $('Завдання звучать уголос, наступне відкривається саме, а герой біжить уперед після кожної відповіді. Читати дитині ще не потрібно.'))),
       h('div', { class: 'talk', role: 'group', 'aria-label': $('Послухайте виховательку') }, h('h3', null, $('Послухайте виховательку')), talk)), shelf)));
