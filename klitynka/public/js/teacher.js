@@ -108,8 +108,10 @@ export async function activities() {
 }
 export async function preview(id) {
   const [{ title, stage, switcher }, { live, type }] = await Promise.all([practice(`/activities/${id}`), get(`/activities/${id}/runs`)]);
-  return h('div', { class: 'page' }, link($('До вправ'), '/activities', 'back'),
-    head(title, $('Так вправу бачить учень. Результат перегляду не зберігається.'), link($('Редагувати'), `/activities/${id}/edit`, 'btn quiet'), link($('Друкувати'), `/activities/${id}/print`, 'btn quiet'), btn($('Інший вид'), () => remakeDialog({ id }), 'btn'), btn($('Посилання'), () => shareDialog({ id, title }), 'btn'), canTeams(type) && link($('Командна гра'), `/activities/${id}/teams`, 'btn'), live && btn($('Гра з класом'), () => { liveDialog({ id: Number(id), title }); }), btn($('Задати класу'), () => assignDialog({ id: Number(id), title }), 'main')), switcher, stage);
+  // На вузькому екрані все, крім головної кнопки, ховається в меню «Ще»: вправі потрібне місце.
+  const edit = (c) => link($('Редагувати'), `/activities/${id}/edit`, `btn ${c}`), share = (c) => btn($('Посилання'), () => shareDialog({ id, title }), c), play = (c) => live && btn($('Гра з класом'), () => { liveDialog({ id: Number(id), title }); }, c);
+  return h('div', { class: 'page slim mine' }, link($('До вправ'), '/activities', 'back'),
+    head(title, null, edit('quiet lg'), more($('Інші дії з вправою'), edit('quiet sm'), share('quiet sm'), play('quiet sm'), link($('Друкувати'), `/activities/${id}/print`, 'btn quiet'), btn($('Інший вид'), () => remakeDialog({ id }), 'quiet'), canTeams(type) && link($('Командна гра'), `/activities/${id}/teams`, 'btn quiet')), share('lg'), play('lg'), btn($('Задати класу'), () => assignDialog({ id: Number(id), title }), 'main')), switcher, stage);
 }
 
 // ── Редактор ──
