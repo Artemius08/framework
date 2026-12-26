@@ -85,7 +85,7 @@ test('спільна бібліотека: видно лише відкрите,
   assert.equal((await t('GET', '/api/activities')).body.find((x) => x.id === a).taken, 2);
   assert.equal((await t('GET', '/api/activities')).body.find((x) => x.id === mine), undefined);
   // Автор прибрав вправу й картинку, копія працює.
-  await t('POST', `/api/activities/${a}/publish`, { on: false }); assert.equal(await o.file(pic.id), 404); await t('DELETE', `/api/activities/${a}`); assert.equal((await t('DELETE', `/api/files/${pic.id}`)).status, 200); assert.equal(await o.file(own), 200);
+  await t('POST', `/api/activities/${a}/publish`, { on: false }); assert.equal(await o.file(pic.id), 404); await t('DELETE', `/api/activities/${a}`); await t('DELETE', '/api/trash'); assert.equal((await t('DELETE', `/api/files/${pic.id}`)).status, 200); assert.equal(await o.file(own), 200);
   // Чужу копію без змін і готову вправу вдруге не викласти.
   const c = await act(t, { content: quiz(['5 + 5', '10', '11']) }); await t('POST', `/api/activities/${c}/publish`);
   const copy = (await o('POST', `/api/shared/${c}/add`)).body.id; assert.equal((await o('POST', `/api/activities/${copy}/publish`)).status, 409);

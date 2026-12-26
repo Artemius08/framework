@@ -695,3 +695,8 @@ body:has(main .sticky) #toast{bottom:92px}@media(max-width:900px){body.teacher:h
 .catalog.open .cat-top{background:var(--panel,#eef3fb);border-radius:20px;padding:10px;margin-inline:-4px}.world .catalog.open .cat-top{background:#ffffffd9}
 .lib-row{margin-bottom:12px;gap:10px}
 }
+/* Повідомлення з кнопкою й кошик */
+#toast.act{pointer-events:auto;display:flex;align-items:center;gap:18px;padding:8px 10px 8px 20px;border-radius:14px}#toast button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--sun);color:#16224f;font:inherit;font-weight:700;cursor:pointer}#toast button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.bin-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:26px 0 0}
+.bin{list-style:none;margin:0;padding:0;display:grid;gap:12px}.bin li{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:6px 18px;align-items:center;background:#fff;border-radius:18px;padding:16px 20px;box-shadow:0 4px 0 #14204a14}.bin-pic{width:64px;height:64px;display:grid;place-items:center;border-radius:16px;background:var(--pen-tint)}.bin-pic .pic{width:42px;height:42px}.bin h2{font-size:1.1rem;margin:0;overflow-wrap:anywhere}.bin p{margin:3px 0 0}
+@media(max-width:700px){.bin li{grid-template-columns:48px minmax(0,1fr);padding:14px}.bin-pic{width:48px;height:48px}.bin-pic .pic{width:32px;height:32px}.bin .row{grid-column:1/-1}}

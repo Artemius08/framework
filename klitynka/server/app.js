@@ -10,6 +10,7 @@ import { $, lang, isLang } from '../public/js/i18n.js';
 import { scale } from '../public/js/scale.js';
 import { mountAccount, dropUser } from './account.js';
 import { mountOwner } from './owner.js';
+import { mountTrash, sweep } from './trash.js';
 import { createMail } from './mail.js';
 import { LIMITS, sniff, range, newFileId } from './files.js';
 import { voicedOf } from './voice-lines.js';
@@ -87,7 +88,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   const secure = (req) => trustProxy && req.headers['x-forwarded-proto'] === 'https';
   const startSession = (ctx, userId) => {
     const token = newToken();
-    db.run('DELETE FROM sessions WHERE expires < ?', Date.now());
+    db.run('DELETE FROM sessions WHERE expires < ?', Date.now()); sweep(db);
     db.run('INSERT INTO sessions VALUES (?,?,?)', tokenHash(token), userId, Date.now() + SESSION_MS);
     ctx.res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MS / 1000}${secure(ctx.req) ? '; Secure' : ''}`);
   };
@@ -96,7 +97,9 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return p;
   };
 
+  const newCode = () => { let code; do code = randomCode(6); while (db.get('SELECT 1 FROM classes WHERE code = ?', code)); return code; };
   const { room, emailInput } = mountAccount({ on, db, fail, throttle, trial, ipOf, password, publicUser: (u) => publicUser(u), mail, base });
+  const toTrash = mountTrash({ on, db, fail, missing, room, newCode });
 
   on(null, 'POST', '/api/register', async (ctx) => {
     const { role, name, login, password: p } = ctx.body;
@@ -143,8 +146,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'POST', '/api/classes', (ctx) => {
     const name = cleanText(ctx.body.name, $('Назва класу'), 60);
     room(ctx, 'classes');
-    let code;
-    do code = randomCode(6); while (db.get('SELECT 1 FROM classes WHERE code = ?', code));
+    const code = newCode();
     return { id: db.insert('INSERT INTO classes (teacher_id,name,code,created) VALUES (?,?,?,?)', ctx.user.id, name, code, Date.now()), name, code };
   });
   on('teacher', 'GET', '/api/classes/:id', (ctx, id) => classReport(db, ownClass(ctx, id)));
@@ -152,7 +154,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     db.run('UPDATE classes SET name = ? WHERE id = ?', cleanText(ctx.body.name, $('Назва класу'), 60), ownClass(ctx, id).id);
     return {};
   });
-  on('teacher', 'DELETE', '/api/classes/:id', (ctx, id) => { db.run('DELETE FROM classes WHERE id = ?', ownClass(ctx, id).id); return {}; });
+  on('teacher', 'DELETE', '/api/classes/:id', (ctx, id) => { const c = ownClass(ctx, id); return toTrash(ctx, 'class', c, { students: db.get('SELECT COUNT(*) n FROM members WHERE class_id = ?', c.id).n, tasks: db.get('SELECT COUNT(*) n FROM assignments WHERE class_id = ?', c.id).n }); });
   const memberOf = (ctx, cid, uid) => db.get('SELECT * FROM members WHERE class_id = ? AND user_id = ?', ownClass(ctx, cid).id, Number(uid)) ?? missing();
   on('teacher', 'DELETE', '/api/classes/:id/students/:uid', (ctx, cid, uid) => {
     const m = memberOf(ctx, cid, uid);
@@ -294,7 +296,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     db.run('UPDATE activities SET title=?, subject=?, type=?, content=?, look=?, variants=?, lang=?, updated=?, lib=? WHERE id=?', ...next, Date.now(), a.lib && !own ? 1 : 0, a.id);
     return { id: a.id };
   });
-  on('teacher', 'DELETE', '/api/activities/:id', (ctx, id) => { db.run('DELETE FROM activities WHERE id = ?', ownActivity(ctx, id).id); return {}; });
+  on('teacher', 'DELETE', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return toTrash(ctx, 'activity', a, { type: a.type, subject: a.subject }); });
   on('teacher', 'POST', '/api/activities/:id/copy', (ctx, id) => {
     const a = ownActivity(ctx, id); room(ctx, 'activities');
     return toFolder(db.insert(ADD_ACTIVITY, $`${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, a.look, a.variants, a.lang, ctx.user.id, Date.now()), a.folder);
@@ -385,7 +387,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   /** Перезаписані фрази, яких уже немає в жодній вправі чи завданні, за тиждень звільняють місце. */
   const dropSpare = (me) => { const uses = (t) => `COALESCE(${t}.content, '') || COALESCE(${t}.variants, '') LIKE '%' || f.id || '%'`;
     db.run(`DELETE FROM files WHERE id IN (SELECT f.id FROM files f WHERE f.teacher_id = ? AND f.kind = 'voice' AND f.created < ? AND NOT EXISTS (SELECT 1 FROM activities a WHERE a.teacher_id = f.teacher_id AND ${uses('a')})
-      AND NOT EXISTS (SELECT 1 FROM assignments s JOIN classes c ON c.id = s.class_id WHERE c.teacher_id = f.teacher_id AND ${uses('s')}))`, me, Date.now() - 7 * 864e5); };
+      AND NOT EXISTS (SELECT 1 FROM assignments s JOIN classes c ON c.id = s.class_id WHERE c.teacher_id = f.teacher_id AND ${uses('s')})
+      AND NOT EXISTS (SELECT 1 FROM trash t WHERE t.teacher_id = f.teacher_id AND t.data LIKE '%' || f.id || '%'))`, me, Date.now() - 7 * 864e5); };
   // Тип application/octet-stream чужий сайт не може надіслати без дозволу браузера, тож підробити завантаження не вийде.
   on('teacher', 'POST', '/api/files', async (ctx) => {
     const kind = ctx.query.get('kind');
@@ -416,6 +419,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const f = db.get('SELECT id, kind FROM files WHERE id = ? AND teacher_id = ?', id, ctx.user.id) ?? missing();
     if (f.kind === 'pic' || f.kind === 'voice') {
       const used = db.get('SELECT title FROM activities WHERE teacher_id = ? AND content || COALESCE(variants, \'\') LIKE ?', ctx.user.id, `%${f.id}%`) ?? db.get('SELECT a.title FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND a.content || COALESCE(a.variants, \'\') LIKE ?', ctx.user.id, `%${f.id}%`);
+      const binned = !used && db.get('SELECT title FROM trash WHERE teacher_id = ? AND data LIKE ?', ctx.user.id, `%${f.id}%`);
+      if (binned) fail(409, $`Файл потрібен для «${binned.title}» у кошику. Спершу зітріть її там`);
       if (used) fail(409, f.kind === 'voice' ? $`Запис потрібен для «${used.title}»` : $`Картинка потрібна для «${used.title}». Спершу приберіть її звідти`);
     }
     // Вправи й завдання з цим файлом повертаються до типового оформлення.
@@ -689,7 +694,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     else db.run('DELETE FROM comments WHERE assignment_id = ? AND user_id = ?', a.id, user);
     return { text };
   });
-  on('teacher', 'DELETE', '/api/assignments/:id', (ctx, id) => { db.run('DELETE FROM assignments WHERE id = ?', ownAssignment(ctx, id).id); return {}; });
+  on('teacher', 'DELETE', '/api/assignments/:id', (ctx, id) => { const a = ownAssignment(ctx, id); return toTrash(ctx, 'assignment', a, { type: a.type, class: db.get('SELECT name FROM classes WHERE id = ?', a.class_id).name }); });
 
   // ── Учитель: аналітика ──
   on('teacher', 'GET', '/api/overview', (ctx) => {

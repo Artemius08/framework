@@ -79,6 +79,11 @@ export function openDb(file) {
       assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER, PRIMARY KEY (assignment_id, user_id));
     CREATE TABLE IF NOT EXISTS problems (id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, place TEXT NOT NULL, agent TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL);
+    -- Кошик: знімок видаленого з усіма результатами. people — чиї роботи всередині, щоб прибрати їх разом з обліковим записом.
+    CREATE TABLE IF NOT EXISTS trash (
+      id INTEGER PRIMARY KEY, teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, title TEXT NOT NULL, info TEXT NOT NULL, people TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS i_trash ON trash(teacher_id, at);
     CREATE INDEX IF NOT EXISTS i_folders ON folders(teacher_id);
     CREATE INDEX IF NOT EXISTS i_sessions ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS i_runs ON runs(activity_id);

@@ -47,10 +47,11 @@ export function saveCsv(name, rows) {
   h('a', { href: url, download: `${name}.csv` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export function toast(m) {
-  const t = document.getElementById('toast');
-  t.textContent = m; t.className = 'on';
-  clearTimeout(timer); timer = setTimeout(() => { t.className = ''; }, 3500);
+/** act — кнопка в повідомленні: {label, fn}. З нею воно тримається довше. */
+export function toast(m, act) {
+  const t = document.getElementById('toast'), hide = () => { t.className = ''; t.replaceChildren(); };
+  t.replaceChildren(h('span', null, m), act ? h('button', { type: 'button', onclick: () => { hide(); act.fn().catch((e) => toast(e.message)); } }, act.label) : ''); t.className = act ? 'on act' : 'on';
+  clearTimeout(timer); timer = setTimeout(hide, act ? 9000 : 3500);
 }
 /** Кнопка, що блокується на час запиту й показує помилку. */
 export const btn = (label, fn, cls = '', props = {}) => h('button', {

@@ -104,8 +104,9 @@ test('своя картинка: гостю видно лише в спільн�
   await t('POST', `/api/activities/${id}/share`, { on: false });
   assert.equal(await file(g), 404);
   assert.equal((await t('DELETE', `/api/files/${pic}`)).status, 409);
-  await t('DELETE', `/api/activities/${id}`);
-  assert.equal((await t('DELETE', `/api/files/${pic}`)).status, 200);
+  // Доки вправа в кошику, картинка ще може знадобитися.
+  await t('DELETE', `/api/activities/${id}`); assert.equal((await t('DELETE', `/api/files/${pic}`)).status, 409);
+  await t('DELETE', '/api/trash'); assert.equal((await t('DELETE', `/api/files/${pic}`)).status, 200);
 });
 
 test('жива гра: код, відповіді з телефонів, бали за швидкість, п’єдестал', async () => {

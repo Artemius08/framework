@@ -1,6 +1,7 @@
 // Обліковий запис: дані, пароль і його відновлення, завантаження своїх даних, видалення.
 import { $ } from '../public/js/i18n.js';
 import { hashPassword, checkPassword, newToken, tokenHash } from './auth.js';
+import { forget } from './trash.js';
 import { cleanText } from './content.js';
 import { inLang } from './lang.js';
 import { isLang } from '../public/js/i18n.js';
@@ -11,8 +12,10 @@ export const FREE = { activities: 10, classes: 1 };
 
 /** Видаляє обліковий запис. Учні, яких учитель створив списком, зникають разом із ним, якщо не вчаться в іншого вчителя. */
 export const dropUser = (db, u) => db.whole(() => {
+  const made = db.all("SELECT id FROM users WHERE made_by = ? AND role = 'student'", u.id).map((x) => x.id);
   if (u.role === 'teacher') db.run(`DELETE FROM users WHERE made_by = ? AND role = 'student' AND NOT EXISTS (SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE m.user_id = users.id AND c.teacher_id <> ?)`, u.id, u.id);
   db.run('DELETE FROM users WHERE id = ?', u.id);
+  for (const id of [u.id, ...made]) if (!db.get('SELECT 1 FROM users WHERE id = ?', id)) forget(db, id);
 });
 /** Одноразове посилання на новий пароль. Зберігаємо лише відбиток ключа. */
 export function newReset(db, userId, hours) {
