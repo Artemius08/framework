@@ -2118,6 +2118,7 @@ export default {
   "твердження {0}": "statement {0}",
   "Твердження {0}": "Statement {0}",
   "Твердження {0}: відповідь": "Statement {0}: answer",
+  "Те саме на екрані": "Play it on a screen",
   "Те, що забулося, з’явиться в розминці завтра, а решта – згодом. Так запам’ятовується надовго.": "What you forgot will come back tomorrow, the rest later. That is how things stick for good.",
   "Те, що ти пам’ятаєш, сайт питатиме дедалі рідше: через тиждень, три тижні, два місяці.": "What you remember will be asked less and less often: in a week, three weeks, two months.",
   "теж правильна": "also correct",
@@ -2522,6 +2523,7 @@ export default {
   "JPG, PNG або WebP. Найкраще горизонтальне зображення": "JPG, PNG or WebP. A horizontal picture works best",
   "MP3, M4A, OGG або WAV до 15 МБ. Грає по колу": "MP3, M4A, OGG or WAV up to 15 MB. It plays in a loop",
   "QR-код відкриває вхід із заповненим логіном і паролем. Картка — це ключ до кабінету, тож віддавайте її лише самому учневі або батькам.": "The QR code opens the login page with the username and password filled in. The card is the key to the account, so give it only to the student or their parents.",
+  "QR-код вправи": "QR code",
   "QR-код: {0}": "QR code: {0}",
   "She goes to school every day.; Вона щодня ходить до школи.": "She goes to school every day.; Talk about a daily habit",
 };

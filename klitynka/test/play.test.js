@@ -161,6 +161,10 @@ test('повторення: лише помилки, оцінка не змін�
 test('друк: аркуш учителя має відповіді, чужому й учневі закрито', async () => {
   const t = await person('teacher'), other = await person('teacher'), s = await person('student'), id = await make(t);
   const p = (await t('GET', `/api/activities/${id}/print`)).body;
+  // QR-код на аркуші з’являється лише для вправи, яку вчитель уже відкрив за посиланням.
+  assert.equal(p.share, null); const opened = (await t('POST', `/api/activities/${id}/share`, { on: true })).body.share;
+  assert.equal((await t('GET', `/api/activities/${id}/print`)).body.share, opened); await t('POST', `/api/activities/${id}/share`, { on: false });
+  assert.equal((await t('GET', `/api/activities/${id}/print`)).body.share, null);
   assert.deepEqual(p.items.map((x) => x.answer), ['4', '6']);
   if (p.second) { const o = p.second.items.map((x) => x.i); assert.notDeepEqual(o, p.view.items.map((x) => x.i)); assert.deepEqual([...o].sort((a, b) => a - b), p.view.items.map((x) => x.i)); }
   assert.equal((await other('GET', `/api/activities/${id}/print`)).status, 404);

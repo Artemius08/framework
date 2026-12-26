@@ -5,6 +5,8 @@ import { learnNames } from './pics.js';
 import { puzzlePart, wholePuzzle, dotsPaper, spotPaper } from './kidplay.js';
 import { canvas } from './paint.js';
 import { PAINTS } from './arts.js';
+import { qr } from './qr.js';
+import { siteBase, isLocal } from './share.js';
 
 /** Сітка філворда для вчителя: літери знайдених слів виділено. */
 function foundGrid(v) {
@@ -87,13 +89,16 @@ function body(v) {
   }
 }
 export async function sheetPage(id, ready = false) {
-  const r = await get(`/${ready ? 'library' : 'activities'}/${id}/print`);
+  const [r, base] = await Promise.all([get(`/${ready ? 'library' : 'activities'}/${id}/print`), siteBase()]);
+  // Код на аркуші веде до тієї самої вправи на екрані. Своя вправа отримує його, лише якщо вчитель уже відкрив її за посиланням.
+  const online = isLocal(base) ? '' : ready ? `${base}/try/${id}` : r.share ? `${base}/s/${r.share}` : '';
+  const code = online && h('input', { type: 'checkbox', checked: isKid(r.view.type), onchange: () => draw() });
   learnNames(r.view.names);
   // Буква правильного варіанта: за нею перевіряти швидше, ніж за текстом.
   const letter = (x, q) => { const k = isKid(r.view.type) ? -1 : (q?.options ?? []).findIndex((o) => (o.v ?? o) === x.answer); return k < 0 ? '' : `${ABC[k]}) `; };
   const type = r.view.type, answer = (x, q) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, letter(x, q), rich(x.answer)), x.why && h('span', { class: 'soft' }, `. ${x.why}`));
   const key = h('section', { class: 'paper answers' }), box = h('input', { type: 'checkbox', checked: !['maze', 'puzzle', 'dots', 'diff'].includes(type), onchange: () => draw() }), pair = r.second && h('input', { type: 'checkbox', onchange: () => draw() });
-  const sheet = (v, n) => h('section', { class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 ? 'p-next' : ''}` }, h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v), isKid(type) && !['memory', 'puzzle'].includes(type) && praise());
+  const sheet = (v, n) => h('section', { class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 ? 'p-next' : ''}` }, code?.checked && h('div', { class: 'p-code' }, qr(online), $('Те саме на екрані')), h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v), isKid(type) && !['memory', 'puzzle'].includes(type) && praise());
   const out = h('div');
   const draw = () => {
     const both = !!pair?.checked;
@@ -102,5 +107,5 @@ export async function sheetPage(id, ready = false) {
     out.replaceChildren(...(both ? [sheet(r.view, 1), sheet(r.second, 2)] : [sheet(r.view, 0)]), key);
   };
   draw();
-  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До вправи'), ready ? `/library/${id}` : `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Друк вправи')), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, pair && h('label', { class: 'check' }, pair, $('Два варіанти')), h('label', { class: 'check' }, box, $('Окремий аркуш із відповідями')), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До вправи'), ready ? `/library/${id}` : `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Друк вправи')), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, pair && h('label', { class: 'check' }, pair, $('Два варіанти')), code && h('label', { class: 'check' }, code, $('QR-код вправи')), h('label', { class: 'check' }, box, $('Окремий аркуш із відповідями')), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
 }

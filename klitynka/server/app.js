@@ -318,7 +318,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     let second; for (let k = 1; canOrder(type) && view.items.length > 1 && !second && k < 50; k++) { const v = inOrder(viewOf(type, content, seed + k * 1000), { order: 'mix' }, seed + k); if (String(v.items.map((x) => x.i)) !== first) second = v; }
     return { title, subject, view, items: itemsOf(type, content), ...(second && { second }) };
   };
-  on('teacher', 'GET', '/api/activities/:id/print', (ctx, id) => { const a = ownActivity(ctx, id); return printed(a, JSON.parse(a.content), a.id); });
+  on('teacher', 'GET', '/api/activities/:id/print', (ctx, id) => { const a = ownActivity(ctx, id); return { ...printed(a, JSON.parse(a.content), a.id), share: a.share ?? null }; });
   // Аркуш готової вправи містить відповіді, тож його бачать лише вчителі.
   on('teacher', 'GET', '/api/library/:id/print', (ctx, id) => { const a = fromLibrary(id); return printed(a, a.content, Number(id) + 1); });
 
