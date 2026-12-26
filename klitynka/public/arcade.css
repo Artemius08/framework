@@ -245,3 +245,5 @@
 @media(max-width:640px){.playways{margin-bottom:8px;width:100%;padding:5px 6px;gap:3px;overflow-x:auto;scrollbar-width:none;scroll-padding:40px}.playways button{flex:1 0 50px;width:50px;height:44px}}
 @media(max-width:640px){.arc.bulky .aop .lab{font-size:.88rem;padding-inline:7px;gap:5px}}
 @container(max-width:560px){.arc.n3:not(.long,.a-plane) .aop .lab:not(.kid .lab){flex-direction:column;gap:5px;min-width:0;width:100%;padding:9px 5px 10px;font-size:.94rem;letter-spacing:-.01em}}
+/* П’ять-шість коротких відповідей у вузькому вікні: по три в ряд, щоб уся гра вміщалася в екран. */
+@container(max-width:560px){.arc.short:is(.a-hoops,.a-pads,.a-bowling,.a-circus,.a-wagons):is(.n5,.n6){--w:calc(33.3% - 8px);--p:92px}}

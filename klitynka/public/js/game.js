@@ -78,8 +78,14 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
   const me = { box, log: [], over: false, fall };
   const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine) ? null : heroOf(look), ride: null, total, low: levelNow() === 'low', seed });
   const fancy = () => levelNow() === 'high';
+  /** Спершу картинки самої гри: побудова світу займає пристрій, і діти бачили б порожні місця. Довше ніж 1,5 с не чекаємо. */
+  const drawn = async () => {
+    await new Promise((r) => setTimeout(r, 60));
+    const all = [...(box.closest('.stage') ?? box).querySelectorAll('.arc img')];
+    await Promise.race([Promise.allSettled(all.map((i) => i.decode())), new Promise((r) => setTimeout(r, 1500))]);
+  };
   me.start = async (log) => {
-    let mods; try { mods = await load(); } catch { fall(); return; }
+    let mods; try { [mods] = await Promise.all([load(), drawn()]); } catch { fall(); return; }
     if (home !== me) return;
     const [{ World, quality }, { T }, { Post }] = mods, s = spec(), k = JSON.stringify(s);
     try {
