@@ -24,6 +24,8 @@ function foundGrid(v) {
 const line = (cls = '') => h('i', { class: `p-line ${cls}` });
 const ABC = $('АБВГДЕ');
 const opt = (o, k) => h('li', null, h('b', null, `${ABC[k]}) `), o.pics ? o.pics.map((p) => picture(p, '', '')) : o.pic ? picture(o.pic) : rich(o.text ?? o.v ?? o));
+/** Варіант для того, хто ще не читає: без літери «А)», у рамці, яку зручно обвести. */
+const ring = (o) => h('li', null, o.pics ? o.pics.map((p) => picture(p, '', '')) : o.pic ? picture(o.pic) : rich(o.text ?? o.v ?? o));
 const scene = (x) => x?.peek ? h('div', { class: 'p-scene p-peek' }, h('div', null, x.peek.map((p) => picture(p, '', ''))), h('b', null, '→'), h('div', null, x.peek.map((p, i) => (i === x.out ? h('i', { class: 'p-box' }) : picture(p, '', ''))))) : x && h('div', { class: 'p-scene' }, x.shadow ? picture(x.shadow, 'shadow', $('Тінь')) : x.sum ? [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, x.sum.op === '-' ? `− ${x.sum.b}` : '+'), x.sum.op === '+' && Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', '')), h('b', null, '='), h('i', { class: 'p-box' })] : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('i', { class: 'p-box' })]);
 function mazeSvg({ size: n, cells, hero, goal }) {
   const U = 60, walls = [];
@@ -40,6 +42,14 @@ function numbered(v, items = null) {
   v.items.forEach((x, n) => { for (const k of x.cells) if (items) c.fill(k, v.paints[v.groups.indexOf(items[x.i].answer)]); else c.label(k, String(n + 1)); });
   c.svg.classList.add('still'); return c.svg;
 }
+/** Дитячий аркуш: запитання один раз угорі, великі картинки, відповідь обводять. */
+function kidBody(v) {
+  const same = v.items.every((x) => x.prompt === v.items[0].prompt), sum = v.items.some((x) => x.scene?.sum);
+  return [h('p', { class: 'p-task' }, same && [rich(v.items[0].prompt), ' '], sum ? $('Впиши число в клітинку.') : $('Обведи правильну відповідь.')),
+    h('ol', { class: `p-list ws-list ws-${v.type}` }, v.items.map((x) => h('li', null, !same && h('div', { class: 'p-q' }, rich(x.prompt)), x.pic && h('div', { class: 'p-pic' }, picture(x.pic)), scene(x.scene), !sum && h('ul', { class: 'p-rings' }, x.options.map(ring)))))];
+}
+/** Зірочки в кінці: дитина сама розфарбовує, як їй вдалося. */
+const praise = () => h('p', { class: 'p-stars' }, h('span', null, $('Розфарбуй зірочки. Як тобі вдалося?')), Array.from({ length: 3 }, () => s('svg', { viewBox: '0 0 24 24' }, s('path', { d: 'M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z', fill: '#fff', stroke: '#000', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }))));
 function body(v) {
   const seq = (fn) => h('ol', { class: 'p-list' }, v.items.map((x) => h('li', null, fn(x))));
   switch (v.type) {
@@ -64,16 +74,16 @@ function body(v) {
     }
     case 'wordsearch': return [h('p', { class: 'p-task' }, $('Знайди слова: вони йдуть праворуч, вниз і навскіс.')), h('div', { class: 'p-search', style: `--n:${v.size}` }, [...v.grid].map((c) => h('span', null, c.toUpperCase()))), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, x.prompt)))];
     case 'labels': return [h('p', { class: 'p-task' }, $('Підпиши позначки на малюнку.')), h('div', { class: 'p-pic' }, picture(v.pic), v.items.map((x, k) => h('b', { style: `left:${x.x}%;top:${x.y}%` }, String(k + 1)))), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, x))), h('ol', { class: 'p-names' }, v.items.map(() => h('li', null, line())))];
-    case 'trace': return [h('p', { class: 'p-task' }, $('Обведи олівцем.')), h('div', { class: 'p-trace' }, v.items.map((x) => s('svg', { viewBox: '0 0 460 120' }, [60, 175, 290, 405].map((cx, k) => s('text', { x: cx, y: 100, 'text-anchor': 'middle', class: k ? 'dash' : 'full' }, x.glyph)))))];
+    case 'trace': return [h('p', { class: 'p-task' }, $('Обведи олівцем.')), h('div', { class: 'p-trace' }, v.items.map((x) => s('svg', { viewBox: '0 0 580 120' }, [60, 175, 290, 405, 520].map((cx, k) => s('text', { x: cx, y: 100, 'text-anchor': 'middle', class: k ? 'dash' : 'full' }, x.glyph)))))];
     case 'puzzle': return [h('p', { class: 'p-task' }, $('Розріж по лініях і склади картинку.')), v.items.map(({ puzzle: p }) => h('div', { class: 'p-puzzle' }, h('div', { class: 'p-parts', style: `--c:${p.cols}` }, p.parts.map((k) => puzzlePart(p, k))), wholePuzzle(p, 'p-whole')))];
     case 'diff': return [h('div', { class: 'p-spots' }, v.items.map((x) => h('div', null, h('p', { class: 'p-task' }, $`Знайди й обведи ${pl(x.diff.n, $('відмінність'), $('відмінності'), $('відмінностей'))}.`), h('div', null, spotPaper(x.diff, 'a'), spotPaper(x.diff, 'b')))))];
     case 'dots': return [h('div', { class: 'p-dotted' }, v.items.map((x) => h('div', null, h('p', { class: 'p-task' }, `${x.prompt}.`), dotsPaper(x.dots))))];
     case 'maze': return [h('p', { class: 'p-task' }, $('Проведи героя до мети.')), h('div', { class: 'p-mazes' }, v.items.map((x) => mazeSvg(x.maze)))];
     case 'memory': return [h('p', { class: 'p-task' }, $('Розріж картки, поклади малюнком донизу й шукай пари.')), cards(v.cards.map((p) => picture(p)))];
     case 'sort': return [h('p', { class: 'p-task' }, v.ask ?? $('Розклади по кошиках: проведи лінії.')), h('p', { class: 'p-pics' }, v.items.map((x) => picture(x.pic))), h('div', { class: 'p-groups' }, v.baskets.map((g) => h('div', null, h('h3', null, g))))];
-    case 'links': return [h('p', { class: 'p-task' }, v.ask), two(v.items.map((x) => picture(x.pic)), v.pool.map((p) => picture(p)))];
+    case 'links': return [h('p', { class: 'p-task' }, v.ask, ' ', $('З’єднай лініями.')), h('div', { class: 'p-wires' }, h('ul', null, v.items.map((x) => h('li', null, picture(x.pic), h('i')))), h('ul', null, v.pool.map((p) => h('li', null, h('i'), picture(p)))))];
     case 'order': return [h('p', { class: 'p-task' }, $('Постав номери по порядку.')), seq((x) => [x.prompt, h('div', { class: 'p-order' }, x.cards.map((p) => h('span', null, picture(p), h('i', { class: 'p-box' }))))])];
-    default: return seq((x) => [h('div', { class: 'p-q' }, rich(x.prompt)), x.pic && h('div', { class: 'p-pic' }, picture(x.pic)), scene(x.scene), !x.scene?.sum && h('ol', { class: `p-opts ${x.options.some((o) => (o.text ?? o.v ?? o).length > 26) ? 'long' : ''}` }, x.options.map(opt))]);
+    default: if (isKid(v.type)) return kidBody(v); return seq((x) => [h('div', { class: 'p-q' }, rich(x.prompt)), x.pic && h('div', { class: 'p-pic' }, picture(x.pic)), scene(x.scene), !x.scene?.sum && h('ol', { class: `p-opts ${x.options.some((o) => (o.text ?? o.v ?? o).length > 26) ? 'long' : ''}` }, x.options.map(opt))]);
   }
 }
 export async function sheetPage(id, ready = false) {
@@ -83,7 +93,7 @@ export async function sheetPage(id, ready = false) {
   const letter = (x, q) => { const k = isKid(r.view.type) ? -1 : (q?.options ?? []).findIndex((o) => (o.v ?? o) === x.answer); return k < 0 ? '' : `${ABC[k]}) `; };
   const type = r.view.type, answer = (x, q) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, letter(x, q), rich(x.answer)), x.why && h('span', { class: 'soft' }, `. ${x.why}`));
   const key = h('section', { class: 'paper answers' }), box = h('input', { type: 'checkbox', checked: !['maze', 'puzzle', 'dots', 'diff'].includes(type), onchange: () => draw() }), pair = r.second && h('input', { type: 'checkbox', onchange: () => draw() });
-  const sheet = (v, n) => h('section', { class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 ? 'p-next' : ''}` }, h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v));
+  const sheet = (v, n) => h('section', { class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 ? 'p-next' : ''}` }, h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v), isKid(type) && !['memory', 'puzzle'].includes(type) && praise());
   const out = h('div');
   const draw = () => {
     const both = !!pair?.checked;
