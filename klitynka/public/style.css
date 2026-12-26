@@ -766,3 +766,25 @@ input{text-overflow:ellipsis}
 /* Найменші телефони (320 px): кроки редактора, рівні складності й назва вправи не стискаються */
 @media(max-width:374px){.tabs button{font-size:.76rem;padding-inline:2px;letter-spacing:-.01em}.levelbox .seg{flex-wrap:wrap}.levelbox .seg button{flex:1 1 auto}.lib .head{gap:6px}.lib .head .btn.main{font-size:.86rem;padding-inline:11px}.lib .head h1{font-size:.92rem}}
 @media(max-width:349px){.lib .head .btn.main{white-space:normal!important;width:88px;line-height:1.15;padding-block:4px}}
+/* Шаблони */
+.tpl-top{margin-bottom:18px}.tpls{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:18px}
+.tpls li{display:grid;grid-template-rows:1fr auto;background:#fff;border-radius:20px;box-shadow:0 1px 2px #14204a1f,0 10px 24px -16px #14204a59;overflow:hidden;transition:transform .18s,box-shadow .18s}.tpls li:hover{transform:translateY(-3px);box-shadow:0 2px 4px #14204a1f,0 20px 34px -18px #14204a80}
+.tpl{display:grid;grid-template-rows:auto auto 1fr;color:var(--ink);text-decoration:none;gap:2px}.tpl>b{font-size:1.08rem;padding:12px 16px 0;line-height:1.25}.tpl>span:last-child{padding:0 16px;color:var(--soft);font-size:.9rem;line-height:1.35}
+.tpl-art{display:grid;place-items:center;aspect-ratio:8/5;background:var(--cov);overflow:hidden}.tpl-art img:not(.pic){width:100%;height:100%;object-fit:cover;display:block}.tpl-art .pic{width:84px;height:84px}
+.tpl:focus-visible{outline:3px solid var(--pen);outline-offset:-3px;border-radius:20px}.tpl-ex{padding:8px 16px 14px;font-size:.9rem;font-weight:600;justify-self:start}
+.seg+.types{margin-top:16px}
+@media(max-width:560px){.tpls{grid-template-columns:1fr 1fr;gap:12px}.tpl>b{font-size:.98rem;padding:10px 12px 0}.tpl>span:last-child{font-size:.82rem;padding:0 12px}.tpl-ex{padding:6px 12px 12px;font-size:.84rem}}
+/* Рівні складності */
+.lev-made{background:#eaf6ee;border-radius:14px;padding:12px 16px}.lev-made ul{margin:6px 0;padding-left:20px}.lev-made.warn{background:#fff4d9}.lev-rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.lev-rule{display:grid;gap:4px;font-size:.92rem;font-weight:600}
+.opts-n{display:flex;align-items:center;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--cell)}.opts-n select.n{width:76px}
+/* «Перша літера»: рядок із власними відповідями */
+.wrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:start}.wpic{display:grid;justify-items:center;gap:4px}.wpic .btn{min-height:34px;padding:4px 8px;font-size:.82rem}.wcells{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.wcell{display:grid;gap:3px;font-size:.86rem;font-weight:600;align-content:end}.wcell input{font-weight:400}.wcell:last-child{grid-column:1/-1}
+@media(max-width:700px){.wrow{grid-template-columns:auto minmax(0,1fr)}.wcells{grid-column:1/-1;grid-row:2;grid-template-columns:1fr 1fr}.wcell:nth-child(3){grid-column:1/-1}}
+.picker hr{grid-column:1/-1;width:100%;border:0;border-top:1px solid var(--cell);margin:6px 0}.own-word{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:10px}.own-word .pic{width:120px;height:120px;background:var(--desk);border-radius:18px}.picker>p{grid-column:1/-1}
+/* Запис голосу */
+.rec-big{display:flex;align-items:center;gap:18px;margin-top:14px}.rec-big:empty{display:none}.rec-big p{margin:0;font-weight:600;line-height:1.35;min-width:0;overflow-wrap:anywhere}.rec-big small{display:block;font-weight:400;color:var(--soft)}
+.rec-go{flex:none;display:inline-flex;align-items:center;gap:10px;min-height:60px;padding:0 26px 0 20px;border:0;border-radius:30px;background:#d92d20;color:#fff;font:inherit;font-weight:700;font-size:1.08rem;cursor:pointer;box-shadow:0 4px 0 #a01f15}.rec-go:active{transform:translateY(3px);box-shadow:0 1px 0 #a01f15}.rec-go svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.rec-go i{width:18px;height:18px;border-radius:4px;background:#fff}.rec-go.on{background:#14204a;box-shadow:0 4px 0 #0a1230}.rec-go:focus-visible{outline:3px solid var(--pen);outline-offset:3px}
+.recs .rec-b{width:auto;border-radius:22px;padding:0 16px 0 11px;grid-auto-flow:column;gap:7px;font:inherit;font-weight:600;font-size:.92rem}
+@media(max-width:560px){.rec-big{flex-direction:column;align-items:stretch}.rec-go{justify-content:center}.rec{flex-wrap:wrap}.rec-w{flex:1 1 100%;order:-1}}
+/* Слово на картці дошкільняти завжди вміщається в один рядок */
+.kid .opt[style*="--w"]{container-type:inline-size}.kid .opt[style*="--w"]>span{display:block;width:100%;text-align:center;line-height:1.1;font-size:min(1em,calc(128cqw/var(--w)))}

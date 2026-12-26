@@ -18,6 +18,8 @@ import { LIBRARY, FRESH } from './library.js';
 import { pageOf, robots, sitemap } from './pages.js';
 import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
+import { inLang } from './lang.js';
+import { levelOf as makeLevel } from '../public/js/levels.js';
 import { createLive, canLive } from './live.js';
 import { createProblems } from './problems.js';
 import { award, earned, pathOf, calendarOf } from './path.js';
@@ -457,16 +459,18 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   // Список готових вправ змінюється лише з новою версією сайту, тож складаємо й стискаємо його один раз.
   const shelf = new Map();
   const fromLibrary = (id) => LIBRARY[Number(id)] ?? missing();
+  /** Приклад у редакторі можна побачити й легшим або складнішим. */
+  const sampleOf = (ctx, id) => { const a = fromLibrary(id), l = ctx.query.get('level'); return LEVEL_IDS.includes(l) ? { ...a, content: { ...inLang(a.lang, () => cleanContent(a.type, makeLevel(a.type, a.content, l, isKid(a.type)).content)), lang: a.content.lang } } : a; };
   // Готові вправи показуємо мовою сайту. Учитель може перемкнути: наприклад, узяти англійські для уроку англійської.
   on(null, 'GET', '/api/library', (ctx) => { const want = ctx.query.get('lang'), l = isLang(want) ? want : lang();
     if (!shelf.has(l)) { const list = LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, lang: a.lang, kid: isKid(a.type), recent: id >= FRESH, look: lookOf(a), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content, a) })).filter((a) => a.lang === l); shelf.set(l, list); steady.set(list, null); }
     return shelf.get(l); });
-  on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = fromLibrary(id); return { title: a.title, look: lookOf(a), ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
+  on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = sampleOf(ctx, id); return { title: a.title, look: lookOf(a), ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
   on(null, 'POST', '/api/library/:id/check', (ctx, id) => {
-    const a = fromLibrary(id);
+    const a = sampleOf(ctx, id);
     return judged(a.type, a.content, ctx.body);
   });
-  on(null, 'POST', '/api/library/:id/hint', (ctx, id) => { const a = fromLibrary(id); return hinted(a.type, a.content, ctx.body); });
+  on(null, 'POST', '/api/library/:id/hint', (ctx, id) => { const a = sampleOf(ctx, id); return hinted(a.type, a.content, ctx.body); });
   on('teacher', 'POST', '/api/library/:id/add', (ctx, id) => {
     const a = fromLibrary(id);
     const nid = db.insert(ADD_ACTIVITY, a.title, a.subject, a.type, JSON.stringify(a.content), JSON.stringify(lookOf(a)), null, a.lang, ctx.user.id, Date.now());
@@ -581,7 +585,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     db.run('UPDATE runs SET answers = ? WHERE token = ?', JSON.stringify(r.answers), key);
     return v;
   });
-  on(null, 'POST', '/api/run/:key/hint', (ctx, key) => { const r = run(key); if (r.finished || r.look.hint !== 'on') fail(409, $('Підказки недоступні')); return hinted(r.type, r.content, ctx.body); });
+  on(null, 'POST', '/api/run/:key/hint', (ctx, key) => { const r = run(key); if (r.finished || (r.content.rules?.hint ?? r.look.hint) !== 'on') fail(409, $('Підказки недоступні')); return hinted(r.type, r.content, ctx.body); });
   on(null, 'POST', '/api/run/:key/finish', (ctx, key) => {
     const r = run(key);
     if (!r.finished) db.run('UPDATE runs SET finished = ?, score = ? WHERE token = ?', Date.now(), Object.values(r.answers).filter((x) => x.correct).length, key);
@@ -863,7 +867,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on('student', 'POST', '/api/my/attempts/:id/hint', (ctx, id) => {
     const { t, a, content } = ownAttempt(ctx, id);
-    if (t.finished || lookOf(a).hint !== 'on') fail(409, $('Підказки недоступні'));
+    if (t.finished || (content.rules?.hint ?? lookOf(a).hint) !== 'on') fail(409, $('Підказки недоступні'));
     return hinted(a.type, content, ctx.body);
   });
   // Повторення помилок після здачі: тренування, яке не змінює оцінки.

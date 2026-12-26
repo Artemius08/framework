@@ -3,13 +3,15 @@ import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, se
 import { whatsNew } from './whatsnew.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
+import { typeSeg, typesFor } from './templates.js';
+import { levelOf, PICKY, OPTS, RULED } from './levels.js';
 import { BGS, PUZZLE_BGS, MUSIC, HEROES, isTale, residentOf, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, HEAR, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
 import { practice } from './library.js';
 import { scale, gapView } from './scale.js';
-import { PICS, PICS_EN, nameOf, learnNames, picsSpeak, isPic, isOwn } from './pics.js';
+import { PICS, PICS_EN, nameOf, learnNames, picsSpeak, isPic, isOwn, isText, textOf, textPic, TEXT_MAX } from './pics.js';
 import { heroPic } from './game.js';
 import { shareDialog } from './share.js';
 import { liveDialog } from './live.js';
@@ -126,16 +128,26 @@ const blank = {
 /** Вибір картинки: з набору або власної. */
 /** only — перелік картинок, якщо підходять не всі; власні фото тоді теж не пропонуємо. */
 function pickPicture(onpick, store, only) {
-  const mine = h('div', { class: 'picker mine' }), grid = h('div', { class: 'picker' }), search = h('input', { type: 'search', placeholder: $('Знайти: кіт, яблуко…'), 'aria-label': $('Пошук картинки'), oninput: () => draw() });
+  let kind = 'pic';
+  const KINDS = { pic: $('Картинки'), abc: $('Літери'), num: $('Цифри'), own: $('Свій текст') }, tabs = h('div', { class: 'seg', role: 'group', 'aria-label': $('Що поставити') });
+  const words = h('input', { maxlength: TEXT_MAX, placeholder: $('Наприклад: кіт'), 'aria-label': $('Свій текст'), oninput: () => draw(), onkeydown: (e) => { if (e.key === 'Enter' && textPic(words.value)) { e.preventDefault(); onpick(textPic(words.value)); d.close(); } } });
+  const mine = h('div', { class: 'picker mine' }), grid = h('div', { class: 'picker' }), search = h('input', { type: 'search', placeholder: only ? $('Знайти: кіт, яблуко…') : $('Знайти: кіт, яблуко, А, 5…'), 'aria-label': $('Пошук картинки'), oninput: () => draw() });
   const one = (p, n) => h('button', { type: 'button', title: n, onclick: () => { onpick(p); d.close(); } }, picture(p));
   const draw = () => {
     const q = search.value.trim().toLowerCase(), fits = (n) => n.toLowerCase().includes(q), found = (only ?? Object.keys(PICS)).filter((p) => fits(PICS[p]) || fits(PICS_EN[p] ?? '')).map((p) => [p, nameOf(p)]);
     const own = only ? [] : store.files.filter((f) => f.kind === 'pic' && fits(f.name));
-    mine.hidden = !own.length;
+    tabs.replaceChildren(...Object.entries(KINDS).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => { kind = k; draw(); (k === 'own' ? words : tabs.children[Object.keys(KINDS).indexOf(k)]).focus(); } }, n)));
+    search.hidden = kind !== 'pic'; words.parentElement.hidden = kind !== 'own'; adder.hidden = !!only || kind !== 'pic'; mine.hidden = !own.length || kind !== 'pic';
+    const sign = (t) => one(textPic(t), t);
+    if (kind === 'num') { grid.replaceChildren(...Array.from({ length: 21 }, (_, i) => sign(String(i))), ...['+', '−', '=', '>', '<', '?'].map(sign)); return; }
+    if (kind === 'abc') { const abc = (all) => [...all].flatMap((x) => (x === 'Ь' ? ['ь'] : [x, x.toLowerCase()])).map(sign); grid.replaceChildren(...abc('АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ'), h('hr'), ...abc('ABCDEFGHIJKLMNOPQRSTUVWXYZ')); return; }
+    if (kind === 'own') { const t = textPic(words.value); grid.replaceChildren(t ? h('div', { class: 'own-word' }, picture(t), btn($('Поставити'), () => { onpick(t); d.close(); }, 'main')) : h('p', { class: 'soft small' }, $`Впишіть слово, літеру або число, до ${TEXT_MAX} символів. Воно стане карткою замість картинки.`)); return; }
     mine.replaceChildren(...own.map((f) => h('div', { class: 'mypic' }, one(`my:${f.id}`, f.name), h('button', { type: 'button', class: 'cross', 'aria-label': $`Видалити: ${f.name}`, onclick: async () => {
       try { await api('DELETE', `/files/${f.id}`); store.files = store.files.filter((x) => x !== f); draw(); } catch (e) { toast(e.message); }
     } }, '×'))));
-    grid.replaceChildren(...(found.length ? found.map(([p, n]) => one(p, n)) : own.length ? [] : [h('p', { class: 'soft' }, $('Такої картинки немає'))]));
+    // Одна літера чи цифра в пошуку — це сама літера чи цифра, а вже потім картинки.
+    const typed = only || !q ? [] : [...new Set([...q].length === 1 ? [q.toUpperCase(), q] : /^\d+$/.test(q) || !found.length ? [search.value.trim()] : [])].map(sign);
+    grid.replaceChildren(...typed, ...(found.length ? found.map(([p, n]) => one(p, n)) : own.length || typed.length ? [] : [h('p', { class: 'soft' }, $('Такої картинки немає'))]));
   };
   const status = h('span', { class: 'small', role: 'status' }), input = h('input', { type: 'file', class: 'sr', accept: 'image/jpeg,image/png,image/webp', onchange: async () => {
     if (!input.files[0]) return;
@@ -145,12 +157,13 @@ function pickPicture(onpick, store, only) {
       store.files.unshift(f); learnNames({ [`my:${f.id}`]: f.name }); onpick(`my:${f.id}`); d.close();
     } catch (e) { status.className = 'small err'; status.textContent = e.message; input.value = ''; }
   } });
+  const adder = h('div', { class: 'row adder' }, h('label', { class: 'btn main' }, input, $('Завантажити свою')), h('span', { class: 'small soft' }, $('Назва файлу стане підписом для озвучення')), status), own = h('div', null, words);
   draw();
-  const d = modal($('Оберіть картинку'), h('div', { class: 'stack' }, !only && h('div', { class: 'row adder' }, h('label', { class: 'btn main' }, input, $('Завантажити свою')), h('span', { class: 'small soft' }, $('Назва файлу стане підписом для озвучення')), status), search, h('div', { class: 'pickscroll' }, mine, grid)), { ok: $('Закрити'), cls: 'quiet', cancel: null });
+  const d = modal(only ? $('Оберіть картинку') : $('Картинка або текст'), h('div', { class: 'stack' }, !only && tabs, adder, search, own, h('div', { class: 'pickscroll' }, mine, grid)), { ok: $('Закрити'), cls: 'quiet', cancel: null });
 }
-export async function editor(id, user) {
+export async function editor(id, user, query) {
   const [{ enabled: aiOn }, samples, store] = await Promise.all([get('/ai'), get('/library'), get('/files')]);
-  const a = id ? await get(`/activities/${id}`) : { title: '', subject: '', type: 'quiz', content: {}, lang: lang() };
+  const a = id ? await get(`/activities/${id}`) : { title: '', subject: '', type: Object.hasOwn({ ...TYPES, ...KID_TYPES }, query?.get('t') ?? '') ? query.get('t') : 'quiz', content: {}, lang: lang() };
   // Мова вправи: нею звучать завдання й похвала, нею ж підписано картинки та кнопки «Правда» й «Неправда».
   let speech = a.lang; picsSpeak(speech);
   const tongue = h('select', { onchange: () => { speech = tongue.value; picsSpeak(speech); dirty = true; draw(); show(); } }, Object.entries(LANGS).map(([k, n]) => h('option', { value: k, selected: k === speech }, n)));
@@ -161,9 +174,13 @@ export async function editor(id, user) {
   // Рівні складності: у кожного свій вміст, решта вправи спільна.
   const levels = { base: fresh(a.content), ...Object.fromEntries(Object.entries(a.variants ?? {}).map(([l, v]) => [l, fresh(v)])) };
   let at = 'base', c = levels.base;
+  /** Рівні, які сайт склав сам і вчитель не правив: вони щоразу складаються наново з основного. */
+  const made = {}, told = {};
   // Записи вчителя спільні для всіх рівнів: їх упізнають за текстом фрази.
   const voices = Object.assign({}, a.content.voices, ...Object.values(a.variants ?? {}).map((v) => v.voices)), rec = recorder(voices, () => { dirty = true; drawLook(); show(); });
   learnNames(a.content.names); for (const v of Object.values(a.variants ?? {})) learnNames(v.names); learnNames(Object.fromEntries(store.files.map((f) => [`my:${f.id}`, f.name])));
+  /** Рядок «Першої літери»: картинка, слово й, за бажання, свої відповіді. */
+  function wordRow(x) { return typeof x === 'string' ? { pic: x, word: '', ask: '', right: '', wrong: '' } : { pic: x?.pic ?? null, word: x?.word ?? '', ask: x?.ask ?? '', right: x?.right ?? '', wrong: Array.isArray(x?.wrong) ? x.wrong.join(', ') : x?.wrong ?? '' }; }
   let look = a.look ?? cleanLook(null, isKid(a.type)), styled = !!id;
   let type = a.type, dirty = false;
   const title = h('input', { value: a.title, maxlength: 120 }), subject = h('input', { value: a.subject, maxlength: 60, list: 'subjects' });
@@ -269,10 +286,10 @@ export async function editor(id, user) {
     } else if (type === 'compare') {
       kids = [h('h2', null, $('Що порівняти')), h('p', { class: 'soft small' }, $('Скільки предметів буде ліворуч і праворуч')), h('div', { class: 'stack' }, c.compares.map((x, i) => h('div', { class: 'kline' }, slotPic(x, 'pic'), number(x, 'a', $`Завдання ${i + 1}, ліворуч`), h('span', null, $('і')), number(x, 'b', $`Завдання ${i + 1}, праворуч`), del(c.compares, i, 1, $`завдання ${i + 1}`))), h('div', null, add($('Додати завдання'), c.compares, blank.compare)))];
     } else if (type === 'pics') {
-      kids = [h('h2', null, $('Запитання')), h('p', { class: 'soft small' }, $('Дитина почує запитання й обере картинку. Позначте кружечком правильну.')), h('div', { class: 'stack' }, c.cards.map((x, i) => h('div', { class: 'eq' },
+      kids = [h('h2', null, $('Запитання')), h('p', { class: 'soft small' }, $('Дитина почує запитання й обере відповідь. На картці може бути картинка, літера, число або ваше слово. Позначте кружечком правильну.')), h('div', { class: 'stack' }, c.cards.map((x, i) => h('div', { class: 'eq' },
         h('div', { class: 'row', style: 'flex-wrap:nowrap' }, bind(x, 'q', { placeholder: $('Наприклад: Хто живе в лісі?'), 'aria-label': $`Запитання ${i + 1}`, 'data-first': true, maxlength: 150 }), del(c.cards, i, 1, $`запитання ${i + 1}`)),
         h('div', { class: 'kline', style: 'margin-top:10px' }, x.options.map((_, k) => h('div', { class: 'kopt' }, slotPic(x.options, k), h('input', { type: 'radio', name: `k${i}`, checked: x.correct === k, 'aria-label': $`Картинка ${k + 1} правильна`, onchange: () => { x.correct = k; } }))),
-          x.options.length < 6 && btn($('Ще картинка'), () => { x.options.push(null); draw(); }, 'quiet')))), h('div', null, add($('Додати запитання'), c.cards, blank.card)))];
+          x.options.length < 6 && btn($('Ще варіант'), () => { x.options.push(null); draw(); }, 'quiet')))), h('div', null, add($('Додати запитання'), c.cards, blank.card)))];
     } else if (type === 'pattern') {
       kids = [h('h2', null, $('Ряди')), h('p', { class: 'soft small' }, $('Складіть ряд із закономірністю, а після знака «далі» поставте правильне продовження.')), h('div', { class: 'stack' }, c.rows.map((x, i) => h('div', { class: 'kline eq' }, x.seq.map((_, k) => slotPic(x.seq, k)),
         x.seq.length < 8 && btn('+', () => { x.seq.push(null); draw(); }, 'quiet', { 'aria-label': $('Подовжити ряд') }), x.seq.length > 3 && btn('−', () => { x.seq.pop(); draw(); }, 'quiet', { 'aria-label': $('Скоротити ряд') }), h('span', null, $('далі')), slotPic(x, 'next'), del(c.rows, i, 1, $`ряд ${i + 1}`))), h('div', null, add($('Додати ряд'), c.rows, blank.row)))];
@@ -312,19 +329,30 @@ export async function editor(id, user) {
         c.baskets.length < 3 && h('div', null, add($('Додати кошик'), c.baskets, blank.basket)))];
     } else if (type === 'links') {
       kids = [h('h2', null, $('Пари картинок')), h('div', { class: 'stack' }, field($('Запитання'), bind(c, 'q', { placeholder: $('Наприклад: Хто що любить їсти?'), maxlength: 150 })), c.links.map((x, i) => h('div', { class: 'kline' }, slotPic(x, 'a'), h('span', null, $('і')), slotPic(x, 'b'), del(c.links, i, 2, $`пару ${i + 1}`))), c.links.length < 6 && h('div', null, add($('Додати пару'), c.links, blank.link)))];
-    } else if (type === 'shadow' || type === 'letter') {
-      const arr = type === 'shadow' ? c.shadows : c.words;
-      kids = [h('h2', null, $('Картинки')), h('p', { class: 'soft small' }, type === 'shadow' ? $('Щонайменше три. Дитина бачить силует і шукає, чий він.') : $('Дитина чує назву й обирає першу літеру. Назва видно, якщо навести на картинку.')),
+    } else if (type === 'letter') {
+      c.words = c.words.map(wordRow);
+      const cell = (x, k, label, props) => h('label', { class: 'wcell' }, h('span', null, label), bind(x, k, { maxlength: 24, ...props }));
+      kids = [h('h2', null, $('Слова')), h('p', { class: 'soft small' }, $('Оберіть картинку, впишіть своє слово або поєднайте обидва. Правильну відповідь і варіанти сайт добере сам, а за бажання впишіть свої: літеру, склад чи слово.')),
+        h('div', { class: 'stack' }, c.words.map((x, i) => { const n = x.word.trim() || (x.pic ? nameOf(x.pic) : ''), first = ([...n].find((q) => /\p{L}/u.test(q)) ?? '').toUpperCase(); return h('div', { class: 'eq wrow' }, h('div', { class: 'wpic' }, slotPic(x, 'pic'), x.pic && btn($('Прибрати'), () => { x.pic = null; dirty = true; draw(); }, 'quiet')),
+          h('div', { class: 'wcells' }, cell(x, 'word', $('Слово'), { placeholder: x.pic ? nameOf(x.pic) : $('Наприклад: лис'), 'data-first': true, 'aria-label': $`Завдання ${i + 1}, слово` }), cell(x, 'right', $('Правильна відповідь'), { placeholder: first || $('перша літера'), 'aria-label': $`Завдання ${i + 1}, правильна відповідь` }), cell(x, 'wrong', $('Неправильні через кому'), { placeholder: $('добере сайт'), maxlength: 130, 'aria-label': $`Завдання ${i + 1}, неправильні відповіді` }),
+            cell(x, 'ask', $('Своє запитання'), { placeholder: $`З якої літери починається слово «${n || '…'}»?`, maxlength: 150, 'aria-label': $`Завдання ${i + 1}, запитання` })), del(c.words, i, 1, $`завдання ${i + 1}`)); }),
+        h('div', { class: 'row' }, add($('Додати слово'), c.words, () => wordRow({})), btn($('Додати картинку'), () => choose((p) => { c.words.push(wordRow(isText(p) ? { word: textOf(p) } : p)); dirty = true; draw(); }))))];
+    } else if (type === 'shadow') {
+      const arr = c.shadows;
+      kids = [h('h2', null, $('Картинки')), h('p', { class: 'soft small' }, $('Щонайменше три. Дитина бачить силует і шукає, чий він.')),
         picSet(arr), arr.length > 0 && h('p', { class: 'soft small', style: 'margin-top:10px' }, $('Натисніть картинку, щоб прибрати її.'))];
     } else {
       kids = [h('h2', null, $('Слова та пояснення')), h('p', { class: 'soft small' }, { match: $('Учень добирає пояснення до слова.'), guess: $('Учень бачить пояснення й відкриває слово по літерах. Шість помилок, і кульки скінчилися.'), twins: $('Слово й пояснення лежать на різних картках донизу написом. До 10 пар, до 60 символів на картці.'), anagram: $('Учень бачить пояснення й складає слово з літер.'), typing: $('Учень бачить пояснення й пише слово. Великі літери та вид апострофа не важать.'), flash: $('Ліворуч лицьова сторона, праворуч зворотна. Учень сам каже, чи знав відповідь, тож результат показує його власну оцінку.'), crossword: $('Слово вписують у сітку за поясненням. Від 2 до 14 літер у слові, до 20 слів. Сітка складається сама.') }[type]),
         h('div', { class: 'stack' }, c.pairs.map((p, i) => h('div', { class: 'epair' }, bind(p, 'a', { placeholder: $('Слово'), 'aria-label': $`Рядок ${i + 1}, слово`, 'data-first': true, maxlength: 120 }), bind(p, 'b', { placeholder: $('Пояснення, переклад або підказка'), 'aria-label': $`Рядок ${i + 1}, пояснення`, maxlength: 300 }), del(c.pairs, i, 2, $`рядок ${i + 1}`))),
           h('div', { class: 'row' }, add($('Додати рядок'), c.pairs, blank.pair)))];
     }
+    if (PICKY.includes(type)) kids.push(h('label', { class: 'opts-n' }, h('span', null, $('Скільки варіантів відповіді пропонувати')), h('select', { class: 'n', onchange: (e) => { c.opts = Number(e.target.value); dirty = true; drawLevels(); show(); } }, [2, 3, 4, 5, 6].map((n) => h('option', { value: n, selected: (c.opts ?? OPTS.usual) === n }, String(n))))));
     area.replaceChildren(...kids.filter(Boolean));
     later();
   }
-  function payload() {
+  /** Число варіантів і правила рівня є в кожного виду, решта поля — свої. */
+  const payload = () => ({ ...bodyOf(), ...(type === 'wordsearch' && c.veil && { veil: true }), ...(PICKY.includes(type) && c.opts && { opts: c.opts }), ...(c.rules && { rules: c.rules }) });
+  function bodyOf() {
     const plus = (x) => ({ pic: x.pic, hint: x.hint, why: x.why });
     if (type === 'wordsearch') return { find: c.find.filter((w) => w.trim()) };
     if (type === 'labels') return { pic: c.pic, marks: c.marks };
@@ -344,7 +372,7 @@ export async function editor(id, user) {
     if (type === 'pattern') return { rows: c.rows };
     if (type === 'peek') return { peeks: c.peeks };
     if (type === 'shadow') return { shadows: c.shadows };
-    if (type === 'letter') return { words: c.words };
+    if (type === 'letter') return { words: c.words.map(wordRow).filter((x) => x.pic || x.word.trim() || x.right.trim()).map(({ pic, word, ask, right, wrong }) => (pic && ![word, ask, right, wrong].some((t) => t.trim()) ? pic : { ...(pic && { pic }), word, ask, right, wrong: wrong.split(/[,;]/).map((t) => t.trim()).filter(Boolean) })) };
     if (type === 'pics') {
       return { cards: c.cards.filter((x) => x.q.trim() || x.options.some(Boolean)).map((x) => {
         const keep = x.options.map((o, k) => [o, k]).filter(([o]) => o);
@@ -358,24 +386,37 @@ export async function editor(id, user) {
     return { pairs: c.pairs.filter((p) => p.a.trim() || p.b.trim()) };
   }
   const payloadOf = (l) => { const now = c; c = levels[l]; try { return payload(); } finally { c = now; } };
+  const print = (l) => JSON.stringify(payloadOf(l));
+  function derive(l) {
+    const r = levelOf(type, payloadOf('base'), l, isKid(type)); levels[l] = fresh(r.content); made[l] = print(l); told[l] = r.notes;
+  }
+  /** Основний рівень змінився — автоматичні рівні йдуть за ним. Правлені вручну лишаємо як є. */
+  const follow = () => { for (const l of Object.keys(LEVELS)) if (levels[l] && made[l] && print(l) === made[l]) derive(l); c = levels[at]; };
   const levelBox = h('section', { class: 'sheet levelbox' });
+  /** Збережений рівень, який не правили, упізнаємо за тим, що сайт склав би такий самий. */
+  function known() { for (const l of Object.keys(LEVELS)) if (levels[l]) { const r = levelOf(type, payloadOf('base'), l, isKid(type)), was = levels[l]; levels[l] = fresh(r.content); const now = print(l); levels[l] = was; if (r.notes.length && now === print(l)) { made[l] = now; told[l] = r.notes; } } c = levels[at]; }
   function drawLevels() {
     const names = { base: $('Основний'), ...LEVELS };
     const open = (l) => {
-      if (!levels[l]) {
-        levels[l] = fresh(structuredClone(payloadOf('base'))); dirty = true;
-        // Легша вікторина починається з меншого вибору: правильна відповідь і один-два хибні варіанти.
-        if (l === 'easy' && ['quiz', 'wheel'].includes(type)) for (const x of levels[l].questions) if (x.options.length > 3) { const right = x.options[x.correct], rest = x.options.filter((_, k) => k !== x.correct).slice(0, 2); x.options = [...rest.slice(0, 1), right, ...rest.slice(1)]; x.correct = 1; }
-      }
-      at = l; c = levels[l]; drawLevels(); draw();
+      if (!levels[l]) { derive(l); dirty = true; }
+      follow(); at = l; c = levels[l]; drawLevels(); draw(); show();
     };
-    levelBox.replaceChildren(...[h('h2', null, $('Рівні складності')), h('div', { class: 'seg', role: 'group', 'aria-label': $('Рівень') }, Object.entries(names).map(([l, n]) => h('button', { type: 'button', 'aria-pressed': String(at === l), onclick: () => open(l) }, levels[l] ? n : `+ ${n}`))),
-      h('p', { class: 'small soft' }, at === 'base' ? $('Необов’язково. Різним учням можна дати легший або складніший варіант.') : $`Зараз ви змінюєте ${at === 'easy' ? $('легший') : $('складніший')} рівень. Назва, оформлення та правила спільні для всіх рівнів.`),
-      at !== 'base' && h('div', null, btn($('Прибрати цей рівень'), () => { delete levels[at]; at = 'base'; c = levels.base; dirty = true; drawLevels(); draw(); }, 'quiet danger'))].filter(Boolean));
+    const auto = at !== 'base' && made[at] === print(at), same = at !== 'base' && !auto && print(at) === print('base');
+    const redo = () => { derive(at); c = levels[at]; dirty = true; drawLevels(); draw(); show(); };
+    const rule = (k, name, set) => h('label', { class: 'lev-rule' }, h('span', null, name), h('select', { onchange: (e) => { c.rules = { ...c.rules, [k]: e.target.value }; if (!e.target.value) delete c.rules[k]; dirty = true; drawLevels(); show(); } }, h('option', { value: '' }, $('Як у вправі')), Object.entries(set).map(([v, n]) => h('option', { value: v, selected: c.rules?.[k] === v }, n))));
+    levelBox.replaceChildren(...[h('h2', null, $('Рівні складності')), h('div', { class: 'seg', role: 'group', 'aria-label': $('Рівень') }, Object.entries(names).map(([l, n]) => h('button', { type: 'button', 'aria-pressed': String(at === l), onclick: () => open(l) }, n))),
+      h('p', { class: 'small soft' }, at === 'base' ? $('Необов’язково. Різним учням можна дати легший або складніший варіант.') : $`Зараз ви змінюєте ${at === 'easy' ? $('легший') : $('складніший')} рівень. Назва й оформлення спільні для всіх рівнів.`),
+      auto && told[at].length > 0 && h('div', { class: 'lev-made' }, h('b', null, at === 'easy' ? $('Сайт зробив вправу легшою') : $('Сайт зробив вправу складнішою')), h('ul', null, told[at].map((t) => h('li', null, t))), h('p', { class: 'small' }, $('Усе нижче можна змінити. Доки ви цього не зробите, рівень сам оновлюватиметься за основним.'))),
+      auto && !told[at].length && h('div', { class: 'lev-made warn' }, h('p', null, $('Сам сайт цей вид складнішим не зробить: змініть завдання нижче, і вони діятимуть лише для цього рівня.'))),
+      same && h('div', { class: 'lev-made warn' }, h('p', null, $('Цей рівень поки такий самий, як основний.'))),
+      at !== 'base' && !auto && h('div', null, btn(at === 'easy' ? $('Зробити легшим автоматично') : $('Зробити складнішим автоматично'), () => (same ? redo() : ask($('Скласти рівень наново?'), $('Ваші зміни в цьому рівні зникнуть, основний рівень лишиться як є.'), $('Скласти наново'), redo)), same ? 'main' : '')),
+      at !== 'base' && RULED.includes(type) && h('div', { class: 'lev-rules' }, rule('timer', $('Час на запитання'), TIMER), rule('lives', $('Спроби'), LIVES), rule('hint', $('Підказки'), HINT)),
+      at !== 'base' && h('div', null, btn($('Прибрати цей рівень'), () => { delete levels[at]; delete made[at]; at = 'base'; c = levels.base; dirty = true; drawLevels(); draw(); show(); }, 'quiet danger'))].filter(Boolean));
   }
   const save = (then) => async () => {
     err.textContent = '';
     try {
+      follow();
       const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, lang: speech, voices, ...(!id && { folder: openFolder() }), content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
       dirty = false; clearTimeout(wait2); draft.drop(); toast($('Вправу збережено')); go(then(r.id));
     } catch (e) { err.textContent = e.message; if (step !== 1) openStep(1); const l = e.message.startsWith($('Легший рівень')) ? 'easy' : e.message.startsWith($('Складніший рівень')) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
@@ -525,13 +566,14 @@ export async function editor(id, user) {
       let view = await post('/draft/view', body), check = (item, answer) => post('/draft/check', { ...body, item, answer });
       const { problem } = view;
       let hintPath = '/draft/hint';
+      const lev = at === 'base' ? '' : `?level=${at}`;
       // Поки своє завдання не заповнене, показуємо готовий приклад того самого шаблону.
       if (problem) {
         const path = `/library/${samples.find((x) => x.type === type).id}`;
-        hintPath = `${path}/hint`; view = await get(`${path}/preview`); check = (item, answer) => post(`${path}/check`, { item, answer });
+        hintPath = `${path}/hint${lev}`; view = await get(`${path}/preview${lev}`); check = (item, answer) => post(`${path}/check${lev}`, { item, answer });
       }
       if (my !== turn) return;
-      rec.set(problem ? [] : view.lines, isKid(type));
+      rec.set(problem ? null : view.lines, isKid(type));
       preview.replaceChildren(player({ ...view, look }, { quiet: true, finishLabel: $('Спочатку'), check, hint: (item, options) => post(hintPath, hintPath === '/draft/hint' ? { ...body, item, options } : { item, options }), finish: () => { effect(preview, look.fx); setTimeout(show, look.fx === 'none' ? 0 : 1800); } }));
       note.textContent = problem ? $`Поки що це приклад. Щоб побачити свою вправу, заповніть крок «Завдання». ${problem}` : $('Можна натискати й проходити, як учень');
     } catch (e) { if (my === turn) note.textContent = e.message; }
@@ -540,25 +582,25 @@ export async function editor(id, user) {
   // ── Кроки конструктора ──
   // Спершу для кого вправа, потім що робитиме учень. Так у списку лише доречні шаблони.
   const typeBox = h('fieldset', { class: 'sheet' });
-  let forKid = isKid(type);
+  let forKid = '';
   function drawTypes() {
     const pick = (k) => {
       // Зміст переїжджає до нового виду, якщо там ще нічого не введено. Пари спільні, тож лишаються на місці.
+      const autos = Object.keys(LEVELS).filter((l) => levels[l] && made[l] === print(l)); for (const l of autos) { delete levels[l]; delete made[l]; } if (autos.includes(at)) { at = 'base'; c = levels.base; }
       const parts = Object.entries(levels), moved = parts.map(([l, from]) => [l, from, convert(type, from, k, speech)]), starter = fresh({}), empty = (x, made) => Object.keys(made).every((f) => isBlank(x[f]) || JSON.stringify(x[f]) === JSON.stringify(starter[f]));
       let n = 0;
       for (const [l, from, r] of moved) if (r && empty(from, r.content)) { Object.assign(from, r.content); if (l === 'base') n = r.n; }
       if (parts.length > 1 && !moved.every(([, , r]) => r)) { for (const l of Object.keys(LEVELS)) delete levels[l]; at = 'base'; c = levels.base; toast($('Рівні складності прибрано: у нового шаблону інший вміст')); }
       else if (n) { dirty = true; toast($`Перенесено з попереднього виду: ${n}`); }
-      type = k; if (!styled) look = cleanLook(null, isKid(k)); preview.replaceChildren(); syncLevel(); drawLevels(); draw(); drawLook(); };
-    const sets = Object.values(forKid ? SKILLS : WAYS), all = { ...KID_TYPES, ...TYPES };
-    typeBox.replaceChildren(h('legend', { class: 'sr' }, $('Шаблон')), h('div', { class: 'seg', role: 'group', 'aria-label': $('Для кого') }, [[true, $('Підготовка до школи')], [false, $('Школа')]].map(([v, n]) => h('button', { type: 'button', 'aria-pressed': String(forKid === v), onclick: () => { forKid = v; drawTypes(); } }, n))),
-      ...sets.flatMap(([n, icon, types]) => [h('h2', { class: 'tset' }, picture(icon, '', ''), n), h('div', { class: 'types' }, types.map((k) => { const [name, d, ic, color] = all[k]; return h('label', { style: `--cov:${color}` }, h('input', { type: 'radio', name: 'type', class: 'sr', checked: k === type, onchange: () => pick(k) }), h('i', null, picture(ic, '', '')), h('b', null, name), h('span', null, d)); }))]));
+      type = k; for (const l of autos) derive(l); if (!styled) look = cleanLook(null, isKid(k)); preview.replaceChildren(); syncLevel(); drawLevels(); draw(); drawLook(); };
+    typeBox.replaceChildren(h('legend', { class: 'sr' }, $('Шаблон')), typeSeg(forKid, (v) => { forKid = v; drawTypes(); }),
+      h('div', { class: 'types' }, typesFor(forKid).map(([k, [name, d, ic, color]]) => h('label', { style: `--cov:${color}` }, h('input', { type: 'radio', name: 'type', class: 'sr', checked: k === type, onchange: () => pick(k) }), h('i', null, picture(ic, '', '')), h('b', null, name), h('span', null, d)))));
   }
   drawTypes();
   const steps = [[$('Шаблон'), typeBox],
   [$('Завдання'), h('div', { class: 'stack' }, h('section', { class: 'sheet about' }, field($('Назва'), title), field($('Предмет'), subject), field($('Мова вправи'), tongue, $('Нею звучать завдання й похвала')), h('datalist', { id: 'subjects' }, [$('Лічба'), $('Логіка'), $('Грамота'), $('Увага'), $('Світ навколо'), $('Українська мова'), $('Українська література'), $('Математика'), $('Англійська мова'), $('Історія України'), $('Біологія'), $('Географія'), $('Фізика'), $('Хімія'), $('Інформатика'), $('Я досліджую світ')].map((x) => h('option', { value: x })))), helpBox, aiBox, levelBox, area, rec.el)],
   [$('Оформлення'), lookBox], [$('Правила'), rulesBox]];
-  let step = id ? 1 : 0;
+  let step = id || query?.get('t') ? 1 : 0;
   const tabs = steps.map(([n], i) => h('button', { type: 'button', role: 'tab', id: `tab${i}`, 'aria-controls': `step${i}`, onclick: () => openStep(i), onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { openStep((i + d + 4) % 4); tabs[step].focus(); } } }, h('i', null, String(i + 1)), n));
   const panes = steps.map(([, el], i) => h('div', { role: 'tabpanel', id: `step${i}`, 'aria-labelledby': `tab${i}` }, el));
   const next = h('button', { type: 'button', class: 'btn', onclick: () => { openStep(step + 1); tabs[step].focus(); form.scrollIntoView({ block: 'start' }); } });
@@ -569,14 +611,14 @@ export async function editor(id, user) {
   }
   function keep() { if (draft.keep({ title: title.value, subject: subject.value, type, lang: speech, look, levels, voices })) kept.textContent = $('Чернетку збережено на цьому пристрої'); }
   function restore(d) {
-    title.value = d.title; subject.value = d.subject; type = d.type; look = cleanLook(d.look, isKid(type)); styled = dirty = true; speech = tongue.value = d.lang; picsSpeak(speech); forKid = isKid(type);
+    title.value = d.title; subject.value = d.subject; type = d.type; look = cleanLook(d.look, isKid(type)); styled = dirty = true; speech = tongue.value = d.lang; picsSpeak(speech);
     for (const k of Object.keys(voices)) delete voices[k]; Object.assign(voices, d.voices);
-    for (const l of Object.keys(levels)) delete levels[l];
+    for (const l of Object.keys(levels)) { delete levels[l]; delete made[l]; }
     for (const [l, v] of Object.entries(d.levels)) levels[l] = fresh(v);
-    at = 'base'; c = levels.base; drawTypes(); syncLevel(); drawLevels(); draw(); drawLook(); openStep(1); show();
+    at = 'base'; c = levels.base; known(); drawTypes(); syncLevel(); drawLevels(); draw(); drawLook(); openStep(1); show();
   }
   const form = h('div', { class: 'maker-form', oninput: () => { dirty = true; later(); }, onchange: later }, h('div', { class: 'tabs', role: 'tablist', 'aria-label': $('Кроки') }, tabs), panes);
-  openStep(step); syncLevel(); drawLevels(); draw(); drawLook();
+  known(); openStep(step); syncLevel(); drawLevels(); draw(); drawLook();
   setGuard(() => { if (dirty) keep(); return dirty && $('Вправу ще не збережено. Чернетка лишиться на цьому пристрої. Вийти?'); });
   return h('div', { class: 'page wide' }, link($('До вправ'), '/activities', 'back'), head(id ? $('Редагування вправи') : $('Конструктор вправи'), id ? $('Зміни не вплинуть на завдання, які вже задані.') : null), draftBar(draft, restore),
     h('div', { class: 'maker' }, form, h('aside', { 'aria-label': $('Живий перегляд') }, h('h2', null, $('Живий перегляд')), preview, note)),

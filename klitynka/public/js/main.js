@@ -27,7 +27,7 @@ const later = (load) => new Proxy({}, { get: (_, name) => async (...a) => {
   return part[name](...a);
 } });
 const G = later(() => import('./live.js')), H = later(() => import('./share.js')), board = later(() => import('./teams.js'));
-const T = later(() => import('./teacher.js')), bin = later(() => import('./trash.js')), home = later(() => import('./home.js')), lesson = later(() => import('./lesson.js')), kit = later(() => import('./kit.js')), print = later(() => import('./print.js')), parents = later(() => import('./parents.js')), cards = later(() => import('./classlist.js')), own = later(() => import('./site.js')), dip = later(() => import('./diploma.js')), info = later(() => import('./info.js'));
+const T = later(() => import('./teacher.js')), bin = later(() => import('./trash.js')), tpl = later(() => import('./templates.js')), home = later(() => import('./home.js')), lesson = later(() => import('./lesson.js')), kit = later(() => import('./kit.js')), print = later(() => import('./print.js')), parents = later(() => import('./parents.js')), cards = later(() => import('./classlist.js')), own = later(() => import('./site.js')), dip = later(() => import('./diploma.js')), info = later(() => import('./info.js'));
 
 const sky = document.getElementById('sky'), main = document.getElementById('main'), top = document.getElementById('top');
 // Колись адреси починалися з «#». Старі посилання й надруковані коди мають працювати далі.
@@ -50,7 +50,7 @@ const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/c/([A-Z2-9]{8})', ([c
 /** Картку відкрили там, де вже хтось увійшов: на спільному планшеті це звична річ. */
 const already = () => h('div', { class: 'page' }, empty($`Зараз відкрито кабінет: ${user.name}`, $('Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.'), h('div', { class: 'row' }, btn($('Вийти й увійти за карткою'), async () => { await post('/logout'); setUser(null); refresh(); }, 'main'), link($('Залишитися'), '/', 'btn'))));
 const ROUTES = {
-  teacher: [['/', (_, q) => T.overview(q, user)], ['/account', () => account(setUser)], ['/site', own.site], ['/activities', T.activities], ['/activities/new', () => T.editor(null, user)], ['/trash', () => bin.trash()], ['/activities/(\\d+)/edit', ([id]) => T.editor(id, user)],
+  teacher: [['/', (_, q) => T.overview(q, user)], ['/account', () => account(setUser)], ['/site', own.site], ['/activities', T.activities], ['/activities/new', (_, q) => T.editor(null, user, q)], ['/templates', () => tpl.templates()], ['/trash', () => bin.trash()], ['/activities/(\\d+)/edit', ([id]) => T.editor(id, user)],
     ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/activities/(\\d+)/print', ([id]) => print.sheetPage(id)], ['/library/(\\d+)/print', ([id]) => print.sheetPage(id, true)], ['/folders/(\\d+)/print', ([id]) => print.bookPage(id)], ['/activities/(\\d+)/runs', ([id]) => H.runs(id)], ['/folders/(\\d+)/runs', ([id]) => kit.kitRuns(id)], ['/activities/(\\d+)/teams', ([id]) => board.teams(`/activities/${id}`, `/activities/${id}/preview`)], ['/library/(\\d+)/teams', ([id]) => board.teams(`/library/${id}`, `/library/${id}`)], ['/students/(\\d+)/month', ([id]) => parents.month(id)], ['/classes/(\\d+)/reports', ([id]) => parents.classReports(id)], ['/live/(\\d{6})', ([c]) => G.host(c)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)], ['/(assignments|classes)/(\\d+)/diplomas', ([from, id]) => dip.diplomaPage(from, id, user)],
     ['/library', L.library], ['/library/(\\d+)', ([id]) => L.libraryItem(id)], ['/library/shared', sharedLibrary], ['/library/shared/(\\d+)', ([id]) => sharedItem(id)],
     ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/classes/(\\d+)/cards', ([id]) => cards.cardsPage(id)], ['/login', () => already()], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
@@ -58,7 +58,7 @@ const ROUTES = {
   guest: [['/', home.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
 };
 const NAV = {
-  teacher: [['/', $('Огляд'), '📊'], ['/library', $('Готові вправи'), '📚', $('Готові')], ['/activities', $('Мої вправи'), '🎨', $('Мої')], ['/assignments', $('Задані завдання'), '📝', $('Задані')], ['/classes', $('Класи й учні'), '🎓', $('Класи')]],
+  teacher: [['/', $('Огляд'), '📊'], ['/library', $('Готові вправи'), '📚', $('Готові')], ['/templates', $('Шаблони'), '🧩'], ['/activities', $('Мої вправи'), '🎨', $('Мої')], ['/assignments', $('Задані завдання'), '📝', $('Задані')], ['/classes', $('Класи й учні'), '🎓', $('Класи')]],
   student: [['/', $('Завдання'), '📝'], ['/training', $('Тренування'), '🎲'], ['/g', $('Гра'), '🎮'], ['/progress', $('Прогрес'), '⭐'], ['/hero', $('Мій герой'), '🎁', $('Герой')]], guest: [['/training', $('Вправи'), '🎲'], ['/tools', $('Для уроку'), '⏰'], ['/g', $('Гра з класом'), '🎮']],
 };
 

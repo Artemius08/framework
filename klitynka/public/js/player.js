@@ -29,7 +29,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   learnNames(view.names); learnVoices(view.voices);
   // Завдання, репліки й назви картинок звучать мовою вправи, кнопки лишаються мовою сайту.
   let tongue = view.lang ?? 'uk'; picsSpeak(tongue);
-  const look = { ...cleanLook(view.look, view.kid), ...(easy() && { motion: 'off' }) }, loud = view.kid || look.music !== 'none';
+  const look = { ...cleanLook({ ...view.look, ...view.rules }, view.kid), ...(easy() && { motion: 'off' }) }, loud = view.kid || look.music !== 'none';
   const say = (t) => (quiet ? Promise.resolve(false) : speak(t, { lang: tongue }));
   const total = view.items.length;
   const results = new Map(answered.map((a) => [a.item, a]));
@@ -242,7 +242,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     };
     const buttons = opts.map((o, n) => {
       const face = [!view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : drawn(o) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v)];
-      return h('button', { class: play ? 'aop' : `opt ${o.pics ? 'many' : ''}`, type: 'button', 'aria-label': o.pics ? o.v : null, onclick: () => choose(o, n) }, play ? h('span', { class: `lab ${o.pics ? 'many' : ''}` }, face) : face);
+      return h('button', { class: play ? 'aop' : `opt ${o.pics ? 'many' : ''}`, type: 'button', style: !play && view.kid && !o.pics && !drawn(o) ? `--w:${Math.max(...String(o.text ?? o.v).split(/\s+/).map((w) => [...w].length))}` : null, 'aria-label': o.pics ? o.v : null, onclick: () => choose(o, n) }, play ? h('span', { class: `lab ${o.pics ? 'many' : ''}` }, face) : face);
     });
     const size = (o) => (drawn(o) ? 0 : o.pics ? 99 : String(o.text ?? o.v).length);
     if (play) game = arcade(look.pick, { look, buttons, kid: view.kid, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), bulky: !view.kid && opts.some((o) => size(o) && size(o) < 99 && String(o.text ?? o.v).split(/[\s-]+/).some((w) => w.length > 9)), long: opts.some((o) => !o.pics && size(o) > 48) });

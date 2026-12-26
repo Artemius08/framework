@@ -2,8 +2,9 @@
 import { topicPic, hashOf } from './topics.js';
 import { seal } from '../public/js/seal.js';
 import { $, lang } from '../public/js/i18n.js';
-import { PICS, picName, isPic, isOwn } from '../public/js/pics.js';
-import { PUZZLE_BGS, BGS } from '../public/js/looks.js';
+import { PICS, picName, isPic, isOwn, isText, textOf, textPic } from '../public/js/pics.js';
+import { PUZZLE_BGS, BGS, TIMER, LIVES, HINT } from '../public/js/looks.js';
+import { PICKY, OPTS } from '../public/js/levels.js';
 import { artFor, shares } from '../public/js/arts.js';
 import { SHAPES, DOTS_BY, ringOf } from '../public/js/dots-by.js';
 import { SCENES, DIFFS, pairOf, sceneOf } from '../public/js/scenes-by.js';
@@ -62,8 +63,26 @@ const int = (v, what, min, max) => (Number.isInteger(v) && v >= min && v <= max 
 const picOpt = (p) => ({ v: p, pic: p });
 /** Правильний варіант і кілька інших без повторів, у випадковому порядку. */
 const choices = (right, others, n, rng) => shuffle([right, ...shuffle([...new Set(others)].filter((x) => x !== right), rng).slice(0, n - 1)], rng);
-const called = (c, p) => picName(p) ?? c.names?.[p] ?? $('картинка');
+const called = (c, p) => isText(p) ? textOf(p) : picName(p) ?? c.names?.[p] ?? $('картинка');
 const ABC = { uk: 'АБВГДКЛМНОПРСТ', en: 'ABCDEFGHLMNOPRST' };
+/** Скільки варіантів пропонувати там, де їх добирає сам сайт. */
+const many = (c) => c.opts ?? OPTS.usual;
+/** Числа поруч із правильним: спершу найближчі, а коли варіантів більше, то й дальші. */
+const near = (n, from, c) => [-1, 1, -2, 2, -3, 3, -4, 4, -5, 5].map((d) => n + d).filter((v) => v >= from && v <= 10).slice(0, Math.max(4, many(c) - 1));
+/** «Перша літера» з власними словами: { word, pic?, right?, wrong?, ask? }. Порожні поля сайт заповнює сам. */
+function ownWord(x, what) {
+  if (!x || typeof x !== 'object') return null;
+  const r = { ...(x.pic && { pic: pic(x.pic, what) }) }, word = String(x.word ?? '').trim() || (x.pic && !isOwn(x.pic) ? null : bad($`${what}: впишіть слово або оберіть картинку`));
+  if (word) r.word = text(word, what, 24);
+  if (x.ask?.trim?.()) r.ask = text(x.ask, what, 150);
+  if (x.right?.trim?.()) r.right = text(x.right, $`${what}, відповідь`, 24);
+  const wrong = [...new Set((Array.isArray(x.wrong) ? x.wrong : []).filter((v) => typeof v === 'string' && v.trim()).map((v) => text(v, $`${what}, варіант`, 24)))].slice(0, 5);
+  if (wrong.length) r.wrong = wrong;
+  const answer = r.right ?? [...(r.word ?? picName(r.pic))].find((q) => /\p{L}/u.test(q)) ?? '?';
+  if (wrong.some((v) => norm(v) === norm(answer))) bad($`${what}: правильна відповідь є і серед неправильних`);
+  return r;
+}
+const wordOf = (c, x) => (typeof x === 'string' ? { pic: x, word: called(c, x), right: letterOf(c, x), wrong: [] } : { ...x, word: x.word ?? called(c, x.pic), right: x.right ?? ([...(x.word ?? called(c, x.pic))].find((q) => /\p{L}/u.test(q)) ?? '?').toUpperCase(), wrong: x.wrong ?? [] });
 const letterOf = (c, p) => ([...called(c, p)].find((x) => /\p{L}/u.test(x)) ?? '?').toUpperCase();
 // Відповіді зберігаються мовою вправи, тож беремо їх під час звернення, а не раз назавжди.
 const LEFT = () => $('Ліворуч'), RIGHT = () => $('Праворуч');
@@ -107,7 +126,7 @@ export const KID_TYPES = {
     view: (c, rng) => ({ items: c.sums.map((x, i) => {
       const n = x.op === '-' ? x.a - x.b : x.a + x.b;
       return { i, prompt: x.op === '-' ? $('Скільки залишиться?') : $('Скільки разом?'), scene: { sum: x },
-        options: choices(n, [-2, -1, 1, 2].map((d) => n + d).filter((v) => v >= 0 && v <= 10), 3, rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
+        options: choices(n, near(n, 0, c), many(c), rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
     }) }),
   },
   order: {
@@ -178,9 +197,8 @@ export const KID_TYPES = {
     clean: (c) => ({ counts: list(c.counts, $('Завдання'), 1, 20).map((x, i) => ({ pic: pic(x?.pic, $`Завдання ${i + 1}`), n: int(x.n, $`Завдання ${i + 1}`, 1, 10) })) }),
     items: (c) => c.counts.map((x) => ({ prompt: $`Скільки? ${x.pic} × ${x.n}`, answer: String(x.n) })),
     view: (c, rng) => ({ items: c.counts.map((x, i) => {
-      const near = [-2, -1, 1, 2].map((d) => x.n + d).filter((v) => v >= 1 && v <= 10);
       return { i, prompt: $('Скільки тут предметів?'), scene: { pics: Array(x.n).fill(x.pic) },
-        options: choices(x.n, near, 3, rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
+        options: choices(x.n, near(x.n, 1, c), many(c), rng).sort((a, b) => a - b).map((v) => ({ v: String(v), text: String(v) })) };
     }) }),
   },
   compare: {
@@ -212,8 +230,8 @@ export const KID_TYPES = {
     view: (c, rng) => ({ items: c.rows.map((x, i) => {
       const spare = Object.keys(PICS).filter((p) => !x.seq.includes(p) && p !== x.next);
       const near = [...new Set(x.seq)].filter((p) => p !== x.next);
-      const others = near.length > 1 ? near : [...near, spare[Math.floor(rng() * spare.length)]];
-      return { i, prompt: $('Що буде далі?'), scene: { row: x.seq }, options: choices(x.next, others, 3, rng).map(picOpt) };
+      const others = near.length >= many(c) - 1 ? near : [...near, ...shuffle(spare, rng).slice(0, many(c) - 1 - near.length)];
+      return { i, prompt: $('Що буде далі?'), scene: { row: x.seq }, options: choices(x.next, others, many(c), rng).map(picOpt) };
     }) }),
   },
   // «Що зникло?»: місця картинок щоразу інші, а серед варіантів лише одна справді була на столі.
@@ -225,8 +243,8 @@ export const KID_TYPES = {
     }) }),
     items: (c) => c.peeks.map((x) => ({ prompt: $`Що зникло? ${x.pics.join(' ')}`, answer: x.pics[x.out] })),
     view: (c, rng) => ({ items: c.peeks.map((x, i) => {
-      const pics = shuffle(x.pics, rng), near = [...new Set(c.peeks.flatMap((y) => y.pics))].filter((p) => !x.pics.includes(p)), spare = shuffle(Object.keys(PICS).filter((p) => !x.pics.includes(p) && !near.includes(p)), rng).slice(0, 2);
-      return { i, prompt: $('Запам’ятай картинки. Що зникло?'), scene: { peek: pics, out: pics.indexOf(x.pics[x.out]) }, options: choices(x.pics[x.out], near.length > 1 ? near : [...near, ...spare], 3, rng).map(picOpt) };
+      const pics = shuffle(x.pics, rng), near = [...new Set(c.peeks.flatMap((y) => y.pics))].filter((p) => !x.pics.includes(p)), spare = shuffle(Object.keys(PICS).filter((p) => !x.pics.includes(p) && !near.includes(p)), rng).slice(0, many(c) - 1);
+      return { i, prompt: $('Запам’ятай картинки. Що зникло?'), scene: { peek: pics, out: pics.indexOf(x.pics[x.out]) }, options: choices(x.pics[x.out], near.length >= many(c) - 1 ? near : [...near, ...spare], many(c), rng).map(picOpt) };
     }) }),
   },
   shadow: {
@@ -236,17 +254,21 @@ export const KID_TYPES = {
       return { shadows };
     },
     items: (c) => c.shadows.map((p) => ({ prompt: $`Чия тінь? (${called(c, p)})`, answer: p })),
-    view: (c, rng) => ({ items: c.shadows.map((p, i) => ({ i, prompt: $('Чия це тінь?'), scene: { shadow: p }, options: choices(p, c.shadows, 3, rng).map(picOpt) })) }),
+    view: (c, rng) => ({ items: c.shadows.map((p, i) => ({ i, prompt: $('Чия це тінь?'), scene: { shadow: p }, options: choices(p, c.shadows, many(c), rng).map(picOpt) })) }),
   },
   letter: {
     clean: (c) => {
-      const words = list(c.words, $('Картинки'), 1, 20).map((p, i) => pic(p, $`Картинка ${i + 1}`));
-      if (new Set(words).size !== words.length) bad($('Картинки повторюються'));
+      const words = list(c.words, $('Картинки'), 1, 20).map((p, i) => ownWord(p, $`Завдання ${i + 1}`) ?? pic(p, $`Картинка ${i + 1}`));
+      if (new Set(words.map((x) => (typeof x === 'string' ? x : `${x.pic ?? ''}|${norm(x.word)}`))).size !== words.length) bad($('Картинки повторюються'));
       return { words };
     },
-    items: (c) => c.words.map((p) => ({ prompt: `${p} ${called(c, p)}`, answer: letterOf(c, p) })),
-    view: (c, rng) => ({ items: c.words.map((p, i) => ({ i, prompt: $`З якої літери починається слово «${called(c, p)}»?`, scene: { pics: [p] },
-      options: choices(letterOf(c, p), [...ABC[lang()]], 3, rng).map((v) => ({ v, text: v })) })) }),
+    items: (c) => c.words.map((x) => { const w = wordOf(c, x); return { prompt: [w.pic, w.word].filter(Boolean).join(' '), answer: w.right }; }),
+    // Без картинки показуємо слово, але відповідь у ньому сховано.
+    view: (c, rng) => ({ items: c.words.map((x, i) => { const w = wordOf(c, x), alike = w.word.toLowerCase().startsWith(w.right.toLowerCase());
+      return { i, prompt: w.ask ?? $`З якої літери починається слово «${w.word}»?`, scene: { pics: [w.pic ?? textPic(alike ? `_${w.word.slice(w.right.length)}` : w.word)] },
+        options: (w.wrong.length ? shuffle([w.right, ...w.wrong], rng) : choices(w.right, [...ABC[lang()]], many(c), rng)).map((v) => ({ v, text: v })) }; }) }),
+    // Велика й мала літери — різні відповіді.
+    same: (a, b) => a === b,
   },
 };
 
@@ -296,10 +318,10 @@ const TYPES = {
     clean: (c) => {
       const find = list(c.find, $('Слова'), 2, 14).map((w, i) => { const t = text(w, $`Слово ${i + 1}`, 40), n = cells(t).length; if (n < 3 || n > 12) bad($`«${t}»: слово має бути від 3 до 12 літер`); return t; });
       unique(find.map(cells), $('Слова повторюються'));
-      return { find };
+      return { find, ...(c.veil && { veil: true }) };
     },
     items: (c) => c.find.map((w) => ({ prompt: w, answer: w })),
-    view: (c, rng) => { const g = wordsearch(c.find.map(cells), rng); return { ...g, items: c.find.map((w, i) => ({ i, prompt: w, word: cells(w) })) }; },
+    view: (c, rng) => { const g = wordsearch(c.find.map(cells), rng); return { ...g, items: c.find.map((w, i) => ({ i, prompt: c.veil ? `${[...w][0].toUpperCase()}${' ·'.repeat(cells(w).length - 1)}` : w, word: cells(w) })) }; },
     same: (a, b) => cells(a) === cells(b),
   },
   // Розставити по порядку: рядки в правильному порядку, учень бачить їх перемішаними.
@@ -498,16 +520,19 @@ export const coverPic = (type, c, { title, subject } = {}) => {
   const n = title ? hashOf(title) : 0, any = (list) => list[n % list.length];
   // Обкладинка сцени — її предмет: бджола для галявини, рибка для моря.
   if (type === 'diff') return any(sceneOf(c.scenes[0].bg).slice(0, 4));
-  const x = any(Object.values(c).find(Array.isArray));
+  const x = any(Object.values(c).find(Array.isArray)); if (x?.word && !x.pic) return textPic(x.word);
   return typeof x === 'string' ? x : x.pic ?? x.options?.[x.correct] ?? x.next ?? x.seq?.at(-1) ?? x.hero ?? (x.pics && any(x.pics)) ?? x.a;
 };
 export const isType = (t) => Object.hasOwn(TYPES, t);
-export const cleanContent = (type, c) => TYPES[type].clean(c && typeof c === 'object' ? c : {});
+export const cleanContent = (type, c) => { const from = c && typeof c === 'object' ? c : {}, r = TYPES[type].clean(from); if (PICKY.includes(type) && Number.isInteger(from.opts) && from.opts !== OPTS.usual) r.opts = Math.min(OPTS.max, Math.max(OPTS.min, from.opts));
+  // Правила рівня: легший дає підказку, складніший обмежує час. Решта оформлення спільна.
+  const rules = Object.fromEntries(Object.entries({ timer: TIMER, lives: LIVES, hint: HINT }).filter(([k, set]) => Object.hasOwn(set, String(from.rules?.[k]))).map(([k]) => [k, String(from.rules[k])]));
+  return Object.keys(rules).length ? { ...r, rules } : r; };
 // Слова, які додає сам сайт («Скільки тут предметів?»), мають бути мовою вправи, а не мовою того, хто її відкрив.
 export const itemsOf = (type, content) => inLang(content.lang, () => TYPES[type].items(content));
-export const viewOf = (type, content, seed) => inLang(content.lang, () => ({ type, kid: isKid(type), names: content.names, voices: content.voices, lang: content.lang ?? 'uk', ...TYPES[type].view(content, seeded(seed)) }));
+export const viewOf = (type, content, seed) => inLang(content.lang, () => ({ type, kid: isKid(type), names: content.names, voices: content.voices, rules: content.rules, lang: content.lang ?? 'uk', ...TYPES[type].view(content, seeded(seed)) }));
 /** also — інші відповіді, які теж правильні. */
-export const isCorrect = (type, expected, given, also = []) => [expected, ...also].some((x) => (TYPES[type].same ?? ((a, b) => norm(a) === norm(b)))(x, given));
+export const isCorrect = (type, expected, given, also = []) => [expected, ...also].some((x) => (TYPES[type].same ?? ((a, b) => (isText(a) || isText(b) ? a === b : norm(a) === norm(b))))(x, given));
 export const cleanText = text;
 
 /** Перевірка відповіді. show = false, якщо вчитель не показує правильні відповіді. */

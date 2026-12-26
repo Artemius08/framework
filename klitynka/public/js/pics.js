@@ -219,8 +219,22 @@ export const learnNames = (names) => { for (const [k, v] of Object.entries(names
 let told = null;
 export const picsSpeak = (l) => { told = l; };
 export const picName = (p, l = told ?? lang()) => (l === 'en' ? PICS_EN[p] : undefined) ?? PICS[p];
-export const nameOf = (p) => picName(p) ?? NAMES.get(p) ?? ((told ?? lang()) === 'en' ? 'picture' : 'картинка');
+/** Напис замість картинки: літера, цифра або слово записується як txt:слово. Звичайних пробілів усередині немає, лише нерозривні. */
+export const TEXT_MAX = 24;
+export const isText = (e) => typeof e === 'string' && /^txt:[^\s](?:[^ \t\r\n]{0,23})$/u.test(e);
+export const textPic = (t) => { const v = [...String(t ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().replace(/\s+/g, '\u00A0')].slice(0, TEXT_MAX).join(''); return v ? `txt:${v}` : null; };
+export const textOf = (e) => e.slice(4).replace(/\u00A0/g, ' ');
+const INKS = ['#2447d8', '#b3401a', '#157f42', '#b0306a', '#6a35d0', '#0b7285'];
+/** Напис малюємо як картинку, тож він працює всюди: у грі, на аркуші, у тіні й на пазлі. */
+function textUrl(e) {
+  const words = textOf(e).split(' '), rows = []; const long = Math.max(...words.map((w) => [...w].length), 1), room = Math.max(long, words.length > 1 ? 7 : 1);
+  for (const w of words) { const last = rows.at(-1); if (last !== undefined && [...`${last} ${w}`].length <= room) rows[rows.length - 1] = `${last} ${w}`; else rows.push(w); }
+  const wide = Math.max(...rows.map((r) => [...r].length)), size = Math.min(76, 142 / wide, 88 / rows.length), ink = INKS[[...e].reduce((n, c) => n + c.codePointAt(0), 0) % INKS.length];
+  const safe = (t) => t.replace(/[&<>"']/g, (c) => `&#${c.codePointAt(0)};`), y0 = 50 - ((rows.length - 1) * size * 1.08) / 2;
+  return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200"><g font-family="'Arial Rounded MT Bold',Nunito,Verdana,'DejaVu Sans',sans-serif" font-weight="700" font-size="${size.toFixed(1)}" fill="${ink}" text-anchor="middle">${rows.map((r, i) => `<text x="50" y="${(y0 + i * size * 1.08 + size * 0.35).toFixed(1)}"${[...r].length > 2 ? ` textLength="${Math.min(96, [...r].length * size * 0.68).toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : ''}>${safe(r)}</text>`).join('')}</g></svg>`)}`;
+}
+export const nameOf = (p) => isText(p) ? textOf(p) : picName(p) ?? NAMES.get(p) ?? ((told ?? lang()) === 'en' ? 'picture' : 'картинка');
 export const isOwn = (e) => typeof e === 'string' && /^my:[a-f0-9]{32}$/.test(e);
-export const picUrl = (e) => String(e).startsWith('art:') ? `/game/art-${e.slice(4)}.webp` : isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.webp`;
-export const isPic = (e) => Object.hasOwn(PICS, e);
+export const picUrl = (e) => isText(e) ? textUrl(e) : String(e).startsWith('art:') ? `/game/art-${e.slice(4)}.webp` : isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.webp`;
+export const isPic = (e) => Object.hasOwn(PICS, e) || isText(e);
 export { PICS_EN };

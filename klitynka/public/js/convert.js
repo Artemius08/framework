@@ -78,7 +78,7 @@ function make(from, list, to, lang) {
 }
 
 // ── Підготовка до школи: спільним є набір картинок ──
-const PICTURED = { memory: (c) => c.memory, shadow: (c) => c.shadows, letter: (c) => c.words, count: (c) => c.counts?.map((x) => x.pic), compare: (c) => c.compares?.map((x) => x.pic), sums: (c) => c.sums?.map((x) => x.pic), sort: (c) => c.baskets?.flatMap((b) => b.pics) };
+const PICTURED = { memory: (c) => c.memory, shadow: (c) => c.shadows, letter: (c) => c.words?.map((x) => (typeof x === 'string' ? x : x?.pic)), count: (c) => c.counts?.map((x) => x.pic), compare: (c) => c.compares?.map((x) => x.pic), sums: (c) => c.sums?.map((x) => x.pic), sort: (c) => c.baskets?.flatMap((b) => b.pics) };
 const DRAW = {
   memory: (p) => p.length > 1 && { memory: p.slice(0, 10) }, shadow: (p) => p.length > 2 && { shadows: p.slice(0, 20) }, letter: (p) => p.length && { words: p.slice(0, 20) },
   count: (p) => p.length && { counts: p.slice(0, 20).map((pic, i) => ({ pic, n: [3, 5, 2, 7, 4, 6, 1, 8, 9, 10][i % 10] })) },

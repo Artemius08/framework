@@ -13,13 +13,16 @@ async function ready(blob) {
   const x = polish((await c.startRendering()).getChannelData(0)); if (!x) throw new Error($('Нічого не чути. Перевірте мікрофон і скажіть голосніше'));
   return wav(x);
 }
+const MIC_ON = () => navigator.mediaDevices?.getUserMedia && window.MediaRecorder;
 const icon = (d) => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d }));
 const MIC = 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11v1a6 6 0 0 0 12 0v-1M12 18v3', PLAY = 'M8 5l11 7-11 7z', AGAIN = 'M5 12a7 7 0 1 0 2.2-5.1M5 4v4h4', OFF = 'M6 6l12 12M18 6L6 18';
 /** Перелік фраз із кнопками запису. voices — спільний об’єкт { відбиток фрази: 'my:файл' }. */
 export function recorder(voices, changed) {
-  const can = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder), box = h('div', { class: 'recs' }), count = h('span', { class: 'small soft', role: 'status' }), says = h('p', { class: 'small err', role: 'alert' });
-  let lines = [], live = null;
-  const told = () => { const n = lines.filter((x) => voices[x.id]).length; count.textContent = lines.length ? $`Записано ${n} із ${lines.length}` : ''; };
+  const can = !!MIC_ON(), box = h('div', { class: 'recs' }), count = h('span', { class: 'small soft', role: 'status' }), says = h('p', { class: 'small err', role: 'alert' });
+  let lines = [], live = null; const big = h('div', { class: 'rec-big' });
+  const told = () => { const n = lines.filter((x) => voices[x.id]).length; count.textContent = lines.length ? $`Записано ${n} із ${lines.length}` : '';
+    const on = lines.find((x) => x.id === live?.id), next = lines.find((x) => !voices[x.id]);
+    big.replaceChildren(...(!can || !lines.length ? [] : [h('button', { type: 'button', class: `rec-go ${on ? 'on' : ''}`, onclick: () => (on ? stop() : start(next ?? lines[0])) }, on ? h('i') : icon(MIC), on ? $('Зупинити запис') : !n ? $('Записати голос') : next ? $('Записати наступне') : $('Перезаписати спочатку')), h('p', null, on ? on.text : next ? h('span', null, h('small', null, $('Прочитайте вголос:')), next.text) : $('Усе записано вашим голосом'))])); };
   const store = async (x, blob) => {
     const body = await ready(blob), old = voices[x.id];
     const f = await fetch(`/api/files?${new URLSearchParams({ kind: 'voice', name: x.text.slice(0, 80) })}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }).then(async (r) => { const v = await r.json().catch(() => ({})); if (!r.ok) throw new Error(v.error ?? $('Не вдалося завантажити файл')); return v; });
@@ -45,14 +48,14 @@ export function recorder(voices, changed) {
     box.replaceChildren(...lines.map((x) => {
       const on = live?.id === x.id, has = !!voices[x.id], file = h('input', { type: 'file', class: 'sr', accept: 'audio/*,.mp3,.m4a,.ogg,.wav', 'aria-label': $`Обрати файл: ${x.text}`, onchange: async (e) => { e.stopPropagation(); const f = file.files[0]; if (!f) return; says.textContent = ''; try { await store(x, f); toast($('Запис додано')); } catch (z) { says.textContent = z.message; file.value = ''; } } });
       return h('div', { class: `rec ${on ? 'rec-on' : has ? 'rec-has' : ''}` },
-        can && h('button', { type: 'button', class: 'rec-b', 'aria-label': on ? $`Зупинити запис: ${x.text}` : has ? $`Записати ще раз: ${x.text}` : $`Записати: ${x.text}`, onclick: () => (on ? stop() : start(x)) }, on ? h('i') : icon(has ? AGAIN : MIC)),
+        can && h('button', { type: 'button', class: 'rec-b', 'aria-label': on ? $`Зупинити запис: ${x.text}` : has ? $`Записати ще раз: ${x.text}` : $`Записати: ${x.text}`, onclick: () => (on ? stop() : start(x)) }, on ? h('i') : icon(has ? AGAIN : MIC), h('span', null, on ? $('Зупинити') : has ? $('Ще раз') : $('Записати'))),
         h('span', { class: 'rec-w' }, x.text, h('small', null, on ? h('b', { class: 'rec-t num' }, '0:00') : null, on ? $(' Говоріть, а потім зупиніть запис') : has ? $('Звучить ваш голос') : x.kid ? $('Звучить голос вихователя') : $('Без звуку'))),
         !on && has && h('button', { type: 'button', class: 'rec-s go', 'aria-label': $`Послухати: ${x.text}`, onclick: () => listen(x) }, icon(PLAY)),
         !on && has && h('button', { type: 'button', class: 'rec-s', 'aria-label': $`Прибрати запис: ${x.text}`, onclick: () => ask($('Прибрати запис?'), $`«${x.text}» знову звучатиме як раніше.`, $('Прибрати'), async () => { delete voices[x.id]; changed(); draw(); }) }, icon(OFF)),
         !on && !has && h('label', { class: 'rec-f' }, file, $('З файлу')));
     }));
   }
-  const head = h('div', { class: 'rec-h' }, picture('🎙', '', ''), h('div', null, h('h2', null, $('Ваш голос')), count));
-  const about = h('p', { class: 'soft small' }), sheet = h('section', { class: 'sheet recbox' }, head, about, !can && h('p', { class: 'small' }, $('Записати з мікрофона можна, коли сайт відкрито через https або на цьому самому комп’ютері. Готовий звуковий файл можна додати завжди.')), says, box);
-  return { el: sheet, set: (list, kid) => { const same = JSON.stringify(list) === JSON.stringify(lines.map(({ id, text }) => ({ id, text }))) && lines[0]?.kid === kid; if (same || live) return; lines = list.map((x) => ({ ...x, kid })); sheet.hidden = !lines.length; about.textContent = kid ? $('Дитина почує завдання вашим голосом. Чого не запишете, те прочитає вихователька.') : $('Запишіть запитання, і біля нього з’явиться кнопка «Послухати». Підходить для аудіювання, диктанту й дітей, яким важко читати.'); draw(); } };
+  const head = h('div', { class: 'rec-h' }, picture('🎙', '', ''), h('div', null, h('h2', null, $('Озвучити своїм голосом')), count));
+  const about = h('p', { class: 'soft small' }), sheet = h('section', { class: 'sheet recbox' }, head, about, !can && h('p', { class: 'small' }, $('Записати з мікрофона можна, коли сайт відкрито через https або на цьому самому комп’ютері. Готовий звуковий файл можна додати завжди.')), big, says, box);
+  return { el: sheet, set: (list, kid) => { if (!list) { if (live) return; lines = []; about.textContent = $('Щойно заповните завдання вище, тут з’явиться кнопка запису: говорите в мікрофон прямо на сайті, файл не потрібен.'); draw(); return; } const same = JSON.stringify(list) === JSON.stringify(lines.map(({ id, text }) => ({ id, text }))) && lines[0]?.kid === kid; if (same || live) return; lines = list.map((x) => ({ ...x, kid })); about.textContent = !lines.length ? $('У цьому виді вправи немає завдань, які читають уголос.') : kid ? $('Дитина почує завдання вашим голосом. Чого не запишете, те прочитає вихователька.') : $('Запишіть запитання, і біля нього з’явиться кнопка «Послухати». Підходить для аудіювання, диктанту й дітей, яким важко читати.'); draw(); } };
 }
