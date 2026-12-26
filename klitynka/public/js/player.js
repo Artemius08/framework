@@ -212,10 +212,12 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const sayBtn = (t) => h('button', { type: 'button', class: 'say', 'aria-label': $('Послухати завдання'), onclick: () => speak(t, { lang: tongue, asked: true }) }, picture('🔊', '', ''));
   const askRow = (t) => h('div', { class: 'askrow' }, sayBtn(t), h('p', { class: 'q' }, t));
   const scene = (x) => x && (x.sum ? sumScene(x.sum) : pictureScene(x));
+  // Предмети стоять рівними рядами: шість — це три й три, а не п’ять та один самотній.
+  const even = (n, alone) => ({ style: `--k:${n > 5 ? Math.ceil(n / 2) : alone ? n : n === 5 ? 3 : n === 4 ? 2 : n};--n:${n}` });
   const sumScene = ({ pic, a, b, op }) => h('div', { class: 'scene sum', role: 'img', 'aria-label': `${a} ${op === '-' ? $('мінус') : $('плюс')} ${b}` }, op === '-'
-    ? h('div', null, Array.from({ length: a }, (_, k) => h('span', { class: k >= a - b ? 'gone' : '' }, picture(pic, '', ''))))
-    : [h('div', null, Array.from({ length: a }, () => picture(pic, '', ''))), h('b', null, '+'), h('div', null, Array.from({ length: b }, () => picture(pic, '', '')))]);
-  const pictureScene = (x) => h('div', { class: `scene ${x.row ? 'series' : ''}` }, x.shadow ? picture(x.shadow, 'shadow', $('Тінь'))
+    ? h('div', even(a), Array.from({ length: a }, (_, k) => h('span', { class: k >= a - b ? 'gone' : '' }, picture(pic, '', ''))))
+    : [h('div', even(a), Array.from({ length: a }, () => picture(pic, '', ''))), h('b', null, '+'), h('div', even(b), Array.from({ length: b }, () => picture(pic, '', '')))]);
+  const pictureScene = (x) => h('div', { class: `scene ${x.row ? 'series' : ''}`, ...(!x.shadow && even((x.row ?? x.pics).length + (x.row ? 1 : 0), true)) }, x.shadow ? picture(x.shadow, 'shadow', $('Тінь'))
     : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('span', { class: 'next', 'aria-label': $('Що далі?') }, '?')]);
   function options(item, answer) {
     const opts = item.options.map((o) => (typeof o === 'string' ? { v: o } : o));

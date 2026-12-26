@@ -280,7 +280,7 @@ details summary{cursor:pointer;color:var(--pen);font-size:.9rem;margin-top:12px}
 .linkbox{position:relative;display:flex;justify-content:space-between;max-width:560px;margin:0 auto}.linkbox>div{display:grid;gap:10px}
 .linkbox .card{width:clamp(60px,min(15vw,9vh),88px);position:static}.wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .wires path{fill:none;stroke-width:8;stroke-linecap:round;stroke:var(--pen)}.wires .y{stroke:var(--ok)}.wires .n{stroke:#d9a900;stroke-dasharray:2 16}
-.sum>div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:min(100%,340px)}.sum{font-size:clamp(38px,9vw,60px)}.sum b{font-size:1.1em;color:var(--pen)}
+.sum>div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:calc(var(--k,5)*1em + (var(--k,5) - 1)*6px + 2px)}.sum>div>span{display:grid}.sum{font-size:clamp(38px,9vw,60px)}.sum b{font-size:1.1em;color:var(--pen)}
 .gone{position:relative;opacity:.45;display:inline-flex}.gone:after{content:"";position:absolute;inset:46% -4% auto;height:6px;border-radius:3px;background:var(--red);rotate:-42deg}
 
 /* Результат */
