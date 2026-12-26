@@ -616,5 +616,9 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 /* Перегляд своєї вправи: один рядок кнопок на будь-якому екрані. */
 .page.mine.mine>.head>.row{max-width:none;flex-wrap:nowrap}.page.mine .pop{z-index:61}.page.mine>.head .btn{white-space:nowrap}
 @media(min-width:1561px){.page.mine .btn.sm{display:none}}
-@media(max-width:1560px){.page.mine.mine>.head>.row>.btn.lg{display:none}}
+@media(max-width:1560px){.page.mine.mine:not(.lib)>.head>.row>.btn.lg{display:none}}
+@media(min-width:1361px){.page.lib>.head .more{display:none}}
+@media(max-width:1360px){.page.mine.lib.lib>.head>.row>.btn.lg{display:none}}
+/* Вужчий екран: від посилання «назад» лишається стрілка, щоб назва вправи не ламалася посеред слова. */
+@media(max-width:1240px){.page.mine.mine:has(.stage)>.back{font-size:0;gap:0;padding:0 16px 0 20px}}
 @media(max-width:700px){.page.mine.mine:has(.stage)>.head .more .btn.btn.btn{display:flex}.page.mine>.head .more summary{padding-inline:12px}.page.mine.mine:has(.stage)>.head>.row{gap:4px;width:auto}.page.mine .pop{right:-60px}}

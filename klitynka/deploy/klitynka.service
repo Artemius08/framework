@@ -1,0 +1,32 @@
+# Служба systemd: запускає сайт разом із сервером і піднімає його після збою.
+# Скопіюйте в /etc/systemd/system/klitynka.service
+[Unit]
+Description=Klitynka
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=klitynka
+Group=klitynka
+WorkingDirectory=/opt/klitynka
+EnvironmentFile=/etc/klitynka.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server/index.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+
+# Сайт може писати лише у свою теку даних.
+StateDirectory=klitynka
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,6 @@
 import { $, lang, LANGS, locale } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
+import { whatsNew } from './whatsnew.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
 import { BGS, PUZZLE_BGS, MUSIC, HEROES, isTale, residentOf, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, HEAR, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
@@ -48,6 +49,7 @@ export async function overview(q, user) {
   if (!r.start.results) return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Чотири кроки, і тут з’явиться аналіз робіт'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn')), firstSteps(r), toolStrip());
   return h('div', { class: 'page' },
     head($`Вітаємо, ${user.name}`, r.active ? $`Зараз триває ${pl(r.active, $('завдання'), $('завдання'), $('завдань'))}` : $('Активних завдань немає'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn main')),
+    whatsNew(),
     running.length > 0 && h('section', { class: 'ongoing', 'aria-label': $('Активні завдання') }, h('ul', null, running.slice(0, 3).map(runCard)), running.length > 3 && link($`Усі активні: ${running.length}`, '/assignments')),
     toolStrip(),
     h('div', { class: 'head sub' }, h('h2', null, $('Огляд')), h('div', { class: 'row' }, select($('Клас'), 'class', cls, [['', $('Усі класи')], ...r.classes.map((c) => [c.id, c.name])]),

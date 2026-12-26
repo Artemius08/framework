@@ -201,6 +201,12 @@ test('класи видів вправ (t-…) належать лише впр�
   const { TYPES, KID_TYPES } = await import('../public/js/types.js'), types = [...Object.keys(TYPES), ...Object.keys(KID_TYPES)].join('|');
   for (const f of ['style', 'home', 'print']) { const css = readFileSync(new URL(`../public/${f}.css`, import.meta.url), 'utf8'); assert.deepEqual(css.match(new RegExp(`\\.t-(${types})\\b`, 'g')) ?? [], [], f); }
 });
+test('пошук вправ розуміє інші закінчення, порядок слів і апострофи', async () => {
+  const { finder } = await import('../public/js/catalog.js'), has = (q, text) => finder(q)(text);
+  assert.ok(has('квадратне рівняння', 'Квадратні рівняння, 8 клас')); assert.ok(has('рівняння квадратні', 'Квадратні рівняння, 8 клас'));
+  assert.ok(has('пам\'ять', 'Пари Пам’ять')); assert.ok(has('дроб', 'Дії з дробами')); assert.ok(has('5 клас', 'Кути, 5 клас')); assert.ok(has('', 'будь-що'));
+  assert.ok(!has('5 клас', 'Кути, 15 клас')); assert.ok(!has('хімія', 'Біологія')); assert.ok(!has('квадратні корені', 'Квадратні рівняння'));
+});
 test('клас із назви вправи: один, діапазон або жодного; фільтри каталогу вміщаються в адресу', async () => {
   globalThis.document ??= { documentElement: { classList: { contains: () => false } }, addEventListener() {}, querySelector: () => null }; globalThis.location ??= { hash: '', pathname: '/', search: '' };
   const { gradesIn, listPath } = await import('../public/js/catalog.js'), g = (title) => gradesIn({ title });
@@ -320,4 +326,23 @@ test('кілька правильних: лише повний набір без
   const got = parseList('multi', '1. Які з них річки?\n* Дніпро\nКиїв\n+ Десна\nПояснення: Київ це місто\n\nБез позначок?\nа\nб\nв'); assert.deepEqual(got.content.choices, [{ q: 'Які з них річки?', options: ['Дніпро', 'Київ', 'Десна'], right: [0, 2], why: 'Київ це місто' }]); assert.equal(got.notes.length, 1);
   const quiz = convert('multi', c, 'quiz').content; assert.equal(quiz.questions[0].options[quiz.questions[0].correct], '4'); assert.ok(!quiz.questions[0].options.includes('12'), 'друга правильна не стає хибною'); assert.equal(convert('multi', c, 'truefalse'), null); assert.equal(convert('quiz', quiz, 'multi'), null);
   assert.ok(canDrill('multi')); assert.ok(drillItem('multi', c, 0, 3).ticks.length === 4);
+});
+
+test('інструкція з розміщення: усі налаштування справді є в коді, а файли, на які вона посилається, на місці', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), code = ['index', 'app', 'ai', 'mail', 'backup'].map((f) => read(`server/${f}.js`)).join('\n');
+  const names = [...read('deploy/klitynka.env.example').matchAll(/^#?([A-Z_]+)=/gm)].map((m) => m[1]); assert.ok(names.length >= 8);
+  for (const n of names) assert.match(code, new RegExp(`\\b${n}\\b`), n);
+  for (const f of read('deploy/README.md').match(/deploy\/[\w.]+|Caddyfile/g)) assert.ok(read(f.startsWith('deploy/') ? f : `deploy/${f}`).length > 50, f);
+  assert.match(read('deploy/klitynka.service'), /EnvironmentFile=\/etc\/klitynka\.env[\s\S]*server\/index\.js[\s\S]*StateDirectory=klitynka/);
+});
+
+test('добірки за класом і предметом: свої адреси, назви двома мовами, список посилань без JavaScript', async () => {
+  const { shelves, slugOf } = await import('../public/js/shelves.js'), { pageOf, FOUND } = await import('../server/pages.js');
+  assert.equal(slugOf('Здоров’я й безпека'), 'zdorovia-y-bezpeka'); assert.equal(slugOf('Українська мова'), 'ukrainska-mova'); assert.equal(slugOf('Art and music'), 'art-and-music'); assert.equal(slugOf('Їжа, згин і щастя'), 'yizha-zghyn-i-shchastia');
+  const own = FOUND.filter((p) => p.startsWith('/training/')); assert.ok(own.length > 35); assert.equal(new Set(own).size, own.length); for (const p of own) assert.match(p, /^\/training\/[a-z\d-]{2,60}$/);
+  const uk = shelves(LIBRARY.filter((a) => a.lang === 'uk'), 'uk'); assert.ok(uk.every((x) => x.items.length >= 4)); assert.deepEqual(uk.filter((x) => x.kind === 'grade').map((x) => x.value), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  const page = (p) => pageOf(new URL(`https://x.test${p}`), 'https://x.test', {}, { v: '1', first: [] });
+  const five = page('/training/5-klas'), art = page('/training/art-and-music');
+  assert.equal(five.status, 200); assert.match(five.html, /<html lang="uk">[\s\S]*<title>Інтерактивні вправи для 5 класу/); assert.match(five.html, /<noscript>[\s\S]*<li><a href="\/try\/\d+">[\s\S]*<\/noscript>/); assert.match(five.html, /"@type":"ItemList"/); assert.doesNotMatch(five.html, /noindex/);
+  assert.match(art.html, /<html lang="en">[\s\S]*<title>Art and music: interactive exercises online/); assert.equal(page('/training/nemaie-takoho').status, 404);
 });

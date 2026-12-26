@@ -14,7 +14,7 @@ import { mountTrash, sweep } from './trash.js';
 import { createMail } from './mail.js';
 import { LIMITS, sniff, range, newFileId } from './files.js';
 import { voicedOf } from './voice-lines.js';
-import { LIBRARY } from './library.js';
+import { LIBRARY, FRESH } from './library.js';
 import { pageOf, robots, sitemap } from './pages.js';
 import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
@@ -312,13 +312,15 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   on('teacher', 'POST', '/api/activities/:id/hint', (ctx, id) => { const a = ownActivity(ctx, id); return hinted(a.type, JSON.parse(a.content), ctx.body); });
   // Для друку: вправа та правильні відповіді.
-  on('teacher', 'GET', '/api/activities/:id/print', (ctx, id) => {
-    const a = ownActivity(ctx, id), content = JSON.parse(a.content);
-    const view = viewOf(a.type, content, a.id), first = String(view.items?.map((x) => x.i));
+  const printed = ({ title, subject, type }, content, seed) => {
+    const view = viewOf(type, content, seed), first = String(view.items?.map((x) => x.i));
     // Другий варіант аркуша: ті самі запитання в іншому порядку, варіанти відповідей теж переставлено.
-    let second; for (let k = 1; canOrder(a.type) && view.items.length > 1 && !second && k < 50; k++) { const v = inOrder(viewOf(a.type, content, a.id + k * 1000), { order: 'mix' }, a.id + k); if (String(v.items.map((x) => x.i)) !== first) second = v; }
-    return { title: a.title, subject: a.subject, view, items: itemsOf(a.type, content), ...(second && { second }) };
-  });
+    let second; for (let k = 1; canOrder(type) && view.items.length > 1 && !second && k < 50; k++) { const v = inOrder(viewOf(type, content, seed + k * 1000), { order: 'mix' }, seed + k); if (String(v.items.map((x) => x.i)) !== first) second = v; }
+    return { title, subject, view, items: itemsOf(type, content), ...(second && { second }) };
+  };
+  on('teacher', 'GET', '/api/activities/:id/print', (ctx, id) => { const a = ownActivity(ctx, id); return printed(a, JSON.parse(a.content), a.id); });
+  // Аркуш готової вправи містить відповіді, тож його бачать лише вчителі.
+  on('teacher', 'GET', '/api/library/:id/print', (ctx, id) => { const a = fromLibrary(id); return printed(a, a.content, Number(id) + 1); });
 
   // ── Спільна бібліотека вчителів ──
   // Після скарг трьох різних учителів вправа зникає з бібліотеки, доки її не перегляне власник сайту.
@@ -443,10 +445,13 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'POST', '/api/draft/hint', (ctx) => hinted(ctx.body.type, draft(ctx.body, ctx.user.id), ctx.body));
 
   // ── Готові вправи: переглянути й пройти можна без реєстрації ──
+  // Список готових вправ змінюється лише з новою версією сайту, тож складаємо й стискаємо його один раз.
+  const shelf = new Map();
   const fromLibrary = (id) => LIBRARY[Number(id)] ?? missing();
   // Готові вправи показуємо мовою сайту. Учитель може перемкнути: наприклад, узяти англійські для уроку англійської.
   on(null, 'GET', '/api/library', (ctx) => { const want = ctx.query.get('lang'), l = isLang(want) ? want : lang();
-    return LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, lang: a.lang, kid: isKid(a.type), look: lookOf(a), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content, a) })).filter((a) => a.lang === l); });
+    if (!shelf.has(l)) { const list = LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, lang: a.lang, kid: isKid(a.type), recent: id >= FRESH, look: lookOf(a), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content, a) })).filter((a) => a.lang === l); shelf.set(l, list); steady.set(list, null); }
+    return shelf.get(l); });
   on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = fromLibrary(id); return { title: a.title, look: lookOf(a), ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
   on(null, 'POST', '/api/library/:id/check', (ctx, id) => {
     const a = fromLibrary(id);
@@ -935,6 +940,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   const originOf = (req) => base ?? `${secure(req) ? 'https' : 'http'}://${/^[\w.:[\]-]{1,255}$/.test(req.headers.host ?? '') ? req.headers.host : 'localhost'}`;
   const byKit = (code) => { const f = db.get('SELECT f.* FROM folders f JOIN users u ON u.id = f.teacher_id WHERE f.code = ? AND u.blocked = 0', code), items = f && kitItems(f); return f && { title: f.name, n: items.length, bg: items[0] && lookOf(items[0]).bg }; };
   const byShare = (code) => { const a = db.get('SELECT a.title, a.type, a.look FROM activities a JOIN users u ON u.id = a.teacher_id WHERE a.share = ? AND u.blocked = 0', code); return a && { title: a.title, type: a.type, bg: lookOf(a).bg }; };
+  /** Незмінні відповіді: сама відповідь → її готовий стиснутий вигляд. */
+  const steady = new WeakMap();
   async function send(req, res, { status = 200, type, body, cache = 'no-cache', small = null, vary = null, tag = tagOf(body) }) {
     res.setHeader('Content-Type', type); res.setHeader('Cache-Control', cache); res.setHeader('ETag', tag); res.setHeader('Vary', ['Accept-Encoding', vary].filter(Boolean).join(', '));
     if (status === 200 && req.headers['if-none-match']?.includes(tag)) { res.writeHead(304).end(); return; }
@@ -974,7 +981,10 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       if (url.pathname.startsWith('/api/')) {
         // Мову надсилає сайт. Потокові адреси (гра, файли) відкриває сам браузер, тож там беремо мову з адреси.
         const v = await inRequest(req.headers['x-lang'] ?? url.searchParams.get('lang'), () => api(req, res, url), req.headers['x-zone']);
-        if (!res.headersSent) await json(200, v);
+        if (!res.headersSent && steady.has(v)) {
+          if (!steady.get(v)) { const body = Buffer.from(JSON.stringify(v)); steady.set(v, pack(body, true).then((small) => ({ body, small }))); }
+          await send(req, res, { type: 'application/json; charset=utf-8', vary: 'X-Lang', ...(await steady.get(v)) });
+        } else if (!res.headersSent) await json(200, v);
       }
       else if (req.method === 'GET' || req.method === 'HEAD') await (/\.\w+$/.test(url.pathname) && !/^\/(robots\.txt|sitemap\.xml)$/.test(url.pathname) ? serveStatic(req, res, url.pathname) : servePage(req, res, url));
       else fail(405, $('Метод не підтримується'));

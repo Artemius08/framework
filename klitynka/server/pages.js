@@ -6,21 +6,29 @@ import { BGS } from '../public/js/looks.js';
 import { itemsOf } from './content.js';
 import { inLang } from './lang.js';
 import { LIBRARY } from './library.js';
+import { shelves, shelfPath, shelfTitle } from '../public/js/shelves.js';
 
 const SHELL = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const cut = (t, n) => { if (t.length <= n) return t; const x = t.slice(0, n - 1); return `${x.slice(0, Math.max(x.lastIndexOf(' '), n * 0.6))}…`; };
 const kind = (type) => { const [name, text] = (TYPES[type] ?? KID_TYPES[type]); return { name: $(name), text: $(text) }; };
 /** Адреси кабінетів. Їхній вміст бачить лише той, хто увійшов, тому пошуковикам вони не потрібні. */
-const CABINET = /^\/(account|site|folders\/\d+\/runs|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/teams)?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|warmup|hero|login|forgot|register\/student|reset|p|r|gp)$/;
+const CABINET = /^\/(account|site|folders\/\d+\/runs|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/(teams|print))?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|warmup|hero|login|forgot|register\/student|reset|p|r|gp)$/;
+/** Добірки з власною адресою: за класом, предметом і для дошкільнят. */
+const SHELVES = new Map(['uk', 'en'].flatMap((l) => shelves(LIBRARY.map((a, id) => ({ ...a, id })).filter((a) => a.lang === l), l)).map((x) => [shelfPath(x), x]));
 /** Відкриті сторінки, які варто знаходити через пошук. */
-export const FOUND = ['/', '/training', '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
+export const FOUND = ['/', '/training', ...SHELVES.keys(), '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
 
 /** Що відомо про сторінку за її адресою. share — функція, що знаходить вправу за кодом посилання. */
 function about(path, share) {
   const site = $('Клітинка');
   if (path === '/') return { title: $('Клітинка: інтерактивні завдання для уроків'), text: $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.'), open: true };
   if (path === '/training') return { title: `${$('Інтерактивні вправи для школи й підготовки до неї')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
+  const shelf = SHELVES.get(path);
+  if (shelf) return inLang(shelf.lang, () => {
+    const n = shelf.items.length, what = shelf.kind === 'grade' ? [...new Set(shelf.items.map((a) => a.subject))] : shelf.items.map((a) => a.title.replace(/^НМТ: /, '').replace(/, [\d–-]+ клас.*/, ''));
+    return { title: `${shelfTitle(shelf)} – ${$('Клітинка')}`, text: cut($`Готові вправи: ${n}. ${what.slice(0, 6).join(', ')}. Відкриваються одразу, без реєстрації.`, 200), open: true, only: shelf.lang, list: shelf.items, name: shelfTitle(shelf) };
+  });
   if (path === '/register/teacher') return { title: `${$('Кабінет вчителя')} – ${site}`, text: $('Створюйте вправи, задавайте їх класу й бачте, хто що засвоїв. Почати можна безкоштовно.'), open: true };
   const info = { '/pricing': [$('Тарифи'), $('Що безкоштовно, а що дає повний тариф. Готові вправи відкриті всім, учні не платять ніколи.')], '/help': [$('Довідка'), $('Відповіді для вчителів, учнів і батьків: як почати, задати вправу, провести гру й відновити пароль.')],
     '/privacy': [$('Приватність'), $('Які дані зберігає сайт, навіщо вони потрібні, скільки лежать і як їх видалити.')], '/terms': [$('Умови користування'), $('Прості правила для вчителів, учнів і батьків.')] }[path];
@@ -54,6 +62,7 @@ export function pageOf(url, origin, share, { v, first }) {
       ...(p.open && !p.only ? [['uk', 'uk'], ['en', 'en'], ['x-default', null]].map(([k, v]) => `<link rel="alternate" hreflang="${k}" href="${esc(at(v))}">`) : []),
       tag('og:type', 'website'), tag('og:site_name', $('Клітинка')), tag('og:title', p.title), p.text && tag('og:description', p.text), tag('og:url', at(null)), tag('og:locale', l === 'en' ? 'en_GB' : 'uk_UA'),
       tag('og:image', pic), tag('og:image:width', 1200), tag('og:image:height', 630), tag('twitter:card', 'summary_large_image', 'name'),
+      p.list && `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'ItemList', name: p.name, numberOfItems: p.list.length, itemListElement: p.list.slice(0, 50).map((a, i) => ({ '@type': 'ListItem', position: i + 1, name: a.title, url: `${origin}/try/${a.id}` })) }).replace(/</g, '\\u003c')}</script>`,
       p.lesson && `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'LearningResource', ...p.lesson, inLanguage: l, isAccessibleForFree: true, interactivityType: 'active', url: at(null), image: pic }).replace(/</g, '\\u003c')}</script>`,
     ].filter(Boolean).join('\n');
     const html = SHELL.replace(/(href|src)="(\/(?:js\/)?\w+\.(?:css|js))"/g, `$1="/v/${v}$2"`)
@@ -61,7 +70,9 @@ export function pageOf(url, origin, share, { v, first }) {
       .replace('<html lang="uk">', `<html lang="${l}">`)
       .replace(/<title>.*?<\/title>/, () => `<title>${esc(p.title)}</title>`)
       .replace(/(<meta name="description" content=")[^"]*/, (_, a) => a + esc(p.text))
-      .replace('</head>', () => `${head}\n</head>`);
+      .replace('</head>', () => `${head}\n</head>`)
+      // Список посилань для тих, хто читає сторінку без програм: пошукових роботів і браузерів без JavaScript.
+      .replace('</noscript>', () => (p.list ? `<h1>${esc(p.name)}</h1><ul>${p.list.map((a) => `<li><a href="/try/${a.id}">${esc(a.title)}</a></li>`).join('')}</ul></noscript>` : '</noscript>'));
     return { status: p.status ?? 200, html };
   });
 }

@@ -76,8 +76,8 @@ function body(v) {
     default: return seq((x) => [h('div', { class: 'p-q' }, rich(x.prompt)), x.pic && h('div', { class: 'p-pic' }, picture(x.pic)), scene(x.scene), !x.scene?.sum && h('ol', { class: `p-opts ${x.options.some((o) => (o.text ?? o.v ?? o).length > 26) ? 'long' : ''}` }, x.options.map(opt))]);
   }
 }
-export async function sheetPage(id) {
-  const r = await get(`/activities/${id}/print`);
+export async function sheetPage(id, ready = false) {
+  const r = await get(`/${ready ? 'library' : 'activities'}/${id}/print`);
   learnNames(r.view.names);
   // Буква правильного варіанта: за нею перевіряти швидше, ніж за текстом.
   const letter = (x, q) => { const k = isKid(r.view.type) ? -1 : (q?.options ?? []).findIndex((o) => (o.v ?? o) === x.answer); return k < 0 ? '' : `${ABC[k]}) `; };
@@ -92,5 +92,5 @@ export async function sheetPage(id) {
     out.replaceChildren(...(both ? [sheet(r.view, 1), sheet(r.second, 2)] : [sheet(r.view, 0)]), key);
   };
   draw();
-  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До вправи'), `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Друк вправи')), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, pair && h('label', { class: 'check' }, pair, $('Два варіанти')), h('label', { class: 'check' }, box, $('Окремий аркуш із відповідями')), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До вправи'), ready ? `/library/${id}` : `/activities/${id}/preview`, 'back'), h('div', { class: 'head' }, h('div', null, h('h1', null, $('Друк вправи')), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, pair && h('label', { class: 'check' }, pair, $('Два варіанти')), h('label', { class: 'check' }, box, $('Окремий аркуш із відповідями')), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
 }

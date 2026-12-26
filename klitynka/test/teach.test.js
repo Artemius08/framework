@@ -319,3 +319,10 @@ test('журнал за період: лише завдання цього ча�
   assert.deepEqual(await see('one'), [2, [ids[0]], 1, 12]); assert.deepEqual(await see('two'), [2, [ids[1]], 1, 1]); assert.deepEqual(await see('month'), [2, [ids[1]], 1, 1]);
   assert.deepEqual(spanOf('one', new Date(2026, 8, 1)), spanOf('one', now)); assert.equal(spanQuery('all'), '');
 });
+
+test('готову вправу можна надрукувати одразу з бібліотеки, але лише вчителеві: на аркуші є відповіді', async () => {
+  const t = await person('teacher'), s = await person('student'), r = await t('GET', '/api/library/76/print');
+  assert.equal(r.status, 200); assert.ok(r.body.items.every((x) => x.answer)); assert.ok(r.body.second); assert.equal(r.body.view.items.length, r.body.items.length);
+  assert.equal((await s('GET', '/api/library/76/print')).status, 403); assert.equal((await client()('GET', '/api/library/76/print')).status, 401); assert.equal((await t('GET', '/api/library/99999/print')).status, 404);
+  assert.equal((await fetch(`${base}/library/76/print`)).status, 200);
+});

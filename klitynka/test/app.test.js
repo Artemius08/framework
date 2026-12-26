@@ -133,6 +133,13 @@ test('шаблони: перевірка вмісту й відповідей', 
   assert.deepEqual(levels([1, 3, 4, 6, 7, 9, 10, 12]), [2, 2, 2, 2]);
 });
 
+test('список готових вправ: свій для кожної мови, без повторного завантаження, новинки позначено', async () => {
+  const ask = (lang, tag) => fetch(`${base}/api/library?lang=${lang}`, { headers: tag ? { 'If-None-Match': tag } : {} });
+  const uk = await ask('uk'), en = await ask('en'), tag = uk.headers.get('etag'), a = await uk.json(), b = await en.json();
+  assert.ok(tag && tag !== en.headers.get('etag')); assert.ok(a.every((x) => x.lang === 'uk') && b.every((x) => x.lang === 'en'));
+  assert.equal((await ask('uk', tag)).status, 304); assert.equal((await ask('en', tag)).status, 200);
+  for (const l of [a, b]) { const fresh = l.filter((x) => x.recent).length; assert.ok(fresh >= 20 && fresh < l.length / 2); assert.equal(new Set(l.map((x) => x.title)).size, l.length, 'назви не повторюються'); }
+});
 test('готові вправи відкриті всім, генерація лише вчителям і з лімітом', async () => {
   const guest = client(), t = await person('teacher'), s = await person('student');
   const lib = (await guest('GET', '/api/library')).body;

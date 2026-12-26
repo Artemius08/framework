@@ -1,10 +1,11 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner, here } from './ui.js';
+import { h, link, btn, more, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './types.js';
 import { libraryTabs } from './shared.js';
 import { gradeOf } from './scale.js';
+import { shelves, shelfPath, shelfName, shelfTitle } from './shelves.js';
 import { PICKS, canPick } from './looks.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
@@ -64,21 +65,33 @@ export function kidShelf(items, opts, limit = Infinity) {
 }
 /** Добірка однією мовою. Спершу мовою сайту, іншу можна обрати: англійські вправи потрібні й на уроках англійської. */
 let shelfLang = null;
-async function byLang(name, card, opts) {
+async function byLang(name, card, { ready, ...opts } = {}) {
   const box = h('div'), asked = new URLSearchParams(here().split('?')[1]).get('l'), at = () => shelfLang ?? lang();
   if (Object.hasOwn(LANGS, asked ?? '')) shelfLang = asked;
   const seg = h('div', { class: 'seg langs', role: 'group', 'aria-label': $('Мова вправ') }, Object.entries(LANGS).map(([k, n]) => h('button', { type: 'button', lang: k, 'data-k': k, onclick: async () => { shelfLang = k; try { await draw(); } catch (e) { toast(e.message); } } }, n)));
   const draw = async () => {
     const l = at(), list = await get(`/library?lang=${l}`);
     seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === l)));
-    box.replaceChildren(catalog(`${name}:${l}`, list, card, { ...opts, url: true, l: l === lang() ? '' : l }));
+    box.replaceChildren(catalog(`${name}:${l}`, list, card, { ...opts, ...ready?.(list, l), url: true, l: l === lang() ? '' : l }));
   };
   await draw();
   return [h('div', { class: 'langrow' }, h('span', { class: 'soft small' }, $('Мова вправ')), seg), box];
 }
 /** Вільне тренування: відкрите гостям і учням, результат не зберігається. */
-export async function training() {
-  return h('div', { class: 'page' }, banner($('Тренування'), $('Обирай вправу й грай скільки хочеш. Результат тут не зберігається.')), await byLang('training', (a) => ({ href: `/try/${a.id}` }), { simple: true }));
+export async function training([slug] = []) {
+  let mine = null;
+  // Добірка належить одній мові: спершу шукаємо мовою сайту, потім іншими.
+  if (slug) for (const l of [lang(), ...Object.keys(LANGS).filter((x) => x !== lang())]) { mine = shelves(await get(`/library?lang=${l}`), l).find((x) => x.slug === slug); if (mine) { shelfLang = l; break; } }
+  if (slug && !mine) return null;
+  const top = banner($('Тренування'), $('Обирай вправу й грай скільки хочеш. Результат тут не зберігається.')), more = h('nav', { class: 'shelves', 'aria-labelledby': 'shelves' }), title = top.querySelector('h1');
+  const ready = (list, l) => {
+    more.replaceChildren(h('h2', { id: 'shelves' }, $('Добірки за класами й предметами')), h('ul', null, shelves(list, l).map((x) => h('li', null, h('a', { href: href(shelfPath(x)), 'aria-current': x.slug === slug && 'page' }, shelfName(x), h('b', null, String(x.items.length)))))));
+    if (!mine || l !== mine.lang) return { base: null };
+    const base = { kid: { who: 'kid' }, grade: { grade: mine.value }, exam: { q: mine.value }, subject: { cat: categoryOf(mine.items[0]).key } }[mine.kind];
+    return { base, moved: (gone) => { title.textContent = gone ? $('Тренування') : shelfTitle(mine); } };
+  };
+  if (mine) title.textContent = shelfTitle(mine);
+  return h('div', { class: 'page' }, top, await byLang('training', (a) => ({ href: `/try/${a.id}` }), { simple: true, ready }), more);
 }
 
 export async function library() {
@@ -86,7 +99,9 @@ export async function library() {
 }
 export async function libraryItem(id) {
   const { title, type, stage, switcher } = await practice(`/library/${id}`);
-  return h('div', { class: 'page slim' }, link($('До готових вправ'), '/library', 'back'), head(title, null, canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, 'btn'), btn($('Додати до моїх'), add(id), 'main')), switcher, stage);
+  // На широкому екрані кнопки видно всі, на вужчому другорядні лежать у меню «Ще»: вправі потрібне місце.
+  const extra = (c) => [canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, `btn ${c}`), link($('Друкувати'), `/library/${id}/print`, `btn ${c}`)];
+  return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id), 'main')), switcher, stage);
 }
 /** Повторення помилок після здачі. Оцінку не змінює. */
 export async function repeat(id) {
