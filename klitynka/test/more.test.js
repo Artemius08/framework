@@ -356,3 +356,10 @@ test('схожі вправи: той самий предмет і вік, бе�
   }
   assert.deepEqual(alike([], 5, () => 1), []);
 });
+
+test('стилі світів і стилі ігор не ділять тих самих назв: інакше літак стає завбільшки з пташку', () => {
+  // Назви, що стоять у правилі самі, без уточнення: саме вони зачіпають чужі елементи.
+  const alone = (f) => { const css = readFileSync(new URL(`../public/${f}.css`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/:(is|not|where|has)\([^()]*(\([^()]*\)[^()]*)*\)/g, ':x'); return new Set([...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => /^\s*\.([\w-]+)\s*$/.exec(x)?.[1]).filter(Boolean)); };
+  const games = alone('arcade'); assert.ok(games.has('flyer'));
+  for (const f of ['play', 'style', 'home', 'print']) assert.deepEqual([...alone(f)].filter((c) => games.has(c)), [], f);
+});

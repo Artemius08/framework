@@ -5,7 +5,7 @@
 .air .pic{width:1em;height:1em}
 .cross-by{left:0;animation:cross var(--t) var(--d) linear infinite}.cross-by>*{display:block;animation:bob 3.4s ease-in-out infinite alternate}.cross-by.back{animation-direction:reverse}
 /* Більшість картинок дивиться ліворуч */
-.cross-by:not(.back) b:not(.as-is) .pic{scale:-1 1}.flyer{display:block;width:1.2em;height:auto}.back .flyer{scale:-1 1}
+.cross-by:not(.back) b:not(.as-is) .pic{scale:-1 1}img.flyer{display:block;width:1.2em;height:auto}.back img.flyer{scale:-1 1}
 @keyframes cross{from{transform:translateX(-140px)}to{transform:translateX(calc(100vw + 140px))}}@keyframes bob{to{transform:translateY(22px) rotate(4deg)}}
 .air .fall{top:0;animation:snow var(--t) var(--d) linear infinite}.air .rise{top:100%;animation:up var(--t) var(--d) linear infinite}
 .air .fall>*,.air .rise>*{display:block;animation:sway 3.2s ease-in-out infinite alternate}
