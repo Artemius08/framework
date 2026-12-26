@@ -24,7 +24,7 @@ export async function warmup() {
     check: async (item, answer) => { const r = await post('/my/warmup/check', { item, answer }); won.coins += r.coins; if (r.news) { won.gift += r.news.gift; won.badges.push(...r.news.badges); } return r; },
     finish: (res, game) => {
       const list = [...res.values()], score = list.filter((r) => r.correct).length, max = v.items.length;
-      root.lastChild.replaceWith(resultView({ kid: v.kid, look: v.look, fresh: true, grade: gradeOf(score, max), score, max, game, names: v.names, lang: v.items[0].lang, prize: [won.coins > 0 && coins(won.coins, 'prize'), newBadges(won)] }, link($('До завдань'), '/', 'btn main')));
+      root.lastChild.replaceWith(resultView({ kid: v.kid, look: v.look, fresh: true, grade: gradeOf(score, max), title: score === max ? $('Усе пам’ятаєш!') : score * 2 >= max ? $('Гарна пам’ять!') : $('Добре, що нагадали'), score, max, game, names: v.names, lang: v.items[0].lang, prize: [won.coins > 0 && coins(won.coins, 'prize'), newBadges(won)] }, link($('До завдань'), '/', 'btn main')));
       root.append(h('p', { class: 'small mist-note' }, score < max ? $('Те, що забулося, з’явиться в розминці завтра, а решта – згодом. Так запам’ятовується надовго.') : $('Те, що ти пам’ятаєш, сайт питатиме дедалі рідше: через тиждень, три тижні, два місяці.')));
       window.dispatchEvent(new Event('klitynka-coins'));
     },

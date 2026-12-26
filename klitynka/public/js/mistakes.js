@@ -24,7 +24,7 @@ export async function mistakes() {
       check: async (item, answer) => { const r = await post('/my/mistakes/check', { item, answer }); if (r.news) { news.gift += r.news.gift; news.badges.push(...r.news.badges); } return r; },
       finish: async (res, game) => {
         const list = [...res.values()], score = list.filter((r) => r.correct).length, max = v.items.length, now = await get('/my/mistakes');
-        root.lastChild.replaceWith(resultView({ kid: v.kid, look: v.look, fresh: true, grade: gradeOf(score, max), score, max, game, names: v.names, lang: v.items[0].lang, prize: newBadges(news) }, now.now > 0 && btn($`Далі: ще ${tasks(now.now)}`, start, 'main'), link($('До завдань'), '/', now.now ? 'btn' : 'btn main')));
+        root.lastChild.replaceWith(resultView({ kid: v.kid, look: v.look, fresh: true, grade: gradeOf(score, max), title: score === max ? $('Усе правильно!') : score * 2 >= max ? $('Гарний результат') : $('Ще трохи потренуймося'), score, max, game, names: v.names, lang: v.items[0].lang, prize: newBadges(news) }, now.now > 0 && btn($`Далі: ще ${tasks(now.now)}`, start, 'main'), link($('До завдань'), '/', now.now ? 'btn' : 'btn main')));
         if (news.gift) window.dispatchEvent(new Event('klitynka-coins'));
         root.append(facts(now), h('p', { class: 'small mist-note' }, $('Помилка вважається виправленою, коли на завдання двічі відповіли правильно з перервою у два дні.')));
       },

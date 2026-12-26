@@ -400,8 +400,8 @@ function sheet(r, actions, praise) {
   }
   const level = levelOfGrade(r.grade);
   return h('div', { class: `book play airy sheeted lv${level}` }, level > 1 && h('i', { class: 'rays', 'aria-hidden': 'true' }),
-    h('div', { class: 'res' }, h('div', { class: 'medal', 'aria-hidden': 'true' }, picture(['🌱', '🚀', '🥇', '🏆'][level], '', '')), bigMark(r.grade), h('div', { class: 'txt' },
-      h('h1', null, [$('Варто повторити тему'), $('Є над чим попрацювати'), $('Гарний результат'), $('Чудова робота')][level]),
+    h('div', { class: 'res' }, h('div', { class: 'medal', 'aria-hidden': 'true' }, picture(['🌱', '🚀', '🥇', '🏆'][level], '', '')), !r.title && bigMark(r.grade), h('div', { class: 'txt' },
+      h('h1', null, r.title ?? [$('Варто повторити тему'), $('Є над чим попрацювати'), $('Гарний результат'), $('Чудова робота')][level]),
       h('p', { class: 'soft' }, $`${pl(r.score, $('правильна відповідь'), $('правильні відповіді'), $('правильних відповідей'))} з ${r.max}${r.duration ? $`, час ${clock(r.duration)}` : ''}`), r.max > 1 && r.max <= 30 && h('div', { class: 'res-cells', 'aria-hidden': 'true' }, Array.from({ length: r.max }, (_, i) => h('i', { class: (r.review ? r.review[i]?.correct : i < r.score) ? 'y' : 'n', style: `--i:${i}` }))), r.prize, gameLine(r),
       h('div', { class: 'row' }, ...actions))),
     r.review && h('ol', { class: 'review' }, r.review.map((x) => h('li', null,
