@@ -48,7 +48,7 @@ export async function account(setUser) {
 export function authForm(title, fields, submit, onsubmit, ...foot) {
   const err = h('p', { class: 'err', role: 'alert' });
   const b = h('button', { class: 'btn main big' }, submit);
-  return h('div', { class: 'gate' }, h('div', { class: 'gate-art', 'aria-hidden': 'true' }, h('img', { src: '/bg/board.webp', srcset: '/bg/board-s.webp 1000w, /bg/board.webp 1800w', sizes: '(min-width:1000px) 60vw, 100vw', alt: '', width: 1800, height: 1500 })), h('div', { class: 'gate-card' }, h('h1', null, title), h('form', {
+  return h('div', { class: 'gate' }, h('div', { class: 'gate-art', 'aria-hidden': 'true' }, h('img', { src: '/bg/board.webp', srcset: '/bg/board-s.webp 1000w, /bg/board.webp 1800w', sizes: '(min-width:1000px) 60vw, 84vw', alt: '', width: 1800, height: 1500 })), h('div', { class: 'gate-card' }, h('h1', null, title), h('form', {
     class: 'stack', novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); b.disabled = true; err.textContent = '';
       try { await onsubmit(Object.fromEntries(new FormData(e.target))); } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }

@@ -65,7 +65,7 @@ const CREW = ['robot', 'owl', 'kozak', 'penguin', 'fox', 'kozachka', 'lion', 'di
 const kids = (library) => {
   const L = LINES[lang()], say = [[L.yes[2], 'joy'], [L.no[0], 'soft'], [L.end3[0], 'joy']], shelf = h('div', { class: 'h-shelf' });
   const talk = say.map(([t]) => h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; talk.forEach((x) => x.classList.toggle('on', x === b)); await speak(t, { lang: lang(), asked: true }); b.classList.remove('on'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M8 5.5v13l11-6.5z' })), t));
-  library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 8), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'))); }).catch(() => {});
+  library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 10), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'))); }).catch(() => {});
   return h('section', { class: 'h-kids' }, h('div', { class: 'crew', 'aria-hidden': 'true' }, CREW.map((k) => h('img', { src: `/game/big-${k}.webp`, alt: '', loading: 'lazy' }))), h('div', { class: 'h-hill' }, h('div', { class: 'in' },
     h('div', { class: 'kids-top' }, h('div', null, h('h2', null, $('Готуємося до школи')), h('p', { class: 'lead' }, $('Завдання звучать уголос, наступне відкривається саме, а герой біжить уперед після кожної відповіді. Читати дитині ще не потрібно.'))),
       h('div', { class: 'talk', role: 'group', 'aria-label': $('Послухайте виховательку') }, h('h3', null, $('Послухайте виховательку')), talk)), shelf)));
@@ -86,6 +86,18 @@ const school = (library) => {
     el.hidden = false;
   }).catch(() => {});
   return el;
+};
+
+/** Пам’ять як календар: клітинка – день, жовта – розминка. Колір показує, як знання блякне між повтореннями й щоразу тримається довше. */
+const memo = () => {
+  const STEPS = [[3, $('через 3 дні')], [7, $('ще за тиждень')], [21, $('ще за три тижні')], [60, $('ще за два місяці')]], asks = STEPS.map(((d) => ([w]) => (d += w))(0));
+  const tick = () => s('svg', { viewBox: '0 0 24 24' }, s('path', { d: 'm5 12.5 4.6 4.6L19 7.4' })), last = (d) => Math.max(0, ...asks.filter((x) => x <= d));
+  const cells = Array.from({ length: 98 }, (_, d) => { const from = last(d), wait = STEPS[asks.indexOf(from) + 1]?.[0] ?? 180, on = asks.includes(d);
+    return h('i', { class: d ? on ? 'ask' : null : 'new', style: `--d:${d};--m:${(1 - 0.72 * Math.sqrt((d - from) / wait)).toFixed(2)}` }, on ? tick() : !d && picture('🎒', '', '')); });
+  const box = h('figure', { class: 'mm-box' }, h('div', { class: 'mm-grid', 'aria-hidden': 'true' }, cells), h('figcaption', null, $('Так сайт повторює одне запитання. Клітинка – це день: що вона темніша, то краще дитина пам’ятає. Схема.')));
+  return h('section', { class: 'h-memo' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $('Щоб вивчене не забувалося')), h('p', { class: 'lead' }, $('Щодня на дитину чекає розминка з п’яти запитань. Сайт повертає те, що от-от забудеться, і питає дедалі рідше.')),
+    h('ol', null, h('li', { class: 'new' }, h('i', null, picture('🎒', '', '')), $('вивчили на уроці')), STEPS.map(([, t]) => h('li', null, h('i', null, tick()), t))),
+    h('p', null, $('Учитель бачить, що забувається в класі, і одним натисканням збирає з цього вікторину.'))), near(box, () => box.classList.add('go'), '-15% 0px')));
 };
 
 const teacher = () => {
@@ -132,5 +144,5 @@ export async function landing() {
     h('section', { class: 'h-hero' }, h('div', { class: 'in' }, h('div', { class: 'h-pitch' }, h('h1', null, $('Вправи, у які діти хочуть гратися ще раз')),
       h('p', { class: 'lead' }, $('Створіть завдання за кілька хвилин, оберіть для нього світ і проведіть урок: на дошці, за посиланням або на папері.')),
       h('div', { class: 'row' }, link($('Створити кабінет вчителя'), '/register/teacher', 'btn main big'), link($('Я учень'), '/register/student', 'btn big')), codeForm())), board(play.pick)),
-    play.el, lessons(), kids(library), dress(), school(library), teacher(), kinds(), extras(), last(), foot());
+    play.el, lessons(), kids(library), dress(), school(library), memo(), teacher(), kinds(), extras(), last(), foot());
 }

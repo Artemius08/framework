@@ -146,3 +146,13 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
 @media(max-width:900px){.h-dress .in{grid-template-columns:minmax(0,1fr);grid-template-areas:'text' 'stage' 'rows'}.dr-stage{position:static}.dr-scene{aspect-ratio:4/3}.dr-spot{width:min(62%,250px)}.dr-row{grid-auto-columns:68px;grid-template-rows:repeat(2,68px)}.dr-row.pal{grid-template-rows:68px}}
 @media(max-width:560px){.dr-scene{aspect-ratio:1;border-radius:28px}.dr-spot{width:72%}}
 @media(prefers-reduced-motion:reduce){.dr-spot .h-pic,.dr-spot .s-pet{animation:none}}
+
+/* Календар пам’яті */
+.h-memo{background:#e3edff;padding:clamp(64px,8vw,124px) 0}.h-memo .in{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px clamp(36px,5vw,84px);align-items:center}
+.h-memo ol{list-style:none;margin:28px 0;padding:0;display:grid;gap:12px;font-size:1.12rem;font-weight:620}.h-memo li{display:flex;align-items:center;gap:14px}.h-memo li>i,.mm-grid i{display:grid;place-items:center;border-radius:22%;aspect-ratio:1}.h-memo li>i{width:42px;flex:none}
+.h-memo svg{width:64%;fill:none;stroke:var(--ink);stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round}.h-memo i .pic{width:78%;height:78%}
+.mm-box{margin:0;padding:clamp(16px,2.4vw,36px);background:#fff;border-radius:clamp(24px,3vw,40px);box-shadow:0 10px 0 #14204a1a}.mm-box figcaption{margin-top:18px;color:var(--soft);font-size:.95rem;line-height:1.45;max-width:62ch}
+.mm-grid{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));grid-template-rows:repeat(7,auto);grid-auto-flow:column;gap:clamp(3px,.5vw,8px)}.mm-grid i{background:rgb(36 71 216/var(--m))}
+:is(.h-memo li,.mm-grid)>i.new,.h-memo li.new>i{background:#cfe0ff}.mm-grid i.ask,.h-memo li:not(.new)>i{background:var(--sun);box-shadow:0 3px 0 #c99e00}
+@media(prefers-reduced-motion:no-preference){.mm-grid i{opacity:0;scale:.4}.go .mm-grid i,.go.mm-box i{animation:mm .32s calc(var(--d)*20ms) cubic-bezier(.3,1.5,.5,1) both}.go.mm-box i.ask{animation-duration:.6s}@keyframes mm{from{opacity:0;scale:.4}to{opacity:1;scale:1}}}
+@media(max-width:900px){.h-memo .in{grid-template-columns:minmax(0,1fr)}.h-memo ol{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}}
