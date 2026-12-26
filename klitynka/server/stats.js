@@ -124,14 +124,15 @@ export function overview(db, teacherId, classId, days, now = Date.now()) {
   };
 }
 
-export function classReport(db, cls, now = Date.now()) {
+/** span — [від, до]: лише завдання, задані в цей час. all — скільки завдань у класі взагалі. */
+export function classReport(db, cls, span = [0, Infinity], now = Date.now()) {
   const students = db.all(`SELECT u.id, u.name, u.login, u.made_by, m.joined FROM members m JOIN users u ON u.id = m.user_id
     WHERE m.class_id = ?`, cls.id).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
-  const asg = db.all('SELECT id, title, type, due, created FROM assignments WHERE class_id = ? ORDER BY created, id', cls.id);
+  const every = db.all('SELECT id, title, type, due, created FROM assignments WHERE class_id = ? ORDER BY created, id', cls.id), asg = every.filter((a) => a.created >= span[0] && a.created < span[1]);
   const best = bestMap(db.all(`SELECT t.* FROM attempts t JOIN assignments a ON a.id = t.assignment_id
     WHERE a.class_id = ? AND t.finished IS NOT NULL ORDER BY t.id`, cls.id));
   return {
-    id: cls.id, name: cls.name, code: cls.code, assignments: asg,
+    id: cls.id, name: cls.name, code: cls.code, all: every.length, assignments: asg,
     students: students.map((s) => {
       const rows = asg.map((a) => ({ due: a.due, joined: s.joined, best: best.get(`${a.id}:${s.id}`) }));
       const { avg, missed } = trouble(rows, now);

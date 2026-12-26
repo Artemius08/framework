@@ -149,7 +149,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const code = newCode();
     return { id: db.insert('INSERT INTO classes (teacher_id,name,code,created) VALUES (?,?,?,?)', ctx.user.id, name, code, Date.now()), name, code };
   });
-  on('teacher', 'GET', '/api/classes/:id', (ctx, id) => classReport(db, ownClass(ctx, id)));
+  on('teacher', 'GET', '/api/classes/:id', (ctx, id) => { const day = (k, or) => (/^\d{1,15}$/.test(ctx.query.get(k) ?? '') ? Number(ctx.query.get(k)) : or); return classReport(db, ownClass(ctx, id), [day('from', 0), day('to', Infinity)]); });
   on('teacher', 'PATCH', '/api/classes/:id', (ctx, id) => {
     db.run('UPDATE classes SET name = ? WHERE id = ?', cleanText(ctx.body.name, $('Назва класу'), 60), ownClass(ctx, id).id);
     return {};

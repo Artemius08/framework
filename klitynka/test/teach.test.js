@@ -306,3 +306,16 @@ test('порядок запитань: у кожного учня свій, оц
   await solve(pupils[0], mixed, plain.map((i) => `так ${i}`));
   assert.equal((await t('GET', `/api/assignments/${mixed}/answers`)).body[0].students[0].answers.every(([ok]) => ok), true);
 });
+
+test('журнал за період: лише завдання цього часу, середня теж за них', async () => {
+  const t = await person('teacher'), s = await person('student'), cls = (await t('POST', '/api/classes', { name: '6-Б' })).body, a = await act(t); await s('POST', '/api/join', { code: cls.code });
+  const day = (y, m, d) => new Date(y, m - 1, d).getTime(), ids = [];
+  for (const [at, answer] of [[day(2026, 10, 5), '4'], [day(2027, 2, 10), '5']]) {
+    const id = (await t('POST', '/api/assignments', { activity: a.id ?? a, class: cls.id })).body.id, p = (await s('POST', `/api/my/assignments/${id}/start`)).body.id;
+    await s('POST', `/api/my/attempts/${p}/answer`, { item: 0, answer }); await s('POST', `/api/my/attempts/${p}/finish`); db.run('UPDATE assignments SET created = ? WHERE id = ?', at, id); ids.push(id);
+  }
+  const { spanOf, spanQuery } = await import('../public/js/terms.js'), now = new Date(2027, 2, 1), see = async (k) => { const [from, to] = spanOf(k, now), r = (await t('GET', `/api/classes/${cls.id}?${from === null ? '' : `from=${from}`}&${to === null ? '' : `to=${to}`}`)).body; return [r.all, r.assignments.map((x) => x.id), r.students[0].grades.length, r.students[0].avg]; };
+  assert.deepEqual(await see('all'), [2, ids, 2, 6.5]); assert.deepEqual(await see('year'), [2, ids, 2, 6.5]);
+  assert.deepEqual(await see('one'), [2, [ids[0]], 1, 12]); assert.deepEqual(await see('two'), [2, [ids[1]], 1, 1]); assert.deepEqual(await see('month'), [2, [ids[1]], 1, 1]);
+  assert.deepEqual(spanOf('one', new Date(2026, 8, 1)), spanOf('one', now)); assert.equal(spanQuery('all'), '');
+});

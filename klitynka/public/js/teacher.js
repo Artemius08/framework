@@ -16,6 +16,7 @@ import { gradeLine, levelBars, shade, bars } from './charts.js';
 import { IMPORTS, parseList, readFile } from './import.js';
 import { canTeams } from './types.js';
 import { toBin, binLine } from './trash.js';
+import { SPANS, spanQuery } from './terms.js';
 import { DOTS_BY, SHAPES, sizesOf } from './dots-by.js';
 import { SCENES, DIFFS } from './scenes-by.js';
 import { toolStrip } from './foot.js';
@@ -579,10 +580,11 @@ export async function classes() {
     h('div', { class: 'row' }, h('span', { class: 'soft small' }, $('Код')), h('span', { class: 'code' }, c.code)))))
     : empty($('Створіть перший клас'), $('Кожен клас отримує код. Учні вводять його у своєму кабінеті й одразу бачать ваші завдання.'), btn($('Створити клас'), create, 'main big')), binLine());
 }
-const csv = (r) => saveCsv($`Журнал ${r.name}`, [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g === null ? '' : gradeText(g))), gradeText(s.avg, true).replace('–', '')])]);
-let journalOrder = 'name';
+const csv = (r) => saveCsv(journalSpan === 'all' ? $`Журнал ${r.name}` : $`Журнал ${r.name}, ${SPANS[journalSpan]}`, [[$('Учень'), ...r.assignments.map((a) => a.title), $('Середня')], ...r.students.map((s) => [s.name, ...s.grades.map((g) => (g === null ? '' : gradeText(g))), gradeText(s.avg, true).replace('–', '')])]);
+let journalOrder = 'name', journalSpan = 'all';
 export async function classPage(id) {
-  const r = await get(`/classes/${id}`);
+  const r = await get(`/classes/${id}${spanQuery(journalSpan)}`);
+  const span = h('select', { 'aria-label': $('Період журналу'), onchange: () => { journalSpan = span.value; refresh(); } }, Object.entries(SPANS).map(([k, n]) => h('option', { value: k, selected: k === journalSpan }, n)));
   const ORDER = { name: [$('За прізвищем'), (a, b) => a.name.localeCompare(b.name, 'uk')], low: [$('Спершу нижчі оцінки'), (a, b) => (a.avg ?? 99) - (b.avg ?? 99)], high: [$('Спершу вищі оцінки'), (a, b) => (b.avg ?? -1) - (a.avg ?? -1)] };
   const body = h('tbody'), box = h('div', { class: 'scroll' }), into = (t) => { box.append(t); return box; }, order = h('select', { 'aria-label': $('Порядок учнів'), onchange: () => { journalOrder = order.value; sortRows(); } }, Object.entries(ORDER).map(([k, [n]]) => h('option', { value: k, selected: k === journalOrder }, n)));
   const sortRows = () => body.replaceChildren(...[...r.students].sort(ORDER[journalOrder][1]).map(studentRow));
@@ -607,7 +609,7 @@ export async function classPage(id) {
       btn($('Додати учнів'), () => rosterDialog(r, r.students), 'main'), r.students.length > 0 && btn($('Картки для входу'), () => cardsDialog(r, r.students)), r.students.length > 0 && r.assignments.length > 0 && btn($('Завантажити CSV'), () => csv(r), 'quiet'), r.students.length > 0 && link($('Грамоти'), `/classes/${id}/diplomas`, 'btn quiet'), btn($('Перейменувати'), rename, 'quiet'),
       btn($('Видалити клас'), () => ask($('Видалити клас?'), $`Клас «${r.name}» разом із завданнями й результатами перейде в кошик. Повернути його можна протягом 30 днів.`, $('Видалити клас'), () => toBin(`/classes/${id}`, $('Клас видалено'), () => go('/classes'))), 'quiet danger')),
     !r.students.length ? empty($('У класі ще немає учнів'), $`Вставте список класу, і сайт підготує картки з логінами для друку. Або попросіть учнів зареєструватися самим і ввести код ${r.code}.`, btn($('Додати учнів списком'), () => rosterDialog(r, r.students), 'main big'))
-      : h('section', { class: 'sheet' }, h('div', { class: 'jour-top' }, h('div', null, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.'))), r.students.length > 2 && order), into(h('table', { class: 'grid' },
+      : h('section', { class: 'sheet' }, h('div', { class: 'jour-top' }, h('div', null, h('h2', null, $('Журнал')), h('p', { class: 'soft small' }, $('Найкраща оцінка за кожне завдання. Темніший колір означає вищу оцінку.'))), h('div', { class: 'row' }, r.all > 1 && span, r.students.length > 2 && order)), r.all > 0 && !r.assignments.length && h('p', { class: 'soft' }, $('За цей період завдань не задавали.')), into(h('table', { class: 'grid' },
         h('thead', null, h('tr', null, h('th', null, $('Учень')), r.assignments.map((a) => h('th', { class: 'a' }, h('a', { href: `/assignments/${a.id}`, title: a.title }, a.title))), h('th', { class: 'r' }, $('Середня')), h('th', null, h('span', { class: 'sr' }, $('Дії'))))),
         body))));
 }
