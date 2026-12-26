@@ -6,17 +6,17 @@ import { canTeams } from './types.js';
 import { libraryTabs } from './shared.js';
 import { gradeOf } from './scale.js';
 import { alike, shelves, shelfPath, shelfName, shelfTitle } from './shelves.js';
-import { PICKS, canPick } from './looks.js';
+import { playsOf, playOf, asPlay } from './looks.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
 const SOLID = ['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'];
 /** Обраний спосіб гри діє, доки людина ходить від вправи до вправи. */
 let way = null;
 /** «Грати інакше»: та сама вправа кульками, рибками чи скриньками. */
-function ways(now, pick) {
-  const art = (k) => (PICKS[k][2] ? h('img', { src: `/game/${PICKS[k][2]}.webp`, alt: '' }) : h('i', null, h('b'), h('b'), h('b'), h('b')));
+function ways(now, plays, pick) {
+  const art = (k) => (plays[k][2] ? h('img', { src: `/game/${plays[k][2]}.webp`, alt: '' }) : h('i', null, h('b'), h('b'), h('b'), h('b')));
   // На телефоні всі способи лежать смужкою, на широкому екрані — у списку за однією кнопкою: інакше вони забирають місце в назви.
-  const list = h('div', { class: 'way-list', role: 'group', 'aria-label': $('Грати інакше') }, Object.entries(PICKS).map(([k, [name]]) => h('button', { type: 'button', 'data-k': k, title: name, 'aria-label': name, 'aria-pressed': String(k === now), onclick: () => {
+  const list = h('div', { class: 'way-list', role: 'group', 'aria-label': $('Грати інакше') }, Object.entries(plays).map(([k, [name]]) => h('button', { type: 'button', 'data-k': k, title: name, 'aria-label': name, 'aria-pressed': String(k === now), onclick: () => {
     for (const b of list.children) b.setAttribute('aria-pressed', String(b.dataset.k === k));
     face.replaceChildren(art(k)); open(false); pick(k);
   } }, art(k), h('span', { 'aria-hidden': 'true' }, name))));
@@ -29,10 +29,10 @@ function ways(now, pick) {
 /** Програвач без збереження результату: готові вправи та перегляд учителем. */
 export async function practice(path, { quiet = false, look, host } = {}, ...extra) {
   const load = async () => { const x = await get(`${path}/preview`); return look ? { ...x, look } : x; };
-  const v = await load(), free = !look && !host && canPick(v.type), ready = path.startsWith('/library/');
+  const v = await load(), free = !look && !host, plays = playsOf(v.type), ready = path.startsWith('/library/');
   // У готових вправах обраний спосіб лишається, а власну вправу вчитель спершу бачить такою, якою її отримає клас.
-  let chosen = ready ? way : null;
-  const dress = (view) => (free && chosen ? { ...view, look: { ...view.look, pick: chosen } } : view);
+  let chosen = ready && Object.hasOwn(plays, way ?? '') ? way : null;
+  const dress = (view) => (free && chosen ? { ...view, look: { ...view.look, ...asPlay(chosen) } } : view);
   const stage = h('div', { class: 'holder' });
   let now = v;
   const play = (view) => { now = view; return stage.replaceChildren(player(dress(view), {
@@ -48,7 +48,7 @@ export async function practice(path, { quiet = false, look, host } = {}, ...extr
     },
   })); };
   play(v);
-  return { title: v.title, type: v.type, author: v.author, mine: v.mine, stage, switcher: free ? ways(chosen ?? v.look?.pick ?? 'cards', (k) => { chosen = k; if (ready) way = k; play(now); }) : null };
+  return { title: v.title, type: v.type, author: v.author, mine: v.mine, stage, switcher: free ? ways(chosen ?? playOf(v.look), plays, (k) => { chosen = k; if (ready) way = k; play(now); }) : null };
 }
 const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast($('Додано до ваших вправ')); go(`/activities/${r.id}/preview`); };
 

@@ -788,3 +788,4 @@ input{text-overflow:ellipsis}
 @media(max-width:560px){.rec-big{flex-direction:column;align-items:stretch}.rec-go{justify-content:center}.rec{flex-wrap:wrap}.rec-w{flex:1 1 100%;order:-1}}
 /* Слово на картці дошкільняти завжди вміщається в один рядок */
 .kid .opt[style*="--w"]{container-type:inline-size}.kid .opt[style*="--w"]>span{display:block;width:100%;text-align:center;line-height:1.1;font-size:min(1em,calc(128cqw/var(--w)))}
+.chars .nobody{display:block;width:72px;height:72px;margin:4px auto 2px;border-radius:50%;border:3px dashed var(--line)}.games h3{margin:16px 0 10px;font-size:1rem}.games legend+p{margin:2px 0 6px}

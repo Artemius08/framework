@@ -7,7 +7,6 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 let mine = null;
 /** Власний герой учня; для гостя та вчителя його немає. */
 export const setMine = (hero) => { mine = hero; };
-const RIDE = { rocket: 'rocket', train: 'train', boat: 'boat' };
 export const heroOf = (look) => mine ?? { kind: residentOf(look), wear: [] };
 
 /** Герой із картинок: речі лежать шарами. */
@@ -77,7 +76,7 @@ function slower(ms) {
 /** Оселяє світ у box. Повертає {answer, restore, finish} одразу, а сам світ з’являється, щойно завантажиться. */
 export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {} }) {
   const me = { box, log: [], over: false, fall };
-  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.game === 'none' && look.hero === 'none' && !mine ? null : heroOf(look), ride: RIDE[look.hero] ?? null, total, low: levelNow() === 'low', seed });
+  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine) ? null : heroOf(look), ride: null, total, low: levelNow() === 'low', seed });
   const fancy = () => levelNow() === 'high';
   me.start = async (log) => {
     let mods; try { mods = await load(); } catch { fall(); return; }

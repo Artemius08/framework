@@ -36,8 +36,8 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const cells = h('div', { class: 'cells', role: 'img' });
   const timeEl = h('span', { class: 'num' });
   const body = h('div');
-  // Прогрес у грі показує сам сюжет, тож доріжка з героєм потрібна лише без неї.
-  const way = look.game === 'none' ? track(look, total) : null, place = h('span', { class: 'place', hidden: true, 'aria-live': 'polite' });
+  // Гра у вправі одна: доріжка з героєм з’являється лише там, де іншої гри немає.
+  const way = look.game === 'none' && look.pick === 'cards' ? track(look, total) : null, place = h('span', { class: 'place', hidden: true, 'aria-live': 'polite' });
   const mute = h('button', { type: 'button', class: 'tool', onclick: () => { setMuted(!isMuted()); if (isMuted()) hush(); drawMute(); } });
   const drawMute = () => { mute.replaceChildren(picture(isMuted() ? '🔇' : '🔊', '', '')); mute.setAttribute('aria-label', isMuted() ? $('Увімкнути звук') : $('Вимкнути звук')); };
   drawMute();

@@ -100,6 +100,14 @@ test('нові дошкільні шаблони: межі, лабіринт і 
   const { PICKS, canPick } = await import('../public/js/looks.js');
   assert.deepEqual([cleanLook({ pick: 'fish' }, false).pick, cleanLook({ pick: 'guns' }, true).pick, canPick('quiz'), canPick('crossword')], ['fish', 'cards', true, false]);
   for (const f of [...Object.values(PICKS).map((x) => x[2]).filter(Boolean), ...[0, 1, 2, 3, 4, 5].flatMap((k) => [`balloon-${k}`, `fish-${k}`]), ...['meadow', 'winter', 'space', 'sea', 'autumn', 'rainbow'].flatMap((x) => [`hole-${x}-0`, `hole-${x}-1`]), 'chest-0', 'chest-1', 'chest-2', 'cloud-0', 'cloud-1', 'plane', 'saucer']) assert.ok(existsSync(new URL(`../public/game/${f}.webp`, import.meta.url)), f);
+  // Гра у вправі одна: разом із футболом чи рибками сюжету немає, а героєм може бути лише персонаж.
+  const { asPlay, playOf, playsOf } = await import('../public/js/looks.js');
+  assert.deepEqual([cleanLook({ pick: 'goal', game: 'garden' }, true).game, cleanLook({ pick: 'cards', game: 'garden' }, true).game], ['none', 'garden']);
+  for (const old of ['rocket', 'train', 'boat']) { assert.equal(Object.hasOwn(HEROES, old), false); assert.equal(cleanLook({ hero: old }, false).hero, 'local'); }
+  for (const k of Object.keys(playsOf('quiz'))) assert.equal(playOf(cleanLook(asPlay(k), true)), k);
+  assert.ok(Object.hasOwn(playsOf('quiz'), 'hoops') && !Object.hasOwn(playsOf('crossword'), 'hoops') && Object.hasOwn(playsOf('crossword'), 'race'));
+  for (const [f, n] of [['lily', 6], ['hoop', 6], ['pin', 6], ['circus', 6], ['wagon', 6]]) for (let k = 0; k < n; k++) assert.ok(existsSync(new URL(`../public/game/${f}-${k}.webp`, import.meta.url)), f);
+  for (const f of ['bowl', 'basket', 'barrel', 'mount', 'loco']) assert.ok(existsSync(new URL(`../public/game/${f}.webp`, import.meta.url)), f);
   const waits = (l) => { const { pace, wait, waitBad } = cleanLook(l, true); return [pace, wait, waitBad]; };
   assert.deepEqual(waits({ wait: '99', waitBad: '-4' }), ['auto', '20', '0.5']);
   assert.deepEqual(waits({ wait: 2.6, waitBad: 'abc' }), ['auto', '2.5', '3.5']);

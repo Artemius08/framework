@@ -8,15 +8,8 @@ export const BGS = {
 /** Сцени, на яких складають пазл. */
 export const PUZZLE_BGS = ['meadow', 'forest', 'sea', 'space', 'winter', 'autumn', 'rainbow', 'jungle', 'desert', 'candy', 'city', 'farm', 'castle', 'dino', 'mountains', 'toys'];
 export const MUSIC = { none: $('Без музики'), happy: $('Весела'), calm: $('Спокійна'), march: $('Похідна'), dream: $('Чарівна') };
-/** Герой рухається доріжкою до мети з кожною відповіддю. */
-const TALES = {
-  local: [$('Мешканець світу')],
-  none: [$('Без героя')], fox: [$('Лисиця йде до школи'), '🦊', '🏫'], rocket: [$('Ракета летить на місяць'), '🚀', '🌙'], train: [$('Потяг їде додому'), '🚂', '🏠'],
-  bee: [$('Бджола шукає квітку'), '🐝', '🌻'], turtle: [$('Черепаха повзе по подарунок'), '🐢', '🎁'], boat: [$('Вітрильник пливе до острова'), '⛵', '🏝'],
-};
-/** До історій додаються всі герої крамнички: учитель може обрати будь-кого. */
-export const HEROES = { ...TALES, ...Object.fromEntries(Object.entries(CHARS).filter(([k]) => !Object.hasOwn(TALES, k)).map(([k, [name]]) => [k, [name]])) };
-export const isTale = (k) => Object.hasOwn(TALES, k);
+/** Герой вправи: мешканець світу або будь-хто з героїв крамнички. */
+export const HEROES = { local: [$('Мешканець світу')], none: [$('Без героя')], ...Object.fromEntries(Object.entries(CHARS).map(([k, [name]]) => [k, [name]])) };
 /** Хто живе у світі: у вправі без власного героя учня бігає хтось із цих двох. */
 const LOCALS = { meadow: ['fox', 'bunny'], school: ['owl', 'cat'], forest: ['hedgehog', 'bear'], rainbow: ['unicorn', 'fairy'], autumn: ['raccoon', 'hedgehog'], winter: ['penguin', 'snowman'], space: ['astronaut', 'alien'], sea: ['mermaid', 'shark'], zoshyt: ['cat', 'panda'], jungle: ['monkey', 'tiger'], desert: ['giraffe', 'lion'], candy: ['axolotl', 'panda'], city: ['ninja', 'robot'], farm: ['cow', 'pig'], castle: ['knight', 'princess'], dino: ['dino', 'croc'], mountains: ['kozak', 'deer'], toys: ['bear', 'elephant'] };
 /** Герой вправи: той, кого обрав учитель, або мешканець світу. Для тієї самої вправи завжди однаковий. */
@@ -45,9 +38,16 @@ export const GAMES = { quest: [$('Пригода'), $('Герой біжить, 
 /** Як учень обирає варіант: назва, пояснення, картинка з /game. Перевірка однакова, змінюється лише вигляд. */
 export const PICKS = { cards: [$('Картки'), $('Звичайні кнопки з варіантами'), null], balloons: [$('Кульки'), $('Лусни кульку з відповіддю'), 'balloon-3'], fish: [$('Рибки'), $('Злови рибку з відповіддю'), 'fish-1'], plane: [$('Політ'), $('Влети в правильну хмаринку'), 'plane'], moles: [$('Схованки'), $('Знайди, хто тримає відповідь'), 'h-bunny'], chest: [$('Скриньки'), $('Відчини скриньку зі скарбом'), 'chest-1'],
   goal: [$('Футбол'), $('Забий гол у мішень із відповіддю'), 'ball'], eggs: [$('Яйця'), $('Розбий яйце, з якого вилупиться малюк'), 'egg-1'], rocks: [$('Астероїди'), $('Влуч ракетою в потрібний астероїд'), 'ship'], potion: [$('Зілля'), $('Вилий у казан правильне зілля'), 'potion-4'],
-  doors: [$('Двері'), $('Відчини двері, за якими чекає друг'), 'door-0'], claw: [$('Хапайко'), $('Дістань лапою капсулу з відповіддю'), 'caps-3'], feed: [$('Смаколики'), $('Нагодуй пухнастика правильною відповіддю'), 'yum-0'], chase: [$('Гонитва'), $('Добіжи лабіринтом до відповіді й не попадися привидикам'), 'ghost-1'], road: [$('Траса'), $('Заїдь машинкою на смугу з відповіддю'), 'kart-a'] };
+  doors: [$('Двері'), $('Відчини двері, за якими чекає друг'), 'door-0'], claw: [$('Хапайко'), $('Дістань лапою капсулу з відповіддю'), 'caps-3'], feed: [$('Смаколики'), $('Нагодуй пухнастика правильною відповіддю'), 'yum-0'], chase: [$('Гонитва'), $('Добіжи лабіринтом до відповіді й не попадися привидикам'), 'ghost-1'],
+  hoops: [$('Баскетбол'), $('Закинь м’яч у кошик із відповіддю'), 'basket'], pads: [$('Латаття'), $('Перестрибни на листок із відповіддю'), 'lily-3'], bowling: [$('Боулінг'), $('Збий кеглі біля правильної відповіді'), 'bowl'], circus: [$('Цирк'), $('Вистрель героєм з гармати в потрібний обруч'), 'circus-1'], wagons: [$('Паровозик'), $('Причепи вагон із правильною відповіддю'), 'loco'],
+  road: [$('Траса'), $('Заїдь машинкою на смугу з відповіддю'), 'kart-a'] };
 /** Шаблони, де відповідь обирають із варіантів. Лише для них є кульки, рибки та інше. */
 export const canPick = (type) => ['quiz', 'truefalse', 'wheel', 'count', 'pics', 'compare', 'pattern', 'shadow', 'letter', 'sums'].includes(type);
+
+/** Гра у вправі завжди одна: або нею відповідають (кульки, футбол), або герой діє після кожної відповіді (пригода, сад). */
+export const playsOf = (type) => ({ ...(canPick(type) && Object.fromEntries(Object.entries(PICKS).filter(([k]) => k !== 'cards'))), ...GAMES });
+export const playOf = (look) => (look.pick !== 'cards' ? look.pick : look.game);
+export const asPlay = (k) => (Object.hasOwn(GAMES, k) ? { pick: 'cards', game: k } : { pick: k, game: 'none' });
 
 /** Власний файл учителя записано як my:номер. */
 export const isMine = (v) => typeof v === 'string' && /^my:[a-f0-9]{32}$/.test(v);
@@ -84,5 +84,9 @@ export function cleanLook(v, kid) {
   const pick = (k, set) => ((k === 'bg' || k === 'music') && isMine(from[k]) ? from[k] : typeof from[k] === 'string' && Object.hasOwn(set, from[k]) ? from[k] : base[k]);
   // Раніше замість повзунків був вибір «швидко» або «повільно».
   const slow = from.pace === 'slow', secs = (k) => { const n = from[k] === undefined || from[k] === null || from[k] === '' ? NaN : Number(from[k]); return String(Number.isFinite(n) ? Math.min(WAIT.max, Math.max(WAIT.min, Math.round(n / WAIT.step) * WAIT.step)) : base[k] * (slow ? 2 : 1)); };
-  return { ...Object.fromEntries(Object.entries(SETS).map(([k, set]) => [k, k === 'pace' && slow ? 'auto' : pick(k, set)])), wait: secs('wait'), waitBad: secs('waitBad') };
+  const out = { ...Object.fromEntries(Object.entries(SETS).map(([k, set]) => [k, k === 'pace' && slow ? 'auto' : pick(k, set)])), wait: secs('wait'), waitBad: secs('waitBad') };
+  // Колись героєм були ще й ракета, потяг і вітрильник: замість них тепер мешканець світу.
+  if (['rocket', 'train', 'boat'].includes(from.hero)) out.hero = 'local';
+  if (out.pick !== 'cards') out.game = 'none';
+  return out;
 }

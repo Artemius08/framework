@@ -5,7 +5,7 @@ import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
 import { typeSeg, typesFor } from './templates.js';
 import { levelOf, PICKY, OPTS, RULED } from './levels.js';
-import { BGS, PUZZLE_BGS, MUSIC, HEROES, isTale, residentOf, GAMES, PICKS, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, HEAR, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
+import { BGS, PUZZLE_BGS, MUSIC, HEROES, residentOf, playsOf, playOf, asPlay, canPick, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, HEAR, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
 import { upload } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
@@ -486,9 +486,9 @@ export async function editor(id, user, query) {
 
   // ── Оформлення ──
   const lookBox = h('section', { class: 'sheet' }), rulesBox = h('section', { class: 'sheet' });
-  const THEMES = [[$('Морська пригода'), { bg: 'sea', music: 'calm', hero: 'boat', game: 'quest', fx: 'balloons' }], [$('Політ у космос'), { bg: 'space', music: 'dream', hero: 'rocket', game: 'flight', fx: 'stars' }], [$('Світ динозаврів'), { bg: 'dino', music: 'march', hero: 'turtle', game: 'quest', fx: 'confetti' }],
-    [$('Зимова подорож'), { bg: 'winter', music: 'dream', hero: 'train', game: 'train', fx: 'stars' }], [$('Весела галявина'), { bg: 'meadow', music: 'happy', hero: 'bee', game: 'garden', fx: 'confetti' }], [$('День на фермі'), { bg: 'farm', music: 'happy', hero: 'fox', game: 'race', fx: 'confetti' }], [$('Стежками Карпат'), { bg: 'mountains', music: 'calm', hero: 'fox', game: 'climb', fx: 'stars' }], [$('Скарби пустелі'), { bg: 'desert', music: 'march', hero: 'rocket', game: 'dig', fx: 'stars' }],
-    [$('Солодка країна'), { bg: 'candy', music: 'happy', hero: 'bee', game: 'band', fx: 'balloons' }], [$('Лицарський турнір'), { bg: 'castle', music: 'march', hero: 'fox', game: 'boss', fx: 'stars' }], [$('Кімната іграшок'), { bg: 'toys', music: 'happy', hero: 'train', game: 'build', fx: 'balloons' }], [$('Без прикрас'), { bg: 'zoshyt', music: 'none', hero: 'none', game: 'none', fx: 'none' }]];
+  const THEMES = [[$('Морська пригода'), { bg: 'sea', music: 'calm', hero: 'local', pick: 'cards', game: 'quest', fx: 'balloons' }], [$('Політ у космос'), { bg: 'space', music: 'dream', hero: 'local', pick: 'cards', game: 'flight', fx: 'stars' }], [$('Світ динозаврів'), { bg: 'dino', music: 'march', hero: 'local', pick: 'cards', game: 'quest', fx: 'confetti' }],
+    [$('Зимова подорож'), { bg: 'winter', music: 'dream', hero: 'local', pick: 'cards', game: 'train', fx: 'stars' }], [$('Весела галявина'), { bg: 'meadow', music: 'happy', hero: 'local', pick: 'cards', game: 'garden', fx: 'confetti' }], [$('День на фермі'), { bg: 'farm', music: 'happy', hero: 'local', pick: 'cards', game: 'race', fx: 'confetti' }], [$('Стежками Карпат'), { bg: 'mountains', music: 'calm', hero: 'local', pick: 'cards', game: 'climb', fx: 'stars' }], [$('Скарби пустелі'), { bg: 'desert', music: 'march', hero: 'local', pick: 'cards', game: 'dig', fx: 'stars' }],
+    [$('Солодка країна'), { bg: 'candy', music: 'happy', hero: 'local', pick: 'cards', game: 'band', fx: 'balloons' }], [$('Лицарський турнір'), { bg: 'castle', music: 'march', hero: 'local', pick: 'cards', game: 'boss', fx: 'stars' }], [$('Кімната іграшок'), { bg: 'toys', music: 'happy', hero: 'local', pick: 'cards', game: 'build', fx: 'balloons' }], [$('Без прикрас'), { bg: 'zoshyt', music: 'none', hero: 'none', pick: 'cards', game: 'none', fx: 'none' }]];
   const RULES = [[$('Спокійне навчання'), { timer: 'none', lives: 'none', points: 'off', hint: 'on', pace: 'hand' }], [$('Гра на бали'), { timer: '30', lives: 'none', points: 'on', hint: 'off', pace: 'auto' }], [$('Бліцтурнір'), { timer: '10', lives: '3', points: 'on', hint: 'off', pace: 'auto', wait: '1', waitBad: '2' }], [$('Контрольна'), { timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'hand', order: 'mix' }], [$('Без правил'), { timer: 'none', lives: 'none', points: 'off', hint: 'off', pace: 'hand', order: 'same' }]];
   const setLook = (part, redraw = true) => { look = { ...look, ...part }; styled = true; dirty = true; if (redraw) drawLook(); show(); };
   function drawLook() {
@@ -522,6 +522,12 @@ export async function editor(id, user, query) {
     };
     const group = (name, k, set, cls, body) => h('fieldset', { class: cls }, h('legend', null, name), h('div', null, Object.entries(set).map(([v, x]) => h('label', { class: 'pickone' },
       h('input', { type: 'radio', name: k, class: 'sr', checked: look[k] === v, onchange: () => { if (k === 'music') stopMusic(); setLook({ [k]: v }, k === 'music' || k === 'pace'); if (k === 'fx') effect(preview, v); } }), body(v, x)))));
+    // Гра одна на всю вправу, тож усі ігри стоять в одному списку: спершу ті, якими відповідають, потім пригоди героя.
+    const games = () => {
+      const all = Object.entries(playsOf(type)), now = playOf(look), hands = all.filter(([k]) => asPlay(k).game === 'none' && k !== 'none'), tales = all.filter(([k]) => !hands.some(([x]) => x === k));
+      const cards = (list) => h('div', null, list.map(([k, [n, about, art]]) => h('label', { class: 'pickone' }, h('input', { type: 'radio', name: 'play', class: 'sr', checked: k === now, onchange: () => setLook(asPlay(k), false) }), h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '', loading: 'lazy' }) : picture('📝', '', '')), h('b', null, n), h('small', null, about))));
+      return h('fieldset', { class: 'games' }, h('legend', null, $('Гра')), h('p', { class: 'small soft' }, $('У вправі завжди одна гра. Оберіть ту, що сподобається дітям.')), hands.length > 0 && [h('h3', null, $('Відповідь — це хід у грі')), cards(hands), h('h3', null, $('Герой діє після кожної відповіді'))], cards(tales));
+    };
     // Поки повзунок тягнуть, змінюється лише число; перегляд оновлюється, коли його відпустили.
     const slider = (k, label, hint) => {
       const say = () => $`${fmt(Number(look[k]))} с`, out = h('output', null, say());
@@ -535,11 +541,9 @@ export async function editor(id, user, query) {
       adder('bg', $('Завантажити свій фон'), $('JPG, PNG або WebP. Найкраще горизонтальне зображення')),
       group($('Музика'), 'music', { ...MUSIC, ...own('music') }, 'chips', (v, n) => [h('span', null, n), isMine(v) && remove(v, n)]),
       adder('music', $('Завантажити свою музику'), $('MP3, M4A, OGG або WAV до 15 МБ. Грає по колу')), look.music !== 'none' && h('div', { class: 'row listen' }, listen(look.music), h('span', { class: 'small soft' }, $('Учень може вимкнути звук кнопкою у вправі'))),
-      canPick(type) && group($('Як учень обирає відповідь'), 'pick', PICKS, 'games', (v, [n, about, art]) => [h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : h('span', { class: 'cardlets' }, h('b'), h('b'), h('b'), h('b'))), h('b', null, n), h('small', null, about)]),
-      group($('Що відбувається у грі'), 'game', GAMES, 'games', (v, [n, about, art]) => [h('i', null, art ? h('img', { src: `/game/${art}.webp`, alt: '' }) : picture('📝', '', '')), h('b', null, n), h('small', null, about)]),
+      games(),
       h('p', { class: 'small soft' }, isKid(type) ? $('Дошкільнята бачать живий тривимірний світ. На слабкому пристрої замість нього буде проста смужка.') : $('У шкільних вправах герой біжить унизу екрана, а фон лишається спокійним.')),
-      group($('Герой вправи'), 'hero', Object.fromEntries(Object.entries(HEROES).filter(([k]) => isTale(k))), 'heroes', (v, [n, who, goal]) => [who ? h('i', null, picture(who, '', ''), picture(goal, '', '')) : v === 'local' ? h('i', null, h('img', { src: `/game/h-${residentOf({ ...look, hero: v })}.webp`, alt: '', width: 44, height: 44 })) : null, n]),
-      h('details', { class: 'cast', open: !isTale(look.hero) }, h('summary', null, $`Обрати іншого героя: ${pl(Object.keys(HEROES).filter((k) => !isTale(k)).length, $('герой'), $('герої'), $('героїв'))}`), group($('Усі герої'), 'hero', Object.fromEntries(Object.entries(HEROES).filter(([k]) => !isTale(k))), 'chars', (v, [n]) => [h('img', { src: `/game/h-${v}.webp`, alt: '', loading: 'lazy', width: 72, height: 72 }), h('span', null, n)])),
+      group($('Герой вправи'), 'hero', HEROES, 'chars', (v, [n]) => [v === 'none' ? h('i', { class: 'nobody' }) : h('img', { src: `/game/h-${v === 'local' ? residentOf({ ...look, hero: v }) : v}.webp`, alt: '', loading: 'lazy', width: 72, height: 72 }), h('span', null, n)]),
       h('p', { class: 'small soft' }, $('Учень, який має власного героя, побачить у грі його.')),
       group($('Святковий ефект наприкінці'), 'fx', FX, 'chips', (v, n) => n), look.bg !== 'zoshyt' && group($('Рух фону'), 'motion', MOTION, 'chips', (v, n) => n)].filter(Boolean));
     const seq = !['match', 'groups', 'paint', 'gaps', 'labels', 'crossword', 'wordsearch', 'flash', 'memory', 'twins', 'sort', 'links', 'trace', 'maze', 'puzzle', 'dots', 'diff'].includes(type), helps = (seq && type !== 'order') || type === 'crossword';
@@ -592,7 +596,7 @@ export async function editor(id, user, query) {
       for (const [l, from, r] of moved) if (r && empty(from, r.content)) { Object.assign(from, r.content); if (l === 'base') n = r.n; }
       if (parts.length > 1 && !moved.every(([, , r]) => r)) { for (const l of Object.keys(LEVELS)) delete levels[l]; at = 'base'; c = levels.base; toast($('Рівні складності прибрано: у нового шаблону інший вміст')); }
       else if (n) { dirty = true; toast($`Перенесено з попереднього виду: ${n}`); }
-      type = k; for (const l of autos) derive(l); if (!styled) look = cleanLook(null, isKid(k)); preview.replaceChildren(); syncLevel(); drawLevels(); draw(); drawLook(); };
+      type = k; for (const l of autos) derive(l); look = styled ? { ...look, ...(!canPick(k) && look.pick !== 'cards' && asPlay(isKid(k) ? 'quest' : 'none')) } : cleanLook(null, isKid(k)); preview.replaceChildren(); syncLevel(); drawLevels(); draw(); drawLook(); };
     typeBox.replaceChildren(h('legend', { class: 'sr' }, $('Шаблон')), typeSeg(forKid, (v) => { forKid = v; drawTypes(); }),
       h('div', { class: 'types' }, typesFor(forKid).map(([k, [name, d, ic, color]]) => h('label', { style: `--cov:${color}` }, h('input', { type: 'radio', name: 'type', class: 'sr', checked: k === type, onchange: () => pick(k) }), h('i', null, picture(ic, '', '')), h('b', null, name), h('span', null, d)))));
   }

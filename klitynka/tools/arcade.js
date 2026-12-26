@@ -299,3 +299,68 @@ export function brush() {
   const o = group(mesh(shade(weld(put(lathe(round([[0.0001, -1.7], [0.08, -1.66], [0.15, -1.1], [0.1, -0.5], [0.17, -0.2], [0.17, 0]], 2, false), 40), '#ffb01f'), put(cyl(0.21, 0.18, 40), '#cfd8ea', [0, 0.06, 0], [1, 0.36, 1]), put(ring(0.03, TAU, 40), '#96a3c0', [0, 0.16, 0], [0.2, 0.2, 1], [1.5708, 0, 0])), 0.6), MAT.shiny), mesh(shade(put(hair, '#7a4a2b', [0, 0.2, 0]), 0.6)));
   o.rotation.set(0, 0.4, Math.PI - 0.6); return o;
 }
+
+/** Листок латаття з вирізом і квіткою: на нього стрибає герой. */
+export function lily(i) {
+  const c = ['#4fae3d', '#5cba46', '#3f9f49', '#63b83a', '#48a851', '#56b244'][i], cut = 0.17, out = [[0, 0]], inner = [[0, 0]];
+  for (let k = 0; k <= 60; k++) { const a = cut + (k / 60) * (TAU - cut * 2) - 0.9, w = 1 + 0.018 * Math.sin(k * 1.3); out.push([Math.cos(a) * 1.3 * w, Math.sin(a) * 1.3 * w]); inner.push([Math.cos(a) * 1.13 * w, Math.sin(a) * 1.13 * w]); }
+  const veins = Array.from({ length: 9 }, (_, k) => { const a = cut + 0.3 + (k / 8) * (TAU - cut * 2 - 0.6) - 0.9; return put(box(0.9, 0.02, 0.035, 0.01), '#a6e07f', [Math.cos(a) * 0.5, 0.085, -Math.sin(a) * 0.5], 1, [0, a, 0]); });
+  const leaf = [put(flat(out, 0.03, 0.04), '#2f8038', [0, -0.02, 0], 1, [-1.5708, 0, 0]), put(flat(inner, 0.02, 0.02), c, [0, 0.05, 0], 1, [-1.5708, 0, 0])];
+  const bloom = [], T1 = TONES[i], L1 = LIGHT[i], at0 = [0.86, 0.16, 0.42];
+  for (const [n, r, up, col, tilt] of [[8, 0.25, 0, T1, 0.45], [6, 0.17, 0.08, L1, 0.9]]) for (let k = 0; k < n; k++) { const a = (k / n) * TAU; bloom.push(put(sph(14, 10), col, [at0[0] + Math.cos(a) * r, at0[1] + 0.1 + up, at0[2] - Math.sin(a) * r], [0.2, 0.065, 0.11], [0, a, tilt])); }
+  bloom.push(put(sph(14, 10), '#ffd23f', [at0[0], at0[1] + 0.2, at0[2]], 0.11));
+  const o = group(mesh(shade(weld(leaf, veins), 0.35), gloss), mesh(shade(weld(bloom), 0.4), MAT.shiny)); o.rotation.x = 0.28; return o;
+}
+
+/** Щит із кошиком. Сітка справжня: навскісні мотузки між двома обручами. */
+export function hoop(i) {
+  const c = TONES[i], R = 0.52, r = 0.33, y = -0.32, z = 0.66, net = [], n = 12;
+  for (let k = 0; k < n; k++) for (const d of [1, -1]) {
+    let prev = null; for (let s = 0; s <= 6; s++) { const t = s / 6, a = (k / n) * TAU + d * t * 0.75, q = lerp3(R, r, t), p = new T.Vector3(Math.cos(a) * q, y - t * 0.72, z + Math.sin(a) * q); if (prev) net.push(rope(prev, p, 0.014)); prev = p; }
+  }
+  const board = [put(box(2.3, 1.55, 0.1, 0.06), '#ffffff', [0, 0.42, 0]), put(box(2.42, 1.67, 0.06, 0.06), c, [0, 0.42, -0.04]), ...[[0, 0.62, 0.92, 0.07], [0, -0.04, 0.92, 0.07], [-0.43, 0.29, 0.07, 0.7], [0.43, 0.29, 0.07, 0.7]].map(([x, yy, w, h]) => put(box(w, h, 0.03, 0.01), c, [x, yy, 0.06])), put(box(0.3, 0.22, 0.2, 0.04), '#ff7a2f', [0, y, 0.12])];
+  const o = group(mesh(shade(weld(board), 0.45), gloss), mesh(put(ring(0.075, TAU, 60), '#ff6a1f', [0, y, z], [R, R, R], [1.5708, 0, 0]), MAT.shiny), mesh(weld(net), MAT.solid)); o.rotation.x = 0.12; o.rotation.y = -0.14; return o;
+}
+const lerp3 = (a, b, t) => a + (b - a) * t;
+function rope(a, b, r) { const m = new T.Vector3().addVectors(a, b).multiplyScalar(0.5), d = new T.Vector3().subVectors(b, a), g = new T.CylinderGeometry(r, r, d.length(), 6); g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())); return put(g, '#ffffff', [m.x, m.y, m.z]); }
+
+/** Баскетбольний м’яч: чорні шви прорізані просто в кольорі. */
+export function basket() {
+  const c = new T.Color('#f07a22'), k = new T.Color('#2a1a14'), n = new T.Vector3();
+  const g = sph(200, 150).clone(), p = g.attributes.position, col = new Float32Array(p.count * 3), q = new T.Color();
+  for (let i = 0; i < p.count; i++) { n.fromBufferAttribute(p, i).normalize(); const seam = Math.min(Math.abs(n.x), Math.abs(n.y), Math.abs(Math.hypot(n.x - 1.18, n.y) - 0.86), Math.abs(Math.hypot(n.x + 1.18, n.y) - 0.86)), t = 1 - ease(clamp((seam - 0.018) / 0.022)); q.copy(c).lerp(k, t); col.set([q.r, q.g, q.b], i * 3); const s = 1 - 0.018 * t + 0.004 * Math.sin(n.x * 90) * Math.sin(n.y * 90) * Math.sin(n.z * 90); p.setXYZ(i, n.x * s, n.y * s, n.z * s); }
+  g.setAttribute('color', new T.BufferAttribute(col, 3)); g.deleteAttribute('uv'); g.computeVertexNormals(); const o = mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })); o.rotation.set(0.4, 0.55, 0.3); return o;
+}
+
+/** Кегля з кольоровими смужками й куля для боулінгу. */
+export function pin(i) {
+  const pts = round([[0.0001, -1.3], [0.3, -1.3], [0.34, -1.2], [0.5, -0.55], [0.46, -0.05], [0.24, 0.42], [0.2, 0.66], [0.31, 0.95], [0.24, 1.2], [0.0001, 1.28]], 3, false), c = new T.Color(TONES[i]), w = new T.Color('#fffdf6'), q = new T.Color();
+  const g = lathe(pts, 64), p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let k = 0; k < p.count; k++) { const y = p.getY(k); q.copy(w).lerp(c, Math.max(soft(0.055 - Math.abs(y - 0.6), -0.01, 0.01), soft(0.055 - Math.abs(y - 0.38), -0.01, 0.01), soft(0.13 - Math.abs(y + 0.62), -0.01, 0.01))); col.set([q.r, q.g, q.b], k * 3); }
+  g.setAttribute('color', new T.BufferAttribute(col, 3)); g.deleteAttribute('uv'); return mesh(shade(g, 0.35), gloss);
+}
+export function bowl() {
+  const o = mesh(paintBall(), gloss); const holes = [[-0.2, 0.42], [0.12, 0.5], [-0.02, 0.1]].map(([x, y]) => put(cyl(1, 1, 28), '#150f38', [x, y, Math.sqrt(1 - x * x - y * y) - 0.015], [0.12, 0.05, 0.12], [1.5708 - y * 0.9, 0, x * -0.9])); o.add(mesh(weld(holes), MAT.solid)); return o;
+}
+function paintBall() { const g = sph(120, 90).clone(), p = g.attributes.position, col = new Float32Array(p.count * 3), a = new T.Color('#4a2bd0'), b = new T.Color('#ff5fb0'), q = new T.Color(); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), t = 0.5 + 0.5 * Math.sin(x * 5 + Math.sin(y * 4 + z * 3) * 1.7); q.copy(a).lerp(b, ease(clamp((t - 0.45) / 0.45)) * 0.8); col.set([q.r, q.g, q.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(col, 3)); g.deleteAttribute('uv'); return g; }
+
+/** Циркова гармата: дуло дивиться вгору, браузер повертає його на ціль. Лафет окремо, щоб не крутився разом із дулом. */
+export function barrel() {
+  const fine = (l) => l.flatMap(([x, y], k) => { const m = l[k + 1]; if (!m) return [[x, y]]; const n = Math.max(1, Math.ceil(Math.hypot(m[0] - x, m[1] - y) / 0.02)); return Array.from({ length: n }, (_, j) => [x + (m[0] - x) * j / n, y + (m[1] - y) * j / n]); });
+  const body = lathe(fine(round([[0.0001, -1.12], [0.34, -1.08], [0.6, -0.78], [0.62, -0.3], [0.55, 0.5], [0.58, 1.16], [0.72, 1.24], [0.72, 1.46], [0.56, 1.48], [0.5, 1.2], [0.0001, 1.1]], 2, false)), 96);
+  const p = body.attributes.position, col = new Float32Array(p.count * 3), a = new T.Color('#e5383b'), b = new T.Color('#fff4dc'), y1 = new T.Color('#ffc93c'), q = new T.Color(), k0 = new T.Color('#2a1530');
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z); q.copy(a).lerp(b, soft(Math.sin(y * 8.4 + 0.5), 0.02, 0.12)); if (y > 1.1 && r > 0.53) q.copy(y1); if (y > 1.02 && r <= 0.53) q.copy(k0); col.set([q.r, q.g, q.b], i * 3); }
+  body.setAttribute('color', new T.BufferAttribute(col, 3)); body.deleteAttribute('uv');
+  const o = group(mesh(shade(body, 0.4), gloss), mesh(weld(put(ring(0.12, TAU, 40), '#ffc93c', [0, -0.5, 0], [0.62, 0.62, 0.62], [1.5708, 0, 0]), put(star(0.24, 0.08), '#ffc93c', [0, 0.35, 0.56])), MAT.shiny)); o.rotation.x = 0.22; return o;
+}
+export function mount() {
+  const parts = [put(ring(0.15, TAU, 64), '#2f6fe0', [0, 0, 0], [0.86, 0.86, 1]), put(ring(0.05, TAU, 64), '#ffc93c', [0, 0, 0.12], [0.86, 0.86, 1]), put(cyl(1, 1, 36), '#ffc93c', [0, 0, 0.06], [0.24, 0.3, 0.24], [1.5708, 0, 0]), put(sph(20, 14), '#e5383b', [0, 0, 0.2], [0.13, 0.13, 0.09])];
+  for (let k = 0; k < 8; k++) parts.push(put(cap(0.055, 0.62), '#fff4dc', [Math.cos(k / 8 * TAU) * 0.48, Math.sin(k / 8 * TAU) * 0.48, 0.03], 1, [0, 0, k / 8 * TAU - 1.5708]));
+  const o = mesh(shade(weld(parts), 0.4), gloss); o.rotation.y = -0.2; return o;
+}
+/** Цирковий обруч у смужку, крізь який пролітає герой. */
+export function circus(i) {
+  const c = TONES[i], parts = []; for (let k = 0; k < 16; k++) parts.push(put(ring(0.13, TAU / 16, 5), k % 2 ? '#ffffff' : c, [0, 0, 0], 1, [0, 0, (k / 16) * TAU]));
+  const lamps = Array.from({ length: 16 }, (_, k) => put(sph(12, 9), '#fff2a0', [Math.cos((k + 0.5) / 16 * TAU) * 1.0, Math.sin((k + 0.5) / 16 * TAU) * 1.0, 0.14], 0.05));
+  const bow = [put(star(0.27, 0.1), '#ffc93c', [0, 1.1, 0.08])]; const o = group(mesh(shade(weld(parts), 0.4), gloss), mesh(weld(lamps), MAT.lamp), mesh(weld(bow), MAT.shiny)); o.rotation.y = -0.32; return o;
+}

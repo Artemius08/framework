@@ -29,6 +29,11 @@ const PROPS = {
   claw: (k) => [img(`caps-${k}`), bits()],
   feed: (k, { shift }) => [img(`food-${(k + shift) % 6}`)],
   chase: () => [],
+  hoops: (k) => [img(`hoop-${k}`), bits()],
+  pads: (k) => [h('i', { class: 'rip' }), img(`lily-${k}`), bits(11)],
+  bowling: (k) => [0, 1, 2].map((n) => img(`pin-${k}`, `p${n}`)),
+  circus: (k) => [img(`circus-${k}`), bits(12)],
+  wagons: (k) => [img(`wagon-${k}`), bits(7)],
   road: () => [],
 };
 
@@ -38,6 +43,11 @@ const ACTORS = {
   rocks: { box: 'sky', wait: 420, low: (look) => h('div', { class: 'a-pad' }, h('i', { class: 'beam' }), h('div', { class: 'a-ship' }, img('ship'), h('span', { class: 'a-port' }, pilot(look)))) },
   potion: { box: 'a-shelf', wait: 680, low: () => h('div', { class: 'brew' }, img('cauldron-0', 'boil'), img('cauldron-1', 'ok'), img('cauldron-2', 'bad')) },
   claw: { box: 'sky', wait: 900, top: () => h('div', { class: 'a-crane' }, h('i'), h('div', { class: 'a-arm' }, h('i'), img('claw-0', 'open'), img('claw-1', 'shut'))), low: () => h('div', { class: 'a-panel' }, img('panel')) },
+  hoops: { box: 'a-gym', wait: 760, low: (look) => h('div', { class: 'a-court' }, h('div', { class: 'a-thrower' }, pilot(look)), h('div', { class: 'a-shot' }, h('i', null, img('basket')))) },
+  pads: { box: 'a-pond', wait: 620, low: (look) => h('div', { class: 'a-shore' }, h('i'), h('div', { class: 'a-hopper' }, h('i', null, pilot(look)))) },
+  bowling: { box: 'a-deck', wait: 640, low: (look) => h('div', { class: 'a-lane' }, h('div', { class: 'a-thrower' }, pilot(look)), h('div', { class: 'a-roll' }, img('bowl')), h('b', { class: 'shout' }, $('Страйк!'))) },
+  circus: { box: 'a-tent', wait: 700, low: (look) => h('div', { class: 'a-ring' }, h('div', { class: 'a-fly' }, h('i', null, pilot(look))), h('div', { class: 'a-gun' }, img('barrel')), img('mount', 'a-wheel'), h('i', { class: 'a-puff' })) },
+  wagons: { box: 'a-yard', wait: 700, low: (look) => h('div', { class: 'a-rails' }, h('div', { class: 'a-loco' }, pilot(look), img('loco', 'body'), h('i'), h('i'), h('i'))) },
   feed: { box: 'a-shelf', wait: 640, low: () => h('div', { class: 'a-yum' }, img('yum-0', 'boil'), img('yum-1', 'ok'), img('yum-2', 'bad')) },
 };
 /** Режими, де щось летить від дійової особи до варіанта або навпаки. */
@@ -52,6 +62,11 @@ function staged(mode, cls, { look, buttons, shift }) {
       const b = buttons[k], prop = b.querySelector('.prop'), px = (n) => `${Math.round(n)}px`; b.classList.add('hit'); if (calm()) return;
       if (mode === 'goal') { const [x, y] = way(low.querySelector('.a-ball'), prop), [kx, ky] = way(low.querySelector('.keeper'), prop); vars(low, { '--x': px(x), '--y': px(y), '--kx': px(kx), '--ky': px(ky), '--side': x > 0 ? -1 : 1 }); }
       if (mode === 'rocks') { const [x, y] = way(low.querySelector('.a-ship'), prop); vars(low, { '--ang': `${Math.round(Math.atan2(x, -y) * 57.3)}deg`, '--len': px(Math.hypot(x, y) - 30) }); }
+      if (mode === 'hoops') { const [x, y] = way(low.querySelector('.a-shot'), prop, 0.56); vars(low, { '--x': px(x), '--y': px(y) }); }
+      if (mode === 'pads') { const [x, y] = way(low.querySelector('.a-hopper'), prop, 0.05); vars(low, { '--x': px(x), '--y': px(y), '--side': x < -20 ? -1 : 1 }); }
+      if (mode === 'bowling') { const [x, y] = way(low.querySelector('.a-roll'), prop, 0.86); vars(low, { '--x': px(x), '--y': px(y), '--side': x > 0 ? 1 : -1 }); }
+      if (mode === 'circus') { const [x, y] = way(low.querySelector('.a-gun'), prop); vars(low, { '--x': px(x), '--y': px(y), '--ang': `${Math.round(Math.atan2(x, -y) * 57.3)}deg` }); }
+      if (mode === 'wagons') { const [x, y] = way(prop, low.querySelector('.a-loco'), 1); vars(b, { '--x': px(x - low.querySelector('.a-loco').offsetWidth * 0.5 - prop.offsetWidth * 0.46), '--y': px(y - prop.offsetHeight * 0.5) }); }
       if (mode === 'potion') { const [x, y] = way(prop, low, 0.02); vars(b, { '--x': px(x), '--y': px(y), '--tilt': x > 0 ? '118deg' : '-118deg' }); }
       if (mode === 'claw') { const [x, y] = way(top.querySelector('.open'), prop, 0.02); vars(el, { '--x': px(x), '--y': px(y) }); }
       if (mode === 'feed') { const [x, y] = way(prop, low, 0.56); vars(b, { '--x': px(x), '--y': px(y) }); }
