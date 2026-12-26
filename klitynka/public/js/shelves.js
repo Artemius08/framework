@@ -24,6 +24,18 @@ export function shelves(list, lang) {
   for (const [name, items] of [...subjects].sort((a, b) => b[1].length - a[1].length)) put(slugOf(name), 'subject', name, items);
   return out;
 }
+/** Схожі вправи: та сама навичка чи предмет, потім той самий клас. Різні види вправ наперед, щоб не було одного й того самого. */
+export function alike(list, id, skill, n = 4) {
+  const me = list.find((a) => a.id === id); if (!me) return [];
+  const mine = gradesIn(me), start = (a) => a.title.split(':')[0], order = (a) => ((a.id * 7919 + id * 104729) % 1009) / 1009;
+  // Той самий клас краще за сусідній, а першокласникові не пропонуємо вправу для старшокласників.
+  const near = (g) => { const d = Math.min(...g.flatMap((x) => mine.map((y) => Math.abs(x - y)))); return d === 0 ? 2 : d === 1 ? 1 : d > 3 && d < 12 ? -4 : 0; };
+  const rate = (a) => (skill(a) === skill(me) ? 4 : 0) + near(gradesIn(a)) + (me.title.includes(':') && start(a) === start(me) ? 2 : 0) + (a.type !== me.type ? 1 : 0) + order(a);
+  const best = list.filter((a) => a.id !== id && a.kid === me.kid).map((a) => [rate(a), a]).sort((a, b) => b[0] - a[0]).slice(0, n * 3).map((x) => x[1]), out = [];
+  for (const a of best) if (out.length < n && !out.some((x) => x.type === a.type)) out.push(a);
+  for (const a of best) if (out.length < n && !out.includes(a)) out.push(a);
+  return out;
+}
 export const shelfPath = (x) => `/training/${x.slug}`;
 /** Коротка назва для посилання. */
 export const shelfName = (x) => ({ kid: () => $('Підготовка до школи'), grade: () => $`${x.value} клас`, exam: () => $('НМТ'), season: () => x.value, subject: () => x.value })[x.kind]();

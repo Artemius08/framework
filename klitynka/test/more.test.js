@@ -346,3 +346,13 @@ test('добірки за класом і предметом: свої адре�
   assert.equal(five.status, 200); assert.match(five.html, /<html lang="uk">[\s\S]*<title>Інтерактивні вправи для 5 класу/); assert.match(five.html, /<noscript>[\s\S]*<li><a href="\/try\/\d+">[\s\S]*<\/noscript>/); assert.match(five.html, /"@type":"ItemList"/); assert.doesNotMatch(five.html, /noindex/);
   assert.match(art.html, /<html lang="en">[\s\S]*<title>Art and music: interactive exercises online/); assert.equal(page('/training/nemaie-takoho').status, 404);
 });
+
+test('схожі вправи: той самий предмет і вік, без повтору самої вправи, різні види', async () => {
+  const { alike } = await import('../public/js/shelves.js'), { isKid } = await import('../server/content.js');
+  for (const l of ['uk', 'en']) {
+    const list = LIBRARY.map((a, id) => ({ ...a, id, kid: isKid(a.type) })).filter((a) => a.lang === l), sub = (a) => a.subject; let same = 0;
+    for (const a of list) { const near = alike(list, a.id, sub); assert.equal(near.length, 4, a.title); assert.ok(near.every((x) => x.id !== a.id && x.kid === a.kid), a.title); assert.equal(new Set(near).size, 4); same += near.filter((x) => x.subject === a.subject).length; }
+    assert.ok(same / list.length > 2.4, `${l}: ${same / list.length}`);
+  }
+  assert.deepEqual(alike([], 5, () => 1), []);
+});

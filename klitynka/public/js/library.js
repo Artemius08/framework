@@ -5,7 +5,7 @@ import { player, resultView } from './player.js';
 import { canTeams } from './types.js';
 import { libraryTabs } from './shared.js';
 import { gradeOf } from './scale.js';
-import { shelves, shelfPath, shelfName, shelfTitle } from './shelves.js';
+import { alike, shelves, shelfPath, shelfName, shelfTitle } from './shelves.js';
 import { PICKS, canPick } from './looks.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
@@ -97,11 +97,22 @@ export async function training([slug] = []) {
 export async function library() {
   return h('div', { class: 'page wide' }, head($('Готові вправи'), $('Додайте вправу до своїх, за потреби змініть і задайте класу')), ...((list) => [h('div', { class: 'lib-row' }, libraryTabs('/library'), list[0]), list[1]])(await byLang('library', (a) => ({ href: `/library/${a.id}`, actions: btn($('Додати до моїх'), add(a.id)) }))));
 }
+/** Під вправою: що пройти або взяти далі. Список довантажується сам, вправа його не чекає. */
+function similar(id, path) {
+  const box = h('section', { class: 'similar', hidden: true, 'aria-labelledby': 'similar' }), num = Number(id);
+  (async () => {
+    for (const l of [lang(), ...Object.keys(LANGS).filter((x) => x !== lang())]) {
+      const near = alike(await get(`/library?lang=${l}`), num, (a) => categoryOf(a).key); if (!near.length) continue;
+      box.append(h('h2', { id: 'similar' }, $('Схожі вправи')), h('div', { class: 'shelf' }, near.map((a) => notebook(a, { href: `${path}/${a.id}` })))); box.hidden = false; return;
+    }
+  })().catch(() => {});
+  return box;
+}
 export async function libraryItem(id) {
   const { title, type, stage, switcher } = await practice(`/library/${id}`);
   // На широкому екрані кнопки видно всі, на вужчому другорядні лежать у меню «Ще»: вправі потрібне місце.
   const extra = (c) => [canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, `btn ${c}`), link($('Друкувати'), `/library/${id}/print`, `btn ${c}`)];
-  return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id), 'main')), switcher, stage);
+  return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id), 'main')), switcher, stage, similar(id, '/library'));
 }
 /** Повторення помилок після здачі. Оцінку не змінює. */
 export async function repeat(id) {
@@ -110,5 +121,5 @@ export async function repeat(id) {
 }
 export async function tryItem(id) {
   const { title, stage, switcher } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn'));
-  return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title), switcher, stage);
+  return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title), switcher, stage, similar(id, '/try'));
 }
