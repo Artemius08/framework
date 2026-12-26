@@ -75,8 +75,8 @@ main:focus{outline:none}
 .head p{margin-top:6px}.head.sub{margin-bottom:16px;align-items:center}.head.sub h2{font-size:1.55rem}
 /* Світ учня: сторінка лежить на малюнку, що рухається */
 #sky{display:none}
-.world{background:#bfe6ff}
-.world #sky{display:block;position:fixed;inset:0;z-index:-1;background:url(/bg/meadow.webp) center bottom/cover}
+.world{background:#bfe6ff}.world[data-sky=yule],.world[data-sky=winter]{background:#dcebfc;--step:#7fb0e6}.world[data-sky=autumn]{background:#fbe6bd}
+.world #sky{display:block;position:fixed;inset:0;z-index:-1;background:center bottom/cover}
 .hello{padding:clamp(10px,3vw,34px) 4px clamp(18px,3vw,30px)}
 .hello h1{font-size:clamp(2.3rem,6.4vw,4.2rem);font-weight:850;letter-spacing:-.045em;line-height:1}
 .hello p{font-size:1.14rem;font-weight:550;margin-top:12px;max-width:56ch}.hello .row{margin-top:18px}
@@ -87,8 +87,8 @@ main:focus{outline:none}
 .trail li{position:relative;display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;align-items:center;min-height:274px}
 .trail li:nth-child(even){grid-template-columns:minmax(0,1fr) 300px}.trail li:nth-child(even) .stop{order:2}
 .trail svg{position:absolute;left:150px;right:150px;width:calc(100% - 300px);top:50%;height:100%;overflow:visible;z-index:-1}.trail li:nth-child(even) svg{scale:-1 1}
-.trail path{fill:none;stroke:#fff;stroke-width:16;stroke-linecap:round;stroke-dasharray:1 30;vector-effect:non-scaling-stroke}
-.stop{width:300px;filter:drop-shadow(0 16px 12px #1b4a2b40)}.trail li:first-child .stop .big{animation:nod 2.6s ease-in-out infinite}@keyframes nod{50%{transform:translateY(-9%) rotate(-4deg)}}
+.trail path{fill:none;stroke:var(--step,#fff);stroke-width:16;stroke-linecap:round;stroke-dasharray:1 30;vector-effect:non-scaling-stroke}
+.stop{width:300px;filter:drop-shadow(0 16px 12px #1b3a4a40)}.trail li:first-child .stop .big{animation:nod 2.6s ease-in-out infinite}@keyframes nod{50%{transform:translateY(-9%) rotate(-4deg)}}
 .say-card,.done-all{position:relative}.greeter{position:absolute;right:22px;bottom:calc(100% - 13px);width:150px;pointer-events:none}.greeter .h-pic{animation:nod2 1.8s ease-in-out infinite;transform-origin:50% 92%}
 .world .done-all{margin-top:70px}.world .hello p{background:#ffffffd1;border-radius:12px;padding:5px 14px;margin-left:-4px;width:fit-content}.world .head p.soft{color:var(--ink);background:#ffffffd1;border-radius:12px;padding:4px 14px;width:fit-content}
 .say-card{background:#fff;border-radius:26px;padding:20px 24px 22px;display:grid;gap:8px;justify-items:start;box-shadow:0 6px 0 #14204a1f}.say-card h3{font-size:1.45rem;font-weight:750;letter-spacing:-.02em;line-height:1.2}.say-card .btn{margin-top:6px}

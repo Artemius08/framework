@@ -8,6 +8,7 @@ import * as pub from './public.js';
 import * as S from './student.js';
 import * as L from './library.js';
 import { leaveZen, airOf } from './stage.js';
+import { skyOf, seasonOf } from './season.js';
 import { heroPage, coins } from './hero.js';
 import { heroPic, setMine } from './game.js';
 import { sharedLibrary, sharedItem } from './shared.js';
@@ -106,7 +107,10 @@ async function render() {
   // Світ за сторінками учня й добіркою вправ. Під час вправи його немає: там своя сцена.
   const world = (user?.role === 'student' || /^\/training/.test(path)) && user?.role !== 'teacher' && !view.querySelector('.stage,.gate') && !view.matches('.live-pad');
   document.body.classList.toggle('world', world);
-  if (!world) sky.replaceChildren(); else if (!sky.firstChild) sky.append(airOf('meadow') ?? '');
+  if (!world) { sky.replaceChildren(); sky.removeAttribute('style'); } else if (!sky.hasAttribute('style')) {
+    const bg = skyOf(), air = { yule: 'winter', meadow: seasonOf() === 'spring' ? 'spring' : 'meadow' }[bg] ?? bg;
+    sky.style.backgroundImage = `url(/bg/${bg}.webp)`; document.body.dataset.sky = bg; sky.append(airOf(air) ?? '');
+  }
   document.body.classList.toggle('bare', view.matches('.live-host,.live-pad'));
   const title = view.querySelector('h1')?.textContent.replaceAll('\u2060', '');
   document.title = title && path !== '/' ? $`${title} – Клітинка` : $('Клітинка: інтерактивні завдання для уроків');

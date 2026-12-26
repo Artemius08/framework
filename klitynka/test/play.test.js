@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../server/db.js';
@@ -244,4 +244,12 @@ test('жива гра: кожен придатний вид дає запита�
   }
   const pairs = LIBRARY.find((x) => x.type === 'match' && x.content.pairs.length > 5), spots = new Set(liveView('match', pairs.content, 5).items.map((q) => q.options.indexOf(itemsOf('match', pairs.content)[q.i].answer))); assert.ok(spots.size > 1);
   const long = LIBRARY.find((x) => itemsOf(x.type, x.content).length > 5 && x.type === 'quiz'); assert.deepEqual([liveView('quiz', long.content, 3, 5).items.length, new Set(liveView('quiz', long.content, 3, 5).items.map((q) => q.i)).size], [5, 5]);
+});
+
+test('кабінет учня: малюнок змінюється за порою року, прикраси лише на свята', async () => {
+  const { seasonOf, festive, skyOf } = await import('../public/js/season.js'), d = (m, n) => new Date(2027, m - 1, n);
+  assert.deepEqual([1, 4, 7, 10, 12].map((m) => seasonOf(d(m, 20))), ['winter', 'spring', 'summer', 'autumn', 'winter']);
+  assert.ok(festive(d(12, 1)) && festive(d(1, 14)) && !festive(d(1, 15)) && !festive(d(11, 30)));
+  assert.deepEqual([d(12, 26), d(2, 1), d(5, 1), d(8, 1), d(9, 1)].map(skyOf), ['yule', 'winter', 'meadow', 'meadow', 'autumn']);
+  for (const n of ['yule', 'winter', 'meadow', 'autumn']) for (const x of ['webp', 'avif']) assert.ok(existsSync(new URL(`../public/bg/${n}.${x}`, import.meta.url)), n);
 });

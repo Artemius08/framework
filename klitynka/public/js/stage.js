@@ -16,6 +16,7 @@ const cloud = () => { const time = rnd(70, 130); return h('i', { class: 'cross-b
 const spark = (y = 100) => h('i', { class: 'spark', style: `left:${rnd(0, 100)}%;top:${rnd(0, y)}%;font-size:${rnd(4, 11)}px;--t:${rnd(1.8, 4.5)}s;--d:${-rnd(0, 4)}s` });
 const AIR = {
   meadow: () => [many(3, cloud), across('🦋', { y: [20, 70] }), across('🐝', { y: [30, 75], back: true, t: [16, 24], size: [30, 40] }), across('🦋', { y: [45, 80], back: true, size: [26, 36] })],
+  spring: () => [many(3, cloud), many(9, () => drop('fall', picture('🌸', '', ''), { t: [12, 22], size: [16, 26] })), across('🦋', { y: [20, 70] }), across('🐝', { y: [30, 75], back: true, t: [16, 24], size: [30, 40] })],
   school: () => [many(4, cloud), many(3, () => drop('rise', picture('🎈', '', ''), { t: [18, 30], size: [36, 60] }))],
   forest: () => [many(2, cloud), many(7, () => drop('fall', picture('🍃', '', ''), { t: [12, 22] })), many(12, () => spark()), across('🦋', { y: [40, 75] })],
   sea: () => [many(16, () => drop('rise', h('u', { class: 'bubble' }), { t: [8, 18], size: [10, 30] })), across('🐟', { y: [12, 40] }), across('🐠', { y: [45, 75], back: true }), across('🐬', { y: [10, 30], back: true, t: [30, 44], size: [66, 90] }), across('🐟', { y: [60, 85], size: [26, 34] })],

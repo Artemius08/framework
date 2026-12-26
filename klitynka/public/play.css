@@ -581,3 +581,14 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 @media(max-width:700px){.t-modes{grid-template-columns:1fr}.t-mode{grid-template-columns:72px 1fr;text-align:left;justify-items:start;align-items:center;padding:10px 14px}.t-mode img{height:56px;justify-self:center}}
 @media(prefers-reduced-motion:reduce){.t-tile{animation:none}}
 @media(max-width:700px){.folders{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:2px 16px;margin-bottom:14px}.folders::-webkit-scrollbar{display:none}.folders>*{flex:none;max-width:74vw}}
+/* Телефон під час вправи: нижнє меню ховається, екран належить завданню. Вийти можна кнопкою ліворуч угорі. */
+@media(max-width:700px){
+body:has(#main .stage):not(:has(.maker)) .bar nav{display:none}
+.page:has(.stage):not(:has(.maker))>.head{flex:1}.page:has(.stage):not(:has(.maker))>.head>:first-child{min-width:0;flex:1}.page:has(.stage):not(:has(.maker))>.head h1{text-wrap:wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2}
+.page:has(.stage):not(:has(.maker))>.head p.soft{display:none}
+.page:has(.stage):not(:has(.maker))>.head>.row{flex:none;max-width:50%}.page:has(.stage):not(:has(.maker))>.head>.row:empty{display:none}
+.page:has(.stage):not(:has(.maker))>.head h1,.page:has(.stage):not(:has(.maker))>.head{word-break:normal}
+body:has(#main .stage):not(:has(.maker)){padding-bottom:0;display:flow-root;min-height:0;--above:134px}body:has(#main .holder .stage){--above:196px}body.student:has(#main .stage){--above:148px}body.student:has(#main .holder .stage){--above:210px}
+html:not(.zen) .page:not(:has(.maker)) .stage.stage.stage{min-height:max(420px,calc(100dvh - var(--above)))}
+body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
+}
