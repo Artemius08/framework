@@ -741,6 +741,11 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     knowScale(teacherScale(teacherId));
     return { name: u.name, classes, teacher: db.get('SELECT name FROM users WHERE id = ?', teacherId).name, scale: scale(), memory: memoryOf(db, userId, new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)), ...parentReport(db, userId, teacherId) };
   };
+  // До батьківських зборів: звіти всього класу одним документом.
+  on('teacher', 'GET', '/api/classes/:id/reports', (ctx, id) => {
+    const c = ownClass(ctx, id), ids = db.all('SELECT u.id, u.name FROM members m JOIN users u ON u.id = m.user_id WHERE m.class_id = ?', c.id).sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+    return { name: c.name, list: ids.map((u) => monthOf(u.id, ctx.user.id)) };
+  });
   on('teacher', 'GET', '/api/students/:id/month', (ctx, id) => { const u = ownStudent(ctx, id); return { ...monthOf(u.id, ctx.user.id), key: db.get('SELECT token FROM parents WHERE teacher_id = ? AND user_id = ?', ctx.user.id, u.id)?.token ?? null }; });
   on('teacher', 'POST', '/api/students/:id/parent', (ctx, id) => {
     const u = ownStudent(ctx, id), old = db.get('SELECT token FROM parents WHERE teacher_id = ? AND user_id = ?', ctx.user.id, u.id);

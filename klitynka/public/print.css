@@ -55,7 +55,7 @@
 .p-weeks{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:end}.p-weeks li{display:grid;justify-items:center;gap:4px;align-content:end;font-size:.85rem}.p-weeks i{width:100%;max-width:44px;background:#2447d8;border-radius:5px 5px 0 0;min-height:2px}
 .parent table{width:100%;font-size:.95rem}.parent td,.parent th{padding:6px 8px 6px 0}.p-advice{background:#fff6d1;border-radius:14px;padding:18px 22px}.p-advice li{padding:4px 0 4px 18px;position:relative}.p-advice li:before{content:"";position:absolute;left:0;top:13px;width:8px;height:8px;border-radius:50%;background:#2447d8}.parent footer{margin-top:18px;font-size:.82rem;color:#4b587a}
 @media(max-width:640px){.parent.paper{padding:22px 18px}.parent header,.p-cols{display:block}.p-kpis{grid-template-columns:1fr 1fr}.p-cols section+section{margin-top:22px}.parent table th:nth-child(2),.parent table td:nth-child(2){display:none}}
-@media print{#net{display:none}.parent{font-size:13px}}
+@media print{#net{display:none}.parent{font-size:13px}.parent .mark{zoom:.62}.parent td,.parent th{padding-block:2px}.parent section{margin-top:13px}.parent .p-advice{padding:11px 18px}.parent .p-advice li{padding-block:2px}.parent .p-lead{margin-top:9px}.parent footer{margin-top:12px}}
 
 @media screen and (max-width:600px){.paper{padding:26px 18px}.p-top{flex-direction:column;gap:12px}.p-top span+span{flex:none;width:200px}.p-groups{grid-template-columns:1fr}}
 
@@ -107,3 +107,5 @@
 /* Непарна кількість картинок лишає порожнє місце праворуч унизу: там стоять зірочки */
 .p-kid:has(.p-dotted>:nth-child(5):last-child) .p-stars{margin:-190px 0 90px 50%;width:50%;flex-wrap:wrap;text-align:center}
 @media(max-width:700px){.p-kid:has(.p-dotted) .p-stars{margin:14px 0 0;width:auto}}
+/* Звіти всього класу: кожен учень на своїй сторінці */
+@media print{.parent+.parent{break-before:page}}@media screen{.parent+.parent{margin-top:24px}}

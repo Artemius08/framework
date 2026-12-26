@@ -68,11 +68,14 @@ test('монети: за роботу один раз, краща спроба �
   for (const id of Object.keys(PETS)) { assert.ok(priceOf(id) > 0, id); assert.ok(existsSync(new URL(`../public/game/pet-${id}.webp`, import.meta.url)), id); assert.ok(!Object.hasOwn(CHARS, id) && !Object.hasOwn(ITEMS, id), id); }
 });
 test('звіт для батьків відкривається за посиланням, доки його не скасовано', async () => {
-  const { t, a, asg } = await levelled(); await solve(a, asg, ['4', '6']);
+  const { t, a, cls, asg } = await levelled(); await solve(a, asg, ['4', '6']);
   const m = (await t('GET', `/api/students/${a.id}/month`)).body; assert.equal(m.works.length, 1); assert.equal(m.avg, 12); assert.equal(m.subjects[0].key, 'Математика');
   const { key } = (await t('POST', `/api/students/${a.id}/parent`, { on: true })).body, guest = client();
   const open = (await guest('GET', `/api/parent/${key}`)).body; assert.equal(open.works.length, 1); assert.ok(!('key' in open)); assert.ok(!/login|more\d/.test(JSON.stringify(open)));
   const other = await person('teacher');
+  // До зборів – увесь клас одразу: по звіту на учня, і лише для вчителя цього класу.
+  const whole = (await t('GET', `/api/classes/${cls.id}/reports`)).body; assert.equal(whole.name, '3-Б'); assert.deepEqual(whole.list.map((x) => x.works.length).sort(), [0, 1]);
+  assert.equal((await other('GET', `/api/classes/${cls.id}/reports`)).status, 404); assert.equal((await a('GET', `/api/classes/${cls.id}/reports`)).status, 403);
   assert.equal((await other('GET', `/api/students/${a.id}/month`)).status, 404); assert.equal((await other('POST', `/api/students/${a.id}/parent`, { on: true })).status, 404); assert.equal((await a('GET', `/api/students/${a.id}/month`)).status, 403);
   await t('POST', `/api/students/${a.id}/parent`, { on: false }); assert.equal((await guest('GET', `/api/parent/${key}`)).status, 404);
 });
