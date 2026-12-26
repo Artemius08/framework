@@ -325,6 +325,9 @@ test('готову вправу можна надрукувати одразу �
   assert.equal(r.status, 200); assert.ok(r.body.items.every((x) => x.answer)); assert.ok(r.body.second); assert.equal(r.body.view.items.length, r.body.items.length);
   assert.equal((await s('GET', '/api/library/76/print')).status, 403); assert.equal((await client()('GET', '/api/library/76/print')).status, 401); assert.equal((await t('GET', '/api/library/99999/print')).status, 404);
   assert.equal((await fetch(`${base}/library/76/print`)).status, 200);
+  // Дошкільний аркуш друкують і батьки без кабінету. Сторінка друку не потрібна пошуковикам.
+  const kid = (await client()('GET', '/api/library/0/print')).body; assert.ok(kid.view.items.length && kid.items.every((x) => x.answer)); assert.equal((await s('GET', '/api/library/0/print')).status, 200);
+  const page = await fetch(`${base}/try/0/print`); assert.equal(page.status, 200); assert.match(await page.text(), /name="robots" content="noindex"/);
 });
 
 test('папку можна надрукувати робочим зошитом: у заданому порядку й лише свою', async () => {

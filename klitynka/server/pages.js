@@ -13,7 +13,7 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const cut = (t, n) => { if (t.length <= n) return t; const x = t.slice(0, n - 1); return `${x.slice(0, Math.max(x.lastIndexOf(' '), n * 0.6))}…`; };
 const kind = (type) => { const [name, text] = (TYPES[type] ?? KID_TYPES[type]); return { name: $(name), text: $(text) }; };
 /** Адреси кабінетів. Їхній вміст бачить лише той, хто увійшов, тому пошуковикам вони не потрібні. */
-const CABINET = /^\/(account|site|folders\/\d+\/(runs|print)|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/(teams|print))?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|warmup|hero|login|forgot|register\/student|reset|p|r|gp)$/;
+const CABINET = /^\/(account|site|folders\/\d+\/(runs|print)|activities(\/new|\/\d+\/(edit|preview|print|runs|teams))?|library(\/\d+(\/(teams|print))?|\/shared(\/\d+)?)?|assignments(\/\d+(\/diplomas)?)?|classes(\/\d+(\/(cards|diplomas))?)?|students\/\d+(\/month)?|live\/\d{6}|repeat\/\d+|play\/\d+|progress|mistakes|warmup|hero|login|forgot|register\/student|try\/\d+\/print|reset|p|r|gp)$/;
 /** Добірки з власною адресою: за класом, предметом і для дошкільнят. */
 const SHELVES = new Map(['uk', 'en'].flatMap((l) => shelves(LIBRARY.map((a, id) => ({ ...a, id })).filter((a) => a.lang === l), l)).map((x) => [shelfPath(x), x]));
 /** Відкриті сторінки, які варто знаходити через пошук. */

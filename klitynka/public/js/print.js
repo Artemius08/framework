@@ -109,11 +109,12 @@ function printPage(back, title, checks, draw) {
   return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, checks.map(([k, name, on]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { want[k] = e.target.checked; paint(); } }), name)), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
 }
 const answers = (keys) => (keys.length ? [h('section', { class: 'paper answers' }, keys)] : []);
-export async function sheetPage(id, ready = false) {
+/** ready – готова вправа, open – її відкрили без кабінету. */
+export async function sheetPage(id, ready = false, open = false) {
   const [r, base] = await Promise.all([get(`/${ready ? 'library' : 'activities'}/${id}/print`), siteBase()]), type = r.view.type;
   learnNames(r.view.names);
   const online = ready ? (isLocal(base) ? '' : `${base}/try/${id}`) : onlineOf(base, r);
-  return printPage(link($('До вправи'), ready ? `/library/${id}` : `/activities/${id}/preview`, 'back'), $('Друк вправи'), [r.second && ['both', $('Два варіанти'), false], online && ['code', $('QR-код вправи'), isKid(type)], ['key', $('Окремий аркуш із відповідями'), !PLAIN.includes(type)]].filter(Boolean),
+  return printPage(link($('До вправи'), open ? `/try/${id}` : ready ? `/library/${id}` : `/activities/${id}/preview`, 'back'), $('Друк вправи'), [r.second && ['both', $('Два варіанти'), false], online && ['code', $('QR-код вправи'), isKid(type)], ['key', $('Окремий аркуш із відповідями'), !PLAIN.includes(type)]].filter(Boolean),
     (want) => { const { sheets, key } = papers(r, online, want); return [...sheets, ...answers(key || [])]; });
 }
 /** Робочий зошит: уся папка одним документом, з обкладинкою і відповідями в кінці. */

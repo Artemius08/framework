@@ -324,8 +324,12 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const f = ownFolder(ctx, id);
     return { name: f.name, list: kitItems(f).slice(0, 60).map((x) => { const a = ownActivity(ctx, x.id); return { ...printed(a, JSON.parse(a.content), a.id), share: a.share ?? null }; }) };
   });
-  // Аркуш готової вправи містить відповіді, тож його бачать лише вчителі.
-  on('teacher', 'GET', '/api/library/:id/print', (ctx, id) => { const a = fromLibrary(id); return printed(a, a.content, Number(id) + 1); });
+  // Аркуш готової вправи містить відповіді, тож шкільні бачать лише вчителі. Дошкільні друкують і батьки, кабінет для цього не потрібен.
+  on(null, 'GET', '/api/library/:id/print', (ctx, id) => {
+    const a = fromLibrary(id);
+    if (!isKid(a.type) && ctx.user?.role !== 'teacher') fail(ctx.user ? 403 : 401, ctx.user ? $('Немає доступу') : $('Увійдіть, щоб продовжити'));
+    return printed(a, a.content, Number(id) + 1);
+  });
 
   // ── Спільна бібліотека вчителів ──
   // Після скарг трьох різних учителів вправа зникає з бібліотеки, доки її не перегляне власник сайту.

@@ -68,7 +68,7 @@ const kids = (library) => {
   const talk = say.map(([t]) => h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; talk.forEach((x) => x.classList.toggle('on', x === b)); await speak(t, { lang: lang(), asked: true }); b.classList.remove('on'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M8 5.5v13l11-6.5z' })), t));
   library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 12), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'))); }).catch(() => {});
   return h('section', { class: 'h-kids' }, h('div', { class: 'crew', 'aria-hidden': 'true' }, CREW.map((k) => h('img', { src: `/game/big-${k}.webp`, alt: '', loading: 'lazy' }))), h('div', { class: 'h-hill' }, h('div', { class: 'in' },
-    h('div', { class: 'kids-top' }, h('div', null, h('h2', null, $('Готуємося до школи')), h('p', { class: 'lead' }, $('Завдання звучать уголос, наступне відкривається саме, а герой біжить уперед після кожної відповіді. Читати дитині ще не потрібно.'))),
+    h('div', { class: 'kids-top' }, h('div', null, h('h2', null, $('Готуємося до школи')), h('p', { class: 'lead' }, $('Завдання звучать уголос, наступне відкривається саме, а герой біжить уперед після кожної відповіді. Читати дитині ще не потрібно. Кожну вправу можна й надрукувати.'))),
       h('div', { class: 'talk', role: 'group', 'aria-label': $('Послухайте виховательку') }, h('h3', null, $('Послухайте виховательку')), talk)), shelf)));
 };
 

@@ -1,5 +1,5 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, more, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf } from './ui.js';
+import { h, link, btn, more, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf, isKid } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './types.js';
@@ -120,6 +120,7 @@ export async function repeat(id) {
   return h('div', { class: 'page' }, link($('До результату'), `/play/${id}`, 'back'), head(title, $('Лише те, де були помилки. На оцінку це не впливає.')), stage);
 }
 export async function tryItem(id) {
-  const { title, stage, switcher } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn'));
-  return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title), switcher, stage, similar(id, '/try'));
+  const { title, type, stage, switcher } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn'));
+  // Аркуш для дошкільняти друкують і батьки без кабінету. У шкільних вправах на ньому є відповіді, тож він лише для вчителів.
+  return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title, null, isKid(type) && link($('Надрукувати'), `/try/${id}/print`, 'btn keep')), switcher, stage, similar(id, '/try'));
 }
