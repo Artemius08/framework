@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { warmupOf, WAITS, SIZE, COIN } from '../server/recall.js';
+import { quizOf, canAsk } from '../server/drill.js';
+import { itemsOf, isCorrect } from '../server/content.js';
+import { LIBRARY } from '../server/library.js';
 
 const db = openDb(':memory:'), server = createApp(db), DAY = 864e5;
 await new Promise((r) => server.listen(0, r));
@@ -93,4 +96,28 @@ test('чужих і прихованих завдань у розминці не
   const { s } = await school(); pass(s.id, 3); const x = (await s('GET', '/api/my/warmup/preview')).body.items[0];
   assert.equal((await hidden.s('POST', '/api/my/warmup/check', { item: x.i, answer: '1' })).status, 404);
   assert.equal((await client()('GET', '/api/my/warmup')).status, 401);
+});
+
+test('із забутих і найважчих запитань складається вікторина', async () => {
+  const { s, t, cls } = await school([0, 2]); pass(s.id, 3);
+  const items = (await s('GET', '/api/my/warmup/preview')).body.items; for (const x of items) await answer(s, x, false);
+  const view = (await t('GET', '/api/overview?days=30')).body; assert.deepEqual(view.collect, { hardest: false, fading: true });
+  const made = (await t('POST', '/api/overview/collect', { from: 'fading', class: cls.id, days: 30 })).body; assert.equal(made.n, SIZE);
+  const a = (await t('GET', `/api/activities/${made.id}`)).body; assert.deepEqual([a.type, a.subject, a.title], ['quiz', 'Математика', 'Пригадаймо: 3-А']);
+  assert.deepEqual(new Set(a.content.questions.map((q) => q.q)), new Set(items.map((x) => x.prompt)));
+  for (const q of a.content.questions) assert.equal(q.options[q.correct], String(Number(/(\d+) \+ 1/.exec(q.q)[1]) + 1));
+  // Найважчі рахуються, коли завдання здали щонайменше троє; без них вправи немає, а чужий клас недоступний.
+  assert.equal((await t('POST', '/api/overview/collect', { from: 'hardest' })).status, 400);
+  assert.equal((await (await person('teacher'))('POST', '/api/overview/collect', { from: 'fading', class: cls.id })).status, 404);
+});
+
+test('будь-яке шкільне запитання добірки стає запитанням вікторини з однією правильною відповіддю', () => {
+  let made = 0, none = 0;
+  for (const [n, a] of LIBRARY.entries()) if (canAsk(a.type)) itemsOf(a.type, a.content).forEach((it, item) => {
+    const row = { id: n + 1, subject: a.subject, type: a.type, content: JSON.stringify({ ...a.content, lang: a.lang }) }, q = quizOf({ get: () => row }, [{ assignment: n + 1, item }, { assignment: n + 1, item: (item + 1) % itemsOf(a.type, a.content).length }]);
+    if (!q) return none++;
+    made++; const [first] = q.content.questions; assert.ok(isCorrect(a.type, it.answer, first.options[first.correct], it.also), `${a.title}: ${it.prompt}`);
+    assert.equal(first.options.filter((o) => isCorrect(a.type, it.answer, o, it.also)).length, 1, `${a.title}: ${it.prompt}`);
+  });
+  assert.ok(made > 1500 && none < made / 50, `${made} / ${none}`);
 });

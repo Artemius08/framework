@@ -44,6 +44,7 @@ export async function overview(q, user) {
   const nav = (k) => (e) => { const n = new URLSearchParams({ class: cls, days }); n.set(k, e.target.value); go(`/?${n}`); };
   const select = (label, k, val, opts) => h('select', { 'aria-label': label, style: 'width:auto', onchange: nav(k) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === val }, t)));
   const kpi = (v, t, pic) => h('div', null, pic && picture(pic, '', ''), h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
+  const collect = (from) => h('p', { class: 'unfold' }, btn($('Зібрати вікторину для повторення'), async () => { const x = await post('/overview/collect', { from, class: cls, days }); toast($`Вікторину створено: ${pl(x.n, $('запитання'), $('запитання'), $('запитань'))}`); go(`/activities/${x.id}/edit`); }));
   if (!r.start.results) return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Чотири кроки, і тут з’явиться аналіз робіт'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn')), firstSteps(r), toolStrip());
   return h('div', { class: 'page' },
     head($`Вітаємо, ${user.name}`, r.active ? $`Зараз триває ${pl(r.active, $('завдання'), $('завдання'), $('завдань'))}` : $('Активних завдань немає'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn main')),
@@ -61,8 +62,8 @@ export async function overview(q, user) {
           ? h('ul', { class: 'list' }, r.attention.map((s) => h('li', null, h('div', null, link(s.name, `/students/${s.id}`, 't'), h('div', { class: 'small soft' }, s.class)), h('div', { class: 'row' }, s.reasons.map(reason)))))
           : h('p', { class: 'soft' }, $('Усі учні встигають.'))),
         h('section', { class: 'sheet' }, h('h2', null, $('Найважчі запитання')), h('p', { class: 'soft small' }, $('Менше ніж 60% правильних відповідей з першої спроби')), r.hardest.length
-          ? itemList(r.hardest, true) : h('p', { class: 'soft' }, $('Таких запитань немає.')))),
-      r.fading.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Що забувається')), h('p', { class: 'soft small' }, $('Раніше на це відповідали правильно, а в розминці дня вже ні. Варто згадати на уроці')), itemList(r.fading, true)),
+          ? [itemList(r.hardest, true), r.collect.hardest && collect('hardest')] : h('p', { class: 'soft' }, $('Таких запитань немає.')))),
+      r.fading.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Що забувається')), h('p', { class: 'soft small' }, $('Раніше на це відповідали правильно, а в розминці дня вже ні. Варто згадати на уроці')), itemList(r.fading, true), r.collect.fading && collect('fading')),
     ]);
 }
 /** Шлях нового вчителя. Зроблене позначається саме, наступний крок виділено. */

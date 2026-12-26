@@ -45,13 +45,13 @@ export function recalled(db, userId, w, x, correct, now = Date.now()) {
 /** Чи тримається пройдене в пам’яті: для вчителя й батьків. */
 export const memoryOf = (db, userId, from = '') => { const r = db.get('SELECT COUNT(*) days, SUM(n) n, SUM(ok) ok FROM warmups WHERE user_id = ? AND day >= ?', userId, from); return { days: r.days, n: r.n ?? 0, ok: r.ok ?? 0 }; };
 /** Що забувається в класі: питання розминок, на які востаннє не змогли відповісти. */
-export function fadingOf(db, teacherId, classId = null, since = 0) {
+export function fadingOf(db, teacherId, classId = null, since = 0, limit = 5) {
   const rows = db.all(`SELECT r.assignment_id a, r.item, COUNT(*) total, SUM(r.step > 0) correct, c.name class,
       (SELECT level FROM attempts t WHERE t.assignment_id = r.assignment_id AND t.user_id = r.user_id AND t.finished IS NOT NULL ORDER BY t.id DESC LIMIT 1) level
     FROM recalls r JOIN assignments a ON a.id = r.assignment_id JOIN classes c ON c.id = a.class_id JOIN members m ON m.class_id = c.id AND m.user_id = r.user_id
-    WHERE c.teacher_id = ? AND (? IS NULL OR c.id = ?) AND r.at >= ? GROUP BY r.assignment_id, r.item, level HAVING correct < total ORDER BY total - correct DESC, correct * 1.0 / total, r.assignment_id, r.item LIMIT 5`, teacherId, classId, classId, since);
+    WHERE c.teacher_id = ? AND (? IS NULL OR c.id = ?) AND r.at >= ? GROUP BY r.assignment_id, r.item, level HAVING correct < total ORDER BY total - correct DESC, correct * 1.0 / total, r.assignment_id, r.item LIMIT ?`, teacherId, classId, classId, since, limit);
   return rows.flatMap((r) => {
     const a = db.get('SELECT * FROM assignments WHERE id = ?', r.a), it = itemsOf(a.type, contentAt(a, r.level))[r.item];
-    return it ? [{ prompt: it.prompt, answer: it.answer, correct: r.correct, total: r.total, title: a.title, class: r.class, assignment: a.id, level: r.level }] : [];
+    return it ? [{ prompt: it.prompt, answer: it.answer, correct: r.correct, total: r.total, title: a.title, class: r.class, assignment: a.id, item: r.item, type: a.type, level: r.level }] : [];
   });
 }

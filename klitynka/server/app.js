@@ -22,7 +22,7 @@ import { createLive, canLive } from './live.js';
 import { createProblems } from './problems.js';
 import { award, earned, pathOf } from './path.js';
 import { warmupOf, knownOf, recalled, memoryOf, fadingOf, COIN } from './recall.js';
-import { mistakesOf, mixed, summary, drillItem, ENOUGH } from './drill.js';
+import { mistakesOf, quizOf, canAsk, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
 import { grade, overview, classReport, assignmentReport, answerSheet, hardItems, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
 
@@ -705,7 +705,16 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const has = (sql) => !!db.get(`SELECT EXISTS(${sql}) n`, ctx.user.id).n, given = 'FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ?';
     const start = { students: has('SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE c.teacher_id = ?'), activities: has('SELECT 1 FROM activities WHERE teacher_id = ?'), assignments: has(`SELECT 1 ${given}`), results: has(`SELECT 1 FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND t.finished IS NOT NULL`) };
     const days = Math.max(0, Number(ctx.query.get('days')) || 0);
-    return { ...overview(db, ctx.user.id, cid, days), fading: fadingOf(db, ctx.user.id, cid, days ? Date.now() - days * 864e5 : 0), start };
+    const all = overview(db, ctx.user.id, cid, days), fading = fadingOf(db, ctx.user.id, cid, days ? Date.now() - days * 864e5 : 0), askable = (rows) => rows.filter((x) => canAsk(x.type)).length > 1;
+    return { ...all, fading, start, collect: { hardest: askable(all.hardest), fading: askable(fading) } };
+  });
+  /** Одна вікторина для повторення з запитань різних завдань: найважчих або тих, що забуваються. */
+  on('teacher', 'POST', '/api/overview/collect', (ctx) => {
+    const { from } = ctx.body, cid = Number(ctx.body.class) || null, days = Math.max(0, Number(ctx.body.days) || 0), cls = cid && ownClass(ctx, cid); room(ctx, 'activities');
+    const rows = from === 'fading' ? fadingOf(db, ctx.user.id, cid, days ? Date.now() - days * 864e5 : 0, 12) : overview(db, ctx.user.id, cid, days, Date.now(), 12).hardest, q = quizOf(db, rows);
+    if (!q) fail(400, $('Із цих запитань не вдалося скласти вікторину'));
+    const name = from === 'fading' ? $('Пригадаймо') : $('Повторюємо найважче');
+    return { id: db.insert(ADD_ACTIVITY, `${name}${cls ? `: ${cls.name}` : ''}`.slice(0, 120), q.subject, 'quiz', JSON.stringify({ ...q.content, lang: q.lang }), null, null, q.lang, ctx.user.id, Date.now()), n: q.content.questions.length };
   });
   const ownStudent = (ctx, id) => db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
       JOIN classes c ON c.id = m.class_id WHERE u.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();

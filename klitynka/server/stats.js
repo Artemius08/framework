@@ -54,10 +54,10 @@ function levelStats(db, asg, level, first) {
 }
 
 /**
- * П’ять найважчих пунктів серед усіх завдань. Частки рахує сама база, а відповіді читаємо лише для тих завдань, що потрапили до п’ятірки:
+ * Найважчі пункти серед усіх завдань (в огляді їх п’ять). Частки рахує сама база, а відповіді читаємо лише для тих завдань, що потрапили до п’ятірки:
  * у великій школі це десятки тисяч рядків.
  */
-function hardestOf(db, asg, classes) {
+function hardestOf(db, asg, classes, n) {
   const byId = new Map(asg.map((a, n) => [a.id, { a, n }])), groups = new Map(), worst = [];
   for (const cls of new Set(asg.map((a) => a.class_id))) {
     const first = `WITH first AS MATERIALIZED (SELECT MIN(t.id) id, t.assignment_id aid, t.level AS level, t.max AS size FROM attempts t JOIN assignments a ON a.id = t.assignment_id
@@ -68,7 +68,7 @@ function hardestOf(db, asg, classes) {
   for (const g of groups.values()) for (let i = 0; i < g.items; i++) { const share = (g.right.get(i) ?? 0) / g.total; if (share < 0.6) worst.push({ aid: g.aid, level: g.level, i, share, n: byId.get(g.aid).n }); }
   worst.sort((x, y) => x.share - y.share || x.n - y.n || LEVEL_IDS.indexOf(x.level) - LEVEL_IDS.indexOf(y.level) || x.i - y.i);
   const seen = new Map(), stats = (a, level) => { const key = `${a.id}:${level ?? ''}`; if (!seen.has(key)) seen.set(key, itemStats(db, a).filter((it) => it.level === level)); return seen.get(key); };
-  return worst.slice(0, 5).map((w) => { const { a } = byId.get(w.aid), it = stats(a, w.level)[w.i]; return it && { ...it, assignment: a.id, title: a.title, class: classes.find((c) => c.id === a.class_id).name }; }).filter(Boolean);
+  return worst.slice(0, n).map((w) => { const { a } = byId.get(w.aid), it = stats(a, w.level)[w.i]; return it && { ...it, assignment: a.id, item: w.i, type: a.type, title: a.title, class: classes.find((c) => c.id === a.class_id).name }; }).filter(Boolean);
 }
 
 function trouble(rows, now) {
@@ -85,7 +85,7 @@ function trouble(rows, now) {
   return { avg, missed, done: done.length, reasons };
 }
 
-export function overview(db, teacherId, classId, days, now = Date.now()) {
+export function overview(db, teacherId, classId, days, now = Date.now(), worst = 5) {
   const classes = db.all('SELECT id, name FROM classes WHERE teacher_id = ? ORDER BY name', teacherId);
   const ids = classes.map((c) => c.id).filter((id) => !classId || id === classId);
   const since = days ? now - days * DAY : 0;
@@ -112,7 +112,7 @@ export function overview(db, teacherId, classId, days, now = Date.now()) {
       .map((a) => ({ due: a.due, joined: s.joined, best: best.get(`${a.id}:${s.id}`) })), now),
   })).filter((s) => s.reasons.length).sort((a, b) => b.reasons.length - a.reasons.length || (a.avg ?? 13) - (b.avg ?? 13));
 
-  const hardest = hardestOf(db, asg.filter((a) => withWork.has(a.id)), classes);
+  const hardest = hardestOf(db, asg.filter((a) => withWork.has(a.id)), classes, worst);
 
   const grades = [...best.values()].map((b) => b.grade);
   return {

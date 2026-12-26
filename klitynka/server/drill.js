@@ -1,6 +1,6 @@
 // Робота над помилками: пункти, де учень помилився в різних вправах, стають одним коротким тренуванням.
 import { $ } from '../public/js/i18n.js';
-import { itemsOf, viewOf, isKid, isCorrect, seeded, shuffle } from './content.js';
+import { itemsOf, viewOf, isKid, isCorrect, cleanContent, BadInput, seeded, shuffle } from './content.js';
 import { inLang } from './lang.js';
 import { contentAt } from './stats.js';
 
@@ -42,6 +42,29 @@ export const lastWorks = (db, userId, teacherId = null) => db.all(`SELECT a.*, t
     WHERE t.user_id = ? AND a.show_answers = 1 AND (? IS NULL OR c.teacher_id = ?)
       AND t.id = (SELECT MAX(id) FROM attempts WHERE assignment_id = a.id AND user_id = t.user_id AND finished IS NOT NULL)
     ORDER BY t.finished DESC`, userId, teacherId, teacherId);
+
+/** Чи можна поставити пункт цієї вправи як запитання з варіантами. Дошкільні завдання й порядок подій так не запитаєш. */
+export const canAsk = (type) => canDrill(type) && !isKid(type) && !['order', 'rank', 'phrase', 'multi'].includes(type);
+/** Пункт будь-якої шкільної вправи як запитання вікторини. null, якщо для нього не назбиралося варіантів. */
+function question(type, content, item, seed) {
+  const it = itemsOf(type, content)[item], same = ['quiz', 'wheel'].includes(type) && content.questions[item];
+  if (!it || !canAsk(type)) return null;
+  const rng = seeded(seed), x = drillItem(type, content, item, seed), others = [...new Set(x.options ?? itemsOf(type, content).map((y) => y.answer))].filter((o) => !isCorrect(type, it.answer, o, it.also));
+  const options = type === 'truefalse' ? x.options : shuffle([it.answer, ...shuffle(others, rng).slice(0, 3)], rng);
+  try { return cleanContent('quiz', { questions: [same || { q: x.prompt, options, correct: options.indexOf(it.answer), hint: it.hint, why: it.why }] }).questions[0]; }
+  catch (e) { if (e instanceof BadInput) return null; throw e; }
+}
+/** Одна вікторина із запитань різних завдань. rows: {assignment, item, level}. null, якщо придатних запитань менше двох. */
+export function quizOf(db, rows) {
+  const seen = new Set(), subjects = new Map(), langs = new Map(), more = (m, k) => m.set(k, (m.get(k) ?? 0) + 1), top = (m) => [...m].sort((a, b) => b[1] - a[1])[0][0];
+  const questions = rows.flatMap((r, n) => {
+    const a = db.get('SELECT * FROM assignments WHERE id = ?', r.assignment), content = contentAt(a, r.level), q = question(a.type, content, r.item, a.id * 1000 + r.item + n);
+    if (!q || seen.has(q.q)) return [];
+    seen.add(q.q); more(subjects, a.subject); more(langs, content.lang ?? 'uk'); return [q];
+  });
+  if (questions.length < 2) return null;
+  return { subject: top(subjects), content: cleanContent('quiz', { questions }), lang: top(langs) };
+}
 
 /**
  * Усі помилки з останніх спроб. state: now — час повторити, later — раз уже виправлено, чекаємо два дні, fixed — виправлено.
