@@ -9,6 +9,10 @@ import { createApp } from '../server/app.js';
 import { cleanContent, itemsOf, viewOf, hintFor } from '../server/content.js';
 import { LIBRARY } from '../server/library.js';
 import { canLive, liveView } from '../server/live.js';
+import { levelOf } from '../public/js/levels.js';
+import { textPic } from '../public/js/pics.js';
+import { cleanLook, PICKS, GAMES, HEROES } from '../public/js/looks.js';
+import { CHARS } from '../public/js/heroes.js';
 
 const server = createApp(openDb(':memory:'));
 await new Promise((r) => server.listen(0, r));
@@ -45,6 +49,39 @@ test('усі готові вправи коректні, а учневі не в
     assert.ok(itemsOf(a.type, c).every((x) => x.answer !== undefined), a.title);
     for (const x of v.items) assert.ok(!('answer' in x) && !('why' in x) && !('hint' in x), a.title);
   }
+});
+
+test('рівні складності: кожна готова вправа справді змінюється й лишається правильною', () => {
+  const same = [];
+  for (const a of LIBRARY) for (const level of ['easy', 'hard']) {
+    const base = cleanContent(a.type, a.content), { content, notes } = levelOf(a.type, base, level, false), c = cleanContent(a.type, content), v = viewOf(a.type, c, 5);
+    assert.ok(v.items.length && (notes.length || a.type === 'twins'), `${a.title}: ${level}`);
+    if (JSON.stringify(c) === JSON.stringify(base)) same.push(`${a.type} ${level}`);
+  }
+  assert.deepEqual([...new Set(same)].filter((x) => x !== 'twins hard'), []);
+});
+
+test('свої відповіді: слово, літера чи цифра замість картинки', () => {
+  const c = cleanContent('shadow', { shadows: ['🐱', textPic('Мій кіт'), textPic('7')] }), v = viewOf('shadow', c, 3);
+  assert.deepEqual(itemsOf('shadow', c).map((x) => x.answer), ['🐱', textPic('Мій кіт'), textPic('7')]);
+  assert.ok(v.items.every((x) => x.options.length === 3));
+  const l = cleanContent('letter', { words: ['🐱', { word: 'Шко', right: 'Ш', wrong: ['С', 'Щ'] }] }), w = viewOf('letter', l, 3).items[1];
+  assert.deepEqual(w.options.map((o) => o.text).sort(), ['С', 'Ш', 'Щ'].sort());
+  assert.throws(() => cleanContent('shadow', { shadows: ['🐱', '🐶', 'txt:<b> x'] }));
+});
+
+test('у вправі одна гра: спосіб відповідати вимикає сюжет, герої лише персонажі', () => {
+  for (const pick of Object.keys(PICKS).filter((k) => k !== 'cards')) assert.equal(cleanLook({ pick, game: 'race', hero: 'fox' }, true).game, 'none', pick);
+  for (const game of Object.keys(GAMES)) assert.equal(cleanLook({ pick: 'cards', game }, true).game, game);
+  for (const old of ['train', 'boat', 'rocket']) assert.equal(cleanLook({ hero: old, pick: 'cards', game: 'quest' }, true).hero, 'local');
+  assert.deepEqual(Object.keys(HEROES).filter((k) => !['local', 'none'].includes(k)), Object.keys(CHARS));
+});
+
+test('приклади рівнів у «Тренуванні» й мініатюра для кожного шаблону', async () => {
+  const c = client(), i = LIBRARY.findIndex((a) => a.type === 'maze'), at = async (l) => (await c('GET', `/api/library/${i}/preview?level=${l}`));
+  for (const l of ['easy', 'hard']) assert.equal((await at(l)).status, 200);
+  for (const type of new Set(LIBRARY.map((a) => a.type))) assert.ok(existsSync(new URL(`../public/tpl/${type}.webp`, import.meta.url)), type);
+  const r = await fetch(`${base}/tpl/quiz.webp`); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/webp'); await r.arrayBuffer();
 });
 
 test('кросворд, пошук слів і підписи: сітка містить слова, помилки вчителя помічено', () => {
