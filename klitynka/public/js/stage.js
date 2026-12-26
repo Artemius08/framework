@@ -67,13 +67,13 @@ function fit(root) {
     if (performance.now() - since < 1500) zoom = 9;
     const st = getComputedStyle(root), now = Number(paper.style.zoom) || 1;
     const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : room) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
-    if (live || w < 620) { paper.style.zoom = ''; paper.style.width = ''; return; }
+    if (live || w < 620) { paper.style.zoom = ''; paper.style.removeProperty('--z'); paper.style.width = ''; return; }
     // Планшет сторчма: вужчий аркуш, зате більші літери й кнопки.
     const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox'), small = root.classList.contains('for-kid') && paper.querySelector('.memo,.maze,.dt-box,.df-box,.r-board,.sortbox,.linkbox,.trace');
     const base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
     const natural = paper.getBoundingClientRect().height / now;
     zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? 0.56 : root.classList.contains('for-kid') ? 0.7 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.4)));
-    paper.style.zoom = String(Math.floor(zoom * 100) / 100); paper.style.width = `${base}px`;
+    paper.style.zoom = String(Math.floor(zoom * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); paper.style.width = `${base}px`;
   };
   const watch = new ResizeObserver(() => requestAnimationFrame(apply));
   watch.observe(root); for (const k of root.children) if (k.classList.contains('play')) watch.observe(k);

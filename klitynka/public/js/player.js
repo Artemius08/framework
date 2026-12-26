@@ -120,7 +120,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     }
   };
   const verdict = (r, prefix = '') => (r.saved ? h('p', null, $('Відповідь збережено')) : view.kid ? h('p', { class: r.correct ? 'good' : '' }, r.say ?? line(tongue, r.correct ? 'yes' : 'no')) : h('p', { class: r.correct ? 'good' : 'bad' },
-    r.correct ? $`${prefix}Правильно. ` : r.given === LATE ? $`${prefix}Час вийшов. ` : $`${prefix}Неправильно. `, r.answer && !(r.correct && String(r.answer).length > 28) && [$('Відповідь: '), rich(r.answer)]));
+    r.correct ? $`${prefix}Правильно. ` : r.given === LATE ? $`${prefix}Час вийшов. ` : $`${prefix}Неправильно. `, r.answer && !(r.correct && String(r.answer).length > 28) && h('span', { class: 'told' }, $('Відповідь: '), rich(r.answer))));
 
   /** Далі: сама за мить або після кнопки, як обрав учитель. Паузу після правильної відповіді й після помилки вчитель задає повзунками. */
   /** На телефоні кнопка «Далі» може опинитися під нижнім меню: під’їжджаємо до неї, лише коли її не видно. */
