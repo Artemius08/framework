@@ -917,6 +917,7 @@ export default {
   "Інтерактивна вправа, {0}. {1}. {2}": "Interactive exercise, {0}. {1}. {2}",
   "Інтерактивні вправи для школи й підготовки до неї": "Interactive exercises for school and getting ready for it",
   "Інтерактивні вправи для школи й підготовки до неї.": "Interactive exercises for school and for getting ready for it.",
+  "Інтернет повільний, сторінка ще відкривається…": "The connection is slow, the page is still loading…",
   "Інформатика": "Computing",
   "Інший вид": "Switch template",
   "Інший вид вправи": "Switch template",

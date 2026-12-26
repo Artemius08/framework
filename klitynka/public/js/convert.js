@@ -1,4 +1,6 @@
 // Той самий зміст в іншому виді вправи: учитель склав вікторину — і вже має кросворд, картки й анаграми.
+/** Те саме, що Object.groupBy, якого ще немає в браузерах, випущених до осені 2023 року. */
+export const groupBy = (list, key) => list.reduce((all, x) => { (all[key(x)] ??= []).push(x); return all; }, {});
 const GAP = /\[([^[\]]+)\]/g, HOLE = /_{2,}|…{1}(?=\s*$)/;
 const PAIRED = ['match', 'twins', 'flash', 'typing', 'anagram', 'guess', 'crossword'];
 /** Тут відповідей мало, а завдань на кожну багато. */
@@ -69,7 +71,7 @@ function make(from, list, to, lang) {
     // Лише коли в усіх запитань ті самі варіанти: «Правда чи неправда», «мʼякий чи твердий».
     const set = (x) => [x.word, ...(x.wrong ?? [])].map(flat).sort().join('|');
     if (!list.length || list[0].wrong?.length > 5 || list.some((x) => !x.wrong || set(x) !== set(list[0]))) return null;
-    const groups = Object.entries(Object.groupBy(uniq(list, (x) => flat(x.text)).filter((x) => x.text.length <= 80), (x) => x.word)).map(([name, xs]) => ({ name, words: xs.slice(0, 20).map((x) => x.text) }));
+    const groups = Object.entries(groupBy(uniq(list, (x) => flat(x.text)).filter((x) => x.text.length <= 80), (x) => x.word)).map(([name, xs]) => ({ name, words: xs.slice(0, 20).map((x) => x.text) }));
     return groups.length > 1 && groups.every((g) => g.name.length <= 60) ? { groups } : null;
   }
   return null;

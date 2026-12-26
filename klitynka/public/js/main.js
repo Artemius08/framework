@@ -89,18 +89,22 @@ async function render() {
   hush(); stopMusic(); runLeave(); picsSpeak(null);
   setScale(user?.scale ?? (lang() === 'uk' ? '12' : '100'));
   document.querySelectorAll('dialog').forEach((d) => d.close());
+  // Швидкий перехід минає без знаків, а повільний показує смужку вгорі: людина знає, що сторінка вже відкривається.
+  const signs = [setTimeout(() => { main.setAttribute('aria-busy', 'true'); document.body.classList.add('wait'); }, 260), setTimeout(() => toast($('Інтернет повільний, сторінка ще відкривається…')), 9000)];
+  const ready = () => { signs.forEach(clearTimeout); if (alive()) { main.removeAttribute('aria-busy'); document.body.classList.remove('wait'); } };
   let view;
   try {
     let hit;
     for (const [p, fn] of [...OPEN, ...ROUTES[user?.role ?? 'guest']]) { const m = new RegExp(`^${p}$`).exec(path); if (m) hit = () => fn(m.slice(1), new URLSearchParams(query), alive); }
     // Сторінка кабінету: спершу вхід, а потім саме те, що людина хотіла відкрити.
-    if (!hit && !user && [...ROUTES.teacher, ...ROUTES.student].some(([p]) => new RegExp(`^${p}$`).test(path))) { wanted.page = shown; go('/login'); return; }
+    if (!hit && !user && [...ROUTES.teacher, ...ROUTES.student].some(([p]) => new RegExp(`^${p}$`).test(path))) { ready(); wanted.page = shown; go('/login'); return; }
     view = hit ? await hit() : h('div', { class: 'page lost' }, cell('zoshyt', '🔍'), h('h1', null, $('Такої сторінки немає')), h('p', { class: 'soft' }, $('Перевірте адресу або поверніться на головну.')), h('div', { class: 'row' }, link($('На головну'), '/', 'btn main'), link($('Готові вправи'), user?.role === 'teacher' ? '/library' : '/training', 'btn')));
   } catch (e) {
-    if (e.status === 401 && user) { setUser(null); wanted.page = shown; go('/login'); return; }
+    if (e.status === 401 && user) { ready(); setUser(null); wanted.page = shown; go('/login'); return; }
     view = h('div', { class: 'page' }, empty($('Не вдалося відкрити сторінку'), e.message, btn($('Спробувати ще раз'), refresh, 'main')));
     if (!e.status && e.status !== 0) { console.error(e); oops(e); }
   }
+  ready();
   if (!alive()) return;
   await dive(view);
   if (!view.querySelector('.stage')) leaveZen();

@@ -49,7 +49,7 @@ export function blob(r, seed = 1, amp = 0.12) {
 }
 
 /** Плавний обрис для lathe з кількох точок. */
-export const smooth = (pts, n = 5) => new T.SplineCurve((pts[0][1] > pts.at(-1)[1] ? pts.toReversed() : pts).map(([x, y]) => new T.Vector2(x, y))).getPoints((pts.length - 1) * Math.round(n * Q.k)).map((p) => [Math.max(0, p.x), p.y]);
+export const smooth = (pts, n = 5) => new T.SplineCurve((pts[0][1] > pts.at(-1)[1] ? [...pts].reverse() : pts).map(([x, y]) => new T.Vector2(x, y))).getPoints((pts.length - 1) * Math.round(n * Q.k)).map((p) => [Math.max(0, p.x), p.y]);
 /** Тіло обертання з ребрами: кактус, корзинка тістечка, шатро. */
 export function ribbed(pts, n, amp, per = 4) {
   const S = n * Math.round(per * Q.k), g = new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), S), p = g.attributes.position, L = pts.length;

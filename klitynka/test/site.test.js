@@ -53,6 +53,7 @@ function keysOf(src) {
   for (const t of src.matchAll(/(?<![\w$})\]])\$`/g)) keys.add(template(t.index + 2).key);
   return keys;
 }
+
 test('англійський словник повний, зайвих рядків і втрачених змінних немає', () => {
   const used = new Set();
   for (const d of ['../public/js/', '../server/']) for (const f of readdirSync(new URL(d, import.meta.url))) if (f.endsWith('.js') && !['en.js', 'i18n.js'].includes(f)) for (const k of keysOf(readFileSync(new URL(d + f, import.meta.url), 'utf8'))) used.add(k);
@@ -200,4 +201,11 @@ test('кожна готова вправа відкривається за пр�
   const c = client(), bad = [];
   for (let i = 0; i < LIBRARY.length; i++) { const r = await c.raw(`/try/${i}`), html = r.status === 200 ? await r.text() : ''; if (!html.includes('og:image') || html.includes('noindex')) bad.push(`${i} ${LIBRARY[i].title}: ${r.status}`); }
   assert.deepEqual(bad, []);
+});
+
+test('заставка до запуску: пояснення для старого браузера не залежить від решти сайту', async () => {
+  const html = await (await fetch(`${base}/`)).text(), src = /<script src="([^"]*boot\.js)">/.exec(html)?.[1];
+  assert.match(html, /<main[^>]*><div class="boot">/); assert.match(src, /^\/v\/\w+\/js\/boot\.js$/);
+  const code = await (await fetch(base + src)).text();
+  assert.doesNotMatch(code, /=>|\bconst\b|\blet\b|`|\?\?|\?\./, 'лише синтаксис, який розуміють старі браузери');
 });

@@ -1,6 +1,7 @@
 // Приклади з математики: учитель обирає дії й межі, а сайт складає запитання для обраного виду вправи.
 import { $ } from './i18n.js';
 import { h, field, modal, toast } from './ui.js';
+import { groupBy } from './convert.js';
 
 const SIGNS = { uk: { add: '+', sub: '−', mul: '·', div: ':' }, en: { add: '+', sub: '−', mul: '×', div: '÷' } };
 const between = (a, b, rnd) => a + Math.floor(rnd() * (b - a + 1));
@@ -38,7 +39,7 @@ export const listFor = (type, opts, rnd) => (type === 'paint' ? alike : examples
 /** Зміст вправи обраного виду. */
 export function contentOf(type, list, hole, rnd = Math.random) {
   const ask = (x) => (hole ? x.text : `${x.text} = ?`);
-  if (type === 'paint') return { groups: Object.entries(Object.groupBy(list, (x) => x.answer)).map(([name, xs]) => ({ name, words: xs.map((x) => x.text) })) };
+  if (type === 'paint') return { groups: Object.entries(groupBy(list, (x) => x.answer)).map(([name, xs]) => ({ name, words: xs.map((x) => x.text) })) };
   if (type === 'typing') return { pairs: list.map((x) => ({ a: String(x.answer), b: ask(x) })) };
   if (type === 'match') return { pairs: list.map((x) => ({ a: x.text, b: String(x.answer) })) };
   if (type === 'truefalse') return { statements: list.map((x, i) => { const ok = (i + (rnd() < 0.3)) % 2 === 0, v = ok ? x.answer : x.near[0]; return { q: hole ? x.text.replace('?', v) : `${x.text} = ${v}`, answer: ok }; }) };
