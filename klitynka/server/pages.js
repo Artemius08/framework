@@ -26,7 +26,7 @@ function about(path, share) {
   if (path === '/training') return { title: `${$('Інтерактивні вправи для школи й підготовки до неї')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
   const shelf = SHELVES.get(path);
   if (shelf) return inLang(shelf.lang, () => {
-    const n = shelf.items.length, what = shelf.kind === 'grade' ? [...new Set(shelf.items.map((a) => a.subject))] : shelf.items.map((a) => a.title.replace(/^НМТ: /, '').replace(/, [\d–-]+ клас.*/, ''));
+    const n = shelf.items.length, what = shelf.kind === 'grade' ? [...new Set(shelf.items.map((a) => a.subject))] : shelf.items.map((a) => a.title.replace(/^(НМТ|Зимові свята|Winter holidays): /, '').replace(/, [\d–-]+ клас.*/, ''));
     return { title: `${shelfTitle(shelf)} – ${$('Клітинка')}`, text: cut($`Готові вправи: ${n}. ${what.slice(0, 6).join(', ')}. Відкриваються одразу, без реєстрації.`, 200), open: true, only: shelf.lang, list: shelf.items, name: shelfTitle(shelf) };
   });
   if (path === '/register/teacher') return { title: `${$('Кабінет вчителя')} – ${site}`, text: $('Створюйте вправи, задавайте їх класу й бачте, хто що засвоїв. Почати можна безкоштовно.'), open: true };

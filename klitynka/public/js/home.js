@@ -2,7 +2,7 @@
 import { $, lang } from './i18n.js';
 import { h, s, link, get, go, toast, TYPES, KID_TYPES, picture, categoryOf, pl } from './ui.js';
 import { gradesIn, listPath } from './catalog.js';
-import { shelves, shelfPath } from './shelves.js';
+import { shelves, shelfPath, shelfName } from './shelves.js';
 import { TOOLS, toolPath } from './types.js';
 import { practice, kidShelf } from './library.js';
 import { BGS, bgStyle, residentOf } from './looks.js';
@@ -80,10 +80,14 @@ const school = (library) => {
     for (const a of list) { const c = categoryOf(a); for (const g of gradesIn(a)) grades.set(g, (grades.get(g) ?? 0) + 1); subjects.set(c.key, { ...c, n: (subjects.get(c.key)?.n ?? 0) + 1 }); }
     if (!list.length) return;
     const own = shelves(all, lang()), pathOf = (kind, value) => { const x = own.find((y) => y.kind === kind && y.value === value); return x && shelfPath(x); };
+    // Зимову добірку показуємо на головній лише тоді, коли вона потрібна: у грудні й січні.
+    const feast = [11, 0].includes(new Date().getMonth()) && own.find((x) => x.kind === 'season');
     const nmt = list.filter((a) => a.title.startsWith('НМТ')).length;
     el.append(h('div', { class: 'in' }, h('div', { class: 'sch-top' }, h('h2', null, $('Готові вправи для школи')), h('p', { class: 'lead' }, grades.size ? $('Оберіть клас або предмет. Вправа відкривається одразу, без реєстрації.') : $('Оберіть предмет. Вправа відкривається одразу, без реєстрації.'))),
       grades.size > 0 && h('nav', { class: 'sch-grades', 'aria-label': $('Клас') }, [...grades].sort((a, b) => a[0] - b[0]).map(([g, n]) => h('a', { href: pathOf('grade', g) ?? listPath({ grade: g }), 'aria-label': `${$`${g} клас`}, ${pl(n, $('вправа'), $('вправи'), $('вправ'))}` }, h('b', null, String(g)), h('span', null, pl(n, $('вправа'), $('вправи'), $('вправ')))))),
-      nmt > 0 && h('a', { class: 'sch-exam', href: pathOf('exam', 'НМТ') ?? listPath({ q: 'НМТ' }) }, picture('🎓', '', ''), h('span', null, h('b', null, $('Підготовка до НМТ')), h('small', null, $('Українська, математика, історія та англійська'))), h('i', null, pl(nmt, $('вправа'), $('вправи'), $('вправ')))),
+      (nmt > 0 || feast) && h('div', { class: 'sch-two' },
+        nmt > 0 && h('a', { class: 'sch-exam', href: pathOf('exam', 'НМТ') ?? listPath({ q: 'НМТ' }) }, picture('🎓', '', ''), h('span', null, h('b', null, $('Підготовка до НМТ')), h('small', null, $('Українська, математика, історія та англійська'))), h('i', null, pl(nmt, $('вправа'), $('вправи'), $('вправ')))),
+        feast && h('a', { class: 'sch-exam feast', href: shelfPath(feast) }, picture('🎁', '', ''), h('span', null, h('b', null, shelfName(feast)), h('small', null, $('Традиції, загадки, задачі й англійські слова'))), h('i', null, pl(feast.items.length, $('вправа'), $('вправи'), $('вправ'))))),
       h('nav', { class: 'sch-subjects', 'aria-label': $('Шкільні предмети') }, [...subjects.values()].sort((a, b) => b.n - a.n).map((c) => h('a', { href: pathOf('subject', c.name) ?? listPath({ cat: c.key }) }, picture(c.icon, '', ''), h('span', null, c.name), h('b', null, String(c.n)))))));
     el.hidden = false;
   }).catch(() => {});

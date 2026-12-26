@@ -87,7 +87,7 @@ export async function training([slug] = []) {
   const ready = (list, l) => {
     more.replaceChildren(h('h2', { id: 'shelves' }, $('Добірки за класами й предметами')), h('ul', null, shelves(list, l).map((x) => h('li', null, h('a', { href: href(shelfPath(x)), 'aria-current': x.slug === slug && 'page' }, shelfName(x), h('b', null, String(x.items.length)))))));
     if (!mine || l !== mine.lang) return { base: null };
-    const base = { kid: { who: 'kid' }, grade: { grade: mine.value }, exam: { q: mine.value }, subject: { cat: categoryOf(mine.items[0]).key } }[mine.kind];
+    const base = { kid: { who: 'kid' }, grade: { grade: mine.value }, exam: { q: mine.value }, season: { q: mine.value }, subject: { cat: categoryOf(mine.items[0]).key } }[mine.kind];
     return { base, moved: (gone) => { title.textContent = gone ? $('Тренування') : shelfTitle(mine); } };
   };
   if (mine) title.textContent = shelfTitle(mine);

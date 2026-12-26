@@ -18,6 +18,7 @@ export function shelves(list, lang) {
   const uk = lang === 'uk', out = [], school = list.filter((a) => !KID_TYPES[a.type]), subjects = new Map();
   const put = (slug, kind, value, items) => { if (items.length >= LEAST) out.push({ slug, kind, value, lang, items }); };
   put(uk ? 'pidhotovka-do-shkoly' : 'preschool', 'kid', '', list.filter((a) => KID_TYPES[a.type]));
+  put(uk ? 'zymovi-sviata' : 'winter-holidays', 'season', uk ? 'Зимові свята' : 'Winter holidays', school.filter((a) => a.title.startsWith(uk ? 'Зимові свята' : 'Winter holidays')));
   if (uk) { for (let g = 1; g < 12; g++) put(`${g}-klas`, 'grade', g, school.filter((a) => gradesIn(a).includes(g))); put('nmt', 'exam', 'НМТ', school.filter((a) => a.title.startsWith('НМТ'))); }
   for (const a of school) (subjects.get(a.subject) ?? subjects.set(a.subject, []).get(a.subject)).push(a);
   for (const [name, items] of [...subjects].sort((a, b) => b[1].length - a[1].length)) put(slugOf(name), 'subject', name, items);
@@ -25,6 +26,6 @@ export function shelves(list, lang) {
 }
 export const shelfPath = (x) => `/training/${x.slug}`;
 /** Коротка назва для посилання. */
-export const shelfName = (x) => ({ kid: () => $('Підготовка до школи'), grade: () => $`${x.value} клас`, exam: () => $('НМТ'), subject: () => x.value })[x.kind]();
+export const shelfName = (x) => ({ kid: () => $('Підготовка до школи'), grade: () => $`${x.value} клас`, exam: () => $('НМТ'), season: () => x.value, subject: () => x.value })[x.kind]();
 /** Заголовок сторінки. */
-export const shelfTitle = (x) => ({ kid: () => $('Ігри й вправи для підготовки до школи'), grade: () => $`Інтерактивні вправи для ${x.value} класу`, exam: () => $('Підготовка до НМТ: вправи онлайн'), subject: () => $`${x.value}: інтерактивні вправи онлайн` })[x.kind]();
+export const shelfTitle = (x) => ({ kid: () => $('Ігри й вправи для підготовки до школи'), grade: () => $`Інтерактивні вправи для ${x.value} класу`, exam: () => $('Підготовка до НМТ: вправи онлайн'), season: () => $`${x.value}: інтерактивні вправи онлайн`, subject: () => $`${x.value}: інтерактивні вправи онлайн` })[x.kind]();
