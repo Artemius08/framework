@@ -2,7 +2,7 @@ import { $ } from './i18n.js';
 import { h, link, btn, get, post, field, modal, toast, go, refresh, head, empty, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell, folded } from './ui.js';
 import { player, resultView } from './player.js';
 import { heroPic, petPic } from './game.js';
-import { gradeLine, bars } from './charts.js';
+import { gradeLine, bars, daysBoard } from './charts.js';
 import { sendAnswer, sendFinish, withQueue } from './offline.js';
 import { coins } from './hero.js';
 import { mistakesCard } from './mistakes.js';
@@ -99,14 +99,14 @@ export function statBlocks(r, { mistakesTitle, resultHref }) {
 
 const STICKERS = ['🐱', '🐶', '🐰', '🦊', '🐻', '🐼', '🦁', '🐸', '🐙', '🦋', '🐢', '🐧', '🦉', '🐬', '🦒', '🚀', '🚂', '⛵', '🎈', '🎁'];
 export async function progress() {
-  const [r, wrong, path] = await Promise.all([get('/my/stats'), get('/my/mistakes'), get('/my/path')]);
+  const [r, wrong, path, cal] = await Promise.all([get('/my/stats'), get('/my/mistakes'), get('/my/path'), get('/my/calendar').catch(() => null)]);
   if (r.done && r.results.every((x) => isKid(x.type))) {
     const sum = r.results.reduce((n, x) => n + starsOf(x.grade), 0);
     return h('div', { class: 'page' }, head($('Мої зірочки')), h('div', { class: 'jar' }, picture('⭐', '', ''), h('b', null, String(sum)), h('span', null, $`за ${pl(r.done, $('виконане завдання'), $('виконані завдання'), $('виконаних завдань'))}`)),
       h('section', { class: 'sheet stickers' }, h('h2', null, $('Мої наліпки')), h('p', { class: 'soft small' }, sum >= STICKERS.length * 2 ? $('Зібрано всю колекцію!') : $('Кожні дві зірочки відкривають нову наліпку')),
-        h('ul', null, STICKERS.map((p, i) => h('li', { class: sum >= (i + 1) * 2 ? 'got' : '' }, sum >= (i + 1) * 2 ? picture(p) : h('span', { 'aria-label': $('Ще закрита') }, '?'))))), badgeBoard(path),
+        h('ul', null, STICKERS.map((p, i) => h('li', { class: sum >= (i + 1) * 2 ? 'got' : '' }, sum >= (i + 1) * 2 ? picture(p) : h('span', { 'aria-label': $('Ще закрита') }, '?'))))), badgeBoard(path), daysBoard(cal, $('Мої заняття')),
       h('div', { class: 'sheet' }, h('ul', { class: 'list' }, r.results.map((x) => h('li', { class: 'keep' }, h('span', { class: 't' }, x.title), stars(x.grade))))));
   }
-  return h('div', { class: 'page' }, head($('Мій прогрес'), $('Враховується найкраща спроба кожного завдання')), mistakesCard(wrong), r.done > 0 && badgeBoard(path),
+  return h('div', { class: 'page' }, head($('Мій прогрес'), $('Враховується найкраща спроба кожного завдання')), mistakesCard(wrong), r.done > 0 && [badgeBoard(path), daysBoard(cal, $('Мої заняття'))],
     r.done ? statBlocks(r, { mistakesTitle: $('Варто повторити') }) : empty($('Поки немає результатів'), $('Виконайте перше завдання, і тут з’являться оцінки та графік.'), link($('До завдань'), '/', 'btn main')));
 }

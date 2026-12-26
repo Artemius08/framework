@@ -726,3 +726,13 @@ body.wait::before{content:"";position:fixed;z-index:999;left:0;top:0;height:4px;
 .warm ol{list-style:none;display:flex;gap:7px;margin:12px 0 0;padding:0}.warm li{width:30px;height:12px;border-radius:5px;background:#dfe6f6}.warm li.on{background:#ffc93d}
 .warm.met{padding:8px 24px 8px 14px}.warm.met .cell{width:84px}.warm.met h2{font-size:1.15rem}.warm.met ol{display:none}
 @media(max-width:640px){.warm{flex-wrap:wrap;gap:10px 14px;padding:12px 16px 16px}.warm .cell{width:92px}.warm h2{font-size:1.25rem}.warm .btn{width:100%}.warm-pay{white-space:normal}}
+
+/* Календар занять */
+.days-in{display:flex;gap:26px clamp(24px,4vw,56px);align-items:center;flex-wrap:wrap}.days-cal{flex:1 1 560px;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;max-width:900px}
+.days-grid,.days-w{display:grid;grid-template-rows:18px repeat(7,minmax(0,1fr));gap:clamp(2px,.35vw,5px);font-size:.8rem;color:var(--soft)}.days-grid{grid-template-columns:repeat(26,minmax(0,1fr))}.days-grid span{grid-row:1;white-space:nowrap}.days-w span{align-self:center;line-height:1}
+.days-grid i{aspect-ratio:1;border-radius:24%;background:#e6ecf8}.days-grid i:hover{outline:2px solid var(--ink)}.days-grid .l1{background:#a9bbf3}.days-grid .l2{background:#7289e8}.days-grid .l3{background:#4361df}.days-grid .l4{background:#1c36ad}.days-grid .now{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--sun)}
+.days{margin-bottom:22px}.days ul{list-style:none;margin:0;padding:0;display:grid;gap:14px}.days li{display:grid}.days li b{font-size:2rem;line-height:1.05;letter-spacing:-.03em}.days li span{color:var(--soft)}.days>p{margin-top:14px;min-height:1.4em}
+/* На телефоні видно лише останні 14 тижнів. */
+.days-win{overflow:hidden;display:flex;justify-content:flex-end;padding:0 4px 4px 0;margin:0 -4px -4px 0}.days-win>*{flex:0 0 100%}
+@media(max-width:1000px){.days .days-in ul{display:flex;gap:18px 40px;flex-wrap:wrap}}
+@media(max-width:640px){.days-win>*{flex-basis:187%}.days-grid,.days-w{gap:4px}.days .days-in ul{gap:22px}.days li b{font-size:1.6rem}.days li span{max-width:12ch;line-height:1.25}}

@@ -27,6 +27,17 @@ export function award(db, id, attempt = null, now = Date.now()) {
   for (const [b, x] of Object.entries(BADGES)) if (have[b] >= x[4] && db.run('INSERT OR IGNORE INTO badges VALUES (?,?,?,?)', id, b, now, attempt).changes) fresh.push(b);
   return { have, badges: fresh, gift };
 }
+/** Пів року занять по днях: [робіт, виправлень, розминка: пригадано, розминка: усього]. teacherId — лише роботи з класів цього вчителя. */
+export const WEEKS = 26;
+export function calendarOf(db, id, teacherId = null, now = Date.now()) {
+  const today = dayOf(now), from = iso(at0(mondayOf(today)) - (WEEKS - 1) * 7 * DAY), days = {}, since = at0(from) - DAY;
+  const put = (d, i, n) => { if (d >= from) (days[d] ??= [0, 0, 0, 0])[i] += n; };
+  const mine = 'JOIN assignments a ON a.id = x.assignment_id JOIN classes c ON c.id = a.class_id WHERE x.user_id = ? AND (? IS NULL OR c.teacher_id = ?)';
+  for (const x of db.all(`SELECT x.finished t FROM attempts x ${mine} AND x.finished >= ?`, id, teacherId, teacherId, since)) put(dayOf(x.t), 0, 1);
+  for (const x of db.all(`SELECT x.at t FROM drills x ${mine} AND x.at >= ?`, id, teacherId, teacherId, since)) put(dayOf(x.t), 1, 1);
+  for (const w of db.all('SELECT day, n, ok FROM warmups WHERE user_id = ? AND day >= ?', id, from)) { put(w.day, 2, w.ok); put(w.day, 3, w.n); }
+  return { from, today, days };
+}
 /** Що принесла саме ця спроба. */
 export const earned = (db, attempt) => ({ badges: db.all('SELECT id FROM badges WHERE attempt_id = ? ORDER BY rowid', attempt).map((b) => b.id), gift: db.get('SELECT 1 FROM weeks WHERE attempt_id = ?', attempt) ? GIFT : 0 });
 export function pathOf(db, id, now = Date.now()) {

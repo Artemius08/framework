@@ -12,7 +12,7 @@ import { PICS, PICS_EN, nameOf, learnNames, picsSpeak, isPic, isOwn } from './pi
 import { heroPic } from './game.js';
 import { shareDialog } from './share.js';
 import { liveDialog } from './live.js';
-import { gradeLine, levelBars, shade, bars } from './charts.js';
+import { gradeLine, levelBars, shade, bars, daysBoard } from './charts.js';
 import { IMPORTS, parseList, readFile } from './import.js';
 import { canTeams } from './types.js';
 import { toBin, binLine } from './trash.js';
@@ -682,7 +682,8 @@ export async function studentPage(id) {
   const r = await get(`/students/${id}`);
   return h('div', { class: 'page' }, h('a', { class: 'back', href: '#', onclick: (e) => { e.preventDefault(); history.back(); } }, $('Назад')),
     head(r.name, r.reasons.length ? h('span', { class: 'row' }, r.reasons.map(reason)) : $('Результати у ваших класах'), r.drill.left + r.drill.fixed + r.memory.n > 0 && h('div', { class: 'small soft' }, r.drill.left + r.drill.fixed > 0 && h('div', null, $`Робота над помилками: виправлено ${r.drill.fixed}, залишилося ${r.drill.left}`), r.memory.n > 0 && h('div', null, $`Розминки: ${pl(r.memory.days, $('день'), $('дні'), $('днів'))}, пригадано ${r.memory.ok} з ${r.memory.n}`)), link($('Звіт для батьків'), `/students/${id}/month`, 'btn')),
-    r.done && r.results.every((x) => isKid(x.type)) ? readiness(r) : r.total ? statBlocks(r, { mistakesTitle: $('Останні помилки'), resultHref: (x) => `/assignments/${x.id}` }) : empty($('Завдань ще не було'), $('Задайте вправу класу, у якому навчається учень.'), link($('До вправ'), '/activities', 'btn main')));
+    r.done && r.results.every((x) => isKid(x.type)) ? readiness(r) : r.total ? statBlocks(r, { mistakesTitle: $('Останні помилки'), resultHref: (x) => `/assignments/${x.id}` }) : empty($('Завдань ще не було'), $('Задайте вправу класу, у якому навчається учень.'), link($('До вправ'), '/activities', 'btn main')),
+    r.done > 0 && daysBoard(r.calendar, $('Коли займається')));
 }
 
 /** Звіт про підготовку до школи: за напрямами, без балів. */

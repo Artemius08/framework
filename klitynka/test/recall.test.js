@@ -74,6 +74,8 @@ test('за відповідь дають монети один раз, а ден
   // Учителеві: що саме забулося. Чужий учитель цього не бачить.
   const { fading } = (await t('GET', '/api/overview?days=30')).body; assert.equal(fading.length, 1); assert.deepEqual([fading[0].prompt, fading[0].correct, fading[0].total, fading[0].class], [v.items[1].prompt, 0, 1, '3-А']);
   assert.deepEqual((await (await person('teacher'))('GET', '/api/overview')).body.fading, []);
+  const cal = (await s('GET', '/api/my/calendar')).body, seen = (await t('GET', `/api/students/${s.id}`)).body.calendar; assert.deepEqual(cal, seen);
+  assert.deepEqual(cal.days[cal.today], [0, 0, 4, 5]); assert.deepEqual(Object.values(cal.days).map((x) => x[0]), [2, 0]); assert.equal(new Date(cal.from).getUTCDay(), 1);
   assert.deepEqual((await t('GET', `/api/students/${s.id}/month`)).body.memory, { days: 1, n: 5, ok: 4 });
 });
 

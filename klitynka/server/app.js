@@ -20,7 +20,7 @@ import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { createLive, canLive } from './live.js';
 import { createProblems } from './problems.js';
-import { award, earned, pathOf } from './path.js';
+import { award, earned, pathOf, calendarOf } from './path.js';
 import { warmupOf, knownOf, recalled, memoryOf, fadingOf, COIN } from './recall.js';
 import { mistakesOf, quizOf, canAsk, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
@@ -718,7 +718,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
   const ownStudent = (ctx, id) => db.get(`SELECT DISTINCT u.id, u.name FROM users u JOIN members m ON m.user_id = u.id
       JOIN classes c ON c.id = m.class_id WHERE u.id = ? AND c.teacher_id = ?`, Number(id), ctx.user.id) ?? missing();
-  on('teacher', 'GET', '/api/students/:id', (ctx, id) => { const u = ownStudent(ctx, id); const { now, later, fixed } = summary(mistakesOf(db, u.id, ctx.user.id)); return { ...u, ...studentReport(db, u.id, ctx.user.id), drill: { left: now + later, fixed }, memory: memoryOf(db, u.id) }; });
+  on('teacher', 'GET', '/api/students/:id', (ctx, id) => { const u = ownStudent(ctx, id); const { now, later, fixed } = summary(mistakesOf(db, u.id, ctx.user.id)); return { ...u, ...studentReport(db, u.id, ctx.user.id), drill: { left: now + later, fixed }, memory: memoryOf(db, u.id), calendar: calendarOf(db, u.id, ctx.user.id) }; });
 
   // ── Звіт для батьків ──
   const monthOf = (userId, teacherId) => {
@@ -788,6 +788,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   // Коментар лишається новим, доки учень сам не натисне «Прочитано».
   on('student', 'POST', '/api/my/comments/seen', (ctx) => { db.run('UPDATE comments SET seen = ? WHERE user_id = ? AND seen IS NULL', Date.now(), ctx.user.id); return {}; });
   on('student', 'GET', '/api/my/path', (ctx) => pathOf(db, ctx.user.id));
+  on('student', 'GET', '/api/my/calendar', (ctx) => calendarOf(db, ctx.user.id));
   on('student', 'GET', '/api/my/stats', (ctx) => studentReport(db, ctx.user.id, null));
   on('student', 'POST', '/api/my/assignments/:id/start', (ctx, id) => {
     const a = db.get(`SELECT a.* FROM assignments a JOIN members m ON m.class_id = a.class_id AND m.user_id = ? WHERE a.id = ?`, ctx.user.id, Number(id)) ?? missing();
