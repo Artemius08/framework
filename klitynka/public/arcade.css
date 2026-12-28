@@ -242,6 +242,7 @@
 .page:not(.slim)>.playways .way-list{right:auto;left:0}.playways.open .way-list{display:grid;animation:way-in .18s ease-out}
 .way-list button{width:auto;height:auto;padding:10px 4px 9px;gap:6px;align-content:start;font:inherit;font-weight:600;font-size:.92rem;line-height:1.15;color:var(--ink)}.way-list span{display:block}.way-list img{height:48px}.way-list i{height:48px;align-content:center;grid-template-columns:19px 19px}.way-list i b{height:16px}
 }@keyframes way-in{from{opacity:0;transform:translateY(-8px)}}@media(prefers-reduced-motion:reduce){.playways.open .way-list{animation:none}}
+@media(max-width:999px){.playways{width:100%;overflow-x:auto;scrollbar-width:none;scroll-padding:40px}.playways button{flex:1 0 48px}}
 @media(max-width:640px){.playways{margin-bottom:8px;width:100%;padding:5px 6px;gap:3px;overflow-x:auto;scrollbar-width:none;scroll-padding:40px}.playways button{flex:1 0 50px;width:50px;height:44px}}
 @media(max-width:640px){.arc.bulky .aop .lab{font-size:.88rem;padding-inline:7px;gap:5px}}
 @container(max-width:560px){.arc.n3:not(.long,.a-plane) .aop .lab:not(.kid .lab){flex-direction:column;gap:5px;min-width:0;width:100%;padding:9px 5px 10px;font-size:.94rem;letter-spacing:-.01em}}

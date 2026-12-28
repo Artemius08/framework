@@ -234,7 +234,7 @@ def model(S, rng, fur=True, grass=0):
     for i, q in enumerate(S['parts']):
         key = json.dumps({k: q[k] for k in ('tag', 'basic', 'rough', 'metal', 'coat', 'alpha', 'glow', 'plush', 'lamp', 'hold')}); m = CACHE.get(key) or CACHE.setdefault(key, paint('m', q)); make(f'p{i}', q['P'], q['I'], q['C'], q['N'], m)
         if q['plush'] and fur and not q['hold'] and len(q['P']):
-            f = fuzz(q, rng, 15000, .028)
+            f = fuzz(q, rng, 90000, .0105) if S['cam']['m'][14] < 6 else fuzz(q, rng, 15000, .028)
             if f: make('fuzz', *f, CACHE.get('fuzz') or CACHE.setdefault('fuzz', soft('fuzz', .9, .42)))
         if grass and not q['basic'] and q['alpha'] == 1:
             g = lawn(q, rng, grass, .062)

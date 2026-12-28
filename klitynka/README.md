@@ -100,7 +100,7 @@ npm start
 - Фото перед надсиланням зменшується до 1920 пікселів і втрачає приховані дані (зокрема місце зйомки).
 - Файли зберігаються в базі `data/klitynka.db`. Межі: 150 МБ на вчителя і 5000 МБ на весь сайт (`FILES_LIMIT_MB`). Якщо сайт працює за nginx, дозвольте запити до 16 МБ (`client_max_body_size 16m`).
 - Видалені вправи, класи й завдання 30 днів лежать у «Кошику» (`server/trash.js`) разом з усіма результатами. Учитель може повернути їх або стерти назавжди. Роботи учня, чий кабінет видалено, зникають і з кошиків.
-- Вбудовані фони лежать у `public/bg`, перелік у `public/js/looks.js`. Це готові зображення 3D-сцен, тож слабкий пристрій нічого не рахує. Самі сцени описані в `tools/scenes.js`, перемалювати їх можна командою `node tools/render.mjs` (потрібні пакети названо у файлі).
+- Вбудовані фони лежать у `public/bg`, перелік у `public/js/looks.js`. Це готові зображення 3D-сцен, тож слабкий пристрій нічого не рахує. Самі сцени описані в `tools/scenes.js`, малює їх Blender, порядок описано нижче, у розділі «Тривимірні світи».
 - Музику й звукові ефекти створює браузер (`public/js/audio.js`). Мелодії написані для цього сайту.
 - Анімації вимикаються, якщо в системі ввімкнено зменшення руху.
 
@@ -108,7 +108,22 @@ npm start
 
 - Код у `public/js/world`, бібліотека three.js 0.188 (ліцензія MIT) у `public/vendor`. Усі світи й герої намальовані кодом, зовнішніх моделей немає.
 - Якість знижується сама, якщо пристрій не встигає, а потім світ замінює проста смужка. Учень може обрати графіку на сторінці «Мій герой».
-- Картинки у `public/game` створює `tools/sprites.mjs`, моделі кульок, рибок, літака, нірок і скриньок лежать у `tools/arcade.js`. Перезбирати їх потрібно лише після зміни моделей.
+- Моделі для картинок `public/game` описані в `tools/sprites.mjs` і `tools/arcade.js`, острівці в `tools/cells.mjs`, фони в `tools/scenes.js`. Готові картинки малює Blender (Cycles) через `tools/blender.py`. Перемальовувати їх потрібно лише після зміни моделей.
+
+### Як перемалювати графіку в Blender
+
+Потрібні Python із пакетами `bpy`, `numpy`, `pillow`, а також Node.js з `three`, `esbuild`, `playwright` (теку з ними вкажіть у `RENDER_LIBS`). Без відеокарти повний рендер триває кілька годин.
+
+```
+node tools/export.mjs out/scenes                        # моделі фонів
+DUMP=out/cells node tools/cells.mjs                     # острівці й плакат головної
+DUMP=out/things node tools/sprites.mjs hero boss pet    # предмети, герої, одяг (wear)
+python tools/blender.py scene out/scenes/meadow out/png/meadow.png 40 .8
+python tools/blender.py cells out/cells out/cells-img board,tile-meadow 48 1
+python tools/blender.py sprites out/things out/things-img
+python tools/publish.py out/png out/cells-img out/things-img
+python tools/avif.py && node tools/og.mjs
+```
 
 ## Робота без інтернету
 
