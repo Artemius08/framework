@@ -1,7 +1,7 @@
 /* 3D-світ: усі будівлі, техніка й тварини складені з примітивів у коді, без зовнішніх моделей. */
 (function () {
 'use strict';
-const T = THREE, { HOUSES } = Sim, { Kit, MAT, MAKE, water, time } = Models, _c = new T.Color(), PLOT = .9; // PLOT: будівлі трохи менші за ділянку, щоб вмістився тротуар
+const T = THREE, { HOUSES } = Sim, { Kit, MAT, MAKE, TOP, water, time } = Models, _c = new T.Color(), PLOT = .9; // PLOT: будівлі трохи менші за ділянку, щоб вмістився тротуар
 let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const rr = (a, b) => a + R() * (b - a);
 const LITE = matchMedia('(max-width: 900px), (pointer: coarse)').matches; // телефон: рідший ліс і рідші тіні
@@ -18,7 +18,7 @@ const POS = {
 };
 /* ---------- Сцена ---------- */
 let S, renderer, scene, cam, sun, sky, tiles, hens, rain, snow, combine, ring, smoke = [], clouds = [], cars = [], flags = [], ducks = [];
-const groups = {}, lvls = {}, view = { x: 6, z: 6, zoom: 1, tz: 1 };
+let warm = true; const pend = {}, groups = {}, lvls = {}, view = { x: 6, z: 6, zoom: 1, tz: 1 };
 let W = 1, H = 1, base = 60, dayMul = 1;
 const DIR = new T.Vector3(1, 1.12, 1).normalize();
 
@@ -42,10 +42,21 @@ function relabel() { Models.label.reset(); for (const k in lvls) delete lvls[k];
 function sync(quiet) {
   for (const id in groups) {
     const l = id === 'gate' ? 1 : S.b[id] || (Sim.lock(S, id) ? -1 : 0); if (lvls[id] === l) continue;   // −1: луг, ділянка ще закрита
+    const name = HOUSES.includes(id) ? 'house' : id; let art = null;
+    if (Assets.has(name) && l > 0 && !Assets.failed(name, l)) {
+      art = Assets.get(name, l);
+      if (!art) { if (lvls[id] !== undefined || pend[id]) continue; pend[id] = true; const k = new Kit(); MAKE.lot(k, 0, id); const m = k.mesh(); m.scale.setScalar(PLOT); groups[id].add(m); continue; }   // поки модель вантажиться, видно майданчик
+    }
+    const first = pend[id]; delete pend[id];
     const g = groups[id]; g.traverse(o => o.geometry && o.geometry.dispose()); g.clear();
-    const k = new Kit(); (l > 0 ? MAKE[HOUSES.includes(id) ? 'house' : id] : l ? MAKE.meadow : MAKE.lot)(k, l, id); const mesh = k.mesh(); mesh.scale.setScalar(PLOT); g.add(mesh); if (l > 0) g.add(shade(POS[id].w * PLOT, POS[id].d * PLOT));
-    if (lvls[id] !== undefined && l > 0 && !quiet && !calm) { g.scale.y = .02; for (let i = 0; i < 10; i++) puff(POS[id].x + rr(-9, 9), 1, POS[id].z + rr(-7, 7), '#d8c7a0', 2.6); }
-    lvls[id] = l;
+    const k = new Kit(); (art ? TOP[name] : l > 0 ? MAKE[HOUSES.includes(id) ? 'house' : id] : l ? MAKE.meadow : MAKE.lot)(k, l, id); if (art) for (const q of art.glass) k.glass(...q.slice(0, 6)); const mesh = k.mesh(); if (art) mesh.add(art.mesh); mesh.scale.setScalar(PLOT); g.add(mesh); if (l > 0) g.add(shade(POS[id].w * PLOT, POS[id].d * PLOT));
+    if (lvls[id] !== undefined && l > 0 && !quiet && !calm && !first) { g.scale.y = .02; for (let i = 0; i < 10; i++) puff(POS[id].x + rr(-9, 9), 1, POS[id].z + rr(-7, 7), '#d8c7a0', 2.6); }
+    lvls[id] = l; if (Assets.has(name)) { warm = true; }
+  }
+  if (warm) {   // наступний рівень вантажимо заздалегідь, щоб покращення з'являлося одразу
+    const need = new Set(); let ready = true;
+    for (const id in lvls) { const name = HOUSES.includes(id) ? 'house' : id; if (!Assets.has(name)) continue; const l = Math.max(0, lvls[id]); if (l) need.add(`${name}-${l}`); if (l < 5 && lvls[id] >= 0) { need.add(`${name}-${l + 1}`); if (!Assets.failed(name, l + 1) && !Assets.get(name, l + 1)) ready = false; } }
+    if (ready) { Assets.keep(need); warm = false; }
   }
   const on = S.b.field > 0; soilMesh.visible = tiles.visible = combine.visible = on; fieldLot.visible = !on;
 }

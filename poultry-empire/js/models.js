@@ -348,5 +348,11 @@ const MAKE = {
   }
 };
 label.reset = () => { for (const k in texCache) delete texCache[k]; };
-window.Models = { Kit, MAT, MAKE, label, water, time };
+/* Те, що лишається живим поверх моделей із Blender: написи, машини, ліхтарі */
+const TOP = {
+  house(k, l, id) { k.sign('№' + (HOUSES.indexOf(id) + 1), 1.6, .9, 9.27, 3.62, -.3, 'x', { color: '#24508c' }); },
+  store(k) { k.sign(HOLDING.toUpperCase(), 9.2, 2, -5, 7.45, 1.48, 'z', { hen: '#e9a21f', color: '#24508c' }); k.sign('', 3, 3, 6.6, 3.3, -8, 'x', { hen: '#24508c' }); k.lamp(-11.6, 7.6).lamp(11.7, 4.4); },
+  kill(k) { k.sign('', 3.1, 3.1, 4.72, 5, -2.2, 'x', { hen: '#c0402d' }); k.sign('ВІДВАНТАЖЕННЯ', 6.4, .55, .4, 4.33, 5.98, 'z', { color: '#fff' }); k.car(-.4, 10.4, '#f7f7f4').lamp(-3.6, 8.2).lamp(11.6, 10.8); }
+};
+window.Models = { Kit, MAT, MAKE, TOP, label, water, time };
 })();
