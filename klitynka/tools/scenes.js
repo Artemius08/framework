@@ -6,12 +6,16 @@ import { HOMES } from '../public/js/world/homes.js';
 import { MODELS as W } from '../public/js/world/themes.js';
 import { NEW as N, BUILDS, built } from '../public/js/world/lands.js';
 
+import { dump, camOf, b64 } from './dump.js';
+
 let seed = 1;
 const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const v = seed / 2147483647; return b === undefined ? v * a : a + v * (b - a); };
 const mats = new Map();
 const mat = (c, o = {}) => { const k = c + JSON.stringify(o); if (!mats.has(k)) mats.set(k, new T.MeshStandardMaterial({ color: c, roughness: 0.75, ...o })); return mats.get(k); };
 const at = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); return m; };
 const mesh = (g, c, o) => { const m = new T.Mesh(g, typeof c === 'object' ? c : mat(c, o)); m.castShadow = m.receiveShadow = true; return m; };
+/** Позначка для Blender: з чого зроблена річ, щоб додати їй траву, листя чи пух. */
+const tag = (m, t) => { m.userData.tag = t; return m; };
 const group = (...k) => { const g = new T.Group(); const f = k.flat(5).filter(Boolean); if (f.length) g.add(...f); return g; };
 const ball = (r, c, o) => mesh(new T.SphereGeometry(r, 48, 32), c, o);
 const box = (w, h, d, c, r = 0.06, o) => mesh(new RoundedBoxGeometry(w, h, d, 5, Math.min(r, w / 2.01, h / 2.01, d / 2.01)), c, o);
@@ -24,24 +28,24 @@ const blob = (r, c, amp = 0.12, f = 2.2, o) => {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(); const d = Math.sin(n.x * f * 2 + a) * Math.sin(n.y * f * 2 + b) + Math.sin(n.z * f * 2.3 + a * 2) * 0.6; v.addScaledVector(n, d * amp * r); p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); return mesh(g, c, o);
 };
-const hill = (x, z, w, h, c, d = w * 0.7) => { const m = mesh(new T.SphereGeometry(1, 96, 64), c); m.scale.set(w, h, d); return at(m, x, 0, z); };
+const hill = (x, z, w, h, c, d = w * 0.7) => { const m = tag(mesh(new T.SphereGeometry(1, 96, 64), c), 'ground'); m.scale.set(w, h, d); return at(m, x, 0, z); };
 const land = (c, amp = 0.12) => {
   const g = new T.PlaneGeometry(90, 60, 240, 160); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, (Math.sin(p.getX(i) * 0.5 + 1) * Math.cos(p.getZ(i) * 0.6) + Math.sin(p.getX(i) * 0.23 + p.getZ(i) * 0.31)) * amp);
-  g.computeVertexNormals(); return at(mesh(g, c), 0, 0, -12);
+  g.computeVertexNormals(); return tag(at(mesh(g, c), 0, 0, -12), 'ground');
 };
 const put = (m, x, z, s = 1, ry = 0, y = 0) => { at(m, x, y, z); m.scale.multiplyScalar(s); m.rotation.y = ry; return m; };
 
-const tree = (cols, trunk = '#9a6240') => group(tube(0.13, 0.2, 1.3, trunk), [[0, 1.95, 0, 0.82], [-0.5, 1.55, 0.15, 0.55], [0.52, 1.6, 0.1, 0.58], [0.1, 2.5, -0.05, 0.55], [0.05, 1.5, 0.45, 0.5]].map(([x, y, z, r], i) => at(blob(r, cols[i % cols.length], 0.07), x, y, z)));
+const tree = (cols, trunk = '#9a6240') => group(tube(0.13, 0.2, 1.3, trunk), [[0, 1.95, 0, 0.82], [-0.5, 1.55, 0.15, 0.55], [0.52, 1.6, 0.1, 0.58], [0.1, 2.5, -0.05, 0.55], [0.05, 1.5, 0.45, 0.5]].map(([x, y, z, r], i) => tag(at(blob(r, cols[i % cols.length], 0.07), x, y, z), 'leaf')));
 const cone = (r, h, c) => lathe([[0, h], [r * 0.12, h * 0.93], [r * 0.5, h * 0.45], [r * 0.93, h * 0.1], [r, h * 0.03], [r * 0.86, -h * 0.03], [0, h * 0.03]], c);
-const pine = (cols, snow) => group(tube(0.13, 0.17, 0.7, '#8a5638'), [[0.95, 1.25, 0.5], [0.76, 1.15, 1.15], [0.54, 1.05, 1.8]].map(([r, h, y], i) => [at(cone(r, h, cols[i]), 0, y, 0), snow && at(cone(r * 0.74, h * 0.72, '#ffffff'), 0, y + h * 0.32, 0)]));
+const pine = (cols, snow) => group(tube(0.13, 0.17, 0.7, '#8a5638'), [[0.95, 1.25, 0.5], [0.76, 1.15, 1.15], [0.54, 1.05, 1.8]].map(([r, h, y], i) => [tag(at(cone(r, h, cols[i]), 0, y, 0), 'needle'), snow && at(cone(r * 0.74, h * 0.72, '#ffffff'), 0, y + h * 0.32, 0)]));
 const flower = (c, mid = '#ffd23f') => group(tube(0.025, 0.03, 0.5, '#4f9d3a'), at(group([0, 1, 2, 3, 4, 5].map((k) => { const p = ball(0.1, c); p.scale.set(1, 1, 0.45); return at(p, Math.cos(k * 1.047) * 0.12, Math.sin(k * 1.047) * 0.12, 0); }), at(ball(0.085, mid), 0, 0, 0.05)), 0, 0.55, 0));
 const tulip = (c) => group(tube(0.025, 0.03, 0.5, '#4f9d3a'), at(lathe([[0, 0], [0.1, 0.03], [0.15, 0.14], [0.11, 0.3]], c), 0, 0.45, 0), at(ball(0.09, c), 0, 0.6, 0));
 const mushroom = (c = '#e5383b') => { const cap = mesh(new T.SphereGeometry(0.42, 48, 24, 0, 7, 0, 1.6), c); cap.scale.y = 0.8; return group(lathe([[0.17, 0], [0.19, 0.12], [0.12, 0.4], [0.13, 0.55]], '#fff3e0'), at(cap, 0, 0.5, 0), at(mesh(new T.CylinderGeometry(0.41, 0.3, 0.06, 40), '#ffe8cf'), 0, 0.5, 0), [[0, 0.83, 0.05, 0.08], [0.22, 0.72, 0.18, 0.07], [-0.2, 0.73, 0.2, 0.075], [0.02, 0.66, 0.35, 0.06]].map(([x, y, z, r]) => { const b = ball(r, '#ffffff'); return at(b, x, y - 0.02, z); })); };
 const rock = (c = '#aab4c4', s = 0.4) => { const m = blob(s, c, 0.16, 1.4); m.scale.y = 0.7; return m; };
-const bush = (c) => group([[0, 0.3, 0, 0.45], [-0.42, 0.22, 0.05, 0.34], [0.42, 0.22, 0.05, 0.36]].map(([x, y, z, r]) => at(blob(r, c, 0.06), x, y, z)));
-const cloud = (c = '#ffffff') => group([[0, 0, 0, 0.62], [-0.62, -0.12, 0.05, 0.44], [0.62, -0.1, 0.05, 0.48], [0.28, 0.22, -0.1, 0.46], [-0.3, 0.14, 0.12, 0.44], [-1.02, -0.24, 0, 0.27], [1.06, -0.22, 0, 0.29]].map(([x, y, z, r]) => at(ball(r, c, { roughness: 1, emissive: c, emissiveIntensity: 0.22 }), x, y, z)));
-const grass = (cols, n, zone, high = () => 0) => group(Array.from({ length: n }, () => { const [x, z] = zone(); return put(group([-0.35, 0, 0.35].map((a) => { const b = mesh(new T.ConeGeometry(0.035, rnd(0.16, 0.3), 8), cols[Math.floor(rnd(cols.length))]); b.position.set(a * 0.15, 0.1, 0); b.rotation.z = -a; return b; })), x, z, 1, rnd(3), high(x, z)); }));
+const bush = (c) => group([[0, 0.3, 0, 0.45], [-0.42, 0.22, 0.05, 0.34], [0.42, 0.22, 0.05, 0.36]].map(([x, y, z, r]) => tag(at(blob(r, c, 0.06), x, y, z), 'leaf')));
+const cloud = (c = '#ffffff') => tag(group([[0, 0, 0, 0.62], [-0.62, -0.12, 0.05, 0.44], [0.62, -0.1, 0.05, 0.48], [0.28, 0.22, -0.1, 0.46], [-0.3, 0.14, 0.12, 0.44], [-1.02, -0.24, 0, 0.27], [1.06, -0.22, 0, 0.29]].map(([x, y, z, r]) => at(ball(r, c, { roughness: 1, emissive: c, emissiveIntensity: 0.22 }), x, y, z))), 'cloud');
+const grass = (cols, n, zone, high = () => 0) => tag(group(Array.from({ length: n }, () => { const [x, z] = zone(); return put(group([-0.35, 0, 0.35].map((a) => { const b = mesh(new T.ConeGeometry(0.035, rnd(0.16, 0.3), 8), cols[Math.floor(rnd(cols.length))]); b.position.set(a * 0.15, 0.1, 0); b.rotation.z = -a; return b; })), x, z, 1, rnd(3), high(x, z)); })), 'grass');
 const sides = (a = 3, b = 9, z0 = -2, z1 = 6) => () => { const s = rnd(1) < 0.5 ? -1 : 1; return [s * rnd(a, b), rnd(z0, z1)]; };
 const fence = (n, c = '#ffffff') => group(Array.from({ length: n }, (_, i) => at(box(0.16, 0.85, 0.07, c, 0.07), i * 0.36, 0.42, 0)), [0.28, 0.6].map((y) => at(box(n * 0.36, 0.09, 0.05, c), (n - 1) * 0.18, y, -0.05)));
 const path = (c, bend = 1.2, w = 1.1, zs = [8, -14]) => { const n = 80, v = [], ix = []; for (let i = 0; i <= n; i++) { const t = i / n, z = zs[0] + (zs[1] - zs[0]) * t, x = Math.sin(t * 5) * bend, k = w * (1 + 0.12 * Math.sin(t * 30)); v.push(x - k, 0.3 - t * 0.02, z, x + k, 0.3 - t * 0.02, z); if (i < n) { const q = i * 2; ix.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = mesh(g, c, { side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }); m.castShadow = false; return m; };
@@ -298,4 +302,7 @@ export async function render(def, W, H, samples) {
   const url = r.domElement.toDataURL('image/png'); r.dispose(); r.forceContextLoss(); mats.clear(); return url;
 }
 window.draw = (name, k, samples) => { seed = 7; const d = (SCENES[name] ?? MODELS[name])(), [W, H] = d.size ?? [2560, 1440]; return render(d, Math.round(W * k), Math.round(H * k), samples); };
+/** Сцена для Blender: трикутники, світло, камера. */
+window.dump = (name) => { seed = 7; const S = (SCENES[name] ?? MODELS[name])(), [W, H] = S.size ?? [2560, 1440], root = new T.Group(), cam = new T.PerspectiveCamera(S.cam[2], W / H, 0.5, 200); cam.position.set(...S.cam[0]); cam.lookAt(...S.cam[1]); root.add(...S.kids.flat(5).filter(Boolean)); const lin = (c) => new T.Color(c).toArray();
+  const d = dump(T, root, { name, size: [W, H], cam: camOf(T, cam), sun: [lin(S.sun[0]), S.sun[1], S.sun[2]], sky: [lin(S.sky[0]), S.sky[1]], back: S.back?.map(lin), stars: !!S.stars, shafts: !!S.shafts, fog: S.fog && [lin(S.fog[0]), S.fog[1], S.fog[2]] }); mats.clear(); return { info: d.info, bin: b64(d.all) }; };
 window.names = [Object.keys(SCENES), Object.keys(MODELS)];

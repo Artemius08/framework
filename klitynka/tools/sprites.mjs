@@ -1,5 +1,6 @@
 // Малює картинки героїв, речей, чудовиськ і споруд для шкільної смужки гри та «Мого героя» з тих самих 3D-моделей.
 // Потрібно лише тому, хто змінює моделі: npm i --no-save playwright, потім node tools/sprites.mjs [hero wear big pet show dig kart boss build thing arcade], частину картинок можна назвати так: arcade:chest або wear:w-owl,w-lion
+// Для Blender: DUMP=<папка> node tools/sprites.mjs … викладає моделі, а малює їх python tools/blender.py sprites <папка> public/game
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -7,10 +8,12 @@ const { chromium } = createRequire(process.env.RENDER_LIBS ? `${process.env.REND
 const pub = fileURLToPath(new URL('../public', import.meta.url)), only = process.argv.slice(2);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage();
 page.on('pageerror', (e) => console.error(e.stack));
-await page.route('http://sprites/**', (r) => { const p = new URL(r.request().url()).pathname; return p === '/' ? r.fulfill({ contentType: 'text/html', body: '<body></body>' }) : r.fulfill({ contentType: 'text/javascript', body: readFileSync(['/soft.js', '/arcade.js'].includes(p) ? fileURLToPath(new URL(`.${p}`, import.meta.url)) : pub + p) }); });
+await page.route('http://sprites/**', (r) => { const p = new URL(r.request().url()).pathname; return p === '/' ? r.fulfill({ contentType: 'text/html', body: '<body></body>' }) : r.fulfill({ contentType: 'text/javascript', body: readFileSync(['/soft.js', '/arcade.js', '/dump.js'].includes(p) ? fileURLToPath(new URL(`.${p}`, import.meta.url)) : pub + p) }); });
+const DUMP = process.env.DUMP; if (DUMP) mkdirSync(DUMP, { recursive: true });
+await page.exposeFunction('give', (n, info, bin) => { writeFileSync(`${DUMP}/${n}.bin`, Buffer.from(bin, 'base64')); writeFileSync(`${DUMP}/${n}.json`, JSON.stringify(info)); });
 await page.goto('http://sprites/');
-const out = await page.evaluate(async ([only, samples]) => {
-  const { softShot } = await import('/soft.js');
+const out = await page.evaluate(async ([only, samples, raw]) => {
+  const { softShot } = await import('/soft.js'), { dump, camOf, b64 } = await import('/dump.js'), gifts = [];
   const { makeHero, makeRide, WEAR, KIND_NAMES } = await import('/js/world/hero.js'), { T, weld, mesh, MAT, shade, studio, Q } = await import('/js/world/kit.js'), { COIN } = await import('/js/world/world.js'), { makeBoss, BOSS_BGS } = await import('/js/world/boss.js'), { blueprint, THEMES } = await import('/js/world/themes.js'), { HOMES } = await import('/js/world/homes.js'), { LANDS, NEW } = await import('/js/world/lands.js'), P = await import('/js/world/plots.js'); Q.k = 2;
   const S = 960, r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setClearColor(0, 0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap; const env = studio(r, '#a9d2ff', '#e6dcec', '#fff2dc');
   const pics = {}, part = only.filter((x) => x.includes(':')).flatMap((x) => x.split(':')[1].split(',')), wanted = (n) => !part.length || part.some((x) => n.startsWith(x)), want = (k) => !only.length || only.some((x) => x.split(':')[0] === k);
@@ -20,6 +23,7 @@ const out = await page.evaluate(async ([only, samples]) => {
     s.add(new T.HemisphereLight('#eef5ff', '#d5cbe0', 0.5), sun, sun.target, obj); sun.position.set(-4, 7, 8); c.position.set(0, y + 0.5, d); c.lookAt(0, y, 0);
     // Речі: сам герой лише закриває їх собою, кольору не лишає.
     if (hold) { hold.traverse((o) => { if (o.material) { o.material = o.material.clone(); o.material.colorWrite = false; o.renderOrder = -1; } }); s.add(hold); }
+    if (raw) { const g = new T.Group(); g.add(obj); if (hold) g.add(hold); const d = dump(T, g, { name, size: [Math.round(px * w), Math.round(px * h)], cam: camOf(T, c) }); gifts.push(window.give(name, d.info, b64(d.all))); pics[name] = ''; return; }
     softShot(T, r, s, c, sun, { samples, spread: 1.2, ground: -0.2, skyPower: 2.1 }); const k = document.createElement('canvas'); k.width = px * w; k.height = px * h; const g = k.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(r.domElement, 0, 0, k.width, k.height); pics[name] = k.toDataURL('image/webp', 0.86);
   };
   const pose = (o, yaw) => { o.pose('idle'); for (let i = 0; i < 4; i++) o.tick(0); o.rotation.y = yaw; return o; };
@@ -88,8 +92,8 @@ const out = await page.evaluate(async ([only, samples]) => {
     shot('cake-icon', () => { const g = new T.Group(); W.CAKE('berry').forEach((f) => g.add(mesh(shade(weld(f()), 0.35), MAT.shiny))); g.rotation.y = 0.2; return g; }, { size: 2.02, y: 0.86, px: 150 }); shot('whisk', body(W.WHISK(), 0.3), { size: 1.05, y: -0.2, px: 80 });
   }
   if (want('pet')) { const { makePet, PET_NAMES } = await import('/js/world/pets.js'); for (const k of PET_NAMES) shot(`pet-${k}`, () => { const o = makePet(k); o.tick(0.25); o.rotation.y = 0.45; return o; }, { size: k === 'crab' ? 1.36 : 1.12, y: k === 'crab' ? 0.36 : 0.4, px: 180 }); }
-  Math.random = still; return pics;
-}, [only.filter((x) => !/^\d/.test(x)), Number(only.find((x) => /^\d/.test(x)) ?? 24)]);
+  Math.random = still; await Promise.all(gifts); return pics;
+}, [only.filter((x) => !/^\d/.test(x)), Number(only.find((x) => /^\d/.test(x)) ?? 24), !!DUMP]);
 mkdirSync(`${pub}/game`, { recursive: true });
-for (const [n, u] of Object.entries(out)) writeFileSync(`${pub}/game/${n}.webp`, Buffer.from(u.split(',')[1], 'base64'));
+if (!DUMP) for (const [n, u] of Object.entries(out)) writeFileSync(`${pub}/game/${n}.webp`, Buffer.from(u.split(',')[1], 'base64'));
 console.log(Object.keys(out).length); await browser.close();
