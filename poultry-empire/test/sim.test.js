@@ -1,38 +1,53 @@
-// node test/sim.test.js — бот грає 120 днів; перевіряємо, що економіка жива й ніщо не ламається.
+// node test/sim.test.js — бот проходить гру з порожнього старту; перевіряємо темп і відсутність глухих кутів.
 const assert = require('assert');
+// сталі випадкові числа: той самий результат щоразу; інше насіння: node test/sim.test.js 7
+let seed = +process.argv[2] || 1;
+Math.random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const { Sim } = require('../js/sim.js');
 
+const ORDER = ['h2', 'store', 'kill', 'elev', 'mill', 'lab', 'field', 'hatch', 'parent', 'vet', 'h3', 'pump', 'fuel', 'h4'];
 function play(days, log) {
-  const s = Sim.fresh(), marks = {};
-  Sim.act(s, 'fill', 'h2');
+  const s = Sim.fresh(), first = {}; let low = 1e9; s.auto.feed = s.auto.grain = true;
   for (let h = 0; h < days * 24; h++) {
-    Sim.advance(s, 1);
+    Sim.advance(s, 1); low = Math.min(low, s.money);
     if (h % 3) continue;
-    for (const id in Sim.BUILD) { const a = Sim.hint(s, id); if (a && a.act !== 'build') Sim.act(s, a.act, a.arg); }
-    for (const c of [...s.contracts]) if (s.meat >= c.kg) Sim.act(s, 'deal', c.id);
-    if (s.meat > Sim.storeCap(s) * .9) Sim.act(s, 'sellMeat', .5);
-    if (s.grain < 50) Sim.act(s, 'buyGrain', 50);
-    if (s.money > 300e3) {
-      const r = Object.keys(Sim.RESEARCH).find(k => !Sim.has(s, k) && s.lvl >= (Sim.RESEARCH[k].need || 1));
-      if (r && !s.research.cur && s.money > Sim.RESEARCH[r].cost + 200e3) Sim.act(s, 'study', r);
-      const c = Object.keys(Sim.BUILD).filter(k => s.b[k] < 5 && s.lvl >= Sim.upNeed(s, k)).sort((a, b) => Sim.upCost(s, a) - Sim.upCost(s, b))[0];
-      if (c && s.money > Sim.upCost(s, c) + 200e3) Sim.act(s, 'build', c);
-    }
+    if (!s.quests.includes('feed') && s.houses.h1.n) Sim.act(s, 'buyFeed', 15);
+    for (const id in Sim.BUILD) { const a = Sim.hint(s, id); if (a && !(a.act === 'fill' && s.money < Sim.houseCap(s.b[id]) * 45) ) Sim.act(s, a.act, a.arg); }
+    for (const c of [...s.contracts]) if (!(c.wait > 0) && s.meat >= c.kg) Sim.act(s, 'deal', c.id);
+    if (s.meat > Sim.storeCap(s) * .7) Sim.act(s, 'sellMeat', .4);
+    if (Sim.canAid(s)) Sim.act(s, 'aid');
+    if (s.b.hatch && !s.b.parent && !s.hatch.n && s.eggs < 500) Sim.act(s, 'buyEggs', 5000);
+    const wc = Sim.allCap(s) * (s.b.mill ? 50 : 75), spare = s.money - wc;   // оборотні кошти на корм і курчат
+    const r = Object.keys(Sim.RESEARCH).find(k => !Sim.has(s, k) && s.lvl >= (Sim.RESEARCH[k].need || 1));
+    if (s.b.lab && r && !s.research.cur && spare > Sim.RESEARCH[r].cost) Sim.act(s, 'study', r);
+    // спершу ланцюг у порядку завдань (копить на наступну ланку), потім найдешевші покращення
+    const next = ORDER.find(k => !s.b[k]);
+    const c = next && !Sim.lock(s, next) ? next : Object.keys(Sim.BUILD).filter(k => s.b[k] && s.b[k] < 5 && !Sim.lock(s, k)).sort((a, b) => Sim.upCost(s, a) - Sim.upCost(s, b))[0];
+    if (c && spare > Sim.upCost(s, c)) Sim.act(s, 'build', c);
     for (const k of ['money', 'grain', 'feed', 'eggs', 'chicks', 'meat', 'xp']) assert(Number.isFinite(s[k]), k);
     for (const k of ['grain', 'feed', 'eggs', 'chicks', 'meat']) assert(s[k] >= -1e-6, `${k} < 0`);
     assert(s.meat <= Sim.storeCap(s) + 1);
-    s.quests.forEach(q => marks[q] ??= Math.round(h / 24));
-    if (log && h % 240 === 0) console.log(`д${h / 24} ₴${Sim.fmt(s.money)} рів${s.lvl} птиці ${Sim.birds(s)} зерно ${s.grain | 0} корм ${s.feed | 0} м'ясо ${s.meat | 0} яйця ${s.eggs | 0} курчата ${s.chicks | 0}`, Object.values(s.b).join(''));
+    for (const k in s.b) if (s.b[k]) first[k] ??= Math.floor(h / 24);
+    if (log && h % (24 * 20) === 0) console.log(`д${h / 24} ₴${Sim.fmt(s.money)} рів${s.lvl} птиці ${Sim.birds(s) | 0} контрактів ${s.stats.deals}`, Object.values(s.b).join(''));
   }
-  if (log) console.log(marks);
-  return s;
+  if (log) { console.log('збудовано на день', first); console.log(Object.entries(s.cats).map(([k, v]) => `${k} ${Math.round(v / 1e3)}к`).join(', ')); }
+  return { s, first, low };
 }
-play(120, true);
-for (let i = 0; i < 15; i++) {
-  const s = play(60);
-  assert(s.lvl >= 4, 'гравець має рости'); assert(s.stats.deals >= 10); assert(s.money > 0, 'розумний гравець не банкрутує');
+const long = play(320, true); assert(Object.values(long.s.b).reduce((a, b) => a + b) > 55, 'за 320 днів розвиток майже завершено');
+const lows = [];
+for (let i = 0; i < 12; i++) {
+  const { s, first, low } = play(70); lows.push(Math.round(low / 1e3) + '/д' + first.h2 + '/' + first.kill);
+  assert(s.lvl >= 4, 'за 70 днів гравець має дійти щонайменше до рівня 4, а не ' + s.lvl); assert(first.store > 4, 'склад не з першого дня'); assert(first.kill < 90); assert(low > -900e3, 'без боргової ями');
 }
-// бездіяльність не роняє гру
-const idle = Sim.fresh(); Sim.advance(idle, 24 * 60); assert(Number.isFinite(idle.money));
-assert(Sim.act(Sim.fresh(), 'ship', 'h2')); assert(Sim.act(Sim.fresh(), 'build', 'h4'));
+console.log('найнижчий баланс, тис. ₴:', lows.join(' '));
+// перша партія прибуткова за будь-яких цін, але прибуток скромний
+{
+  const ps = [];
+  for (let i = 0; i < 300; i++) { const s = Sim.fresh(), m = s.money; s.auto.feed = true; Sim.act(s, 'fill', 'h1'); let d = 0; while (s.houses.h1.p < .97 && d++ < 300) Sim.advance(s, 1); Sim.act(s, 'live', 'h1'); ps.push(s.money - m - 60e3); }
+  ps.sort((a, b) => a - b); console.log('перша партія, прибуток ₴: найгірший', Sim.fmt(ps[0]), 'типовий', Sim.fmt(ps[150]), 'найкращий', Sim.fmt(ps[299]));
+  assert(ps[0] > 0 && ps[150] > 40e3 && ps[299] < 250e3);
+}
+// бездіяльність заводить у мінус, але дотація рятує
+{ const s = Sim.fresh(); Sim.advance(s, 24 * 120); assert(!Sim.act(s, 'aid')); assert(s.money > 250e3); assert(!Sim.act(s, 'fill', 'h1')); }
+assert(Sim.act(Sim.fresh(), 'build', 'h4')); assert(Sim.act(Sim.fresh(), 'build', 'kill'));
 console.log('OK');

@@ -41,12 +41,13 @@ function relabel() { Models.label.reset(); for (const k in lvls) delete lvls[k];
 /* перебудувати будівлі, рівень яких змінився */
 function sync(quiet) {
   for (const id in groups) {
-    const l = id === 'gate' ? 1 : S.b[id]; if (lvls[id] === l) continue;
+    const l = id === 'gate' ? 1 : S.b[id] || (Sim.lock(S, id) ? -1 : 0); if (lvls[id] === l) continue;   // −1: луг, ділянка ще закрита
     const g = groups[id]; g.traverse(o => o.geometry && o.geometry.dispose()); g.clear();
-    const k = new Kit(); (l ? MAKE[HOUSES.includes(id) ? 'house' : id] : MAKE.lot)(k, l, id); const mesh = k.mesh(); mesh.scale.setScalar(PLOT); g.add(mesh, shade(POS[id].w * PLOT, POS[id].d * PLOT));
-    if (lvls[id] !== undefined && !quiet && !calm) { g.scale.y = .02; for (let i = 0; i < 10; i++) puff(POS[id].x + rr(-9, 9), 1, POS[id].z + rr(-7, 7), '#d8c7a0', 2.6); }
+    const k = new Kit(); (l > 0 ? MAKE[HOUSES.includes(id) ? 'house' : id] : l ? MAKE.meadow : MAKE.lot)(k, l, id); const mesh = k.mesh(); mesh.scale.setScalar(PLOT); g.add(mesh); if (l > 0) g.add(shade(POS[id].w * PLOT, POS[id].d * PLOT));
+    if (lvls[id] !== undefined && l > 0 && !quiet && !calm) { g.scale.y = .02; for (let i = 0; i < 10; i++) puff(POS[id].x + rr(-9, 9), 1, POS[id].z + rr(-7, 7), '#d8c7a0', 2.6); }
     lvls[id] = l;
   }
+  const on = S.b.field > 0; soilMesh.visible = tiles.visible = combine.visible = on; fieldLot.visible = !on;
 }
 
 function ground() {
@@ -195,9 +196,10 @@ function decor() {
 }
 
 /* ---------- Поле: 24×56 плиток колосся, комбайн іде смугами ---------- */
-const FX = 6, FZ = 21, TS = 4;
+let soilMesh, fieldLot; const FX = 6, FZ = 21, TS = 4;
 function fields() {
-  const soil = new Kit(); soil.m('gravel').box(25, .1, 86, -61.3, 0, 0, '#94704a').m(); for (let i = 0; i < 24; i++) soil.box(.35, .14, 85, -73 + i, 0, 0, '#7a5a37'); scene.add(soil.mesh());
+  const soil = new Kit(); soil.m('gravel').box(25, .1, 86, -61.3, 0, 0, '#94704a').m(); for (let i = 0; i < 24; i++) soil.box(.35, .14, 85, -73 + i, 0, 0, '#7a5a37'); soilMesh = soil.mesh(); scene.add(soilMesh);
+  const lot = new Kit(); for (let i = 0; i < 60; i++) { const x = rr(-72, -50), z = rr(-41, 41); lot.add(new T.IcosahedronGeometry(rr(.25, .6), 0), x, .2, z, ['#8fbf4e', '#a9c95c', '#7aab40'][i % 3]); if (i % 3 === 0) lot.ball(.16, x + .6, .5, z, ['#fff', '#ffd24a', '#e58ab5'][i % 9 / 3 | 0], 5); } lot.fence(-49.6, -42, -49.6, 42, '#b08a5a'); fieldLot = lot.mesh(); scene.add(fieldLot);
   const k = new Kit(); k.box(TS, .74, TS, 0, 0, 0, '#dcdcdc');
   for (let i = 0; i < 85; i++) k.add(new T.ConeGeometry(.17, rr(.55, .85), 3, 1, true), rr(-2, 2), .92, rr(-2, 2), ['#fff', '#f0f0f0', '#dedede'][i % 3], rr(-.22, .22), 0, rr(-.22, .22));
   tiles = new T.InstancedMesh(k.geo(), new T.MeshLambertMaterial({ vertexColors: true }), FX * FZ); tiles.castShadow = tiles.receiveShadow = true; tiles.frustumCulled = false; scene.add(tiles);
@@ -232,7 +234,7 @@ function poultry() {
 }
 function drawHens(t) {
   henAt.forEach((h, i) => {
-    const on = h.own === 'parent' ? h.i < .35 + S.b.parent * .13 : S.houses[h.own].n > 0; const a = h.a + (calm ? 0 : t * h.k * .4), stop = Math.sin(a * 1.7) > .2;
+    const on = h.own === 'parent' ? S.b.parent && h.i < .35 + S.b.parent * .13 : S.houses[h.own].n > 0; const a = h.a + (calm ? 0 : t * h.k * .4), stop = Math.sin(a * 1.7) > .2;
     tO.position.set(h.x + Math.sin(a) * h.r * 1.6, on ? .12 + (stop ? 0 : Math.abs(Math.sin(t * 9 + i)) * .07) : -9, h.z + Math.cos(a * .8) * h.r); tO.rotation.set(0, Math.atan2(Math.sin(a * .8) * .8 * h.r, Math.cos(a) * 1.6 * h.r), stop && Math.sin(t * 5 + i) > .3 ? -.5 : 0);
     const sc = h.own === 'parent' ? 1.15 : .45 + .6 * S.houses[h.own].p; tO.scale.set(sc, sc, sc); tO.updateMatrix(); hens.setMatrixAt(i, tO.matrix);
   }); tO.rotation.set(0, 0, 0); hens.instanceMatrix.needsUpdate = true;
@@ -252,27 +254,29 @@ function lane(pts, off = 1.35) {
 function drive(mesh, pts, speed, o = {}) { const p = lane(pts); mesh.position.set(p[0].x, .1, p[0].y); const d = p[1].clone().sub(p[0]); mesh.rotation.y = Math.atan2(-d.y, d.x); scene.add(mesh); cars.push({ m: mesh, p, i: 0, v: speed, wait: o.wait || 0, ...o }); }
 function traffic() {
   const own = () => truck('#24508c', Sim.HOLDING.toUpperCase(), '#f6f7f7', '#24508c'), loop = { loop: true };
-  drive(own(), [[-15, 15], [-15, -15], [-15, -45], [15, -45], [15, -15], [15, 15], [-15, 15]], 6, loop);
-  drive(truck('#e9a21f', 'КОРМ', '#f4efe0', '#8a5a10'), [[15, -45], [45, -45], [45, -15], [15, -15], [-15, -15], [-15, -45], [15, -45]], 5.4, loop);
-  drive(own(), [[45, 15], [45, 45], [15, 45], [-15, 45], [-15, 15], [15, 15], [45, 15]], 5.6, loop);
+  drive(own(), [[-15, 15], [-15, -15], [-15, -45], [15, -45], [15, -15], [15, 15], [-15, 15]], 6, { loop: true, need: 'elev' });
+  drive(truck('#e9a21f', 'КОРМ', '#f4efe0', '#8a5a10'), [[15, -45], [45, -45], [45, -15], [15, -15], [-15, -15], [-15, -45], [15, -45]], 5.4, { loop: true, need: 'mill' });
+  drive(own(), [[45, 15], [45, 45], [15, 45], [-15, 45], [-15, 15], [15, 15], [45, 15]], 5.6, { loop: true, need: 'store' });
   const car = (c, p, v) => drive(new Kit().car(0, 0, c).mesh(), p, v, loop);
   car('#d8402f', [[-45, -15], [-45, 15], [-45, 45], [-15, 45], [-15, 15], [-15, -15], [-45, -15]], 8); car('#f1f1ec', [[15, 45], [45, 45], [45, 15], [45, -15], [15, -15], [15, 15], [15, 45]], 7.6); car('#3f73e6', [[-15, -45], [-45, -45], [-45, -15], [-15, -15], [-15, -45]], 7);
 }
 const send = {
   deal(c) { const b = Sim.BUYERS[c.who]; drive(truck(b.color, b.name.toUpperCase(), '#fbfbf9', b.color), [[33, 15], [15, 15], [15, 45], [15, 170]], 9); },
   grain() { drive(truck('#5b8c33', 'ЗЕРНО', '#f1dfae', '#6d5312'), [[170, -15], [45, -15], [15, -15], [-15, -15], [-15, -30]], 13); },
+  feed() { drive(truck('#c77f1a', 'КОРМ', '#f4efe0', '#8a5a10'), [[15, 170], [15, 45], [15, 15], [15, 2]], 13); },
   ship(id) { const p = POS[id]; drive(truck('#d8402f', Sim.HOLDING.toUpperCase(), '#f6f7f7', '#d8402f'), p.x ? [[45, p.z], [45, -15], [45, 15], [4, 15]] : [[15, p.z], [15, 15], [4, 15]], 7); },
-  fill(id) { const p = POS[id]; drive(truck('#1f6fb5', 'КУРЧАТА', '#fff4c9', '#b07a08'), p.x ? [[-24, 15], [-15, 15], [15, 15], [15, -15], [45, -15], [45, p.z]] : [[-24, 15], [-15, 15], [15, 15], [15, p.z]], 9); }
+  live(id) { const p = POS[id]; drive(truck('#3c7a4a', 'ПТИЦЯ', '#f6f7f7', '#3c7a4a'), p.x ? [[45, p.z], [45, -15], [15, -15], [15, 15], [15, 45], [15, 170]] : [[15, p.z], [15, 15], [15, 45], [15, 170]], 9); },
+  fill(id) { const p = POS[id]; drive(truck('#1f6fb5', 'КУРЧАТА', '#fff4c9', '#b07a08'), p.x ? [[170, -15], [45, -15], [45, p.z]] : [[170, -15], [45, -15], [15, -15], [15, p.z]], 14); }
 };
 send.sell = () => drive(truck('#5a6670', 'ГУРТ', '#eceff0', '#30383f'), [[33, 15], [15, 15], [15, 45], [15, 170]], 9);
 function moveCars(dt) {
   for (let n = cars.length; n--;) {
-    const c = cars[n], b = c.p[c.i + 1]; if (!b) { if (c.loop) { c.i = 0; continue; } scene.remove(c.m); cars.splice(n, 1); continue; }
+    const c = cars[n], b = c.p[c.i + 1]; if (c.need && !(c.m.visible = S.b[c.need] > 0)) continue; if (!b) { if (c.loop) { c.i = 0; continue; } scene.remove(c.m); cars.splice(n, 1); continue; }
     const p = c.m.position, dx = b.x - p.x, dz = b.y - p.z, L = Math.hypot(dx, dz);
     let go = Math.min(L, c.v * dt * 1.0);
     /* не в'їжджати в авто попереду */
     const fx = Math.cos(c.m.rotation.y), fz = -Math.sin(c.m.rotation.y);
-    if (cars.some(o => { if (o === c) return false; const ax = o.m.position.x - p.x, az = o.m.position.z - p.z, f = ax * fx + az * fz; return f > 0 && f < 8 && Math.abs(ax * fz - az * fx) < 1.4 && Math.cos(o.m.rotation.y - c.m.rotation.y) > .5; })) go = 0;
+    if (cars.some(o => { if (o === c || !o.m.visible) return false; const ax = o.m.position.x - p.x, az = o.m.position.z - p.z, f = ax * fx + az * fz; return f > 0 && f < 8 && Math.abs(ax * fz - az * fx) < 1.4 && Math.cos(o.m.rotation.y - c.m.rotation.y) > .5; })) go = 0;
     if (L > .01) { p.x += dx / L * go; p.z += dz / L * go; const want = Math.atan2(-dz, dx); let d = want - c.m.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); c.m.rotation.y += d * Math.min(1, dt * 7); }
     if (L - go < .05) c.i++;
   }
@@ -302,7 +306,7 @@ function frame(t, dt, run) {
     flags.forEach(f => { const p = f.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 3; p.setZ(i, Math.sin(x * 1.3 - t * 4) * .09 * x); } p.needsUpdate = true; });
     ducks.forEach((d, i) => { const q = t * .12 + i * 1.7; d.position.set(31 + Math.cos(q) * (4 + i), .05 + Math.sin(t * 2 + i) * .04, -61 + Math.sin(q * 1.3) * 4); d.rotation.y = Math.atan2(-Math.cos(q * 1.3) * 1.3, -Math.sin(q)); });
     clouds.forEach(c => { c.position.x += dt * 1.1; c.position.z -= dt * .5; if (c.position.x > 110) { c.position.x = -110; c.position.z = Math.random() * 180 - 60; } c.material.opacity = (w === 'sun' ? .4 : .75) * (.4 + .6 * dayMul); });
-    if (run && Math.random() < dt * 2.4 && S.grain > 1) puff(-9.2, 14, -64.9, '#eef0f0', 1.7);
+    if (run && S.b.mill && Math.random() < dt * 2.4 && S.grain > 1) puff(-9.2, 14, -64.9, '#eef0f0', 1.7);
     for (let i = smoke.length; i--;) { const p = smoke[i]; p.t += dt * .45; p.m.position.y += dt * 1.8; p.m.position.x += dt * .9; p.m.scale.setScalar(.3 + p.t * p.r); p.m.material.opacity = .55 * (1 - p.t); if (p.t >= 1) { scene.remove(p.m); p.m.material.dispose(); smoke.splice(i, 1); } }
     rain.visible = w === 'rain' || w === 'snow'; if (rain.visible) { const sn = w === 'snow'; rain.scale.y = sn ? .14 : 1; rain.material.opacity = sn ? .95 : .45; rain.position.y = sn ? 9 : 0; const P = rain.geometry.attributes.position, A = P.array, v = sn ? 38 : 75; for (let i = 0; i < A.length; i += 6) { let y = A[i + 1] - dt * v; if (y < 0) y += 60; A[i + 1] = y; A[i + 4] = y + 1.7; } P.needsUpdate = true; }
   }
@@ -321,7 +325,9 @@ function resize(w, h) {
 }
 const _v = new T.Vector3();
 function project(x, y, z) { _v.set(x, y, z).project(cam); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; }
-function labelAt(id) { const p = POS[id]; return project(p.x + (p.lx || 0), HOUSES.includes(id) ? 4.5 : id === 'gate' ? 0 : 1.5, p.z + (p.lz !== undefined ? p.lz : p.d / 2 - 3)); }
+/* точка над дахом будівлі або над серединою вільної ділянки */
+const ROOF = { elev: 9, mill: 13, parent: 6, pump: 6, hatch: 11.5, kill: 9, store: 8.5, vet: 7.5, fuel: 7, lab: 10, gate: 5, field: 2 };
+function labelAt(id) { const p = POS[id]; return project(p.x, id !== 'gate' && !S.b[id] ? 1 : HOUSES.includes(id) ? 6 : ROOF[id], p.z); }
 function pan(dx, dy) { const u = 2 * base / view.zoom / H, k = DIR.y; const r = -dx * u / 1.41421, f = -dy * u / k / 1.41421; view.x = Sim.clamp(view.x + r + f, -72, 72); view.z = Sim.clamp(view.z - r + f, -72, 72); }
 function zoom(f, x, y) {
   const o = view.tz; view.tz = Sim.clamp(o * f, .8, 4); if (x === undefined) return;
@@ -335,7 +341,7 @@ function pickAt(x, y) {
 }
 function mark(id) { ring.visible = !!id; if (id) { const p = POS[id]; ring.position.x = p.x; ring.position.z = id === 'field' ? 0 : p.z; ring.scale.set(p.w + 1, id === 'field' ? 87 : p.d + 1, 1); } }
 function focus(id, z = 1.7) { const p = POS[id]; view.x = p.x; view.z = p.z; view.tz = Math.max(view.tz, z); }
-function home() { const o = W > 900 ? 3.4 : 0; view.x = 3 - o; view.z = 3 + o; view.tz = 1; }
+function home() { const o = W > 900 ? 3.4 : 0, u = W > 900 ? 5 : 0; view.x = 3 - o - u; view.z = 3 + o - u; view.tz = W > 900 ? .93 : 1; }
 
 window.World = { info: () => renderer.info.render, init, frame, resize, labelAt, project, pan, zoom, pickAt, mark, focus, home, sync, relabel, send, POS, view, setState: s => { S = s; fieldKey = ''; sync(true); } };
 })();

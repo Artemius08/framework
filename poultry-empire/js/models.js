@@ -330,6 +330,12 @@ const MAKE = {
     k.m('pave').box(8, .14, 7, 0, 0, 0, '#c3c1b7').m().body(5, 3.4, 4.4, .8, 0, CREAM).flat(5.4, 4.8, .8, 3.5, 0, '#24508c').windows('x', -1.3, 1.3, 2.6, 1.7, 1.4, .8, 1.5, 2.26).windows('z', 0, 0, 1, 2.2, 1.4, 3.36, 1.5, 0).ac(.4, 3.7, -.8).rod(2.6, 3.7, -1.6, 2.6, 6.4, -1.6, .05, '#8c979f');
     k.box(2.3, .8, .2, .8, 3.5, 2.6, '#24508c').sign('КПП', 2, .7, .8, 3.92, 2.74, 'z', { color: '#fff' });
   },
+  /* закрита ділянка: просто луг */
+  meadow(k, _, id) {
+    const [w, d] = HOUSES.includes(id) ? [23, 9] : [22, 21], n = HOUSES.includes(id) ? 16 : 34;
+    for (let i = 0; i < n; i++) { const x = rr(-w / 2, w / 2), z = rr(-d / 2, d / 2); k.add(new T.IcosahedronGeometry(rr(.22, .6), 0), x, .15, z, ['#8fbf4e', '#a9c95c', '#7aab40'][i % 3]); if (i % 2) k.ball(.17, x + .5, .45, z + .3, ['#fff', '#ffd24a', '#e58ab5'][i % 3], 5); }
+    for (let i = 0; i < 3; i++) k.add(new T.IcosahedronGeometry(rr(.4, .8), 0), rr(-w / 2, w / 2), .2, rr(-d / 2, d / 2), '#a8aca3', R(), R());
+  },
   lot(k, _, id) {
     const [w, d] = HOUSES.includes(id) ? [23, 9] : [22, 21];
     k.m('gravel').box(w, .12, d, 0, 0, 0, '#b8905f').box(w * .72, .34, d * .62, -.6, .1, 0, '#cfcabd').box(w * .66, .4, d * .5, -.6, .1, 0, '#8d6a45').m();
