@@ -154,6 +154,10 @@ const risk = s => clamp((1 - .15 * s.b.vet) * (has(s, 'vent') ? .5 : 1) * recipe
 const fillPlan = (s, id) => { const cap = houseCap(s.b[id]), own = Math.min(cap, Math.floor(s.chicks)), can = Math.floor(Math.max(0, s.money) / s.price.chick), buy = Math.min(cap - own, can); return { n: own + buy, own, buy, cost: Math.round(buy * s.price.chick) }; };
 /* корм відпускають у борг під заставу птиці, тож партію завжди можна догодувати */
 const feedCredit = s => birds(s) * 65;
+/* скільки корму ще з'їсть нинішня птиця до повної ваги */
+const flockFeed = s => HOUSES.reduce((a, id) => { const h = s.houses[id]; return a + h.n * 4.2 / 1000 * (.4 * (1 - h.p) + .6 * (1 - h.p * h.p)); }, 0) / recipe(s).grow * (has(s, 'feed') ? .9 : 1);
+/* у борг — лише те, чого бракує птиці, без запасу наперед */
+const canFeed = (s, n) => { const c = n * feedPrice(s); return s.money >= c || (s.feed + n <= flockFeed(s) + 1 && s.money + feedCredit(s) >= c); };
 const buyers = s => Object.keys(BUYERS).filter(k => BUYERS[k].research ? has(s, BUYERS[k].research) : s.lvl >= BUYERS[k].lvl);
 const canAid = s => s.money < 60e3 && !birds(s) && s.meat < 500 && !s.kill.n && s.t > (s.aid || 0);
 
@@ -240,7 +244,7 @@ const ACT = {
   buyEggs(s, n) { n = +n; if (!s.b.hatch) return 'Спершу побудуйте інкубатор'; const e = pay(s, 'Інкубаційне яйце', n * s.price.egg * 2.2); if (e) return e; s.eggs += n; note('grain'); },
   buyFeed(s, t) {
     const n = Math.min(+t, Math.floor(feedCap(s) - s.feed)); if (n < 1) return 'Бункери повні';
-    const c = n * feedPrice(s); if (s.money + feedCredit(s) < c) return `Бракує ₴ ${fmt(c - s.money)}`; cash(s, 'Купівля корму', -c); s.feed += n; s.stats.feedBought += n; note('feed');
+    const c = n * feedPrice(s); if (!canFeed(s, n)) return s.money + feedCredit(s) >= c ? 'У борг можна взяти лише корм для нинішньої птиці' : `Бракує ₴ ${fmt(c - s.money)}`; cash(s, 'Купівля корму', -c); s.feed += n; s.stats.feedBought += n; note('feed');
   },
   buyGrain(s, t) {
     if (!s.b.elev) return 'Спершу побудуйте елеватор'; const n = Math.min(+t, Math.floor(capGrain(s.b.elev) - s.grain)); if (n < 1) return 'Силоси повні';
@@ -315,7 +319,7 @@ function step(s, dt) {
   } else if (f.sown) f.g = Math.min(1, f.g + dt / (8 * DAY) * [1.1, 1.25, .8, .15][sea] * (w.k === 'rain' ? 1.35 : 1));
   // корм
   const mk = Math.max(0, Math.min(millRate(s.b.mill) * dt, s.grain, feedCap(s) - s.feed)); s.grain -= mk; s.feed += mk; if (mk > 0) cash(s, 'Виробництво корму', -mk * recipe(s).cost);
-  if (s.auto.feed && !(s.b.mill && s.grain > 5) && s.feed < feedNeed(s) * 14 && birds(s)) ACT.buyFeed(s, Math.min(Math.ceil(feedNeed(s) * 30) + 1, Math.floor((s.money + feedCredit(s)) / feedPrice(s))));
+  if (s.auto.feed && !(s.b.mill && s.grain > 5) && s.feed < feedNeed(s) * 14 && birds(s)) { const n = Math.ceil(feedNeed(s) * 30) + 1, own = Math.floor(s.money / feedPrice(s)); ACT.buyFeed(s, Math.min(n, Math.max(own, Math.min(Math.floor(flockFeed(s) + 1 - s.feed), Math.floor((s.money + feedCredit(s)) / feedPrice(s)))))); }
   if (s.auto.grain && s.b.mill && s.grain < millRate(s.b.mill) * 14 && s.feed < feedCap(s) * .8) ACT.buyGrain(s, Math.min(Math.ceil(millRate(s.b.mill) * 36), Math.floor(s.money / s.price.grain)));
   // стадо та інкубатор
   const pf = parentFeed(s) * dt; if (s.b.parent && s.feed >= pf) { s.feed -= pf; s.eggs = Math.min(s.eggs + eggRate(s) * dt, hens(s.b.parent) * 7 + 10000); }
@@ -361,6 +365,6 @@ function advance(s, dt) { while (dt > 0) { const d = Math.min(dt, .5); step(s, d
 
 root.Sim = { DAY, SEASONS, HOLDING, BUYERS, BUILD, MAXLVL, HOUSES, RECIPES, RESEARCH, QUESTS, ACHIEVEMENTS,
   fresh, advance, act, hint, has, birds, allCap, season, storeCap, feedCap, weight, growRate, feedNeed, eggRate, upkeep, upCost, upNeed, lock, haul, xpNeed,
-  yieldT, sowCost, treatCost, feedPrice, feedCredit, spot, livePrice, liveWorth, fillPlan, canAid, risk, capGrain, millRate, hectares, hens, hatchCap, houseCap, killRate, storeBase, fmt, dec, clamp,
+  yieldT, sowCost, treatCost, feedPrice, feedCredit, flockFeed, canFeed, spot, livePrice, liveWorth, fillPlan, canAid, risk, capGrain, millRate, hectares, hens, hatchCap, houseCap, killRate, storeBase, fmt, dec, clamp,
   onNote: f => { sink = f; } };
 })(typeof window === 'undefined' ? module.exports : window);

@@ -53,7 +53,7 @@ const DETAIL = {
   house: id => {
     const h = S.houses[id], w = Sim.weight(S, h.p), ok = h.p >= .6 && !h.sick, f = Sim.fillPlan(S, id);
     if (!h.n) return h.rest > 0 ? kv('Стан', `Прибирання, ще ${left(h.rest)}`) : kv('Стан', 'Порожній') + kv('Свої курчата', fmt(f.own)) + kv('Докупити на ринку', f.buy ? `${fmt(f.buy)} за ₴ ${fmt(f.cost)}` : 'не потрібно') + kv('Корму на партію треба', `${dec(f.n * .0041)} т`) + `<div class="row">${btn('fill', id, `Заселити ${fmt(f.n)}`, { off: f.n < 500 })}</div>`;
-    return kv('Поголів’я', `${fmt(h.n)} / ${fmt(Sim.houseCap(S.b[id]))}`) + kv('Середня вага', `${w.toFixed(2).replace('.', ',')} кг`) + bar(h.p, h.sick ? 'bad' : h.p >= .97 ? '' : 'blue') + kv(h.sick || h.p >= 1 || S.hungry ? 'Стан' : 'До повної ваги', h.sick ? 'Хвороба: птиця гине' : S.hungry ? 'Немає корму' : h.p < 1 ? left((1 - h.p) / Sim.growRate(S)) : 'Повна вага', h.sick || S.hungry ? 'neg' : '') + kv('Корм у бункерах', `${dec(S.feed)} т`) + `<div class="row">${h.sick ? btn('treat', id, `Лікувати за ₴ ${fmt(Sim.treatCost(h))}`, { bad: 1 }) : (S.b.kill ? btn('ship', id, 'На забій', { off: !ok }) : '') + btn('live', id, `Продати живою за ₴ ${short(Sim.liveWorth(S, h))}`, { off: !ok, alt: S.b.kill })}</div>` + (h.p < .6 ? '<p>Продати птицю можна від 1,3 кг.</p>' : '');
+    return kv('Поголів’я', `${fmt(h.n)} / ${fmt(Sim.houseCap(S.b[id]))}`) + kv('Середня вага', `${w.toFixed(2).replace('.', ',')} кг`) + bar(h.p, h.sick ? 'bad' : h.p >= .97 ? '' : 'blue') + kv(h.sick || h.p >= 1 || S.hungry ? 'Стан' : 'До повної ваги', h.sick ? 'Хвороба: птиця гине' : S.hungry ? 'Немає корму' : h.p < 1 ? left((1 - h.p) / Sim.growRate(S)) : 'Повна вага', h.sick || S.hungry ? 'neg' : '') + kv('Корм у бункерах', `${dec(S.feed)} т`) + (S.feed < Sim.flockFeed(S) ? kv('Ще з’їсть до повної ваги', `${dec(Sim.flockFeed(S))} т`) + `<div class="row">${feedBtns()}</div>` : '') + `<div class="row">${h.sick ? btn('treat', id, `Лікувати за ₴ ${fmt(Sim.treatCost(h))}`, { bad: 1 }) : (S.b.kill ? btn('ship', id, 'На забій', { off: !ok }) : '') + btn('live', id, `Продати живою за ₴ ${short(Sim.liveWorth(S, h))}`, { off: !ok, alt: S.b.kill })}</div>` + (h.p < .6 ? '<p>Продати птицю можна від 1,3 кг.</p>' : '');
   },
   kill: () => kv('У черзі', S.kill.n ? `${fmt(S.kill.n)} голів` : 'Порожньо') + kv('Стан', S.full ? 'Зупинено: склад повний' : S.kill.n ? `Працює, ще ${left(S.kill.n / Sim.killRate(S.b.kill))}` : 'Чекає на птицю', S.full ? 'neg' : ''),
   store: () => kv('Продукція', `${fmt(S.meat)} / ${fmt(Sim.storeCap(S))} кг`) + bar(S.meat / Sim.storeCap(S), S.full ? 'bad' : '') + `<p>Щодня псується ${Sim.has(S, 'cold') ? 1 : 3}% запасів.</p><div class="row"><button class="go" data-open="market" data-k="gomk">До контрактів</button></div>`,
@@ -64,7 +64,7 @@ const pc = v => Math.round(v * 100) + '%';
 function upBtn(id) {
   const l = S.b[id]; if (l >= MAXLVL) return '<p>Найвищий рівень.</p>';
   const c = Sim.upCost(S, id), lk = Sim.lock(S, id);
-  return btn('build', id, `<div>${l ? `Покращити до рівня ${l + 1}` : 'Збудувати'}<span>${lk || (l ? 'Далі: ' : '') + BUILD[id].eff(l + 1)}</span></div><b>₴ ${short(c)}</b>`, { off: lk || S.money < c, c: 'up', alt: l && DETAIL[HOUSES.includes(id) ? 'house' : id]().includes('class="go') });
+  return btn('build', id, `<div>${l ? `Покращити до рівня ${l + 1}` : 'Збудувати'}<span>${lk || (l ? 'Далі: ' : '') + BUILD[id].eff(l + 1)}</span></div><b>₴ ${short(c)}</b>`, { off: lk || S.money < c, c: 'up', alt: l && DETAIL[HOUSES.includes(id) ? 'house' : id](id).includes('class="go') });
 }
 const pips = l => `<span class="pips" aria-label="Рівень ${l} з 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</span>`;
 function card(id, brief) {
@@ -90,8 +90,12 @@ const actBtn = a => `<button class="act${a.bad ? ' bad' : ''}" data-act="${a.act
 
 /* ---------- Ринок ---------- */
 const trend = k => { const d = S.price[k] / S.old[k] - 1; return Math.abs(d) < .004 ? '' : `<span class="${d > 0 ? 'pos' : 'neg'}"> ${d > 0 ? '▲' : '▼'}</span>`; };
+const feedBtns = () => {
+  const full = S.feed + 1 > Sim.feedCap(S), miss = Math.ceil(Sim.flockFeed(S) - S.feed), b = (t, n) => btn('buyFeed', t, n, { off: full || !Sim.canFeed(S, t) });
+  return (miss > 0 ? b(miss, `До кінця партії: ${miss} т за ₴ ${short(miss * Sim.feedPrice(S))}`) : '') + b(5, '+5 т') + b(15, '+15 т');
+};
 const GOODS = {
-  feed: () => ['Корм', fmt(Sim.feedPrice(S)) + ' за т', `У бункерах ${dec(S.feed)} з ${Sim.feedCap(S)} т, на день треба ${dec(Sim.feedNeed(S) * DAY)} т`, [5, 15, 50].map(t => btn('buyFeed', t, `+${t} т`, { off: S.feed + 1 > Sim.feedCap(S) || S.money + Sim.feedCredit(S) < t * Sim.feedPrice(S) })).join(''), 'grain', autoFeed()],
+  feed: () => ['Корм', fmt(Sim.feedPrice(S)) + ' за т', `У бункерах ${dec(S.feed)} з ${Sim.feedCap(S)} т, на день треба ${dec(Sim.feedNeed(S) * DAY)} т`, feedBtns(), 'grain', autoFeed()],
   grain: () => ['Зерно', fmt(S.price.grain) + ' за т', `У силосах ${fmt(S.grain)} з ${fmt(Sim.capGrain(S.b.elev))} т`, btn('buyGrain', 50, 'Купити 50 т', { off: S.money < 50 * S.price.grain }) + btn('sellGrain', 50, 'Продати 50 т', { alt: 1, off: S.grain < 1 }), 'grain', autoGrain()],
   meat: () => ['М’ясо гуртом', `${dec(Sim.spot(S))} за кг`, `На складі ${fmt(S.meat)} кг.${S.glut > .05 ? ` Ринок насичений: ціна −${pc(S.glut)}` : ' Великі обсяги збивають ціну'}`, btn('sellMeat', .25, 'Чверть', { alt: 1, off: S.meat < 400 }) + btn('sellMeat', .5, 'Половину', { alt: 1, off: S.meat < 200 }) + btn('sellMeat', 1, 'Усе', { alt: 1, off: S.meat < 100 }), 'meat'],
   egg: () => ['Яйця', `${dec(S.price.egg)} за шт.`, `Є ${fmt(S.eggs)}`, btn('sellEggs', '', 'Продати половину', { alt: 1, off: S.eggs < 400 }), 'egg'],
@@ -165,7 +169,7 @@ function hud() {
   const q = goalNow(); $('goal').hidden = !q || !!open; if (q) { $('goal').dataset.open = q.open && !['feed'].includes(q.id) ? q.open : q.id === 'feed' ? 'goods' : 'goals'; set($('goal'), `${ic(P.goal)}<b>${q.name}${q.goal > 1 ? `, ${short(Math.min(q.goal, q.val(S)))} / ${short(q.goal)}` : ''}</b><span>${questTip(q) || (q.pay ? `Нагорода ₴ ${fmt(q.pay)}` : '')}</span>`); }
   set($('news'), `<p>${S.news[Math.floor(performance.now() / 9000) % S.news.length]}</p>`);
   set($('nav'), NAV.map(([k, n, i]) => { const [c, bad] = BADGE[k] ? BADGE[k]() : [0]; return `<button class="${open === k ? 'on' : ''}" data-open="${k}" data-k="n-${k}">${ic(P[i])}${n}${c ? `<em class="${bad ? 'bad' : ''}">${c}</em>` : ''}</button>`; }).join(''));
-  drawLabels(); if (open) panel();
+  drawLabels(); if (open) try { panel(); } catch (e) { console.error(e); set($('pb'), '<p>Це вікно не відкрилося. Закрийте його, гра триває.</p>'); }
 }
 function panel() { const b = open.startsWith('b:') ? open.slice(2) : null; $('pt').textContent = b ? S.b[b] ? 'Будівля' : 'Ділянка' : PANELS[open][0]; set($('pb'), b ? card(b) : PANELS[open][1]()); }
 function show(k) { if (k === 'goods') { tab = 'goods'; k = 'market'; } else if (k === 'market' && open !== k) tab = 'deals'; open = k; wipe = false; $('panel').hidden = !open; $('pb').scrollTop = 0; World.mark(open && open.startsWith('b:') ? open.slice(2) : null); hud(); }
@@ -215,7 +219,7 @@ function start(hot) {
   makeLabels(); fit(); World.home(); addEventListener('resize', fit); hud(); placeLabels(); $('load').remove();
   document.fonts?.load('900 40px "Exo 2"', 'Чубатка').then(() => World.relabel()).catch(() => {});
   let last = performance.now(), next = 0;
-  const loop = now => { const dt = Math.min(.1, (now - last) / 1000); last = now; if (speed) Sim.advance(S, dt * HPS * speed); World.frame(now / 1000, dt, speed); placeLabels(); if (now > next && !down) { next = now + 250; World.sync(); hud(); if (now - saved > 5000) { saved = now; save(); } } requestAnimationFrame(loop); };
+  const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; if (speed) Sim.advance(S, dt * HPS * speed); World.frame(now / 1000, dt, speed); placeLabels(); if (now > next && !down) { next = now + 250; World.sync(); hud(); if (now - saved > 5000) { saved = now; save(); } } };
   requestAnimationFrame(loop); addEventListener('pagehide', save);
   window.claude?.hot?.snapshot?.(() => S); window.__game = { get S() { return S; }, World };
 }
