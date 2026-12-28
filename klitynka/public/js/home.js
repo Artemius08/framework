@@ -1,6 +1,7 @@
 // Головна для гостя: аркуш у клітинку, де кожна клітинка – окремий світ. Далі можна зіграти, побачити три уроки, почути голос і зазирнути в журнал.
 import { $, lang } from './i18n.js';
 import { h, s, link, get, go, toast, TYPES, KID_TYPES, picture, categoryOf, pl } from './ui.js';
+import { typeList } from './templates.js';
 import { gradesIn, listPath } from './catalog.js';
 import { shelves, shelfPath, shelfName } from './shelves.js';
 import { TOOLS, toolPath } from './types.js';
@@ -68,7 +69,7 @@ const kids = (library) => {
   const talk = say.map(([t]) => h('button', { type: 'button', onclick: async (e) => { const b = e.currentTarget; talk.forEach((x) => x.classList.toggle('on', x === b)); await speak(t, { lang: lang(), asked: true }); b.classList.remove('on'); } }, s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M8 5.5v13l11-6.5z' })), t));
   library.then((all) => { const list = all.filter((a) => a.kid); if (list.length) shelf.append(kidShelf(list, (a) => ({ href: `/try/${a.id}` }), 12), h('p', { class: 'all' }, link($`Усі готові вправи (${all.length})`, '/training', 'btn big'), ' ', link($('Зошит для друку'), '/worksheets', 'btn big'))); }).catch(() => {});
   return h('section', { class: 'h-kids' }, h('div', { class: 'crew', 'aria-hidden': 'true' }, CREW.map((k) => h('img', { src: `/game/big-${k}.webp`, alt: '', loading: 'lazy' }))), h('div', { class: 'h-hill' }, h('div', { class: 'in' },
-    h('div', { class: 'kids-top' }, h('div', null, h('h2', null, $('Готуємося до школи')), h('p', { class: 'lead' }, $('Завдання звучать уголос, наступне відкривається саме, а герой біжить уперед після кожної відповіді. Читати дитині ще не потрібно. Кожну вправу можна й надрукувати.'))),
+    h('div', { class: 'kids-top' }, h('div', null, h('h2', null, $('Завдання, що говорять уголос')), h('p', { class: 'lead' }, $('Кожне завдання звучить, наступне відкривається саме, а герой біжить уперед після кожної відповіді. Читати дитині ще не потрібно. Кожну вправу можна й надрукувати.'))),
       h('div', { class: 'talk', role: 'group', 'aria-label': $('Послухайте виховательку') }, h('h3', null, $('Послухайте виховательку')), talk)), shelf)));
 };
 
@@ -83,12 +84,12 @@ const school = (library) => {
     // Зимову добірку показуємо на головній лише тоді, коли вона потрібна: у грудні й січні.
     const feast = [11, 0].includes(new Date().getMonth()) && own.find((x) => x.kind === 'season');
     const nmt = list.filter((a) => a.title.startsWith('НМТ')).length;
-    el.append(h('div', { class: 'in' }, h('div', { class: 'sch-top' }, h('h2', null, $('Готові вправи для школи')), h('p', { class: 'lead' }, grades.size ? $('Оберіть клас або предмет. Вправа відкривається одразу, без реєстрації.') : $('Оберіть предмет. Вправа відкривається одразу, без реєстрації.'))),
+    el.append(h('div', { class: 'in' }, h('div', { class: 'sch-top' }, h('h2', null, $('Готові завдання')), h('p', { class: 'lead' }, grades.size ? $('Оберіть клас або предмет. Вправа відкривається одразу, без реєстрації.') : $('Оберіть предмет. Вправа відкривається одразу, без реєстрації.'))),
       grades.size > 0 && h('nav', { class: 'sch-grades', 'aria-label': $('Клас') }, [...grades].sort((a, b) => a[0] - b[0]).map(([g, n]) => h('a', { href: pathOf('grade', g) ?? listPath({ grade: g }), 'aria-label': `${$`${g} клас`}, ${pl(n, $('вправа'), $('вправи'), $('вправ'))}` }, h('b', null, String(g)), h('span', null, pl(n, $('вправа'), $('вправи'), $('вправ')))))),
       (nmt > 0 || feast) && h('div', { class: 'sch-two' },
         nmt > 0 && h('a', { class: 'sch-exam', href: pathOf('exam', 'НМТ') ?? listPath({ q: 'НМТ' }) }, picture('🎓', '', ''), h('span', null, h('b', null, $('Підготовка до НМТ')), h('small', null, $('Українська, математика, історія та англійська'))), h('i', null, pl(nmt, $('вправа'), $('вправи'), $('вправ')))),
         feast && h('a', { class: 'sch-exam feast', href: shelfPath(feast) }, picture('🎁', '', ''), h('span', null, h('b', null, shelfName(feast)), h('small', null, $('Традиції, загадки, задачі й англійські слова'))), h('i', null, pl(feast.items.length, $('вправа'), $('вправи'), $('вправ'))))),
-      h('nav', { class: 'sch-subjects', 'aria-label': $('Шкільні предмети') }, [...subjects.values()].sort((a, b) => b.n - a.n).map((c) => h('a', { href: pathOf('subject', c.name) ?? listPath({ cat: c.key }) }, picture(c.icon, '', ''), h('span', null, c.name), h('b', null, String(c.n)))))));
+      h('nav', { class: 'sch-subjects', 'aria-label': $('Предмети') }, [...subjects.values()].sort((a, b) => b.n - a.n).map((c) => h('a', { href: pathOf('subject', c.name) ?? listPath({ cat: c.key }) }, picture(c.icon, '', ''), h('span', null, c.name), h('b', null, String(c.n)))))));
     el.hidden = false;
   }).catch(() => {});
   return el;
@@ -117,8 +118,8 @@ const teacher = () => {
 
 const kinds = () => {
   const cell = (k) => ([n, d, icon]) => h('li', { class: k }, picture(icon, '', ''), h('b', null, n), h('span', null, d)), all = { ...KID_TYPES, ...TYPES };
-  return h('section', { class: 'h-kinds' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $`${Object.keys(all).length} видів вправ`), h('p', null, h('i'), h('span', null, $('Для школи')), h('i', { class: 'k' }), h('span', null, $('Підготовка до школи')))),
-    h('ul', { class: 'sheetgrid' }, Object.values(TYPES).map(cell('')), Object.values(KID_TYPES).map(cell('k')))));
+  return h('section', { class: 'h-kinds' }, h('div', { class: 'in' }, h('div', null, h('h2', null, $`${Object.keys(all).length} видів вправ`)),
+    h('ul', { class: 'sheetgrid' }, typeList().map(([, x]) => cell('')(x)))));
 };
 
 const extras = () => h('section', { class: 'h-tools' }, h('div', { class: 'in' }, h('h2', null, $('Інструменти для уроку')), h('p', { class: 'lead' }, $('Відкрийте на дошці просто зараз: безкоштовно й без реєстрації.')),

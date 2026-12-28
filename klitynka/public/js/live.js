@@ -3,7 +3,7 @@ import { $, lang } from './i18n.js';
 import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, rich, pl, vacant, saveCsv } from './ui.js';
 import { rank, phrase, ticks } from './arrange.js';
 import { gate, nameField, nameKey, siteBase, isLocal, localNote } from './share.js';
-import { learnNames, isPic, isOwn } from './pics.js';
+import { learnNames, isPic, isOwn, bare, named } from './pics.js';
 import { airOf, effect } from './stage.js';
 import { bgStyle } from './looks.js';
 import { qr } from './qr.js';
@@ -16,7 +16,7 @@ const heroOf = (key) => CREW[[...String(key)].reduce((n, c) => (n * 31 + c.charC
 
 export const SHAPES = [['#d6284b', 'M12 3L22 20H2Z'], ['#1d5fd6', 'M12 2L22 12L12 22L2 12Z'], ['#9a6400', 'M12 2.5a9.5 9.5 0 1 0 .01 0Z'], ['#1c7c3c', 'M3 3H21V21H3Z'], ['#7337c7', 'M12 2l3 7 7 .6-5.4 4.7L18.300 22 12 17.700 5.700 22l1.700-7.700L2 9.600 9 9Z'], ['#0c7285', 'M8 2h8v6h6v8h-6v6H8v-6H2V8h6Z']];
 export const shape = (k) => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); el.setAttribute('viewBox', '0 0 24 24'); el.setAttribute('aria-hidden', 'true'); const p = document.createElementNS(el.namespaceURI, 'path'); p.setAttribute('d', SHAPES[k][1]); p.setAttribute('fill', '#fff'); el.append(p); return el; };
-export const optionBody = (o) => (o.pics ? h('span', { class: 'o-pics' }, o.pics.map((p) => picture(p, '', ''))) : o.pic || isPic(o.v) || isOwn(o.v) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v));
+export const optionBody = (o) => (o.pics ? h('span', { class: 'o-pics' }, o.pics.map((p) => picture(p, '', ''))) : o.pic || isPic(o.v) || isOwn(o.v) ? picture(o.pic ?? o.v) : h('span', null, rich(o.text ?? o.v)));
 export const sceneOf = (x) => x && h('div', { class: 'l-scene' }, x.shadow ? picture(x.shadow, 'shadow', $('Тінь')) : x.sum ? h('div', { class: 'l-sum' }, x.sum.op === '-' ? Array.from({ length: x.sum.a }, (_, k) => h('span', { class: k >= x.sum.a - x.sum.b ? 'gone' : '' }, picture(x.sum.pic, '', '')))
   : [Array.from({ length: x.sum.a }, () => picture(x.sum.pic, '', '')), h('b', null, '+'), Array.from({ length: x.sum.b }, () => picture(x.sum.pic, '', ''))]) : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('b', null, '?')]);
 export const backdrop = (el, look) => { const bg = look.bg === 'zoshyt' ? 'space' : look.bg; el.style.cssText = bgStyle(bg); return airOf(bg, look.motion); };
@@ -26,7 +26,7 @@ export const leadOf = (type) => ({ match: $('Що це означає?'), crossw
 export const partsOf = (q) => (q.letters ? h('div', { class: 't-letters' }, q.letters.map((c) => h('span', null, c.toUpperCase()))) : (q.steps ?? q.ticks ?? q.words) && h('div', { class: `t-words ${q.steps ? 'rows' : q.ticks ? 'rows twin' : ''}` }, (q.steps ?? q.ticks ?? q.words).map((w) => h('span', null, rich(w)))));
 const rightOf = (g) => (g.question.ticks ? h('div', { class: 't-words rows' }, g.answer.split('; ').map((t) => h('span', null, rich(t)))) : g.question.steps ? h('ol', null, g.answer.split(' → ').map((t) => h('li', null, rich(t)))) : h('b', null, rich(g.answer)));
 /** Довге слово на кнопці в пів екрана телефону не має ламатися посередині. */
-const wordy = (o) => (String(o.text ?? o.v).split(/[\s-]+/).some((w) => w.length > 9) ? 'wordy' : '');
+const wordy = (o) => (bare(o.text ?? o.v).split(/[\s-]+/).some((w) => w.length > 9) ? 'wordy' : '');
 const askOf = (g, ...more) => h('div', { class: 'l-q' }, h('div', null, leadOf(g.type) && h('p', { class: 'l-lead' }, leadOf(g.type)), h('h1', null, rich(g.question.prompt))), more);
 /** Лічильник, що сам зупиняється разом зі сторінкою. */
 export function timer(left, seconds, out) {
@@ -58,7 +58,7 @@ export function liveDialog(a) {
 function reportDialog(title, { asks, players }) {
   const share = (x) => (x.of ? Math.round((x.right / x.of) * 100) : 0), hard = asks.map((x, k) => ({ ...x, k })).filter((x) => x.of).sort((a, b) => share(a) - share(b)), all = hard.length ? Math.round(hard.reduce((n, x) => n + share(x), 0) / hard.length) : 0;
   const say = (v) => (isPic(v) || isOwn(v) ? picture(v) : rich(v));
-  const save = () => saveCsv(title, [[$('Учень'), $('Бали'), $('Правильно'), ...asks.map((x, k) => `${k + 1}. ${x.prompt}`)], ...players.map((p) => [p.name, p.score, p.marks.filter((m) => m?.ok).length, ...p.marks.map((m) => (!m ? '' : m.ok ? $('так') : m.v ?? $('без відповіді')))]), ['', '', '', ...asks.map((x) => $`Відповідь: ${x.answer}`)]]);
+  const save = () => saveCsv(title, [[$('Учень'), $('Бали'), $('Правильно'), ...asks.map((x, k) => `${k + 1}. ${named(x.prompt)}`)], ...players.map((p) => [p.name, p.score, p.marks.filter((m) => m?.ok).length, ...p.marks.map((m) => (!m ? '' : m.ok ? $('так') : m.v ? named(m.v) : $('без відповіді')))]), ['', '', '', ...asks.map((x) => $`Відповідь: ${named(x.answer)}`)]]);
   modal($('Як упорався клас'), h('div', { class: 'stack' }, h('p', null, $`Правильних відповідей: ${all}%. Запитання починаються з найважчого.`),
     h('ol', { class: 'hard-list' }, hard.map((x) => h('li', { class: share(x) < 50 ? 'low' : '' }, h('div', null, h('b', null, `${x.k + 1}. `, rich(x.prompt)), h('span', null, $('Відповідь: '), say(x.answer)), x.trap && !x.trap.typed && h('span', { class: 'trap' }, $`Часта помилка (${x.trap.n}): `, say(x.trap.v))), h('div', { class: 'hard-n' }, h('b', { class: 'num' }, `${share(x)}%`), h('span', { class: 'num' }, $`${x.right} з ${x.of}`)), h('i', { 'aria-hidden': 'true', style: `--p:${share(x)}%` })))),
     h('p', { class: 'small soft' }, $('Імена й відповіді кожного учня є у файлі. Сайт їх не зберігає, тому завантажте файл до того, як закриєте гру.'))), { ok: $('Завантажити для Excel'), cancel: $('Закрити'), onok: save }).classList.add('mid-dialog');
@@ -95,7 +95,7 @@ export async function host(code) {
       askOf(g, ask && timer(g.left, g.seconds, timers)), q.pic && h('div', { class: 'l-pic' }, picture(q.pic)), sceneOf(q.scene),
       !q.options && ask && partsOf(q), !q.options && !ask && h('div', { class: 'l-right' }, rightOf(g), h('span', null, $`Правильно відповіли ${g.right} з ${g.players.length}`)),
       q.options && h('div', { class: `l-opts ${ask ? '' : 'shown'}` }, q.options.map((o, k) => h('div', { class: `l-opt ${right(o) ? 'right' : ''}`, style: `--tone:${SHAPES[k][0]}` }, shape(k), optionBody(o), !ask && h('em', { class: 'num', 'aria-label': $`Обрали: ${g.votes[o.v] ?? 0}` }, String(g.votes[o.v] ?? 0))))),
-      !ask && g.why && h('p', { class: 'l-why' }, picture('💡', 'inline', ''), g.why),
+      !ask && g.why && h('p', { class: 'l-why' }, picture('💡', 'inline', ''), rich(g.why)),
       !ask && h('ol', { class: 'l-table' }, g.players.slice(0, 5).map((p, i) => h('li', { style: `--i:${i};--w:${Math.round((p.score / Math.max(1, g.players[0].score)) * 100)}%` }, h('i', { class: 'l-place' }, String(i + 1)), h('img', { src: `/game/h-${heroOf(p.id ?? p.name)}.webp`, alt: '' }), h('b', null, p.name), p.gain > 0 && h('span', { class: 'gain' }, `+${p.gain}`), h('span', { class: 'num' }, String(p.score))))),
       bar(quit(), next(ask ? $('Показати відповідь') : g.at + 1 === g.total ? $('Підсумки') : $('Наступне запитання')))].filter(Boolean));
   }, () => inner.replaceChildren(vacant('castle', '⭐', $('Гру завершено'), $('Цієї гри вже немає. Створіть нову зі списку вправ.'), link($('До вправ'), '/activities', 'btn main'))));

@@ -237,4 +237,20 @@ export const nameOf = (p) => isText(p) ? textOf(p) : picName(p) ?? NAMES.get(p) 
 export const isOwn = (e) => typeof e === 'string' && /^my:[a-f0-9]{32}$/.test(e);
 export const picUrl = (e) => isText(e) ? textUrl(e) : String(e).startsWith('art:') ? `/game/art-${e.slice(4)}.webp` : isOwn(e) ? `/api/files/${e.slice(3)}` : `/pics/${[...e].map((c) => c.codePointAt(0).toString(16)).join('-')}.webp`;
 export const isPic = (e) => Object.hasOwn(PICS, e) || isText(e);
+/** Фото всередині тексту: «Столиця my:…». Разом із ним текст або саме лише фото, без слів. */
+const OWN_G = /\s*my:[a-f0-9]{32}\s*/g;
+export const hasOwn = (t) => typeof t === 'string' && /my:[a-f0-9]{32}/.test(t);
+/** Сам текст, без фото. */
+export const bare = (t) => String(t ?? '').replace(OWN_G, ' ').trim();
+/** Текст, у якому фото замінено його назвою: для підписів, таблиць і голосу. */
+export const named = (t) => String(t ?? '').replace(/my:[a-f0-9]{32}/g, (x) => `[${nameOf(x)}]`);
+/** Лише картинка, без жодного слова. */
+export const isLone = (t) => isPic(t) || isOwn(t);
+/** Поле «текст і картинка» на частини: слова та картинка наприкінці, якщо вона є. */
+export function splitPic(v) {
+  const t = String(v ?? ''); if (isLone(t)) return { text: '', pic: t };
+  const own = /my:[a-f0-9]{32}/.exec(t); if (own) return { text: t.replace(own[0], '').trim(), pic: own[0] };
+  const at = t.lastIndexOf(' '), end = t.slice(at + 1); return at > 0 && Object.hasOwn(PICS, end) ? { text: t.slice(0, at).trimEnd(), pic: end } : { text: t, pic: null };
+}
+export const joinPic = (text, pic) => (pic ? [text.trim(), pic].filter(Boolean).join(' ') : text);
 export { PICS_EN };

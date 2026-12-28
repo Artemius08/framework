@@ -364,3 +364,46 @@ export function circus(i) {
   const lamps = Array.from({ length: 16 }, (_, k) => put(sph(12, 9), '#fff2a0', [Math.cos((k + 0.5) / 16 * TAU) * 1.0, Math.sin((k + 0.5) / 16 * TAU) * 1.0, 0.14], 0.05));
   const bow = [put(star(0.27, 0.1), '#ffc93c', [0, 1.1, 0.08])]; const o = group(mesh(shade(weld(parts), 0.4), gloss), mesh(weld(lamps), MAT.lamp), mesh(weld(bow), MAT.shiny)); o.rotation.y = -0.32; return o;
 }
+
+// ── Дощ відповідей, тир ──
+/** Парашут: клини двох кольорів, хвилястий край і мотузки, що сходяться над карткою. */
+export function chute(i) {
+  const c = new T.Color(TONES[i]), l = new T.Color(LIGHT[i]), q = new T.Color(), N = 10, g = new T.SphereGeometry(1.3, 120, 48, 0, TAU, 0, 1.45), p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), a = Math.atan2(z, x), low = clamp(1 - y / 1.3), rib = Math.abs(Math.sin(a * N / 2)); q.copy(Math.floor(((a + Math.PI) / TAU) * N) % 2 ? c : l); col.set([q.r, q.g, q.b], k * 3); const s = 1 + 0.07 * (rib - 0.6) * low; p.setXYZ(k, x * s, y * 0.86 + 0.1 * rib * low * low, z * s); }
+  g.setAttribute('color', new T.BufferAttribute(col, 3)); g.deleteAttribute('uv'); g.computeVertexNormals();
+  const dome = mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, side: T.DoubleSide })), lines = [];
+  for (let k = 0; k < N; k++) { const a = (k / N) * TAU, e = new T.Vector3(Math.cos(a) * 1.24, 0.14, Math.sin(a) * 1.24); lines.push(rope(e, new T.Vector3(Math.cos(a) * 0.42, -1.25, Math.sin(a) * 0.1), 0.016)); }
+  const o = group(dome, mesh(weld(lines), MAT.solid), mesh(put(sph(18, 12), TONES[i], [0, 1.14, 0], [0.13, 0.09, 0.13]), MAT.shiny)); o.rotation.x = -0.1; o.rotation.y = 0.16; return o;
+}
+/** Плетений кошик: лозини навхрест, товстий обідок і стрічка. */
+export function wicker() {
+  const parts = [], R = (y) => 0.98 + y * 0.24, rows = 9, n = 44;
+  for (let r = 0; r < rows; r++) { const y = -0.62 + r * 0.145, q = R(y); for (let k = 0; k < n; k++) { const a = (k / n) * TAU, out = (k + r) % 2 ? 0.04 : -0.02; parts.push(put(cap(0.074, 0.1), (k + r) % 2 ? '#e2a75a' : '#c98a3f', [Math.cos(a) * (q + out), y, Math.sin(a) * (q + out)], 1, [0, -a, 1.5708], )); } }
+  for (let k = 0; k < n; k++) { const a = (k / n) * TAU; parts.push(put(cap(0.1, 0.12), k % 2 ? '#d99a4a' : '#f0bf72', [Math.cos(a) * 1.18, 0.7, Math.sin(a) * 1.18], 1, [0.55, -a, 1.0])); }
+  const inside = put(cyl(1, 0.84, 48), '#7a4d22', [0, 0, 0], [0.98, 1.36, 0.98]), band = [put(ring(0.09, TAU, 80), '#e5383b', [0, 0.02, 0], [1.05, 1.05, 1.6], [1.5708, 0, 0]), ...[-1, 1].map((k) => put(sph(20, 14), '#e5383b', [k * 0.17, 0.04, 1.14], [0.19, 0.13, 0.09], [0, 0, k * 0.4])), put(sph(16, 12), '#ff6b6e', [0, 0.02, 1.2], 0.085)];
+  const o = group(mesh(shade(weld(parts, inside), 0.55), MAT.solid), mesh(weld(band), MAT.shiny)); o.scale.y = 0.92; o.rotation.x = 0.2; return o;
+}
+/** Качечка з тиру: дивиться праворуч. */
+export function duck(i) {
+  const c = TONES[i], l = LIGHT[i], body = sph(80, 60).clone(), p = body.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), t = clamp((-x - 0.35) / 0.65); p.setXYZ(k, x * 1.12, y * 0.68 * (1 - t * 0.35) + t * t * 0.5, z * 0.72 * (1 - t * 0.5)); } body.computeVertexNormals();
+  const eye = [-1, 1].map((k) => [put(sph(20, 14), '#ffffff', [0.8, 0.98, k * 0.36], [0.13, 0.17, 0.09]), put(sph(16, 12), '#1b2350', [0.85, 0.97, k * 0.41], [0.075, 0.105, 0.06]), put(sph(10, 8), '#ffffff', [0.88, 1.02, k * 0.455], 0.03)]);
+  const wing = [-1, 1].map((k) => [put(sph(30, 20), l, [-0.16, 0.06, k * 0.66], [0.52, 0.32, 0.14], [0, k * 0.12, 0.22]), put(sph(24, 16), c, [-0.24, 0.1, k * 0.76], [0.32, 0.19, 0.09], [0, k * 0.12, 0.22])]);
+  const o = group(mesh(shade(weld(put(body, c), put(sph(60, 44), c, [0.58, 0.88, 0], 0.53), put(sph(24, 16), l, [0.46, -0.2, 0], [0.62, 0.42, 0.6]), wing, put(cap(0.07, 0.16), c, [0.44, 1.42, 0], 1, [0, 0, 0.5]), put(cap(0.055, 0.12), c, [0.6, 1.44, 0], 1, [0, 0, 0.05])), 0.5), gloss), mesh(weld(put(sph(30, 18), '#ff9a1f', [1.16, 0.84, 0], [0.3, 0.09, 0.23]), put(sph(30, 18), '#f57c00', [1.1, 0.76, 0], [0.24, 0.07, 0.18]), eye, [-1, 1].map((k) => put(sph(14, 10), '#ff8fb0', [0.72, 0.76, k * 0.45], [0.11, 0.075, 0.05]))), MAT.shiny)); o.rotation.y = -0.5; return o;
+}
+/** Рогатка, що дивиться вгору. */
+export function sling() {
+  const wood = '#b8743a', arm = (k) => { const pts = round([[0, -0.3], [k * 0.12, -0.02], [k * 0.5, 0.2], [k * 0.64, 0.6], [k * 0.64, 0.98]], 4, false), g = pts.slice(1).map((v, n) => { const w = pts[n], d = Math.hypot(v[0] - w[0], v[1] - w[1]); return put(cap(0.15, d), wood, [(v[0] + w[0]) / 2, (v[1] + w[1]) / 2, 0], 1, [0, 0, Math.atan2(v[1] - w[1], v[0] - w[0]) - 1.5708]); }); return [g, put(sph(20, 14), '#d08f50', [k * 0.64, 1, 0], 0.17), put(ring(0.055, TAU, 24), '#e5383b', [k * 0.64, 0.8, 0], [0.17, 0.17, 1], [1.5708, 0, 0])]; };
+  const band = [-1, 1].map((k) => rope(new T.Vector3(k * 0.64, 0.8, 0.14), new T.Vector3(k * 0.16, 0.24, 0.5), 0.035)).map((g) => { const a = g.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, 0.75, 0.04, 0.06); return g; });
+  return group(mesh(shade(weld(arm(-1), arm(1), put(cap(0.17, 0.95), wood, [0, -0.62, 0]), put(cap(0.2, 0.42), '#2f6fe0', [0, -0.78, 0]), [0, 1, 2].map((k) => put(ring(0.025, TAU, 30), '#7fb0ff', [0, -0.6 - k * 0.18, 0], [0.205, 0.205, 1], [1.5708, 0, 0]))), 0.45), MAT.shiny), mesh(weld(band, put(sph(20, 12), '#7a3b1c', [0, 0.22, 0.52], [0.2, 0.13, 0.06])), MAT.solid));
+}
+/** Змійка для мініатюри. */
+export function snake() {
+  const parts = [], N = 34, way = (t) => [-1.15 + t * 2.1, 0.42 * Math.sin(t * 9.2) - 0.25 + t * 0.35]; for (let k = 0; k < N; k++) { const t = k / (N - 1), [x, y] = way(t), r = 0.13 + 0.2 * Math.min(1, t * 2.4); parts.push(put(sph(26, 18), k % 6 < 3 ? '#37b653' : '#a7e36a', [x, y, 0], r)); }
+  const [x, y] = way(1), eyes = [-1, 1].map((k) => [put(sph(20, 14), '#ffffff', [x + k * 0.19 + 0.04, y + 0.36, 0.34], [0.17, 0.2, 0.14]), put(sph(16, 12), '#1b2350', [x + k * 0.17 + 0.07, y + 0.36, 0.45], [0.085, 0.115, 0.06]), put(sph(14, 10), '#ff8fb0', [x + k * 0.3, y + 0.05, 0.38], [0.09, 0.06, 0.04])]);
+  return group(mesh(shade(weld(parts, put(sph(50, 36), '#37b653', [x, y + 0.12, 0.05], [0.5, 0.46, 0.44])), 0.45), gloss), mesh(weld(eyes, put(box(0.05, 0.26, 0.03, 0.01), '#e5383b', [x + 0.08, y - 0.34, 0.36], 1, [0.3, 0, 0.1])), MAT.shiny));
+}
+/** Картка, розрізана навпіл: мініатюра гри «Розріж». */
+export function halves() {
+  const half = (k) => { const pts = k < 0 ? [[-1, -0.72], [0.12, -0.72], [-0.3, 0.72], [-1, 0.72]] : [[0.12, -0.72], [1, -0.72], [1, 0.72], [-0.3, 0.72]], g = group(mesh(shade(weld(put(flat(pts, 0.16, 0.05), '#2f7ff0', [0, 0, -0.06], [1.08, 1.1, 1]), put(flat(pts, 0.16, 0.04), '#ffffff', [0, 0, 0.06], [0.9, 0.88, 1])), 0.4), gloss)); g.position.x = k * 0.2; g.position.y = k * 0.13; g.rotation.z = k * -0.12; return g; };
+  const o = group(half(-1), half(1), mesh(put(cap(0.035, 2.4), '#fff3a8', [-0.09, 0, 0.3], 1, [0, 0, 0.29]), MAT.lamp)); o.rotation.y = -0.25; return o;
+}

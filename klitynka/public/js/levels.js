@@ -1,6 +1,6 @@
 // Легший і складніший рівні: сайт сам робить з основного змісту інший варіант, а вчитель за бажання його править.
 import { $ } from './i18n.js';
-import { PICS } from './pics.js';
+import { PICS, bare } from './pics.js';
 import { sizesOf } from './dots-by.js';
 import { DIFFS } from './scenes-by.js';
 
@@ -18,7 +18,7 @@ function extra(x, rights, n, taken) {
 const fewer = (x, n) => { const wrong = x.options.map((o, k) => [o, k]).filter(([o, k]) => k !== x.correct && o).slice(0, n - 1), keep = [...wrong.map(([o]) => o)]; keep.splice(Math.min(x.correct, keep.length), 0, x.options[x.correct]); return { ...x, options: keep, correct: Math.min(x.correct, wrong.length) }; };
 const half = (n, least) => Math.max(least, Math.ceil(n * 0.6));
 const spares = (used, n) => Object.keys(PICS).filter((p) => !used.includes(p)).slice(40, 40 + n);
-const len = (w) => [...String(w)].length;
+const len = (w) => [...bare(w)].length;
 const KEY = { match: 'pairs', flash: 'pairs', typing: 'pairs', anagram: 'pairs', guess: 'pairs', crossword: 'pairs', twins: 'pairs', truefalse: 'statements', multi: 'choices', rank: 'ranks', phrase: 'phrases', wordsearch: 'find', labels: 'marks', links: 'links', trace: 'glyphs' };
 const LEAST = { match: 2, flash: 2, typing: 2, anagram: 2, guess: 2, crossword: 2, twins: 2, wordsearch: 2, labels: 2, links: 2 };
 /** Види, де варіанти відповіді добирає сам сайт, тож їхню кількість можна змінити. */
@@ -73,7 +73,7 @@ export function levelOf(type, base, level, kid = false) {
   } else if (type === 'gaps') {
     if (easy) { let n = 0; c.text = c.text.replace(/\[([^[\]]+)\]/g, (m, w) => (n++ % 2 ? w : m)); if (n > 1) say($('Половину слів уже вставлено')); }
     else { const had = new Set([...c.text.matchAll(/\[([^[\]]+)\]/g)].map((m) => flat(m[1]))); let n = 0, left = Math.max(2, had.size), depth = 0;
-      c.text = c.text.replace(/\[[^\]]*\]|[\p{L}’'ʼ]{5,}/gu, (m) => { if (m[0] === '[' || !left || had.has(flat(m)) || n++ % 3 !== 1) return m; had.add(flat(m)); left--; depth++; return `[${m}]`; }); if (depth) say($`Додано пропусків: ${depth}. Перегляньте, чи вдалі`); }
+      c.text = c.text.replace(/\[[^\]]*\]|my:[a-f0-9]{32}|[\p{L}’'ʼ]{5,}/gu, (m) => { if (m[0] === '[' || m.startsWith('my:') || !left || had.has(flat(m)) || n++ % 3 !== 1) return m; had.add(flat(m)); left--; depth++; return `[${m}]`; }); if (depth) say($`Додано пропусків: ${depth}. Перегляньте, чи вдалі`); }
   } else if (KEY[type]) {
     const k = KEY[type], n = c[k].length;
     if (easy) {
@@ -86,7 +86,7 @@ export function levelOf(type, base, level, kid = false) {
         if (c[k].length < n) say(size ? $`Лишилися найкоротші: ${c[k].length} з ${n}` : $`Завдань менше: ${c[k].length} з ${n}`);
       }
     } else if (type === 'trace') { const g = c.glyphs[0] ?? '', row = /\d/.test(g) ? '0123456789' : /[A-Z]/.test(g) ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЮЯ', more = [...row].filter((x) => !c.glyphs.includes(x)).slice(0, 4); if (n) { c.glyphs = [...c.glyphs, ...more].slice(0, 20); say($`Додано: ${more.join(' ')}`); }
-    } else if (type === 'flash') { c.pairs = c.pairs.map((p) => ({ ...p, a: p.b.slice(0, 120), b: p.a })); say($('Картки перевернуто: спершу видно пояснення, а згадати треба слово'));
+    } else if (type === 'flash') { c.pairs = c.pairs.map((p) => ({ ...p, a: p.b.includes('my:') ? p.b : p.b.slice(0, 120), b: p.a })); say($('Картки перевернуто: спершу видно пояснення, а згадати треба слово'));
     } else if (type === 'wordsearch') { c.veil = true; say($('У списку видно лише перші літери слів'));
     } else if (type === 'multi') { const pool = c.choices.flatMap((x) => x.right.map((i) => x.options[i])); let added = 0; c.choices = c.choices.map((x) => { const full = x.options.filter((o) => o.trim()); if (full.length < 3 || x.right.length === 0) return x; const more = extra(x, pool.filter((v) => !full.includes(v)), Math.min(2, 8 - x.options.length), full); added += more.length; return { ...x, options: [...x.options, ...more] }; }); if (added) say($('Додано неправильні варіанти. Перегляньте, чи всі підходять')); }
   }

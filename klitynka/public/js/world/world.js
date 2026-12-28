@@ -92,7 +92,7 @@ export class World {
     this.land(th, game === 'race'); this.plant(th, R, game === 'race');
     this.far = new T.Group(); scene.add(this.far); this.backdrop(th, R);
     this.air = air(th.air, low); scene.add(this.air);
-    this.pets = Array.from({ length: low ? 2 : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); this.flock = new T.Group(); this.flock.add(...this.pets); scene.add(this.flock);
+    this.pets = Array.from({ length: low ? Math.min(2, th.critters[1]) : th.critters[1] }, (_, i) => critter(th.critters[0], i, th.critters[2])); this.flock = new T.Group(); if (this.pets.length) this.flock.add(...this.pets); scene.add(this.flock);
     this.sparks();
     // Герой: свій у учня, інакше той, кого обрав учитель.
     if (hero) { const h = makeHero(game === 'cake' ? cook(hero) : hero); const on = { race: ride ?? 'kart', train: 'train', flight: 'craft', climb: null, garden: null, band: null, dig: null, cake: null, art: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
@@ -120,7 +120,7 @@ export class World {
     if (th.own) for (let i = 0; i < p.count; i++) p.setZ(i, lerp(-5, 9, (p.getZ(i) + 39) / 48));
     // Для розкопок передній край землі зрізано: далі видно, що під нею.
     if (this.game === 'dig') for (let i = 0; i < p.count; i++) if (p.getZ(i) > -0.55) { p.setZ(i, -0.55); p.setY(i, 0); }
-    g.computeVertexNormals(); this.ground = new T.Mesh(g, groundMaterial(th, race)); this.ground.receiveShadow = true; this.scene.add(this.ground);
+    g.computeVertexNormals(); this.ground = new T.Mesh(g, th.own && this.game === 'none' ? new T.ShadowMaterial({ opacity: 0.3 }) : groundMaterial(th, race)); this.ground.receiveShadow = true; this.scene.add(this.ground);
   }
   /** Розсипає рослини шматками по 36 кроків: камера малює лише ті, що видно. */
   plant(th, R, race) {

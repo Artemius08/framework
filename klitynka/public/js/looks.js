@@ -40,12 +40,22 @@ export const PICKS = { cards: [$('Картки'), $('Звичайні кнопк
   goal: [$('Футбол'), $('Забий гол у мішень із відповіддю'), 'ball'], eggs: [$('Яйця'), $('Розбий яйце, з якого вилупиться малюк'), 'egg-1'], rocks: [$('Астероїди'), $('Влуч ракетою в потрібний астероїд'), 'ship'], potion: [$('Зілля'), $('Вилий у казан правильне зілля'), 'potion-4'],
   doors: [$('Двері'), $('Відчини двері, за якими чекає друг'), 'door-0'], claw: [$('Хапайко'), $('Дістань лапою капсулу з відповіддю'), 'caps-3'], feed: [$('Смаколики'), $('Нагодуй пухнастика правильною відповіддю'), 'yum-0'], chase: [$('Гонитва'), $('Добіжи лабіринтом до відповіді й не попадися привидикам'), 'ghost-1'],
   hoops: [$('Баскетбол'), $('Закинь м’яч у кошик із відповіддю'), 'basket'], pads: [$('Латаття'), $('Перестрибни на листок із відповіддю'), 'lily-3'], bowling: [$('Боулінг'), $('Збий кеглі біля правильної відповіді'), 'bowl'], circus: [$('Цирк'), $('Вистрель героєм з гармати в потрібний обруч'), 'circus-1'], wagons: [$('Паровозик'), $('Причепи вагон із правильною відповіддю'), 'loco'],
-  road: [$('Траса'), $('Заїдь машинкою на смугу з відповіддю'), 'kart-a'] };
+  road: [$('Траса'), $('Заїдь машинкою на смугу з відповіддю'), 'kart-a'],
+  catch: [$('Дощ відповідей'), $('Лови кошиком правильне, решту пропускай'), 'wicker'], shoot: [$('Тир'), $('Збий з рогатки правильну качечку'), 'duck-1'], collect: [$('Збирання в польоті'), $('Лети й збирай правильне, решту оминай'), 'plane'], slice: [$('Розріж'), $('Розріж у повітрі правильну картку'), 'halves'], snake: [$('Змійка'), $('Доповзи до правильного й не зачепи зайвого'), 'snake'] };
+/** Ігри, де відповіді рухаються, а учень ловить, збиває чи збирає правильні. Лише в них можна зібрати й кілька. */
+export const FIELDS = ['catch', 'shoot', 'collect', 'slice', 'snake'];
 /** Шаблони, де відповідь обирають із варіантів. Лише для них є кульки, рибки та інше. */
 export const canPick = (type) => ['quiz', 'truefalse', 'wheel', 'count', 'pics', 'compare', 'pattern', 'shadow', 'letter', 'sums'].includes(type);
 
+/** Чи пасує спосіб відповідати до шаблону. */
+export const fits = (type, pick) => pick === 'cards' || canPick(type) || (type === 'multi' && FIELDS.includes(pick));
+
+/** Оформлення для іншого виду вправи: гра, якої там немає, поступається звичайним кнопкам, а решта лишається. */
+export const suit = (look, type, kid) => (fits(type, look.pick) ? look : { ...look, pick: 'cards', game: kid ? 'quest' : 'none' });
+
 /** Гра у вправі завжди одна: або нею відповідають (кульки, футбол), або герой діє після кожної відповіді (пригода, сад). */
-export const playsOf = (type) => ({ ...(canPick(type) && Object.fromEntries(Object.entries(PICKS).filter(([k]) => k !== 'cards'))), ...GAMES });
+const FIELD_PLAYS = Object.fromEntries(FIELDS.map((k) => [k, PICKS[k]]));
+export const playsOf = (type) => ({ ...(type === 'multi' && FIELD_PLAYS), ...(canPick(type) && Object.fromEntries(Object.entries(PICKS).filter(([k]) => k !== 'cards'))), ...GAMES });
 export const playOf = (look) => (look.pick !== 'cards' ? look.pick : look.game);
 export const asPlay = (k) => (Object.hasOwn(GAMES, k) ? { pick: 'cards', game: k } : { pick: k, game: 'none' });
 

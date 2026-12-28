@@ -67,7 +67,7 @@ for (const [n, a] of [...acts.filter((x) => x.school).slice(0, 7).entries(), ...
   }
 }
 // Папки та вправи, якими поділилася інша вчителька.
-for (const [name, fits] of [['Українська та англійська', /мова/i], ['Дошкільнята', null]]) {
+for (const [name, fits] of [['Українська та англійська', /мова/i], ['Завдання з картинками', null]]) {
   const f = db.insert('INSERT INTO folders (teacher_id,name,created) VALUES (?,?,?)', teacher, name, now);
   for (const x of acts) if (fits ? x.school && fits.test(x.subject) : !x.school) db.run('UPDATE activities SET folder = ? WHERE id = ?', f, x.id);
 }

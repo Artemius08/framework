@@ -142,3 +142,16 @@ test('розмальовка: перевірка, картинка, переро
   cleanContent('paint', made.content); assert.equal(convert('paint', c, 'groups').n, 3); assert.equal(convert('paint', c, 'typing'), null);
   for (const o of [{ ops: ['add', 'sub'], max: 10 }, { ops: ['mul'], max: 100 }, { ops: ['div'], max: 20 }, { ops: ['add', 'sub', 'mul', 'div'], max: 1000 }]) { const l = alike({ ...o, n: 16 }); assert.ok(l.length > 5); assert.ok(cleanContent('paint', contentOf('paint', l, false)).groups.length <= 6); }
 });
+
+test('розмальовка: номер завдання дорівнює номеру відповіді, доки вчитель не попросив перемішати', async () => {
+  const { cleanContent, viewOf } = await import('../server/content.js'), groups = ['5', '6', '7', '8'].map((name, k) => ({ name, words: [`${name} + 0`, ...(k ? [] : ['4 + 1'])] }));
+  const v = viewOf('paint', cleanContent('paint', { art: 'butterfly', groups }), 3); assert.equal(v.mix, false);
+  for (const x of v.items) { const k = v.groups.findIndex((g) => x.prompt === `${g} + 0`); if (k >= 0) assert.equal(String(x.n).match(/^\d+/)[0], String(k + 1), x.prompt); }
+  const m = viewOf('paint', cleanContent('paint', { art: 'butterfly', mix: true, groups }), 3); assert.equal(m.mix, true); assert.deepEqual(m.items.map((x) => x.n), [1, 2, 3, 4, 5]);
+});
+test('ігри, де ловлять правильне: придатні для варіантів і «Кількох правильних», а після зміни виду зайва гра зникає', async () => {
+  const { FIELDS, PICKS, fits, suit, playsOf } = await import('../public/js/looks.js');
+  assert.equal(FIELDS.length, 5);
+  for (const k of FIELDS) { assert.ok(PICKS[k] && fits('quiz', k) && fits('multi', k) && !fits('crossword', k), k); assert.ok(playsOf('multi')[k] && playsOf('quiz')[k], k); }
+  assert.ok(!playsOf('multi').hoops); assert.equal(suit({ pick: 'snake', game: 'none' }, 'multi').pick, 'snake'); assert.deepEqual(suit({ pick: 'snake', game: 'none' }, 'crossword', false), { pick: 'cards', game: 'none' });
+});

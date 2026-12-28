@@ -1,6 +1,7 @@
 // «Розфарбуй за відповідями»: малюнок на полотні, фарби з відповідями й пензель.
 import { $ } from './i18n.js';
 import { h, s, rich } from './ui.js';
+import { bare, named, hasOwn } from './pics.js';
 import { ARTS, PAINTS, artFor } from './arts.js';
 
 const sprite = (n) => h('img', { src: `/game/${n}.webp`, alt: '', width: 150, height: 150, draggable: 'false' });
@@ -42,14 +43,14 @@ export function painted(art, paints = null) { const c = canvas(art); ARTS[artFor
 
 export function paint(view, { send, results, after, tap }) {
   const { items, groups, paints } = view, c = canvas(view.art, view.flags), left = () => items.filter((x) => !results.has(x.i));
-  const owner = new Map(items.flatMap((x, n) => x.cells.map((k) => [k, { x, n }])));
+  const owner = new Map(items.flatMap((x) => x.cells.map((k) => [k, { x }])));
   let now = null, busy = false;
   const ask = h('div', { class: 'pt-ask', 'aria-live': 'polite' }), brush = h('span', { class: 'pt-brush', 'aria-hidden': 'true' }, sprite('brush'));
-  const pots = groups.map((g, i) => h('button', { type: 'button', class: 'pt-pot', 'data-n': i + 1, 'aria-label': $`Відповідь ${g}, фарба ${PAINTS[paints[i]][0]}`, onclick: () => use(i) }, sprite(`pot-${paints[i]}`), h('b', null, rich(g))));
+  const pots = groups.map((g, i) => h('button', { type: 'button', class: 'pt-pot', 'data-n': i + 1, 'aria-label': $`Відповідь ${named(g)}, фарба ${PAINTS[paints[i]][0]}`, onclick: () => use(i) }, sprite(`pot-${paints[i]}`), h('b', null, rich(g))));
   const choose = (x) => {
     now = x; for (const p of c.parts) p.el.classList.remove('now');
     if (x) for (const k of x.cells) c.parts[k].el.classList.add('now');
-    ask.replaceChildren(...(x ? [h('span', { class: 'pt-n' }, String(items.indexOf(x) + 1)), h('span', { class: 'pt-q' }, rich(x.prompt))] : [h('span', { class: 'pt-q' }, $`Готово: ${c.name.toLowerCase()}!`)]));
+    ask.replaceChildren(...(x ? [h('span', { class: 'pt-n' }, String(x.n)), h('span', { class: 'pt-q' }, rich(x.prompt))] : [h('span', { class: 'pt-q' }, $`Готово: ${c.name.toLowerCase()}!`)]));
   };
   /** Зафарбувати частини за результатом. Коли правильну відповідь не показують, лишається обрана фарба. */
   const settle = (x, r) => {
@@ -70,8 +71,8 @@ export function paint(view, { send, results, after, tap }) {
     const rest = left(); choose(rest.find((y) => items.indexOf(y) > items.indexOf(x)) ?? rest[0] ?? null); done(); after(r);
   }
   const done = () => { const all = !left().length; root.classList.toggle('done', all); for (const b of pots) b.disabled = all; };
-  for (const [k, { x, n }] of owner) {
-    c.label(k, String(n + 1)); const { el } = c.parts[k];
+  for (const [k, { x }] of owner) {
+    c.label(k, String(x.n)); const { el } = c.parts[k];
     el.addEventListener('click', () => { if (!busy && !results.has(x.i)) { tap(); choose(x); } });
   }
   // З клавіатури: стрілки обирають частину, цифри — фарбу.
@@ -81,7 +82,7 @@ export function paint(view, { send, results, after, tap }) {
     if (step && now) { e.preventDefault(); const rest = left(); choose(rest.at((rest.indexOf(now) + step + rest.length) % rest.length)); } else if (n > 0 && n <= pots.length) { e.preventDefault(); use(n - 1); }
   };
   addEventListener('keydown', keys);
-  const root = h('div', { class: `pt n${groups.length} ${groups.some((g) => g.length > 6) ? 'wordy' : ''}` }, h('div', { class: 'pt-paper' }, c.svg), h('div', { class: 'pt-side' }, ask, h('div', { class: 'pt-pots', role: 'group', 'aria-label': $('Фарби з відповідями') }, pots)), brush);
+  const root = h('div', { class: `pt n${groups.length} ${view.mix ? 'mixed' : ''} ${groups.some(hasOwn) ? 'shots' : ''} ${groups.some((g) => bare(g).length > 6) ? 'wordy' : ''}` }, h('div', { class: 'pt-paper' }, c.svg), h('div', { class: 'pt-side' }, ask, h('div', { class: 'pt-pots', role: 'group', 'aria-label': $('Фарби з відповідями') }, pots)), brush);
   for (const x of items) if (results.has(x.i)) settle(x, results.get(x.i));
   choose(left()[0] ?? null); done(); return h('div', { class: 'pt-box' }, root);
 }

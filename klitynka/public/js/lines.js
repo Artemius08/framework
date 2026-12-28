@@ -25,7 +25,7 @@ export function line(lang, kind) {
   return (last[kind] = left[Math.floor(Math.random() * left.length)]);
 }
 
-export const cleanLine = (t) => String(t ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+export const cleanLine = (t) => String(t ?? '').replace(/my:[a-f0-9]{32}/g, ' ').normalize('NFC').replace(/\s+/g, ' ').trim();
 /** Ім’я файлу із записом: короткий відбиток тексту. crypto.subtle у класній мережі без https не працює, тому рахуємо самі. */
 export function lineId(lang, text) {
   let a = 0xdeadbeef, b = 0x41c6ce57;

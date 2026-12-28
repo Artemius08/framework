@@ -23,12 +23,12 @@ export const FOUND = ['/', '/training', '/worksheets', ...SHELVES.keys(), '/regi
 function about(path, share) {
   const site = $('Клітинка');
   if (path === '/') return { title: $('Клітинка: інтерактивні завдання для уроків'), text: $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.'), open: true };
-  if (path === '/training') return { title: `${$('Інтерактивні вправи для школи й підготовки до неї')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
-  if (path === '/worksheets') return { title: `${$('Робочі аркуші для дошкільнят: надрукувати безкоштовно')} – ${site}`, text: $('Оберіть лічбу, логіку, увагу чи літери, і сайт складе зошит із картинками. Можна надрукувати або зберегти як PDF. Без реєстрації.'), open: true };
+  if (path === '/training') return { title: `${$('Готові інтерактивні завдання')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
+  if (path === '/worksheets') return { title: `${$('Робочі аркуші з картинками: надрукувати безкоштовно')} – ${site}`, text: $('Оберіть лічбу, логіку, увагу чи літери, і сайт складе зошит із картинками. Можна надрукувати або зберегти як PDF. Без реєстрації.'), open: true };
   const shelf = SHELVES.get(path);
   if (shelf) return inLang(shelf.lang, () => {
     const n = shelf.items.length, what = shelf.kind === 'grade' ? [...new Set(shelf.items.map((a) => a.subject))] : shelf.items.map((a) => a.title.replace(/^(НМТ|Зимові свята|Winter holidays): /, '').replace(/, [\d–-]+ клас.*/, ''));
-    return { title: `${shelfTitle(shelf)} – ${$('Клітинка')}`, text: shelf.kind === 'kid' ? $`Завдання для дошкільнят: ${n}. Лічба, літери, логіка, увага. Грайте онлайн або друкуйте робочі аркуші безкоштовно, без реєстрації.` : cut($`Готові вправи: ${n}. ${what.slice(0, 6).join(', ')}. Відкриваються одразу, без реєстрації.`, 200), open: true, only: shelf.lang, list: shelf.items, name: shelfTitle(shelf) };
+    return { title: `${shelfTitle(shelf)} – ${$('Клітинка')}`, text: shelf.kind === 'kid' ? $`Завдання з картинками: ${n}. Лічба, літери, логіка, увага. Грайте онлайн або друкуйте робочі аркуші безкоштовно, без реєстрації.` : cut($`Готові вправи: ${n}. ${what.slice(0, 6).join(', ')}. Відкриваються одразу, без реєстрації.`, 200), open: true, only: shelf.lang, list: shelf.items, name: shelfTitle(shelf) };
   });
   if (path === '/register/teacher') return { title: `${$('Кабінет вчителя')} – ${site}`, text: $('Створюйте вправи, задавайте їх класу й бачте, хто що засвоїв. Почати можна безкоштовно.'), open: true };
   const info = { '/pricing': [$('Тарифи'), $('Що безкоштовно, а що дає повний тариф. Готові вправи відкриті всім, учні не платять ніколи.')], '/help': [$('Довідка'), $('Відповіді для вчителів, учнів і батьків: як почати, задати вправу, провести гру й відновити пароль.')],
@@ -40,7 +40,7 @@ function about(path, share) {
   if (a) {
     return inLang(a.lang, () => {
       const k = kind(a.type), first = itemsOf(a.type, a.content).slice(0, 3).map((x) => x.prompt).join(' · ');
-      return { title: `${a.title}: ${k.name.toLowerCase()} – ${$('Клітинка')}`, text: cut(KID_TYPES[a.type] ? $`Вправа для дошкільнят: ${k.text}. Грайте онлайн або надрукуйте аркуш.` : $`Інтерактивна вправа, ${a.subject}. ${k.text}. ${first}`, 180), open: true, only: a.lang, bg: a.look?.bg, lesson: { name: a.title, about: a.subject } };
+      return { title: `${a.title}: ${k.name.toLowerCase()} – ${$('Клітинка')}`, text: cut(KID_TYPES[a.type] ? $`Завдання з картинками: ${k.text}. Грайте онлайн або надрукуйте аркуш.` : $`Інтерактивна вправа, ${a.subject}. ${k.text}. ${first}`, 180), open: true, only: a.lang, bg: a.look?.bg, lesson: { name: a.title, about: a.subject } };
     });
   }
   const code = /^\/s\/([A-Z2-9]{8})$/.exec(path);

@@ -630,3 +630,19 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 /* П’ять варіантів малюкові: три зверху, два посередині під ними, а не один самотній. */
 .kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many)){grid-template-columns:repeat(6,minmax(0,74px))}.kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many))>*{grid-column:span 2}.kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many))>:nth-child(4){grid-column:2/span 2}
 @media(max-width:640px){.kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many)){gap:12px}}
+
+/* Фото замість тексту: у запитанні, на картці, у відповіді */
+.pic.photo{width:auto;height:3.2em;max-width:100%;object-fit:contain;border-radius:.4em;vertical-align:middle;margin:.12em .2em}.pic.photo.solo{height:5em;margin:0}
+.qpic.shot{width:100%;border:0;background:none;padding:0;cursor:zoom-in;font:inherit}.qpic.shot .pic{background:#fff;max-height:min(46vh,340px);box-shadow:var(--lift)}.live .qpic.shot .pic{max-height:170px}
+.zoomed{border:0;padding:0;margin:auto;background:none;max-width:96vw;max-height:96vh;overflow:visible;cursor:zoom-out}.zoomed::backdrop{background:#0b153ad9}.zoomed .pic{display:block;width:auto;height:auto;min-width:min(70vw,600px);max-width:96vw;max-height:94vh;object-fit:contain;border-radius:14px;background:#fff}.zoomed .cross{position:absolute;top:10px;right:10px;width:46px;height:46px;font-size:1.6rem}
+.opt .photo{height:110px}.live .opt .photo{height:70px}.tile .photo.solo,.slot .photo.solo{height:84px}.slots .p .photo{height:92px;margin:auto;background:#fff}.live .tile .photo,.live .slot .photo,.live .slots .p .photo{height:58px}.gaptext .slot .photo{height:52px}.gaptext>.photo{height:120px}
+.group .done .photo{height:72px}.group h3 .photo{height:76px;background:#fff}.ranks .photo{height:84px}.ranks .photo.solo{height:104px}.tick .photo{height:84px}.tick .photo.solo{height:120px}.flashcard .pic.photo{height:46%;max-height:190px}.flashcard .pic.photo.solo{height:auto;width:auto;max-height:82%;max-width:92%}
+.clue .photo{display:block;height:130px;margin-top:6px}.clues .photo{height:54px}.findlist .photo{height:78px}.findlist li:has(.photo){border-radius:16px}.pin:has(.photo){height:auto;padding:3px 5px;border-radius:12px}.pin .photo.solo,.pin .photo{height:52px;margin:0}
+.pt-q .photo{height:92px}.pt-pot b:has(.photo){padding:4px}.pt-pot .photo{height:60px}.twinbox .face .photo{height:46%}.basket b .photo{height:60px}.q .photo{height:6.2em;max-height:38vh}.told .photo,.review .pic.photo{height:4em}.word .photo{height:54px}.hinted .photo,.why .photo{height:7em;display:block;margin-top:6px}
+.lab .photo{height:74px}.l-q h1 .photo{height:auto;max-height:34vh}.l-opt .photo{height:clamp(70px,13vh,150px)}.l-right .photo,.l-msg .photo{height:clamp(90px,20vh,220px)}.wt-ask .photo{height:3.6em}
+
+/* На весь екран завдання важливіше за краєвид: герой лишається видимим, а поле стає більшим. */
+.zen .stage.stage.w3-soon{padding-bottom:clamp(84px,17vh,230px)}.zen .stage.stage.stage:has(.f-field){padding-bottom:18px}
+.opt>.photo,.opt>span:has(>.photo){min-width:0;flex:0 1 auto}.opt>span>.photo{max-width:100%}
+.pictured .opts .opt:has(>kbd)>.pic,.pictured .opt.opt:has(>kbd)>.pic{max-width:calc(100% - 56px);object-fit:contain}
+.pickscroll{max-height:min(420px,calc(100dvh - 400px))!important}

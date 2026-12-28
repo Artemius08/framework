@@ -3,13 +3,14 @@ import { h, s, btn, toast, clock, pl, picture, rich, stars, starsOf, gradeText }
 import { scale, levelOfGrade } from './scale.js';
 import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
-import { cleanLook } from './looks.js';
+import { cleanLook, FIELDS } from './looks.js';
 import { playMusic, stopMusic, sfx, isMuted, setMuted } from './audio.js';
-import { stageOf, track, effect, burst, toggleZen } from './stage.js';
+import { stageOf, track, effect, burst, toggleZen, zoom } from './stage.js';
 import { easy, easyTool } from './read.js';
 import { live, strip, has3d } from './game.js';
-import { arcade } from './arcade.js';
-import { learnNames, isPic, isOwn, picsSpeak } from './pics.js';
+import { arcade, dress } from './arcade.js';
+import { gather } from './rain.js';
+import { learnNames, isPic, isOwn, picsSpeak, nameOf, isLone, bare, named, hasOwn } from './pics.js';
 import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { rank, phrase, ticks } from './arrange.js';
 import { guess, twins } from './guess.js';
@@ -150,7 +151,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const out = h('p', { class: 'hinted', 'aria-live': 'polite' });
     const b = btn([picture('💡', '', ''), $('Підказка')], async () => {
       const x = await hint(item().i, options);
-      if (x.drop?.length) { ondrop(x.drop); out.textContent = view.kid ? line(tongue, 'drop') : $('Зайві варіанти прибрано'); } else out.textContent = view.kid && !x.own ? line(tongue, 'again') : x.text ?? '';
+      if (x.drop?.length) { ondrop(x.drop); out.textContent = view.kid ? line(tongue, 'drop') : $('Зайві варіанти прибрано'); } else out.replaceChildren(...rich(view.kid && !x.own ? line(tongue, 'again') : x.text ?? ''));
       if (view.kid) say(out.textContent);
       if (options) b.hidden = true;
     }, 'hint');
@@ -169,6 +170,11 @@ export function player(view, { check, finish, hint = null, left = null, answered
     tick = setInterval(step, 500); step();
   }
 
+  /** Запитання, у якому є лише картинка, показуємо великою картинкою, а не рядком тексту. */
+  const lift = (x) => (!view.kid && x.prompt && !x.pic && isLone(x.prompt) && (x.kind ?? view.type) !== 'flash' ? { ...x, prompt: '', pic: x.prompt } : x);
+  /** Картинка запитання. Своє фото можна збільшити: на ньому буває дрібний текст. */
+  const shotOf = (p) => (isOwn(p) ? h('button', { type: 'button', class: 'qpic shot', 'aria-label': $`Збільшити: ${nameOf(p)}`, title: $('Збільшити'), onclick: () => zoom(p) }, picture(p)) : h('div', { class: 'qpic' }, picture(p)));
+
   // ── По одному запитанню ──
   function sequential(chosen) {
     const left = view.items.filter(({ i }) => !results.has(i));
@@ -178,13 +184,13 @@ export function player(view, { check, finish, hint = null, left = null, answered
       body.replaceChildren(h('p', { class: 'q mid-q' }, $`Залишилося ${pl(left.length, $('запитання'), $('запитання'), $('запитань'))}`), wheel(left, sequential, () => { if (loud && !quiet) sfx('tap'); }));
       return;
     }
-    const next = chosen ?? left[0];
+    const next = lift(chosen ?? left[0]);
     // У роботі над помилками кожен пункт має власний вид.
     const kind = next.kind ?? view.type;
     current = next.i; drawCells(); tongue = next.lang ?? view.lang ?? 'uk'; picsSpeak(tongue);
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
     // Запитання, яке вчитель начитав: його можна послухати, а в аудіюванні — лише почути.
-    const voiced = !view.kid && !!next.prompt && hasVoice(tongue, next.prompt), ear = voiced && look.hear === 'ear' && kind !== 'flash', ask = h('p', { class: 'q' }, ear ? $('Послухайте й дайте відповідь') : rich(next.prompt ?? ''));
+    const voiced = !view.kid && !!next.prompt && hasVoice(tongue, next.prompt), ear = voiced && look.hear === 'ear' && kind !== 'flash', ask = h('p', { class: 'q' }, ear ? $('Послухайте й дайте відповідь') : rich(next.prompt ?? '')); ask.hidden = !ear && !next.prompt;
     let busy = false;
     let shown = null;
     const answer = async (value, paint) => {
@@ -199,18 +205,18 @@ export function player(view, { check, finish, hint = null, left = null, answered
       if (kind === 'flash') { if (last || dead()) end(); else sequential(); return; }
       onward(fb, r, () => sequential(), last, told);
     };
-    const area = kind === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : kind === 'anagram' ? anagram(next, answer) : kind === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.puzzle ? puzzle(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.dots ? dots(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.diff ? spot(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.cards ? order(next, answer) : next.slots ? guess(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.steps ? rank(next, answer) : next.ticks ? ticks(next, answer) : next.words ? phrase(next, answer) : options(next, answer);
+    const area = kind === 'flash' ? flash(next, answer, () => { if (loud && !quiet) sfx('tap'); }) : kind === 'anagram' ? anagram(next, answer) : kind === 'typing' ? typing(answer) : next.glyph ? trace(next, answer) : next.maze ? maze(next, answer) : next.puzzle ? puzzle(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.dots ? dots(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.diff ? spot(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.cards ? order(next, answer) : next.slots ? guess(next, answer, (n) => { if (loud && !quiet) sfx(n); }) : next.steps ? rank(next, answer) : next.ticks ? (FIELDS.includes(look.pick) ? gather(look.pick, { look, item: next, answer, kid: view.kid, faces: next.ticks.map((t) => (isLone(t) ? picture(t) : h('span', null, rich(t)))), wordy: next.ticks.some((t) => bare(t).length > 16), dress: (b) => dress(look.pick, look, b, next.i), sound: () => { if (loud && !quiet) sfx(look.pick); } }) : ticks(next, answer)) : next.words ? phrase(next, answer) : options(next, answer);
     const help = kind === 'flash' || next.glyph || next.maze || next.puzzle || next.dots || next.diff ? null : hintBtn(() => next, next.options?.map((o) => o.v ?? o), area.drop);
     // Поки картинки на виду, варіантів ще немає: інакше дитина дивилася б на них, а не запам’ятовувала.
     shown = next.scene?.peek ? peek(next.scene, (on) => { area.inert = !on; area.classList.toggle('pk-wait', !on); }, (n) => { if (loud && !quiet) sfx(n); }) : null;
-    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), shown ?? scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind === 'flash' ? voiced && h('div', { class: 'flash-say' }, sayBtn(next.prompt)) : voiced ? h('div', { class: 'askrow voiced' }, sayBtn(next.prompt), ask) : ask]), next.pic && h('div', { class: 'qpic' }, picture(next.pic)), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
+    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), shown ?? scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind === 'flash' ? voiced && h('div', { class: 'flash-say' }, sayBtn(next.prompt)) : voiced ? h('div', { class: 'askrow voiced' }, sayBtn(next.prompt), ask) : ask]), next.pic && shotOf(next.pic), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
     if (view.kid || voiced) say(next.prompt);
     // Коли час вийшов, пункт зараховується як помилка.
     if (!['flash'].includes(kind) && !next.glyph && !next.maze && !next.puzzle && !next.dots && !next.diff && !next.scene?.peek) startClock(() => answer(LATE, area.lock ?? (() => { area.inert = true; })));
     if (kind === 'typing' && root.isConnected) area.querySelector('input').focus();
   }
   const sayBtn = (t) => h('button', { type: 'button', class: 'say', 'aria-label': $('Послухати завдання'), onclick: () => speak(t, { lang: tongue, asked: true }) }, picture('🔊', '', ''));
-  const askRow = (t) => h('div', { class: 'askrow' }, sayBtn(t), h('p', { class: 'q' }, t));
+  const askRow = (t) => h('div', { class: 'askrow' }, bare(t) && sayBtn(t), h('p', { class: 'q' }, rich(t)));
   const scene = (x) => x && (x.sum ? sumScene(x.sum) : pictureScene(x));
   // Предмети стоять рівними рядами: шість — це три й три, а не п’ять та один самотній.
   const even = (n, alone) => ({ style: `--k:${n > 5 ? Math.ceil(n / 2) : alone ? n : n === 5 ? 3 : n === 4 ? 2 : n};--n:${n}` });
@@ -221,7 +227,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('span', { class: 'next', 'aria-label': $('Що далі?') }, '?')]);
   function options(item, answer) {
     const opts = item.options.map((o) => (typeof o === 'string' ? { v: o } : o));
-    const play = look.pick !== 'cards', drawn = (o) => o.pic || isPic(o.v) || isOwn(o.v);
+    const play = look.pick !== 'cards', drawn = (o) => o.pic || isLone(o.v), words = (o) => bare(o.text ?? o.v);
     let game = null, going = false;
     const choose = async (o, n) => {
       if (going) return;
@@ -241,12 +247,12 @@ export function player(view, { check, finish, hint = null, left = null, answered
       if (!done) { going = false; game?.back(n); }
     };
     const buttons = opts.map((o, n) => {
-      const face = [!view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : drawn(o) ? picture(o.pic ?? o.v) : h('span', null, o.text ?? o.v)];
-      return h('button', { class: play ? 'aop' : `opt ${o.pics ? 'many' : ''}`, type: 'button', style: !play && view.kid && !o.pics && !drawn(o) ? `--w:${Math.max(...String(o.text ?? o.v).split(/\s+/).map((w) => [...w].length))}` : null, 'aria-label': o.pics ? o.v : null, onclick: () => choose(o, n) }, play ? h('span', { class: `lab ${o.pics ? 'many' : ''}` }, face) : face);
+      const face = [!view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : drawn(o) ? picture(o.pic ?? o.v) : h('span', null, rich(o.text ?? o.v))];
+      return h('button', { class: play ? 'aop' : `opt ${o.pics ? 'many' : ''}`, type: 'button', style: !play && view.kid && !o.pics && !drawn(o) ? `--w:${Math.max(...words(o).split(/\s+/).map((w) => [...w].length))}` : null, 'aria-label': o.pics ? o.v : null, onclick: () => choose(o, n) }, play ? h('span', { class: `lab ${o.pics ? 'many' : ''}` }, face) : face);
     });
-    const size = (o) => (drawn(o) ? 0 : o.pics ? 99 : String(o.text ?? o.v).length);
-    if (play) game = arcade(look.pick, { look, buttons, kid: view.kid, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), bulky: !view.kid && opts.some((o) => size(o) && size(o) < 99 && String(o.text ?? o.v).split(/[\s-]+/).some((w) => w.length > 9)), long: opts.some((o) => !o.pics && size(o) > 48) });
-    const el = game?.el ?? h('div', { class: `opts ${opts.length === 4 ? 'four' : ''} ${!view.kid && opts.some((o) => isPic(o.v) || isOwn(o.v)) ? 'pictured' : ''}` }, buttons);
+    const size = (o) => (drawn(o) ? 0 : o.pics ? 99 : words(o).length + (hasOwn(o.v) ? 4 : 0));
+    if (play) game = arcade(look.pick, { look, buttons, kid: view.kid, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), bulky: !view.kid && opts.some((o) => size(o) && size(o) < 99 && words(o).split(/[\s-]+/).some((w) => w.length > 9)), long: opts.some((o) => !o.pics && size(o) > 48) });
+    const el = game?.el ?? h('div', { class: `opts ${opts.length === 4 ? 'four' : ''} ${!view.kid && opts.some((o) => isPic(o.v) || hasOwn(o.v)) ? 'pictured' : ''}` }, buttons);
     el.drop = (gone) => buttons.forEach((b, k) => { if (gone.includes(opts[k].v)) { b.disabled = true; b.classList.add('gone-opt'); } });
     el.lock = (r) => buttons.forEach((b, k) => { b.disabled = true; if (opts[k].v === r.answer) b.classList.add('y'); });
     return el;
@@ -308,7 +314,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       const r = await send(isGroups ? tile.item : target, isGroups ? target : tile.text);
       busy = false;
       if (!r) return;
-      picked = null; last = isGroups ? `${quoted(tile.text)}: ` : ''; settle(r); draw(r);
+      picked = null; last = isGroups ? `${bare(tile.text) ? quoted(bare(tile.text)) : $('Фото')}: ` : ''; settle(r); draw(r);
     };
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
     const over_ = { ondragover: (e) => { e.preventDefault(); } };
@@ -316,32 +322,32 @@ export function player(view, { check, finish, hint = null, left = null, answered
       const r = results.get(i);
       if (!r) return h('button', { type: 'button', class: 'slot', 'aria-label': $('Порожнє місце'), onclick: () => place(i), ...over_, ondrop: (e) => { e.preventDefault(); place(i); } });
       return h('button', { type: 'button', class: `slot ${r.saved ? 's' : r.correct ? 'y' : 'n'}`, disabled: true },
-        r.saved ? r.given : r.correct ? `✓ ${r.given}` : ['✗ ', h('s', null, r.given), r.answer && [' ', h('b', null, r.answer)]]);
+        r.saved ? rich(r.given) : r.correct ? ['✓ ', rich(r.given)] : ['✗ ', h('s', null, rich(r.given)), r.answer && [' ', h('b', null, rich(r.answer))]]);
     };
     function draw(r) {
       drawCells();
       const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.map((t) => h('button', {
         type: 'button', class: 'tile', draggable: 'true', 'aria-pressed': String(picked === t),
         onclick: () => { picked = picked === t ? null : t; draw(r); body.querySelector('.tile[aria-pressed=true]')?.focus(); },
-        ondragstart: (e) => { picked = t; e.dataTransfer.setData('text/plain', t.text); field.classList.add('armed'); },
-      }, t.text)));
+        ondragstart: (e) => { picked = t; e.dataTransfer.setData('text/plain', t.text); field.classList.add('armed'); }, 'aria-label': hasOwn(t.text) ? named(t.text) : null,
+      }, rich(t.text))));
       const field = isLabels
         ? h('div', { class: 'labelled' }, h('div', { class: 'on-pic' }, picture(view.pic), view.items.map((x, k) => {
           const g = results.get(x.i);
-          return h('button', { type: 'button', class: `pin ${g ? (g.saved ? 's' : g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${g.answer ?? g.given}` : $`${x.prompt}, порожня`, onclick: () => place(x.i), ...over_, ondrop: (e) => { e.preventDefault(); place(x.i); } }, g ? g.answer ?? g.given : String(k + 1));
+          return h('button', { type: 'button', class: `pin ${g ? (g.saved ? 's' : g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${named(g.answer ?? g.given)}` : $`${x.prompt}, порожня`, onclick: () => place(x.i), ...over_, ondrop: (e) => { e.preventDefault(); place(x.i); } }, g ? rich(g.answer ?? g.given) : String(k + 1));
         })))
         : view.type === 'match'
-        ? h('ul', { class: 'slots' }, view.items.map((x) => h('li', null, h('span', { class: 'p' }, x.prompt), slot(x.i))))
+        ? h('ul', { class: 'slots' }, view.items.map((x) => h('li', null, h('span', { class: 'p' }, rich(x.prompt)), slot(x.i))))
         : isGroups ? h('div', { class: 'groups' }, view.groups.map((g) => h('div', {
-          class: 'group', role: 'button', tabindex: 0, 'aria-label': $`Група ${g}`, onclick: () => place(g), ...over_,
+          class: 'group', role: 'button', tabindex: 0, 'aria-label': $`Група ${named(g)}`, onclick: () => place(g), ...over_,
           ondrop: (e) => { e.preventDefault(); place(g); },
           onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); place(g); } },
-        }, h('h3', null, g), view.items.filter((x) => results.get(x.i)?.given === g).map((x) => {
+        }, h('h3', null, rich(g)), view.items.filter((x) => results.get(x.i)?.given === g).map((x) => {
           const ok = results.get(x.i).correct;
-          if (results.get(x.i).saved) return h('span', { class: 'done' }, x.prompt);
-          return h('span', { class: `done ${ok ? 'y' : 'n'}` }, ok ? `✓ ${x.prompt}` : ['✗ ', h('s', null, x.prompt)]);
+          if (results.get(x.i).saved) return h('span', { class: 'done' }, rich(x.prompt));
+          return h('span', { class: `done ${ok ? 'y' : 'n'}` }, ok ? ['✓ ', rich(x.prompt)] : ['✗ ', h('s', null, rich(x.prompt))]);
         }))))
-          : h('div', { class: 'gaptext' }, view.parts.map((p) => (typeof p === 'string' ? p : slot(p.gap))));
+          : h('div', { class: 'gaptext' }, view.parts.map((p) => (typeof p === 'string' ? rich(p) : slot(p.gap))));
       field.classList.toggle('armed', !!picked);
       const all = results.size === total;
       body.replaceChildren(
@@ -349,7 +355,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
         ...(isGroups ? [all ? null : tiles, field] : [field, all ? null : tiles]).filter(Boolean),
         fb);
       if (all || (r && dead())) onward(fb, r, end, all);
-      else fb.replaceChildren(...(r ? [verdict(r, last), r.why && h('p', { class: 'why' }, r.why)].filter(Boolean) : [h('p', { class: 'soft small' }, $('Натисніть картку, а потім місце для неї, або перетягніть'))]));
+      else fb.replaceChildren(...(r ? [verdict(r, last), r.why && h('p', { class: 'why' }, rich(r.why))].filter(Boolean) : [h('p', { class: 'soft small' }, $('Натисніть картку, а потім місце для неї, або перетягніть'))]));
     }
     draw(null);
   }
@@ -409,5 +415,5 @@ function sheet(r, actions, praise) {
     r.review && h('ol', { class: 'review' }, r.review.map((x) => h('li', null,
       h('b', { class: x.correct ? '' : 'err', style: x.correct ? 'color:var(--ok)' : '', 'aria-label': x.correct ? $('Правильно') : $('Неправильно') }, x.correct ? '✓' : '✗'),
       h('div', null, h('div', { style: 'font-weight:550' }, rich(x.prompt)),
-        h('div', { class: 'small soft' }, x.given === null ? $('Без відповіді') : [$('Ваша відповідь: '), rich(x.given)], !x.correct && x.answer ? [$('. Правильно: '), rich(x.answer)] : ''), x.why && h('p', { class: 'why' }, picture('💡', 'inline', ''), x.why))))));
+        h('div', { class: 'small soft' }, x.given === null ? $('Без відповіді') : [$('Ваша відповідь: '), rich(x.given)], !x.correct && x.answer ? [$('. Правильно: '), rich(x.answer)] : ''), x.why && h('p', { class: 'why' }, picture('💡', 'inline', ''), rich(x.why)))))));
 }

@@ -1,6 +1,7 @@
 // Упорядкувати: розставити рядки по порядку й скласти речення зі слів.
 import { $ } from './i18n.js';
 import { h, s, rich } from './ui.js';
+import { bare, named, hasOwn } from './pics.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const STEP = ' → ';
@@ -22,7 +23,7 @@ export function rank(item, answer) {
     const next = d < 0 ? x.previousElementSibling : x.nextElementSibling; if (!next) return;
     slide(() => (d < 0 ? next.before(x) : next.after(x))); ends();
     const [up, down] = x.querySelectorAll('button'), b = d < 0 ? up : down; (b.disabled ? (d < 0 ? down : up) : b).focus({ preventScroll: true });
-    said.textContent = $`${x.dataset.v}: місце ${all().indexOf(x) + 1}`;
+    said.textContent = $`${named(x.dataset.v)}: місце ${all().indexOf(x) + 1}`;
   };
   const drag = (x, e) => {
     if (locked || e.button || e.target.closest('button')) return;
@@ -41,7 +42,7 @@ export function rank(item, answer) {
     x.addEventListener('pointermove', go); x.addEventListener('pointerup', stop); x.addEventListener('pointercancel', stop);
   };
   list.append(...item.steps.map((t) => { const x = h('li', { onpointerdown: (e) => drag(x, e) }, h('i', { class: 'grip', 'aria-hidden': 'true' }), h('span', null, rich(t)),
-    h('span', { class: 'updown' }, h('button', { type: 'button', 'aria-label': $`${t}: вище`, onclick: () => move(x, -1) }, arrow(true)), h('button', { type: 'button', 'aria-label': $`${t}: нижче`, onclick: () => move(x, 1) }, arrow(false)))); x.dataset.v = t; return x; }));
+    h('span', { class: 'updown' }, h('button', { type: 'button', 'aria-label': $`${named(t)}: вище`, onclick: () => move(x, -1) }, arrow(true)), h('button', { type: 'button', 'aria-label': $`${named(t)}: нижче`, onclick: () => move(x, 1) }, arrow(false)))); x.dataset.v = t; return x; }));
   const lock = (r) => {
     locked = true; ends(); list.classList.add('shut'); ready.remove();
     if (!r?.answer && !r?.correct) return;
@@ -67,7 +68,7 @@ export function ticks(item, answer) {
   };
   const ready = h('button', { type: 'button', class: 'btn main big', onclick: () => answer(item.ticks.filter((_, k) => on.has(k)).join('; '), lock) }, $('Перевірити'));
   draw();
-  const box = h('div', { class: 'tickbox' }, h('p', { class: 'soft small' }, $('Позначте всі правильні відповіді')), h('div', { class: `ticks ${item.ticks.some((t) => t.length > 34) ? 'long' : ''}`, role: 'group', 'aria-label': $('Варіанти') }, buttons), ready); box.lock = lock;
+  const box = h('div', { class: 'tickbox' }, h('p', { class: 'soft small' }, $('Позначте всі правильні відповіді')), h('div', { class: `ticks ${item.ticks.some((t) => bare(t).length > 34) ? 'long' : ''} ${item.ticks.some(hasOwn) ? 'shots' : ''}`, role: 'group', 'aria-label': $('Варіанти') }, buttons), ready); box.lock = lock;
   return box;
 }
 

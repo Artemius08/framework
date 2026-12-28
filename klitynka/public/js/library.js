@@ -1,5 +1,5 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, more, get, post, go, toast, head, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf, isKid } from './ui.js';
+import { h, link, btn, more, get, post, go, toast, ask, head, kindOf, typeName, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf, isKid } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './types.js';
@@ -26,19 +26,35 @@ function ways(now, plays, pick) {
   function open(on) { row.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); document[on ? 'addEventListener' : 'removeEventListener']('pointerdown', away); if (on) list.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); }
   return row;
 }
+/** «Інший вид вправи»: те саме завдання вікториною, кросвордом чи розмальовкою. Нічого не зберігає, доки вчитель сам не попросить. */
+function kindsRow(now, first, kinds, pick) {
+  const face = (k) => { const [name, , icon] = kindOf(k); return [h('span', { class: 'way-now', 'aria-hidden': 'true' }, picture(icon, '', '')), h('span', { class: 'kind-name' }, h('small', null, $('Вид вправи')), name)]; };
+  const more = h('button', { type: 'button', class: 'way-open', 'aria-expanded': 'false', onclick: () => open(!row.classList.contains('open')) }, face(now));
+  const list = h('div', { class: 'way-list kind-list', role: 'group', 'aria-label': $('Інший вид вправи') }, h('p', { class: 'small soft' }, kinds.length ? $('Завдання те саме, змінюється лише вправа.') : $('Зміст цієї вправи поки не підходить для інших видів.')), [[first], ...kinds].map(([k, n, of]) => { const [name, , icon, color] = kindOf(k); return h('button', { type: 'button', 'data-k': k, style: `--cov:${color}`, 'aria-pressed': String(k === now), onclick: async () => {
+    open(false); if (k === now) return; const was = now; now = k; mark();
+    try { await pick(k); } catch (e) { now = was; mark(); toast(e.message); }
+  } }, h('i', null, picture(icon, '', '')), h('span', null, name, k === first ? h('small', null, $('початковий вид')) : n < of && h('small', null, $`${n} з ${of} завдань`))); }));
+  const mark = () => { for (const b of list.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.k === now)); more.replaceChildren(...face(now)); };
+  const row = h('div', { class: 'playways kinds', onkeydown: (e) => { if (e.key === 'Escape' && row.classList.contains('open')) { open(false); more.focus(); } } }, more, list);
+  const away = (e) => { if (!row.contains(e.target)) open(false); };
+  function open(on) { row.classList.toggle('open', on); more.setAttribute('aria-expanded', String(on)); document[on ? 'addEventListener' : 'removeEventListener']('pointerdown', away); if (on) list.querySelector('[aria-pressed=true]')?.focus({ preventScroll: true }); }
+  return row;
+}
 /** Програвач без збереження результату: готові вправи та перегляд учителем. */
-export async function practice(path, { quiet = false, look, host } = {}, ...extra) {
-  const load = async () => { const x = await get(`${path}/preview`); return look ? { ...x, look } : x; };
-  const v = await load(), free = !look && !host, plays = playsOf(v.type), ready = path.startsWith('/library/');
+export async function practice(path, { quiet = false, look, host, saver } = {}, ...extra) {
+  // kind — вид, у якому зміст показано зараз; null — той, у якому вправу складено.
+  let kind = null; const as = () => (kind ? `?as=${kind}` : '');
+  const load = async () => { const x = await get(`${path}/preview${as()}`); return look ? { ...x, look } : x; };
+  const v = await load(), free = !look && !host; let plays = playsOf(v.type); const ready = path.startsWith('/library/');
   // У готових вправах обраний спосіб лишається, а власну вправу вчитель спершу бачить такою, якою її отримає клас.
   let chosen = ready && Object.hasOwn(plays, way ?? '') ? way : null;
-  const dress = (view) => (free && chosen ? { ...view, look: { ...view.look, ...asPlay(chosen) } } : view);
+  const dress = (view) => (free && chosen && Object.hasOwn(plays, chosen) ? { ...view, look: { ...view.look, ...asPlay(chosen) } } : view);
   const stage = h('div', { class: 'holder' });
   let now = v;
   const play = (view) => { now = view; return stage.replaceChildren(player(dress(view), {
     quiet, host,
-    check: (item, answer) => post(`${path}/check`, { item, answer }),
-    hint: (item, options) => post(`${path}/hint`, { item, options }),
+    check: (item, answer) => post(`${path}/check${as()}`, { item, answer }),
+    hint: (item, options) => post(`${path}/hint${as()}`, { item, options }),
     finish: (res, game) => {
       const list = [...res.values()], score = list.filter((r) => r.correct).length, max = view.items.length;
       const wrong = view.items.map((x) => x.i).filter((i) => !res.get(i)?.correct);
@@ -48,9 +64,15 @@ export async function practice(path, { quiet = false, look, host } = {}, ...extr
     },
   })); };
   play(v);
-  return { title: v.title, type: v.type, author: v.author, mine: v.mine, stage, switcher: free ? ways(chosen ?? playOf(v.look), plays, (k) => { chosen = k; if (ready) way = k; play(now); }) : null };
+  const box = free ? h('div', { class: 'switches' }) : null, strip = () => ways(chosen && Object.hasOwn(plays, chosen) ? chosen : playOf(now.look), plays, (k) => { chosen = k; if (ready) way = k; play(now); });
+  const keep = h('div', { class: 'kind-keep', hidden: true, role: 'status' });
+  if (box) box.append(...[v.kinds && kindsRow(v.type, v.type, v.kinds, async (k) => {
+    const was = kind; kind = k === v.type ? null : k; let view; try { view = await load(); } catch (e) { kind = was; throw e; }
+    plays = playsOf(view.type); play(view); box.lastChild.replaceWith(strip()); saver?.(keep, kind, v);
+  }), strip()].filter(Boolean));
+  return { keep, kind: () => kind, title: v.title, type: v.type, author: v.author, mine: v.mine, stage, switcher: box };
 }
-const add = (id) => async () => { const r = await post(`/library/${id}/add`); toast($('Додано до ваших вправ')); go(`/activities/${r.id}/preview`); };
+const add = (id, kind = () => null) => async () => { const r = await post(`/library/${id}/add${kind() ? `?as=${kind()}` : ''}`); toast($('Додано до ваших вправ')); go(`/activities/${r.id}/preview`); };
 
 /** Полиця з добором за напрямом розвитку. */
 export function kidShelf(items, opts, limit = Infinity) {
@@ -110,10 +132,10 @@ function similar(id, path) {
   return box;
 }
 export async function libraryItem(id) {
-  const { title, type, stage, switcher } = await practice(`/library/${id}`);
+  const { title, type, stage, switcher, kind } = await practice(`/library/${id}`);
   // На широкому екрані кнопки видно всі, на вужчому другорядні лежать у меню «Ще»: вправі потрібне місце.
   const extra = (c) => [canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, `btn ${c}`), link($('Друкувати'), `/library/${id}/print`, `btn ${c}`)];
-  return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id), 'main')), switcher, stage, similar(id, '/library'));
+  return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id, kind), 'main')), switcher, stage, similar(id, '/library'));
 }
 /** Повторення помилок після здачі. Оцінку не змінює. */
 export async function repeat(id) {

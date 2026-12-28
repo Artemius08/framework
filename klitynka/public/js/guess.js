@@ -1,7 +1,7 @@
 // Вгадати слово по літерах: кожна літера, якої немає, відпускає кульку. І пари на перевернутих картках зі словами.
 import { $ } from './i18n.js';
 import { h, picture, rich } from './ui.js';
-import { isPic, isOwn } from './pics.js';
+import { isPic, isOwn, bare, named } from './pics.js';
 import { seal, BALLOONS } from './seal.js';
 import { memoCols } from './kidplay.js';
 
@@ -52,7 +52,7 @@ export function guess(item, answer, cue = () => {}) {
 export function twins(view, { send, results, after, tap }) {
   const found = new Set(results.keys()); let open = [], busy = false, moves = 0;
   const count = h('p', { class: 'moves', role: 'status' }), n = view.cards.length;
-  const size = (t) => (t.length > 34 ? 'tiny' : t.length > 14 || t.split(/[\s-]/).some((w) => w.length > 9) ? 'small' : '');
+  const size = (s, t = bare(s)) => (t.length > 34 ? 'tiny' : t.length > 14 || t.split(/[\s-]/).some((w) => w.length > 9) ? 'small' : '');
   const cards = view.cards.map((x, k) => h('button', { type: 'button', class: `flip word ${x.b ? 'gold' : ''}`, onclick: async () => {
     if (busy || open.includes(k) || found.has(x.i)) return;
     tap(); open.push(k); draw();
@@ -64,7 +64,7 @@ export function twins(view, { send, results, after, tap }) {
   } }, h('span', { class: 'back-side' }), h('span', { class: `face ${size(x.t)}` }, isPic(x.t) || isOwn(x.t) ? picture(x.t, '', '') : h('b', null, rich(x.t)))));
   const draw = () => cards.forEach((b, k) => {
     const x = view.cards[k], up = open.includes(k) || found.has(x.i); b.classList.toggle('up', up); b.classList.toggle('got', found.has(x.i));
-    b.setAttribute('aria-label', up ? x.t : x.b ? $`Жовта картка ${k + 1}` : $`Синя картка ${k + 1}`);
+    b.setAttribute('aria-label', up ? named(x.t) : x.b ? $`Жовта картка ${k + 1}` : $`Синя картка ${k + 1}`);
   });
   draw();
   return h('div', { class: 'twinbox' }, h('div', { class: 'memo words', style: memoCols(n) }, cards), count);

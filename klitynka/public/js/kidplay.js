@@ -307,7 +307,7 @@ export function sortBoard(view, { send, results, after }) {
       return b;
     })), h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
       h('span', { class: 'inside' }, view.items.filter((x) => { const r = results.get(x.i); return r && (r.answer ?? r.given) === name; }).map((x) => h('span', { class: results.get(x.i).correct ? '' : 'n' }, picture(x.pic)))),
-      h('b', null, name), h('i', { class: 'rim' })))));
+      h('b', null, rich(name)), h('i', { class: 'rim' })))));
   };
   draw();
   return box;

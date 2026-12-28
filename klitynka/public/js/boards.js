@@ -1,6 +1,7 @@
 // Шкільні шаблони, що займають усе поле: колесо, картки, кросворд, пошук слів.
 import { $ } from './i18n.js';
 import { h, s, btn, picture, rich, toast } from './ui.js';
+import { named } from './pics.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -39,7 +40,7 @@ export function flash(item, answer, tap) {
     h('span', { class: 'f1' }, rich(item.prompt)), h('span', { class: 'f2' }, rich(item.back)));
   const row = h('div', { class: 'row mid' });
   const draw = () => {
-    card.setAttribute('aria-label', up ? $`Відповідь: ${item.back}` : $`${item.prompt}. Перевернути картку`);
+    card.setAttribute('aria-label', up ? $`Відповідь: ${named(item.back)}` : $`${named(item.prompt)}. Перевернути картку`);
     row.replaceChildren(...(up ? [btn($('Ще вчу'), () => answer($('Ще вчу'), () => {}), 'big'), btn($('Знаю'), () => answer(item.back, () => {}), 'main big')] : [h('p', { class: 'soft' }, $('Згадай відповідь і натисни на картку'))]));
   };
   draw();
@@ -100,12 +101,12 @@ export function crossword(view, { send, results, after, hint }) {
     cur = items.find((q) => !results.has(q.i)) ?? x; draw();
     if (!results.has(cur.i)) focus(cur, 0);
   }, 'main');
-  const list = (down) => h('div', null, h('h3', null, down ? $('По вертикалі') : $('По горизонталі')), h('ol', null, items.filter((x) => x.down === down).sort((a, b) => a.n - b.n).map((x) => { const r = results.get(x.i); return h('li', null, h('button', { type: 'button', class: `${x === cur ? 'on' : ''} ${r ? (r.correct ? 'y' : 'n') : ''}`, onclick: () => select(x, 0) }, h('b', null, `${x.n}. `), x.prompt)); })));
+  const list = (down) => h('div', null, h('h3', null, down ? $('По вертикалі') : $('По горизонталі')), h('ol', null, items.filter((x) => x.down === down).sort((a, b) => a.n - b.n).map((x) => { const r = results.get(x.i); return h('li', null, h('button', { type: 'button', class: `${x === cur ? 'on' : ''} ${r ? (r.correct ? 'y' : 'n') : ''}`, onclick: () => select(x, 0) }, h('b', null, `${x.n}. `), rich(x.prompt))); })));
   const clues = h('div', { class: 'clues' });
   const draw = () => {
     const mine = new Set(keys(cur));
     for (const [id, c] of cells) { c.input.parentNode.className = `${mine.has(id) ? 'on' : ''} ${c.ok ?? ''}`; }
-    clue.replaceChildren(h('b', null, `${cur.n} ${cur.down ? $('вниз') : $('праворуч')}. `), cur.prompt);
+    clue.replaceChildren(h('b', null, `${cur.n} ${cur.down ? $('вниз') : $('праворуч')}. `), ...rich(cur.prompt));
     clues.replaceChildren(list(false), list(true));
     check.hidden = results.size === items.length;
     check.disabled = results.has(cur.i) || typed(cur).length < cur.len;
@@ -163,7 +164,7 @@ export function wordsearch(view, { send, results, after }) {
   const draw = () => {
     const now = new Set(from === null ? [] : line(from, over ?? from));
     buttons.forEach((b, p) => { b.className = `${now.has(p) ? 'on' : ''} ${tone.has(p) ? `t${tone.get(p)}` : ''}`; });
-    words.replaceChildren(...items.map((x) => h('li', { class: results.has(x.i) ? `got t${x.i % 7}` : '' }, x.prompt)));
+    words.replaceChildren(...items.map((x) => h('li', { class: results.has(x.i) ? `got t${x.i % 7}` : '' }, rich(x.prompt))));
   };
   draw();
   return h('div', { class: 'searchbox' }, board, h('div', null, words, h('p', { class: 'soft small' }, $('Проведи по слову або натисни першу й останню літери. Слова йдуть праворуч, вниз і навскіс.'))));

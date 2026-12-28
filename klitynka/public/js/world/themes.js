@@ -61,8 +61,8 @@ export const THEMES = {
   zoshyt: () => ({ sky: ['#6aa6ea', '#cfe4ff', '#fff3df'], sun: ['#fff3df', 2.5], hemi: ['#e6f0ff', '#d9b98c', 1.7], ground: ['#e8c08a', '#edc994', '#ffffff'], hills: 0, far: ['#a9c8f0', '#bcd6f5'], desk: true, air: ['float', '#ffffff', 24], critters: ['butterfly', 2], obstacle: [eraser(), books(), eraser()], build: 'books',
     scatter: [[books(), 1.7, -12, -5, 1.2, 1.9, 'solid', { yaw: 0.6 }], [cup(), 1, -11, -6, 1.1, 1.5], [pencil('#ffc928'), 1.3, -10, -5, 1, 1.4, 'shiny'], [pencil('#ff5d73'), 1.1, -10, -5, 0.9, 1.3, 'shiny'], [pencil('#38b27a'), 1.1, -10, -5, 0.9, 1.3, 'shiny'], [eraser(), 1, -4.6, -2.8, 0.7, 1], [weld(put(sph(), '#e5383b', [0, 0.55, 0], [0.62, 0.56, 0.62]), put(cyl(1, 1, 6), '#7d4a2c', [0, 1.15, 0], [0.04, 0.3, 0.04], [0, 0, 0.2]), put(sph(8, 6), '#5cb84a', [0.18, 1.2, 0], [0.2, 0.04, 0.1], [0, 0, 0.3])), 0.7, -5, -3, 0.9, 1.1, 'shiny'], [put(box(0.36, 0.36, 0.36, 0.07), '#4aa8ff', [0, 0.18, 0]), 1.2, -4, 2.6, 0.7, 1.1, 'solid', { avoid: 1 }], [put(box(0.36, 0.36, 0.36, 0.07), '#ffd84a', [0, 0.18, 0]), 1.2, -4, 2.6, 0.7, 1.1, 'solid', { avoid: 1 }]] }),
 };
-/** Власний фон учителя: лише смужка землі перед малюнком. */
-THEMES.my = () => ({ ...THEMES.meadow(), own: true, hills: 0, far: null, clouds: null, critters: ['butterfly', 3], scatter: THEMES.meadow().scatter.filter((x) => x[2] > -6 && x[3] >= -3) });
+/** Власний фон учителя: сама земля під ногами героя. Ані квітів, ані метеликів: вони закривали б малюнок. */
+THEMES.my = () => ({ ...THEMES.meadow(), own: true, hills: 0, far: null, clouds: null, air: ['float', '#ffffff', 12], grass: null, critters: ['butterfly', 0], scatter: [] });
 
 // ── Споруди: шматки знизу вгору, кожен падає на своє місце ──
 export function blueprint(kind) {

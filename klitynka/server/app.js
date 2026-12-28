@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, shuffle, seeded, KID_TYPES } from './content.js';
-import { BGS, GAMES, cleanLook, isMine, canOrder } from '../public/js/looks.js';
+import { BGS, GAMES, cleanLook, suit, isMine, canOrder } from '../public/js/looks.js';
 import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
 import { inRequest, knowScale } from './lang.js';
 import { $, lang, isLang } from '../public/js/i18n.js';
@@ -20,6 +20,7 @@ import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { inLang } from './lang.js';
 import { levelOf as makeLevel } from '../public/js/levels.js';
+import { convert, kindsFor } from '../public/js/convert.js';
 import { createLive, canLive } from './live.js';
 import { createProblems } from './problems.js';
 import { award, earned, pathOf, calendarOf } from './path.js';
@@ -304,15 +305,32 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const a = ownActivity(ctx, id); room(ctx, 'activities');
     return toFolder(db.insert(ADD_ACTIVITY, $`${a.title} (копія)`.slice(0, 120), a.subject, a.type, a.content, a.look, a.variants, a.lang, ctx.user.id, Date.now()), a.folder);
   });
+  // Та сама вправа іншого виду: ?as=crossword. Зміст перекладається щоразу однаково, тож номери пунктів збігаються.
+  const recast = (type, content, to) => {
+    const r = isType(to) ? convert(type, content, to, content.lang ?? 'uk') : null; if (!r) fail(404, $('Зміст цієї вправи не підходить для такого виду'));
+    return { ...inLang(content.lang, () => cleanContent(to, r.content)), lang: content.lang, ...(content.names && { names: content.names }), ...(content.voices && { voices: content.voices }) };
+  };
+  const asked = (ctx, a, content) => { const to = ctx.query.get('as'); return to && to !== a.type ? { ...a, type: to, content: recast(a.type, content, to) } : { ...a, content }; };
+  /** Види, у яких можна пройти цей зміст: [вид, скільки пунктів перенеслося, скільки було]. */
+  const kindsOf = (type, content) => kindsFor(type, content, content.lang ?? 'uk').filter(([to]) => { try { recast(type, content, to); return true; } catch (e) { if (e instanceof BadInput) return false; throw e; } }).map(([to, r]) => [to, r.n, r.of]);
+  const seen = (ctx, a, content) => { const x = asked(ctx, a, content), look = lookOf(a); return { title: a.title, look: ctx.query.get('as') ? suit(look, x.type, isKid(x.type)) : look, ...viewOf(x.type, x.content, Date.now() % 1e6), ...(!ctx.query.get('as') && { kinds: kindsOf(a.type, content) }) }; };
+  /** Зберегти вправу в іншому виді: новою копією або замість теперішньої. Рівні складності складалися під старий вид, тож не переносяться. */
+  on('teacher', 'POST', '/api/activities/:id/recast', (ctx, id) => {
+    const a = ownActivity(ctx, id), to = ctx.body.to, c = recast(a.type, JSON.parse(a.content), to), was = lookOf(a), look = JSON.stringify(cleanLook(suit(was, to, isKid(to)), isKid(to))), content = JSON.stringify(c);
+    voice?.want([a.title, a.subject, to, content, look, null, a.lang]);
+    if (ctx.body.replace === true) { if (a.lib) room(ctx, 'activities'); db.run('UPDATE activities SET type = ?, content = ?, look = ?, variants = NULL, updated = ?, lib = 0 WHERE id = ?', to, content, look, Date.now(), a.id); return { id: a.id }; }
+    room(ctx, 'activities');
+    return toFolder(db.insert(ADD_ACTIVITY, cleanText(ctx.body.title || a.title, $('Назва'), 120), a.subject, to, content, look, null, a.lang, ctx.user.id, Date.now()), a.folder);
+  });
   on('teacher', 'GET', '/api/activities/:id/preview', (ctx, id) => {
     const a = ownActivity(ctx, id);
-    return { title: a.title, look: lookOf(a), ...viewOf(a.type, JSON.parse(a.content), Date.now() % 1e6) };
+    return seen(ctx, a, JSON.parse(a.content));
   });
   on('teacher', 'POST', '/api/activities/:id/check', (ctx, id) => {
-    const a = ownActivity(ctx, id);
-    return judged(a.type, JSON.parse(a.content), ctx.body);
+    const own = ownActivity(ctx, id), a = asked(ctx, own, JSON.parse(own.content));
+    return judged(a.type, a.content, ctx.body);
   });
-  on('teacher', 'POST', '/api/activities/:id/hint', (ctx, id) => { const a = ownActivity(ctx, id); return hinted(a.type, JSON.parse(a.content), ctx.body); });
+  on('teacher', 'POST', '/api/activities/:id/hint', (ctx, id) => { const own = ownActivity(ctx, id), a = asked(ctx, own, JSON.parse(own.content)); return hinted(a.type, a.content, ctx.body); });
   // Для друку: вправа та правильні відповіді.
   const printed = ({ title, subject, type }, content, seed) => {
     const view = viewOf(type, content, seed), first = String(view.items?.map((x) => x.i));
@@ -366,9 +384,9 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const subjects = db.all(`SELECT a.subject name, COUNT(*) n FROM activities a WHERE a.published IS NOT NULL AND a.type NOT IN (${KIDS}) GROUP BY fold(a.subject) ORDER BY n DESC LIMIT 30`);
     return { rows, total, page, pages, subjects };
   });
-  on('teacher', 'GET', '/api/shared/:id/preview', (ctx, id) => { const a = common(ctx, id); return { title: a.title, author: a.author, mine: a.teacher_id === ctx.user.id, look: lookOf(a), ...viewOf(a.type, JSON.parse(a.content), Date.now() % 1e6) }; });
-  on('teacher', 'POST', '/api/shared/:id/check', (ctx, id) => { const a = common(ctx, id); return judged(a.type, JSON.parse(a.content), ctx.body); });
-  on('teacher', 'POST', '/api/shared/:id/hint', (ctx, id) => { const a = common(ctx, id); return hinted(a.type, JSON.parse(a.content), ctx.body); });
+  on('teacher', 'GET', '/api/shared/:id/preview', (ctx, id) => { const a = common(ctx, id); return { title: a.title, author: a.author, mine: a.teacher_id === ctx.user.id, ...seen(ctx, a, JSON.parse(a.content)) }; });
+  on('teacher', 'POST', '/api/shared/:id/check', (ctx, id) => { const it = common(ctx, id), a = asked(ctx, it, JSON.parse(it.content)); return judged(a.type, a.content, ctx.body); });
+  on('teacher', 'POST', '/api/shared/:id/hint', (ctx, id) => { const it = common(ctx, id), a = asked(ctx, it, JSON.parse(it.content)); return hinted(a.type, a.content, ctx.body); });
   /** Копія належить тому, хто її взяв: разом із нею копіюються картинки, фон і музика, тож автор може видалити свої. */
   on('teacher', 'POST', '/api/shared/:id/add', (ctx, id) => db.whole(() => {
     room(ctx, 'activities');
@@ -465,16 +483,17 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on(null, 'GET', '/api/library', (ctx) => { const want = ctx.query.get('lang'), l = isLang(want) ? want : lang();
     if (!shelf.has(l)) { const list = LIBRARY.map((a, id) => ({ id, title: a.title, subject: a.subject, type: a.type, lang: a.lang, kid: isKid(a.type), recent: id >= FRESH, look: lookOf(a), items: itemsOf(a.type, a.content).length, pic: coverPic(a.type, a.content, a) })).filter((a) => a.lang === l); shelf.set(l, list); steady.set(list, null); }
     return shelf.get(l); });
-  on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = sampleOf(ctx, id); return { title: a.title, look: lookOf(a), ...viewOf(a.type, a.content, Date.now() % 1e6) }; });
+  on(null, 'GET', '/api/library/:id/preview', (ctx, id) => { const a = sampleOf(ctx, id); return seen(ctx, a, a.content); });
   on(null, 'POST', '/api/library/:id/check', (ctx, id) => {
-    const a = sampleOf(ctx, id);
+    const it = sampleOf(ctx, id), a = asked(ctx, it, it.content);
     return judged(a.type, a.content, ctx.body);
   });
-  on(null, 'POST', '/api/library/:id/hint', (ctx, id) => { const a = sampleOf(ctx, id); return hinted(a.type, a.content, ctx.body); });
+  on(null, 'POST', '/api/library/:id/hint', (ctx, id) => { const it = sampleOf(ctx, id), a = asked(ctx, it, it.content); return hinted(a.type, a.content, ctx.body); });
   on('teacher', 'POST', '/api/library/:id/add', (ctx, id) => {
-    const a = fromLibrary(id);
-    const nid = db.insert(ADD_ACTIVITY, a.title, a.subject, a.type, JSON.stringify(a.content), JSON.stringify(lookOf(a)), null, a.lang, ctx.user.id, Date.now());
-    db.run('UPDATE activities SET lib = 1 WHERE id = ?', nid); return { id: nid };
+    const a = fromLibrary(id), to = ctx.query.get('as'), other = to && to !== a.type;
+    if (other) room(ctx, 'activities');
+    const nid = db.insert(ADD_ACTIVITY, a.title, a.subject, other ? to : a.type, JSON.stringify(other ? recast(a.type, a.content, to) : a.content), JSON.stringify(other ? cleanLook(suit(lookOf(a), to, isKid(to)), isKid(to)) : lookOf(a)), null, a.lang, ctx.user.id, Date.now());
+    if (!other) db.run('UPDATE activities SET lib = 1 WHERE id = ?', nid); return { id: nid };
   });
 
   // ── Вправа за посиланням: ім’я замість облікового запису ──

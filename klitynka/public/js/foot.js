@@ -5,7 +5,7 @@ import { TOOLS, toolPath } from './types.js';
 import { easyButton } from './read.js';
 
 export const foot = () => h('footer', { class: 'h-foot' }, h('div', { class: 'in' },
-  h('div', null, h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')), h('p', null, $('Інтерактивні вправи для школи й підготовки до неї.'))),
+  h('div', null, h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')), h('p', null, $('Інтерактивні завдання, у яких хочеться зробити ще одне.'))),
   h('nav', { 'aria-label': $('Учителям') }, h('b', null, $('Учителям')), link($('Створити кабінет'), '/register/teacher'), link($('Готові вправи'), '/training'), link($('Інструменти для уроку'), '/tools'), link($('Тарифи'), '/pricing'), link($('Увійти'), '/login')),
   h('nav', { 'aria-label': $('Учням') }, h('b', null, $('Учням')), link($('Приєднатися до класу'), '/register/student'), link($('Гра з класом'), '/g'), link($('Тренування'), '/training'), link($('Зошит для друку'), '/worksheets')),
   h('nav', { 'aria-label': $('Про сайт') }, h('b', null, $('Про сайт')), link($('Довідка'), '/help'), link($('Приватність'), '/privacy'), link($('Умови користування'), '/terms')),

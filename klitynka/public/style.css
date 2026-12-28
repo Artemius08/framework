@@ -124,7 +124,7 @@ main:focus{outline:none}
 .empty p{max-width:52ch}.empty>.cell{width:min(100%,250px);margin:-14px 0 -6px}.empty>.row{justify-content:center}
 
 /* Форми */
-label.f{display:grid;gap:6px;font-weight:550;font-size:.94rem}
+label.f,div.f{display:grid;gap:6px;font-weight:550;font-size:.94rem}
 label.f small{font-weight:400;color:var(--soft)}
 input:not([type=radio],[type=checkbox]),select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid #8fa5c8;border-radius:10px;background:#fff;font-weight:400}
 textarea{min-height:110px;resize:vertical;line-height:1.5}
@@ -316,7 +316,7 @@ details summary{cursor:pointer;color:var(--pen);font-size:.9rem;margin-top:12px}
 .sticky .err{flex:1 1 200px}
 .extras{margin-top:10px}.extras summary{margin:0}.epair .extras{grid-column:1/-1;margin:0}.extra-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin-top:10px}.extra-row .stack{gap:10px;align-content:start}
 .optpic{display:flex;gap:12px;align-items:center;min-height:44px}.optpic .pic{width:52px;height:52px}
-.eq .o{grid-template-columns:20px minmax(0,1fr) 112px}
+.eq .o{grid-template-columns:20px minmax(0,1fr) auto}
 .pickscroll{max-height:46vh;overflow-y:auto}.pickscroll .picker{max-height:none;overflow:visible}.mine{border-bottom:1px solid var(--cell);padding-bottom:12px;margin-bottom:8px}.mypic{position:relative}.mypic>button:first-child{width:100%}.mypic .cross{position:absolute;top:-6px;right:-6px;width:26px;height:26px;font-size:1rem;display:grid;place-items:center}
 
 /* Конструктор */
@@ -442,7 +442,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
   .list>li{grid-template-columns:1fr}
   .sheet{padding:18px}
   .kpis{grid-template-columns:1fr 1fr}.kpis>div{padding:14px 16px}
-  .epair{grid-template-columns:minmax(0,1fr) auto}.epair input:first-child{grid-column:1/-1}
+  .epair{grid-template-columns:minmax(0,1fr) auto}.epair>.pf:first-child{grid-column:1/-1}
   .epair{padding-bottom:12px;border-bottom:1px solid var(--cell)}
   .letters button,.letters span{width:40px;height:44px}
 }
@@ -549,7 +549,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 .kept{margin-left:auto}.sticky .err:empty{display:none}
 #step1 .stack{counter-reset:eq}.eq{counter-increment:eq}.eq>.row:first-child::before{content:counter(eq);min-width:26px;font-weight:800;font-size:1.1rem;color:var(--pen);text-align:center}
 @media(pointer:coarse){.mini{width:42px;height:44px}}
-@media(max-width:640px){.eq>.row:first-child{flex-wrap:wrap!important;gap:4px 8px}.eq>.row:first-child>input{order:3;flex:1 0 100%}.eq>.row:first-child .minis{margin-left:auto}.eq>.row:first-child::before{text-align:left}}
+@media(max-width:640px){.eq>.row:first-child{flex-wrap:wrap!important;gap:4px 8px}.eq>.row:first-child>.pf{order:3;flex:1 0 100%}.eq>.row:first-child .minis{margin-left:auto}.eq>.row:first-child::before{text-align:left}}
 @media(max-width:640px){.kept{flex-basis:100%;margin:0;order:9}}
 .steps4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .steps4 li{position:relative;background:var(--paper);border-radius:22px;padding:18px 20px 22px;display:grid;grid-template-rows:auto 1fr auto;gap:12px;justify-items:start}
@@ -789,3 +789,12 @@ input{text-overflow:ellipsis}
 /* Слово на картці дошкільняти завжди вміщається в один рядок */
 .kid .opt[style*="--w"]{container-type:inline-size}.kid .opt[style*="--w"]>span{display:block;width:100%;text-align:center;line-height:1.1;font-size:min(1em,calc(128cqw/var(--w)))}
 .chars .nobody{display:block;width:72px;height:72px;margin:4px auto 2px;border-radius:50%;border:3px dashed var(--line)}.games+.small{margin-top:10px}.chars+.small{margin-top:10px}.games h3{margin:16px 0 10px;font-size:1rem}.games legend+p{margin:2px 0 6px}
+
+/* Поле, де замість тексту може стояти фото */
+.pf{position:relative;display:flex;gap:10px;align-items:center;min-width:0;flex:1;border-radius:12px}.pf>input{flex:1;min-width:0}.pf:not(.has)>input:not(:last-child){padding-right:50px}
+.pf-add{position:absolute;right:4px;top:50%;translate:0 -50%;width:42px;height:36px;border:0;border-radius:9px;background:var(--pen-tint);color:var(--pen);cursor:pointer;display:grid;place-items:center;padding:0;transition:background .15s,color .15s}.pf-add svg,.pf-tip svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}.pf-add:hover{background:var(--pen);color:#fff}
+.pf-pic{position:relative;flex:none}.pf-th{display:block;border:2px solid var(--line);border-radius:12px;background:#fff;padding:3px;cursor:pointer}.pf-th:hover{border-color:var(--pen)}.pf-th .pic{display:block;width:auto;height:64px;min-width:44px;max-width:150px;object-fit:contain;border-radius:8px}.pf-pic .cross{position:absolute;top:-9px;right:-9px;width:26px;height:26px;font-size:1rem}
+.pf.over{outline:3px dashed var(--pen);outline-offset:3px}.pf-tip{display:flex;gap:8px;align-items:center;margin-bottom:12px}.pf-tip svg{flex:none;color:var(--pen)}
+.wrows{display:grid;gap:8px}.wrow1{display:grid;grid-template-columns:20px minmax(0,1fr) 36px;gap:6px;align-items:center}.wrow1>i{font-style:normal;font-size:.86rem;color:var(--soft);text-align:right}.wrow1:last-child:not(:first-child) .mini{visibility:hidden}
+.extra-row1{margin-top:10px;gap:10px}.shots{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:10px}.shots li{display:grid;justify-items:center;gap:4px;font-size:.86rem;color:var(--soft)}.shots .pic{width:auto;height:70px;max-width:160px;object-fit:contain;border-radius:8px;border:1px solid var(--line)}
+.paint-rows{margin-bottom:16px}.paint-rows>.stack{border:2px solid var(--line);border-radius:18px;padding:16px;align-content:start}.paint-rows h3{display:flex;align-items:center;gap:10px;margin:0}.paint-rows h3 i{font-style:normal;width:36px;height:36px;border-radius:50%;background:var(--tone);border:2px solid var(--ink);color:#fff;font-weight:800;display:grid;place-items:center;text-shadow:0 0 3px #14204a,0 0 3px #14204a}.paint-rows h3 small{font-weight:500;color:var(--soft)}

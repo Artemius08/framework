@@ -111,3 +111,5 @@
 @media print{.parent+.parent{break-before:page}}@media screen{.parent+.parent{margin-top:24px}}
 /* Звіт: смужки однакової довжини, стовпчики на одній лінії навіть з довгим підписом */
 .p-bars li b{min-width:1.7em;text-align:right}.p-weeks span{text-align:center}.p-weeks span{line-height:1.35}html[lang=en] .p-weeks span{min-height:2.7em}
+
+.paper .pic.photo{width:auto;height:58px;max-width:100%;object-fit:contain;border-radius:4px;vertical-align:middle}.paper .pic.photo.solo{height:88px}.paper .p-q .photo.solo{height:auto;max-height:200px}.paper .p-bank .photo,.paper .p-groups h3 .photo,.paper .p-paints .photo{height:58px}

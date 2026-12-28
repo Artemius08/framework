@@ -20,7 +20,7 @@ const LOOT = [100, 200, 300, 100, 'take', 200, 100, 500, 200, 300], mix = (a) =>
 
 export async function teams(path, back) {
   const view = await get(`${path}/preview`), root = h('div', { class: 'live-host teams' }), inner = h('div', { class: 'l-in' });
-  if (!canTeams(view.type)) return h('div', { class: 'page' }, empty($('Для цього шаблону командної гри немає'), $('Оберіть вікторину, правду чи неправду, пари, групи, картки або вправу для дошкільнят із варіантами.'), link($('Назад'), back, 'btn main')));
+  if (!canTeams(view.type)) return h('div', { class: 'page' }, empty($('Для цього шаблону командної гри немає'), $('Оберіть вікторину, правду чи неправду, пари, групи, картки або вправу з картинками й варіантами.'), link($('Назад'), back, 'btn main')));
   learnNames(view.names); learnVoices(view.voices);
   root.append(backdrop(root, view.look) ?? h('i'), inner);
   const timers = [], stopTimers = () => timers.splice(0).forEach(clearInterval);

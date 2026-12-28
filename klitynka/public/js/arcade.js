@@ -2,10 +2,11 @@
 // Кожен варіант лишається звичайною кнопкою, тож клавіатура, екранний диктор і перевірка працюють так само.
 import { $ } from './i18n.js';
 import { h } from './ui.js';
-import { isMine } from './looks.js';
+import { isMine, FIELDS } from './looks.js';
 import { pilot } from './game.js';
 import { chase } from './chase.js';
 import { road } from './road.js';
+import { rain } from './rain.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TONES = [['#2368dd', '#1a4fae'], ['#c25a00', '#8a3f00'], ['#157f42', '#0d5c2f'], ['#c92f7d', '#8f1d57'], ['#7040dd', '#4c26a3'], ['#0b7f8e', '#075a66']];
@@ -35,6 +36,11 @@ const PROPS = {
   circus: (k) => [img(`circus-${k}`), bits(12)],
   wagons: (k) => [img(`wagon-${k}`), bits(7)],
   road: () => [],
+  catch: (k) => [img(`chute-${k}`)],
+  shoot: (k) => [img(`duck-${k}`)],
+  collect: () => [],
+  slice: () => [],
+  snake: () => [],
 };
 
 /** Хто діє внизу: воротар і м’яч, ракета, казан. box — клас поля з варіантами, wait — скільки триває дія до відповіді. */
@@ -76,20 +82,27 @@ function staged(mode, cls, { look, buttons, shift }) {
   };
 }
 
-/**
- * buttons — готові кнопки з підписами .lab; short — підписи короткі, тож уміщаються просто на кульці.
- * Повертає {el, go}: go(k) показує, як гравець дістається до варіанта, і завершується, коли можна показати відповідь.
- */
-export function arcade(mode, { look, buttons, kid = false, short = false, wordy = false, long = false, bulky = false, shift = 0 }) {
+/** Колір і малюнок кожного варіанта. */
+export function dress(mode, look, buttons, shift = 0) {
   const bg = isMine(look.bg) ? 'my' : look.bg;
   buttons.forEach((b, k) => {
     const [tone, dk] = TONES[k % TONES.length];
     b.setAttribute('style', `--i:${k};--tone:${tone};--dk:${dk}`);
     b.prepend(h('i', { class: 'prop', 'aria-hidden': 'true' }, PROPS[mode](k % 6, { bg, shift })));
   });
+}
+
+/**
+ * buttons — готові кнопки з підписами .lab; short — підписи короткі, тож уміщаються просто на кульці.
+ * Повертає {el, go}: go(k) показує, як гравець дістається до варіанта, і завершується, коли можна показати відповідь.
+ */
+export function arcade(mode, { look, buttons, kid = false, short = false, wordy = false, long = false, bulky = false, shift = 0 }) {
+  dress(mode, look, buttons, shift);
+  const bg = isMine(look.bg) ? 'my' : look.bg;
   const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : ''}`;
   if (mode === 'chase') return chase({ look, buttons, kid, cls });
   if (mode === 'road') return road({ look, buttons, cls });
+  if (FIELDS.includes(mode)) return rain(mode, { look, buttons, kid, cls, shift, wordy: wordy || long });
   if (ACTORS[mode]) return staged(mode, cls, { look, buttons, shift });
   if (mode !== 'plane') return { el: h('div', { class: cls }, buttons), go: async (k) => { buttons[k].classList.add('hit'); }, back: (k) => buttons[k].classList.remove('hit') };
 

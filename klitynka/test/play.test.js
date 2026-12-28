@@ -295,3 +295,30 @@ test('кабінет учня: малюнок змінюється за поро
   assert.deepEqual([d(12, 26), d(2, 1), d(5, 1), d(8, 1), d(9, 1)].map(skyOf), ['yule', 'winter', 'meadow', 'meadow', 'autumn']);
   for (const n of ['yule', 'winter', 'meadow', 'autumn']) for (const x of ['webp', 'avif']) assert.ok(existsSync(new URL(`../public/bg/${n}.${x}`, import.meta.url)), n);
 });
+test('фото замість тексту: завдання й відповіді різних видів, чуже фото відхиляється, гість бачить його за посиланням', async () => {
+  const t = await person('teacher'), other = await person('teacher'), g = client(), { id: pic } = await t.put('pic', png), my = `my:${pic}`;
+  const all = {
+    quiz: { questions: [{ q: my, options: [my, 'Пес'], correct: 0 }] }, multi: { choices: [{ q: my, options: [my, 'два', 'три'], right: [0, 1] }] },
+    match: { pairs: [{ a: my, b: 'кіт' }, { a: 'два', b: 'two' }] }, groups: { groups: [{ name: my, words: ['а', 'б'] }, { name: 'Друга', words: [my, 'в'] }] },
+    truefalse: { statements: [{ q: my, answer: true }] }, paint: { art: 'butterfly', groups: [{ name: my, words: ['2 + 3'] }, { name: '6', words: [my] }] },
+  };
+  for (const [type, content] of Object.entries(all)) {
+    assert.equal((await other('POST', '/api/activities', { title: 'Чуже', subject: 'х', type, content })).status, 400, type);
+    const id = await make(t, { type, content }); assert.equal((await g.raw('GET', `/api/files/${pic}`)).status, 404, type);
+    await t('POST', `/api/activities/${id}/share`); assert.equal((await g.raw('GET', `/api/files/${pic}`)).status, 200, type);
+    await t('DELETE', `/api/activities/${id}`);
+  }
+  // Відповідь, яку пишуть по літерах, лишається словом.
+  assert.equal((await t('POST', '/api/activities', { title: 'Анаграма', subject: 'х', type: 'anagram', content: { pairs: [{ a: 'Хто це?', b: my }] } })).status, 400);
+});
+test('вид вправи змінюється, а завдання лишається: перегляд, заміна, копія з добірки', async () => {
+  const t = await person('teacher'), other = await person('teacher');
+  const id = await make(t, { type: 'quiz', content: { questions: [{ q: '2 + 2', options: ['чотири', 'п’ять'], correct: 0 }, { q: '3 + 3', options: ['шість', 'сім'], correct: 0 }] } });
+  const recast = (body, who = t) => who('POST', `/api/activities/${id}/recast`, body), read = async (k) => (await t('GET', `/api/activities/${k}`)).body;
+  const copyId = (await recast({ to: 'anagram' })).body.id; assert.notEqual(copyId, id); assert.equal((await read(copyId)).type, 'anagram'); assert.equal((await read(id)).type, 'quiz');
+  assert.equal((await recast({ to: 'dots' })).status, 404); assert.equal((await recast({ to: 'truefalse', replace: true }, other)).status, 404);
+  assert.equal((await recast({ to: 'truefalse', replace: true })).body.id, id); const a = await read(id); assert.equal(a.type, 'truefalse'); assert.match(JSON.stringify(a.content), /2 \+ 2.*3 \+ 3/);
+  const was = (await t('GET', '/api/library/76/preview')).body, to = was.kinds.map((k) => k[0]).find((k) => k !== was.type), now = (await t('GET', `/api/library/76/preview?as=${to}`)).body;
+  assert.equal(now.type, to); assert.equal((await t('GET', '/api/library/76/preview?as=trace')).status, 404);
+  const copy = (await t('POST', `/api/library/76/add?as=${to}`, {})).body.id; assert.equal((await t('GET', `/api/activities/${copy}`)).body.type, to);
+});

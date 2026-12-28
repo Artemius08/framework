@@ -70,6 +70,11 @@ const out = await page.evaluate(async ([only, samples, raw]) => {
     A.TONES.forEach((_, i) => { shot(`lily-${i}`, () => A.lily(i), { w: 1.85, size: 1.7, y: 0.02, px: 150 }); shot(`hoop-${i}`, () => A.hoop(i), { w: 1.1, size: 2.75, y: 0.06, px: 210 }); shot(`pin-${i}`, () => A.pin(i), { w: 0.5, size: 2.95, y: -0.02, px: 170 }); shot(`circus-${i}`, () => A.circus(i), { size: 2.75, y: 0.1, px: 190 }); });
     shot('basket', () => A.basket(), { size: 2.2, y: 0, px: 160 }); shot('bowl', () => A.bowl(), { size: 2.2, y: 0, px: 170 }); shot('barrel', () => A.barrel(), { w: 0.6, size: 3.1, y: 0.16, px: 230 }); shot('mount', () => A.mount(), { size: 2.3, y: 0, px: 150 });
   }
+  if (want('arc4')) {
+    const A = await import('/arcade.js');
+    A.TONES.forEach((_, i) => { shot(`chute-${i}`, () => A.chute(i), { size: 3.05, y: -0.05, px: 190 }); shot(`duck-${i}`, () => A.duck(i), { size: 2.75, y: 0.36, px: 190 }); });
+    shot('halves', () => A.halves(), { size: 2.95, y: 0, px: 190 }); shot('snake', () => A.snake(), { size: 2.95, y: 0, px: 190 }); shot('wicker', () => A.wicker(), { w: 1.25, size: 2.35, y: 0.06, px: 190 }); shot('sling', () => A.sling(), { w: 0.75, size: 2.95, y: -0.1, px: 220 });
+  }
   if (want('arc2')) {
     const A = await import('/arcade.js'); [0, 1].forEach((k) => shot(`porch-${k}`, () => A.porch(k), A.DOOR_SHOT)); [0, 1].forEach((k) => shot(`claw-${k}`, () => A.claw(k), { size: 2.7, y: -0.24, px: 150 })); shot('panel', () => A.panel(), { w: 2.1, size: 1.75, y: 0.42, px: 110 });
     A.TONES.forEach((_, i) => { shot(`door-${i}`, () => A.door(i), A.DOOR_SHOT); shot(`caps-${i}`, () => { const b = makeHero({ kind: ['bunny', 'cat', 'bear', 'unicorn', 'penguin', 'panda'][i] }); b.pose('cheer'); for (let n = 0; n < 5; n++) b.tick(0.05); return A.capsule(i, b); }, { size: 2.35, y: 0, px: 190 }); shot(`food-${i}`, () => A.food(i, NEW), { size: 2.5, y: 0, px: 170 }); });

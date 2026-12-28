@@ -1,4 +1,5 @@
 // Сцена навколо вправи: рухомий фон, доріжка з героєм, святкові ефекти й повний екран.
+import { $ } from './i18n.js';
 import { h, picture } from './ui.js';
 import { bgStyle, isMine } from './looks.js';
 
@@ -67,12 +68,22 @@ function fit(root) {
     if (performance.now() - since < 1500) zoom = 9;
     const st = getComputedStyle(root), now = Number(paper.style.zoom) || 1;
     const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : room) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+    // Поле, де ловлять і збивають відповіді, саме росте на все вільне місце. Після відповіді воно вже не змінюється: лишаємо запас на «Далі».
+    const field = !live && paper.querySelector('.f-field');
+    if (field) {
+      const z = w < 620 ? 1 : Math.min(1.5, Math.max(0.85, Math.min(H / 640, w / 900))), kin = [...(field.closest('.enter') ?? field).parentElement.parentElement.querySelectorAll('.fb')].reduce((a, x) => a + x.offsetHeight, 0);
+      paper.style.zoom = String(Math.floor(z * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); paper.style.width = w < 620 ? '' : `${Math.min(1240, Math.floor(w / z))}px`;
+      if (!field.closest('.done')) { const rest = paper.offsetHeight - field.offsetHeight - kin, tall = Math.round(Math.max(280, Math.min(w < 620 ? 560 : 900, H / z - rest - 56))); if (Math.abs(tall - field.offsetHeight) > 6) field.style.height = `${tall}px`; }
+      return;
+    }
     if (live || w < 620) { paper.style.zoom = ''; paper.style.removeProperty('--z'); paper.style.width = ''; return; }
     // Планшет сторчма: вужчий аркуш, зате більші літери й кнопки.
     const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox'), small = root.classList.contains('for-kid') && paper.querySelector('.memo,.maze,.dt-box,.df-box,.r-board,.sortbox,.linkbox,.trace');
     const base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
+    // Телефон, повернутий набік: екран низький, тож краще трохи дрібніше, ніж гортати.
+    const low = zen && innerHeight < 500;
     const natural = paper.getBoundingClientRect().height / now;
-    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? 0.56 : root.classList.contains('for-kid') ? 0.7 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.4)));
+    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? (low ? 0.46 : 0.56) : root.classList.contains('for-kid') ? (low ? 0.5 : 0.7) : low ? 0.64 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.4)));
     paper.style.zoom = String(Math.floor(zoom * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); paper.style.width = `${base}px`;
   };
   const watch = new ResizeObserver(() => requestAnimationFrame(apply));
@@ -97,6 +108,12 @@ export function toggleZen() {
 }
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { page.classList.remove('zen'); } changed(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]')) leaveZen(); });
+
+/** Фото запитання крупно. Закривається дотиком, кнопкою або Escape. */
+export function zoom(p) {
+  const box = h('dialog', { class: 'zoomed', onclick: () => box.close(), onclose: () => box.remove() }, picture(p), h('button', { type: 'button', class: 'cross', 'aria-label': $('Закрити') }, '×'));
+  document.body.append(box); box.showModal();
+}
 
 /** Доріжка, якою герой наближається до мети. null, якщо героя не обрано. */
 export function track(look, total) {
