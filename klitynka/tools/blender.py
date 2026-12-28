@@ -174,7 +174,7 @@ def scene(path, to, samples=64, k=1.0):
     t0 = time.time(); S = load(path); clean(); rng = np.random.default_rng(7); W, H = [round(x * k) for x in S['size']]; name = S['name']; cam = camera(S['cam'], (W, H)); grassy = name in GREEN; grounds = []; solid = []; cards = soft('leaf')
     for i, q in enumerate(S['parts']):
         if q['tag'] == 'grass' and grassy: continue
-        if q['tag'] == 'cloud': cloud(q, i, .06 if name == 'rainbow' else .34); continue
+        if q['tag'] == 'cloud': cloud(q, i, .06 if name in ('rainbow', 'cloud') else .34); continue
         make(f'p{i}', q['P'], q['I'], q['C'], q['N'], paint(f'm{i}', q))
         if q['tag'] != 'leaf': solid.append(q)
         if q['tag'] == 'ground': grounds.append(q)
@@ -185,7 +185,7 @@ def scene(path, to, samples=64, k=1.0):
         for q in solid: Ps.append(q['P']); Is.append(q['I'] + n); n += len(q['P'])
         tree = BVHTree.FromPolygons(np.concatenate(Ps).tolist(), np.concatenate(Is).tolist()); g = blades(grounds, tree, cam, rng, 1100000)
         if g: make('grass', *g, soft('grass', .55, .4)); print('blades', len(g[0]) // 5)
-    sky, sp = np.array(S['sky'][0]), S['sky'][1]; back = S['back'] and [np.array(x) for x in S['back']]
+    sky, sp = np.array(S['sky'][0]), S['sky'][1]; back = S.get('back') and [np.array(x) for x in S['back']]
     amb = sky * (sp * 2.1 * .667 + .55) / math.pi * (.72 if name == 'rainbow' else 1); world(None, 1, [(0, amb * .35), (.5, amb * .8), (.62, amb), (1, amb * 1.05)]) ; sunlight(S['sun'][0], S['sun'][1] * 1.12, S['sun'][2], .06)
     s = bpy.context.scene; cycles(samples); vl = bpy.context.view_layer; w = s.world; tmp = f'{to}.exr'
     fog = S.get('fog')
