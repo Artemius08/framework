@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode, isWeak, DEMO_PASS } from './auth.js';
-import { KEEP_FREE } from './space.js';
+import { keepFree } from './space.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, shuffle, seeded, KID_TYPES } from './content.js';
 import { BGS, GAMES, cleanLook, suit, isMine, canOrder } from '../public/js/looks.js';
 import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
@@ -17,7 +17,7 @@ import { LIMITS, sniff, range, newFileId } from './files.js';
 import { voicedOf } from './voice-lines.js';
 import { LIBRARY, FRESH } from './library.js';
 import { pageOf, robots, sitemap } from './pages.js';
-import { asset, release, pack, ways, tagOf, MIME } from './assets.js';
+import { asset, release, pack, packOnce, ways, tagOf, MIME } from './assets.js';
 import { createGenerator, LEVELS } from './ai.js';
 import { inLang } from './lang.js';
 import { levelOf as makeLevel } from '../public/js/levels.js';
@@ -405,7 +405,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       if (same) { swap.set(fid, same.id); continue; }
       size += f.size; all += f.size;
       if (size > LIMITS.teacher) fail(413, $('Для картинок і музики цієї вправи бракує місця (150 МБ). Видаліть непотрібні файли'));
-      if (all > filesLimit() || free() - f.size < KEEP_FREE) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
+      if (all > filesLimit() || free() - f.size < keepFree()) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
       const nid = newFileId(); swap.set(fid, nid);
       db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', nid, me, f.kind, f.name, f.mime, f.size, Date.now(), f.data);
     }
@@ -438,7 +438,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const mime = sniff(kind, data) ?? fail(400, kind === 'voice' ? $('Запис пошкоджено. Спробуйте ще раз') : kind !== 'music' ? $('Підходять лише зображення JPG, PNG або WebP') : $('Підходять лише аудіо MP3, M4A, OGG або WAV'));
     if (kind === 'voice') dropSpare(ctx.user.id);
     if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files WHERE teacher_id = ?', ctx.user.id).n + data.length > LIMITS.teacher) fail(413, $('Місце для файлів закінчилося (150 МБ). Видаліть непотрібні'));
-    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > filesLimit() || free() - data.length < KEEP_FREE) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
+    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > filesLimit() || free() - data.length < keepFree()) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
     const id = newFileId();
     db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', id, ctx.user.id, kind, name, mime, data.length, Date.now(), data);
     return { id, kind, name, size: data.length };
@@ -1026,7 +1026,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
         // Мову надсилає сайт. Потокові адреси (гра, файли) відкриває сам браузер, тож там беремо мову з адреси.
         const v = await inRequest(req.headers['x-lang'] ?? url.searchParams.get('lang'), () => api(req, res, url), req.headers['x-zone']);
         if (!res.headersSent && steady.has(v)) {
-          if (!steady.get(v)) { const body = Buffer.from(JSON.stringify(v)); steady.set(v, pack(body, true).then((small) => ({ body, small }))); }
+          if (!steady.get(v)) { const body = Buffer.from(JSON.stringify(v)); steady.set(v, packOnce(body).then((small) => ({ body, small }))); }
           await send(req, res, { type: 'application/json; charset=utf-8', vary: 'X-Lang', ...(await steady.get(v)) });
         } else if (!res.headersSent) await json(200, v);
       }

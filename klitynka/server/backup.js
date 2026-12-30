@@ -2,7 +2,7 @@
 import { mkdirSync, readdirSync, statSync, rmSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import * as sqlite from 'node:sqlite';
-import { freeIn } from './space.js';
+import { freeIn, spare } from './space.js';
 
 const NAME = /^klitynka-\d{4}-\d\d-\d\d-\d{6}\.db$/;
 export const isBackup = (n) => NAME.test(n);
@@ -12,8 +12,8 @@ export function createBackups(db, dir, { keep = Number(process.env.BACKUP_KEEP) 
   mkdirSync(dir, { recursive: true });
   const list = () => readdirSync(dir).filter(isBackup).sort().reverse().map((name) => { const s = statSync(join(dir, name)); return { name, size: s.size, at: s.mtimeMs }; });
   let busy = null, broken = false;
-  /** Скільки місця треба для ще однієї копії, щоб після неї базі було куди рости. Малій базі вистачає малого запасу, великій лишаємо 1 ГБ. */
-  const need = () => { const size = db.raw.prepare('PRAGMA page_count').get().page_count * db.raw.prepare('PRAGMA page_size').get().page_size; return size * 1.1 + Math.min(1024 ** 3, size * 10); };
+  /** Скільки місця треба для ще однієї копії, щоб після неї базі було куди рости. Малій базі вистачає малого запасу, великій лишаємо до 1 ГБ. */
+  const need = () => { const size = db.raw.prepare('PRAGMA page_count').get().page_count * db.raw.prepare('PRAGMA page_size').get().page_size; return size * 1.1 + Math.min(spare(), size * 10); };
   /** Місця мало: спершу прибираємо найстаріші копії, але найновіша лишається завжди. Якщо й це не допоможе, не чіпаємо нічого. */
   const makeRoom = () => {
     const want = need(), old = list().slice(1).reverse();

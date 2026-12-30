@@ -1,5 +1,5 @@
 // Файли сайту: стиснення, легші картинки, версія коду в адресі.
-import { readFile, stat, readdir } from 'node:fs/promises';
+import { readFile, stat, readdir, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { gzip, brotliCompress, constants } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -13,6 +13,19 @@ const YEAR = 'public, max-age=31536000, immutable', HOUR = 'public, max-age=3600
 export const tagOf = (body) => `"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
 /** Brotli на найвищому рівні повільний, зате рахуємо його один раз на файл. Для сторінок, які створюються щоразу, рівень менший. */
 export const pack = async (body, once = false) => { const [g, b] = await Promise.all([zip(body), br(body, { params: { [constants.BROTLI_PARAM_QUALITY]: once ? 11 : 5, [constants.BROTLI_PARAM_SIZE_HINT]: body.length } })]); return { gzip: g, br: b }; };
+/** Стиснене один раз зберігаємо в PACK_DIR: на слабкому сервері кожен запуск інакше рахував би те саме по десять секунд. */
+export async function packOnce(body) {
+  const dir = process.env.PACK_DIR; if (!dir) return pack(body, true);
+  const name = join(dir, createHash('sha1').update(body).digest('hex'));
+  try { const [g, b] = await Promise.all([readFile(`${name}.gz`), readFile(`${name}.br`)]); return { gzip: g, br: b }; } catch { /* ще не стискали */ }
+  const p = await pack(body, true);
+  try {
+    await mkdir(dir, { recursive: true }); const old = await readdir(dir); if (old.length > 800) await Promise.all(old.map((f) => rm(join(dir, f), { force: true })));
+    // Спершу поруч, потім на місце: обірваний запис не стане зіпсованим файлом.
+    await Promise.all([['gz', p.gzip], ['br', p.br]].map(async ([x, v]) => { await writeFile(`${name}.${x}.part`, v); await rename(`${name}.${x}.part`, `${name}.${x}`); }));
+  } catch (e) { console.error('Стиснене не збережено:', e.message); }
+  return p;
+}
 export const ways = (req) => { const a = req.headers['accept-encoding'] ?? ''; return /\bbr\b/.test(a) ? 'br' : /\bgzip\b/.test(a) ? 'gzip' : null; };
 
 // ── Версія коду ──
@@ -40,15 +53,16 @@ export const release = () => (known && Date.now() - at < 2000 ? Promise.resolve(
 // ── Файли ──
 /** Стискає код заздалегідь, щоб перший відвідувач після запуску не чекав. */
 export async function warm() { const { first } = await release(); for (const f of [...new Set(Object.values(first).flat())].map((n) => `js/${n}.js`).concat('vendor/three-188.js', 'style.css', 'play.css', 'arcade.css', 'home.css', 'print.css')) await load(join(PUBLIC, f)); }
-const kept = new Map();
+/** Картинки й звук тримаємо в пам’яті, доки їх менше ніж STATIC_CACHE_MB, решту щоразу читаємо з диска. Код лишається завжди. */
+const kept = new Map(), room = (Number(process.env.STATIC_CACHE_MB) || 64) * 1048576; let heavy = 0;
 async function load(path) {
   const ext = extname(path), s = await stat(path).catch(() => null);
   if (!s?.isFile()) return null;
   let f = kept.get(path);
   if (f?.at !== s.mtimeMs) {
     const body = await readFile(path);
-    f = { at: s.mtimeMs, type: MIME[ext], body, tag: tagOf(body), small: /^\.(js|css|svg|webmanifest)$/.test(ext) && body.length > 900 ? await pack(body, true) : null };
-    kept.set(path, f);
+    f = { at: s.mtimeMs, type: MIME[ext], body, tag: tagOf(body), small: /^\.(js|css|svg|webmanifest)$/.test(ext) && body.length > 900 ? await packOnce(body) : null };
+    if (f.small || kept.has(path) || heavy + body.length <= room) { if (!f.small && !kept.has(path)) heavy += body.length; kept.set(path, f); }
   }
   return f;
 }

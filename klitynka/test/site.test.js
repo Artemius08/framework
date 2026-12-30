@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../server/db.js';
@@ -19,6 +19,9 @@ import { hashPassword, DEMO_PASS } from '../server/auth.js';
 import { demoUsers, guests, dropDemo } from '../server/demo.js';
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
+import { gunzipSync, brotliDecompressSync } from 'node:zlib';
+import { freeIn, keepFree } from '../server/space.js';
+import { packOnce } from '../server/assets.js';
 import { createOffsite, unseal } from '../server/offsite.js';
 import { firstOwner } from '../server/first-owner.js';
 
@@ -264,4 +267,12 @@ test('перший власник: з налаштувань, один раз, �
   d.run("INSERT INTO users (role,name,login,pass,created) VALUES ('teacher','Чужий','artem','x',1)"); assert.equal(await firstOwner(d, { OWNER_LOGIN: 'artem', OWNER_PASSWORD: 'дощ і сонце' }), null);
   assert.ok(await firstOwner(d, { OWNER_LOGIN: 'Vlasnyk', OWNER_PASSWORD: 'дощ і сонце' })); assert.equal(await firstOwner(d, { OWNER_LOGIN: 'druhyi', OWNER_PASSWORD: 'дощ і сонце' }), null);
   assert.deepEqual(d.all('SELECT login FROM users WHERE owner = 1').map((u) => u.login), ['vlasnyk']); d.close();
+});
+test('спільний хостинг: місце рахуємо за дозволеним, стиснене береться з диска', async () => {
+  const at = mkdtempSync(join(dir, 'quota-')), keep = { ...process.env }; writeFileSync(join(at, 'a'), Buffer.alloc(3 * 1048576)); mkdirSync(join(at, 'b')); writeFileSync(join(at, 'b', 'c'), Buffer.alloc(1048576));
+  try {
+    process.env.DISK_LIMIT_MB = '8'; assert.equal(freeIn(at), 4 * 1048576); assert.equal(keepFree(), 1048576); process.env.DISK_LIMIT_MB = '1'; assert.equal(freeIn(at), 0);
+    process.env.PACK_DIR = join(at, 'pack'); const body = Buffer.from('слово '.repeat(500)), one = await packOnce(body), files = readdirSync(process.env.PACK_DIR); assert.equal(files.length, 2);
+    assert.deepEqual(await packOnce(body), one); assert.equal(gunzipSync(one.gzip).toString(), body.toString()); assert.equal(brotliDecompressSync(one.br).toString(), body.toString());
+  } finally { for (const k of ['DISK_LIMIT_MB', 'PACK_DIR']) if (k in keep) process.env[k] = keep[k]; else delete process.env[k]; }
 });

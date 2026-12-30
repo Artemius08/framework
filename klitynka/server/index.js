@@ -23,9 +23,11 @@ const address = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
 // Адресу мережі показуємо лише тоді, коли сайт справді відкрито для неї. PUBLIC_URL — адреса на хостингу.
 const base = address?.replace(/\/$/, '') || (process.env.HOST === '0.0.0.0' ? lanBase(port) : null);
 const db = openDb(DB_FILE), data = dirname(DB_FILE);
-const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups'), { offsite: createOffsite() }), voice = createVoice(join(data, 'voice'));
+const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups'), { offsite: createOffsite(), free: () => freeIn(data) }), voice = createVoice(join(data, 'voice'));
 await firstOwner(db);
 backups.daily(); voice.catchUp(db);
+/** Чи є вже власник: файл запуску на хостингу після цього прибирає пароль зі своїх налаштувань. */
+export const hasOwner = !!db.get('SELECT 1 FROM users WHERE owner = 1');
 const server = createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice, hosted: !!address || process.env.TRUST_PROXY === '1', free: () => freeIn(data) });
 server.listen(port, process.env.HOST || undefined, () => { console.log(`Клітинка працює: http://localhost:${port}`); warm().catch(() => {}); });
 // Хостинг зупиняє сайт перед оновленням: даємо запитам завершитися й охайно закриваємо базу.
