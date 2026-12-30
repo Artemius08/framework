@@ -23,7 +23,7 @@ function client() {
   return c;
 }
 let n = 0;
-async function person(role, name) { const c = client(), r = await c('POST', '/api/register', { role, name: name ?? `Особа ${++n}`, login: `teach${++n}`, password: 'secret1' }); assert.equal(r.status, 200); return Object.assign(c, { id: r.body.id }); }
+async function person(role, name) { const c = client(), r = await c('POST', '/api/register', { role, name: name ?? `Особа ${++n}`, login: `teach${++n}`, password: 'secret-1' }); assert.equal(r.status, 200); return Object.assign(c, { id: r.body.id }); }
 const quiz = (...q) => ({ questions: q.map(([text, ...options]) => ({ q: text, options, correct: 0 })) });
 const act = async (t, body) => { const r = await t('POST', '/api/activities', { title: 'Вправа', subject: 'Математика', type: 'quiz', content: quiz(['2 + 2', '4', '5']), ...body }); assert.equal(r.status, 200, r.body.error); return r.body.id; };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');

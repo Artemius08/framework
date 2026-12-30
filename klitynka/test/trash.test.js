@@ -17,7 +17,7 @@ const client = () => {
   };
 };
 let n = 0;
-async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `trash${n}`, password: 'secret1' }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id }); }
+async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `trash${n}`, password: 'secret-1' }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id }); }
 const content = { questions: [{ q: '2 + 2', options: ['4', '5'], correct: 0 }, { q: '3 + 3', options: ['6', '7'], correct: 0 }] };
 const TABLES = ['classes', 'members', 'activities', 'assignments', 'attempts', 'answers', 'comments', 'drills', 'badges', 'weeks', 'runs'];
 const all = (t) => db.raw.prepare(`SELECT * FROM ${t}`).all().map((x) => JSON.stringify(x)).sort();
@@ -82,7 +82,7 @@ test('кошик: завдання без свого класу не повер�
 test('кошик: роботи видаленого учня зникають і звідти, а за 30 днів кошик порожніє сам', async () => {
   const { t, a, b, cls } = await school(), { trash } = (await t('DELETE', `/api/classes/${cls.id}`)).body, keep = () => db.get('SELECT data, people FROM trash WHERE id = ?', trash);
   assert.ok(keep().people.includes(`,${a.id},`));
-  assert.equal((await a('POST', '/api/account/delete', { old: 'secret1' })).status, 200);
+  assert.equal((await a('POST', '/api/account/delete', { old: 'secret-1' })).status, 200);
   const snap = JSON.parse(keep().data);
   assert.ok(!keep().people.includes(`,${a.id},`)); assert.ok(!/Чудово/.test(keep().data));
   assert.deepEqual([snap.rows.members.length, snap.rows.attempts.length, snap.rows.answers.length], [1, 1, 2]); assert.equal(snap.rows.attempts[0].user_id, b.id);
@@ -90,6 +90,6 @@ test('кошик: роботи видаленого учня зникають і
   await t('DELETE', `/api/classes/${back}`); db.run('UPDATE trash SET at = at - ? WHERE teacher_id = ?', KEEP + 1000, t.id);
   assert.deepEqual((await t('GET', '/api/trash')).body, []);
   // Разом з обліковим записом учителя зникає і його кошик.
-  const x = await school(); await x.t('DELETE', `/api/classes/${x.cls.id}`); assert.equal((await x.t('POST', '/api/account/delete', { old: 'secret1' })).status, 200);
+  const x = await school(); await x.t('DELETE', `/api/classes/${x.cls.id}`); assert.equal((await x.t('POST', '/api/account/delete', { old: 'secret-1' })).status, 200);
   assert.equal(db.get('SELECT COUNT(*) n FROM trash').n, 0);
 });

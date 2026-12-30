@@ -1,7 +1,8 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { hashPassword, checkPassword, newToken, tokenHash, randomCode } from './auth.js';
+import { hashPassword, checkPassword, newToken, tokenHash, randomCode, isWeak, DEMO_PASS } from './auth.js';
+import { KEEP_FREE } from './space.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, shuffle, seeded, KID_TYPES } from './content.js';
 import { BGS, GAMES, cleanLook, suit, isMine, canOrder } from '../public/js/looks.js';
 import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
@@ -58,7 +59,7 @@ async function readJson(req) {
   fail(400, $('Некоректний JSON'));
 }
 
-export function createApp(db, { trustProxy = false, base = null, generator = createGenerator(), mail = base ? createMail() : null, backups = null, voice = null } = {}) {
+export function createApp(db, { trustProxy = false, base = null, generator = createGenerator(), mail = base ? createMail() : null, backups = null, voice = null, hosted = false, free = () => Infinity } = {}) {
   const routes = [];
   const on = (role, method, path, fn, { raw = false } = {}) => {
     const rx = new RegExp(`^${path.replace(/:(file|key)\b/g, '([a-f0-9]{32})').replace(':share', '([A-Z2-9]{8})').replace(':name', '([a-z0-9.-]{1,60})').replace(/:\w+/g, '(\\d{1,15})')}$`);
@@ -96,8 +97,11 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     db.run('INSERT INTO sessions VALUES (?,?,?)', tokenHash(token), userId, Date.now() + SESSION_MS);
     ctx.res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MS / 1000}${secure(ctx.req) ? '; Secure' : ''}`);
   };
-  const password = (p) => {
+  /** Дитині набрати довгий пароль важко, а кабінет учителя відкриває дані цілого класу, тож вимоги різні. */
+  const password = (p, { role, login }) => {
     if (typeof p !== 'string' || p.length < 6 || p.length > 100) fail(400, $('Пароль: від 6 до 100 символів'));
+    if (role === 'teacher' && p.length < 8) fail(400, $('Пароль учителя: щонайменше 8 символів'));
+    if (role === 'teacher' ? isWeak(p, login) : p === DEMO_PASS) fail(400, $('Цей пароль надто легко вгадати. Придумайте інший'));
     return p;
   };
 
@@ -114,7 +118,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const l = String(login ?? '').trim().toLowerCase();
     if (!/^[a-z0-9._@-]{3,60}$/.test(l)) fail(400, $('Логін: 3–60 латинських літер, цифр або знаків . _ - @'));
     const email = role === 'teacher' ? emailInput(ctx.body.email) : null;
-    const hash = await hashPassword(password(p));
+    const hash = await hashPassword(password(p, { role, login: l }));
     if (db.get('SELECT 1 FROM users WHERE login = ?', l)) fail(409, $('Такий логін уже зайнятий'));
     const id = db.insert('INSERT INTO users (role,name,login,pass,created,email,lang,scale) VALUES (?,?,?,?,?,?,?,?)', role, n, l, hash, Date.now(), email, lang(), role === 'teacher' && lang() !== 'uk' ? '100' : null);
     startSession(ctx, id);
@@ -127,6 +131,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (!(await checkPassword(String(ctx.body.password ?? '').slice(0, 100), u?.pass))) fail(401, $('Неправильний логін або пароль'));
     for (const f of back) f();
     if (u.blocked) fail(403, $('Цей обліковий запис заблоковано'));
+    if (hosted && ctx.body.password === DEMO_PASS) fail(403, $('Це демонстраційний пароль, його знають усі, тож на цьому сайті він не діє. Учневі новий пароль видає вчитель, а вчителеві власник сайту'));
     startSession(ctx, u.id);
     return publicUser(u);
   });
@@ -136,7 +141,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return {};
   });
   on(null, 'GET', '/api/me', (ctx) => (ctx.user ? publicUser(ctx.user) : null));
-  mountOwner({ on, db, fail, backups, base, mail, voice, problems, maxReports: 3 });
+  mountOwner({ on, db, fail, free, backups, base, mail, voice, problems, maxReports: 3 });
   on(null, 'POST', '/api/oops', (ctx) => { throttle(`oops|${ipOf(ctx.req)}`, 30)(); problems.note('browser', ctx.body.text, ctx.body.place, ctx.req.headers['user-agent']); return {}; });
   // Для хостингу: чи живий сайт і чи відповідає база.
   on(null, 'GET', '/api/health', () => ({ ok: db.get('SELECT 1 ok').ok === 1 }));
@@ -398,7 +403,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       if (same) { swap.set(fid, same.id); continue; }
       size += f.size; all += f.size;
       if (size > LIMITS.teacher) fail(413, $('Для картинок і музики цієї вправи бракує місця (150 МБ). Видаліть непотрібні файли'));
-      if (all > filesLimit()) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
+      if (all > filesLimit() || free() - f.size < KEEP_FREE) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
       const nid = newFileId(); swap.set(fid, nid);
       db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', nid, me, f.kind, f.name, f.mime, f.size, Date.now(), f.data);
     }
@@ -414,7 +419,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
 
   // ── Власні фони й музика ──
-  const filesLimit = () => (Number(process.env.FILES_LIMIT_MB) || 5000) * 1048576;
+  const filesLimit = () => (Number(process.env.FILES_LIMIT_MB) || 2000) * 1048576;
   on('teacher', 'GET', '/api/files', (ctx) => ({ limits: LIMITS, files: db.all('SELECT id, kind, name, size FROM files WHERE teacher_id = ? ORDER BY created DESC, rowid DESC', ctx.user.id) }));
   /** Перезаписані фрази, яких уже немає в жодній вправі чи завданні, за тиждень звільняють місце. */
   const dropSpare = (me) => { const uses = (t) => `COALESCE(${t}.content, '') || COALESCE(${t}.variants, '') LIKE '%' || f.id || '%'`;
@@ -431,7 +436,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const mime = sniff(kind, data) ?? fail(400, kind === 'voice' ? $('Запис пошкоджено. Спробуйте ще раз') : kind !== 'music' ? $('Підходять лише зображення JPG, PNG або WebP') : $('Підходять лише аудіо MP3, M4A, OGG або WAV'));
     if (kind === 'voice') dropSpare(ctx.user.id);
     if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files WHERE teacher_id = ?', ctx.user.id).n + data.length > LIMITS.teacher) fail(413, $('Місце для файлів закінчилося (150 МБ). Видаліть непотрібні'));
-    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > filesLimit()) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
+    if (db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n + data.length > filesLimit() || free() - data.length < KEEP_FREE) fail(507, $('На сайті закінчилося місце для файлів. Зверніться до адміністратора'));
     const id = newFileId();
     db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', id, ctx.user.id, kind, name, mime, data.length, Date.now(), data);
     return { id, kind, name, size: data.length };

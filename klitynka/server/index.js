@@ -6,6 +6,7 @@ import { createApp } from './app.js';
 import { createBackups } from './backup.js';
 import { createVoice } from './voice.js';
 import { warm } from './assets.js';
+import { freeIn } from './space.js';
 
 export const DB_FILE = process.env.DB_FILE || fileURLToPath(new URL('../data/klitynka.db', import.meta.url));
 const port = Number(process.env.PORT) || 3000;
@@ -20,7 +21,7 @@ const base = process.env.PUBLIC_URL?.replace(/\/$/, '') || (process.env.HOST ===
 const db = openDb(DB_FILE), data = dirname(DB_FILE);
 const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups')), voice = createVoice(join(data, 'voice'));
 backups.daily(); voice.catchUp(db);
-const server = createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice });
+const server = createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice, hosted: !!process.env.PUBLIC_URL || process.env.TRUST_PROXY === '1', free: () => freeIn(data) });
 server.listen(port, process.env.HOST || undefined, () => { console.log(`Клітинка працює: http://localhost:${port}`); warm().catch(() => {}); });
 // Хостинг зупиняє сайт перед оновленням: даємо запитам завершитися й охайно закриваємо базу.
 const stop = () => { server.close(() => { db.close(); process.exit(0); }); server.closeIdleConnections(); setTimeout(() => server.closeAllConnections(), 3000).unref(); };

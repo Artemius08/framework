@@ -28,7 +28,7 @@ function client() {
   return c;
 }
 let n = 0;
-async function person(role) { const c = client(); assert.equal((await c('POST', '/api/register', { role, name: `Ім’я ${++n}`, login: `p${role}${n}`, password: 'secret1' })).status, 200); return c; }
+async function person(role) { const c = client(); assert.equal((await c('POST', '/api/register', { role, name: `Ім’я ${++n}`, login: `p${role}${n}`, password: 'secret-1' })).status, 200); return c; }
 const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(200, 7)]);
 const Q = { questions: [{ q: '2+2', options: ['4', '5', '6'], correct: 0, hint: 'Парне', why: 'Бо два і два' }, { q: '3+3', options: ['7', '6', '8'], correct: 1 }] };
 const make = async (t, over = {}) => (await t('POST', '/api/activities', { title: 'Гра', subject: 'Математика', type: 'quiz', content: Q, ...over })).body.id;

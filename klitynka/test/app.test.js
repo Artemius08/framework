@@ -23,7 +23,7 @@ function client() {
 let n = 0;
 async function person(role) {
   const c = client(), login = `${role}${++n}`;
-  const r = await c('POST', '/api/register', { role, name: `Ім’я ${n}`, login, password: 'secret1' });
+  const r = await c('POST', '/api/register', { role, name: `Ім’я ${n}`, login, password: 'secret-1' });
   assert.equal(r.status, 200);
   return Object.assign(c, { id: r.body.id, login });
 }
@@ -99,7 +99,7 @@ test('учитель видає новий пароль, старий сеанс
   const { t, s, cls } = await setup();
   const p = (await t('POST', `/api/classes/${cls.id}/students/${s.id}/password`)).body.password;
   assert.equal((await s('GET', '/api/my')).status, 401);
-  assert.equal((await s('POST', '/api/login', { login: s.login, password: 'secret1' })).status, 401);
+  assert.equal((await s('POST', '/api/login', { login: s.login, password: 'secret-1' })).status, 401);
   assert.equal((await s('POST', '/api/login', { login: s.login, password: p })).status, 200);
 });
 
@@ -155,7 +155,7 @@ test('готові вправи відкриті всім, генерація л
   await new Promise((r) => srv.listen(0, r));
   const { login } = t;
   const at = `http://localhost:${srv.address().port}`;
-  const cookie = (await fetch(`${at}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, password: 'secret1' }) })).headers.get('set-cookie').split(';')[0];
+  const cookie = (await fetch(`${at}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, password: 'secret-1' }) })).headers.get('set-cookie').split(';')[0];
   const gen = (b) => fetch(`${at}/api/ai/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json', cookie }, body: JSON.stringify({ type: 'quiz', topic: 'Дроби', level: 'middle', count: 5, ...b }) }).then((r) => r.status);
   assert.equal(await gen({ topic: ' ' }), 400);
   assert.equal(await gen({ level: 'toString' }), 400);

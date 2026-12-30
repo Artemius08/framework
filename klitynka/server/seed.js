@@ -1,6 +1,6 @@
 // Демонстраційні дані. Лише для порожньої бази: паролі тут загальновідомі.
 import { openDb } from './db.js';
-import { hashPassword } from './auth.js';
+import { hashPassword, DEMO_PASS } from './auth.js';
 import { itemsOf, viewOf, seeded, isKid } from './content.js';
 import { LIBRARY } from './library.js';
 import { warmupOf, recalled } from './recall.js';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const db = openDb(process.env.DB_FILE || fileURLToPath(new URL('../data/klitynka.db', import.meta.url)));
 if (db.get('SELECT 1 FROM users')) { console.error('У базі вже є користувачі. Демодані додаються лише в порожню базу.'); process.exit(1); }
 
-const rnd = seeded(7), DAY = 864e5, now = Date.now(), pass = await hashPassword('demo123');
+const rnd = seeded(7), DAY = 864e5, now = Date.now(), pass = await hashPassword(DEMO_PASS);
 /** Герої демо-учнів: кожен уже щось обрав за свої монети. */
 const HEROES = ['cat crown +parrot', 'dino cap', 'panda +butterfly', 'robot scarf +drone', 'unicorn +star', 'bear glasses', 'bunny bow +chick', 'fox shades', 'bee', 'turtle cap +snail', 'fox wizard +wyrm', 'panda phones', 'bunny party +ladybug', 'dino', 'unicorn bow +cloud', 'cat cape'];
 const user = (role, name, login) => db.insert('INSERT INTO users (role,name,login,pass,created) VALUES (?,?,?,?,?)', role, name, login, pass, now - 60 * DAY);

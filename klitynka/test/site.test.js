@@ -15,10 +15,14 @@ import EN from '../public/js/en.js';
 import { lineId } from '../public/js/lines.js';
 import { gradeView } from '../public/js/scale.js';
 import { inScale } from '../server/lang.js';
+import { hashPassword, DEMO_PASS } from '../server/auth.js';
+import { demoUsers, guests, dropDemo } from '../server/demo.js';
+
+let space = Infinity;
 
 const dir = mkdtempSync(join(tmpdir(), 'klitynka-')), db = openDb(join(dir, 'site.db')), letters = [], recorded = [];
 const voice = createVoice(join(dir, 'voice'), { make: async (line, file) => { recorded.push(line); writeFileSync(file, 'mp3'); } });
-const server = createApp(db, { base: 'https://klitynka.test', mail: async (m) => { letters.push(m); }, backups: createBackups(db, join(dir, 'backups'), { keep: 2 }), voice });
+const server = createApp(db, { base: 'https://klitynka.test', mail: async (m) => { letters.push(m); }, backups: createBackups(db, join(dir, 'backups'), { keep: 2 }), voice, free: () => space });
 await new Promise((r) => server.listen(0, r));
 const base = `http://localhost:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -29,11 +33,11 @@ function client(lang) {
     const set = r.headers.get('set-cookie'); if (set) cookie = set.split(';')[0];
     return { status: r.status, body: await r.json().catch(() => null) };
   };
-  c.raw = (path) => fetch(base + path, { headers: { cookie } });
+  c.raw = (path, { headers, ...rest } = {}) => fetch(base + path, { ...rest, headers: { cookie, ...headers } });
   return c;
 }
 let n = 0;
-async function person(role, extra = {}, lang) { const c = client(lang), login = `site${++n}`, r = await c('POST', '/api/register', { role, name: `Особа ${n}`, login, password: 'secret1', ...extra }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id, login }); }
+async function person(role, extra = {}, lang) { const c = client(lang), login = `site${++n}`, r = await c('POST', '/api/register', { role, name: `Особа ${n}`, login, password: 'secret-1', ...extra }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id, login }); }
 const quiz = (...q) => ({ questions: q.map(([text, ...options]) => ({ q: text, options, correct: 0 })) });
 const make = (t, extra = {}) => t('POST', '/api/activities', { title: 'Вправа', subject: 'Математика', type: 'quiz', content: quiz(['2 + 2', '4', '5']), ...extra });
 const until = async (ok) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 20)); assert.ok(ok()); };
@@ -71,16 +75,16 @@ test('готові вправи: англійські без кирилиці, �
 test('кабінет: ім’я, мова, шкала, пароль; пошту й пароль змінює лише той, хто знає старий', async () => {
   const t = await person('teacher', { email: 'Olena@Example.com' }), other = client();
   assert.equal((await t('GET', '/api/account')).body.email, 'olena@example.com');
-  assert.equal((await other('POST', '/api/login', { login: t.login, password: 'secret1' })).status, 200);
+  assert.equal((await other('POST', '/api/login', { login: t.login, password: 'secret-1' })).status, 200);
   const me = (await t('PATCH', '/api/account', { name: 'Олена Нова', lang: 'en', scale: '100' })).body; assert.deepEqual([me.name, me.lang, me.scale], ['Олена Нова', 'en', '100']);
   for (const bad of [{ lang: 'xx' }, { scale: '7' }, { name: ' ' }]) assert.equal((await t('PATCH', '/api/account', bad)).status, 400);
-  assert.equal((await t('PATCH', '/api/account', { email: 'new@example.com', old: 'не той' })).status, 403); assert.equal((await t('PATCH', '/api/account', { email: 'new@example.com', old: 'secret1' })).status, 200);
-  assert.equal((await t('POST', '/api/account/password', { old: 'не той', password: 'secret2' })).status, 403); assert.equal((await t('POST', '/api/account/password', { old: 'secret1', password: '12' })).status, 400);
-  assert.equal((await t('POST', '/api/account/password', { old: 'secret1', password: 'secret2' })).status, 200);
+  assert.equal((await t('PATCH', '/api/account', { email: 'new@example.com', old: 'не той' })).status, 403); assert.equal((await t('PATCH', '/api/account', { email: 'new@example.com', old: 'secret-1' })).status, 200);
+  assert.equal((await t('POST', '/api/account/password', { old: 'не той', password: 'secret-2' })).status, 403); assert.equal((await t('POST', '/api/account/password', { old: 'secret-1', password: '12' })).status, 400);
+  assert.equal((await t('POST', '/api/account/password', { old: 'secret-1', password: 'secret-2' })).status, 200);
   assert.equal((await t('GET', '/api/account')).status, 200); assert.equal((await other('GET', '/api/account')).status, 401);
-  assert.equal((await client()('POST', '/api/login', { login: t.login, password: 'secret1' })).status, 401);
+  assert.equal((await client()('POST', '/api/login', { login: t.login, password: 'secret-1' })).status, 401);
   const s = await person('student', { email: 'child@example.com' }); assert.equal(db.get('SELECT email FROM users WHERE id = ?', s.id).email, null);
-  assert.equal((await s('PATCH', '/api/account', { email: 'child@example.com', old: 'secret1' })).status, 403); assert.equal((await s('PATCH', '/api/account', { scale: '5' })).status, 403);
+  assert.equal((await s('PATCH', '/api/account', { email: 'child@example.com', old: 'secret-1' })).status, 403); assert.equal((await s('PATCH', '/api/account', { scale: '5' })).status, 403);
   assert.equal((await client()('GET', '/api/account')).status, 401);
 });
 test('відновлення пароля: лист мовою вчителя, посилання одноразове, відповідь не видає, чи є такий користувач', async () => {
@@ -103,7 +107,7 @@ test('видалення: учитель забирає з собою лише �
   // Окремого учня вчитель видаляє сам, але не того, хто зареєструвався без нього.
   assert.equal((await t('POST', `/api/classes/${cls.id}/students/${self.id}/delete`)).status, 403); assert.equal((await o('POST', `/api/classes/${cls.id}/students/${kid[2].id}/delete`)).status, 404);
   assert.equal((await t('POST', `/api/classes/${cls.id}/students/${kid[2].id}/delete`)).status, 200); assert.equal((await kid[2]('GET', '/api/account')).status, 401);
-  assert.equal((await t('POST', '/api/account/delete', { old: 'не той' })).status, 403); assert.equal((await t('POST', '/api/account/delete', { old: 'secret1' })).status, 200);
+  assert.equal((await t('POST', '/api/account/delete', { old: 'не той' })).status, 403); assert.equal((await t('POST', '/api/account/delete', { old: 'secret-1' })).status, 200);
   const left = (id) => !!db.get('SELECT 1 FROM users WHERE id = ?', id); assert.deepEqual([t.id, kid[0].id, kid[1].id, kid[2].id, self.id].map(left), [false, false, true, false, true]);
   assert.equal(db.get('SELECT COUNT(*) n FROM activities WHERE id = ?', a).n, 0); assert.equal((await self('GET', '/api/my')).status, 200);
 });
@@ -114,8 +118,8 @@ test('власник: сторінка закрита для інших, ски�
   // Дітей не видно в загальному пошуку, лише за точним логіном.
   const find = async (q) => (await w('GET', `/api/owner/users?q=${encodeURIComponent(q)}`)).body.map((x) => x.id); assert.ok(!(await find('')).includes(s.id)); assert.ok(!(await find('site')).includes(s.id)); assert.ok((await find(s.login)).includes(s.id));
   const { token } = (await w('POST', `/api/owner/users/${s.id}/reset`)).body; assert.equal((await client()('POST', '/api/reset', { token, password: 'novyi123' })).status, 200);
-  await w('PATCH', `/api/owner/users/${t.id}`, { blocked: true }); assert.equal((await t('GET', '/api/account')).status, 401); assert.notEqual((await t('POST', '/api/login', { login: t.login, password: 'secret1' })).status, 200);
-  await w('PATCH', `/api/owner/users/${t.id}`, { blocked: false }); assert.equal((await t('POST', '/api/login', { login: t.login, password: 'secret1' })).status, 200);
+  await w('PATCH', `/api/owner/users/${t.id}`, { blocked: true }); assert.equal((await t('GET', '/api/account')).status, 401); assert.notEqual((await t('POST', '/api/login', { login: t.login, password: 'secret-1' })).status, 200);
+  await w('PATCH', `/api/owner/users/${t.id}`, { blocked: false }); assert.equal((await t('POST', '/api/login', { login: t.login, password: 'secret-1' })).status, 200);
   // Обмеження: 10 власних вправ і один клас; готові не рахуються, створене не зникає.
   for (let i = 0; i < 9; i++) assert.equal((await make(t)).status, 200);
   await w('PATCH', '/api/owner/settings', { limits: true }); assert.equal((await make(t)).status, 200); assert.equal((await make(t)).status, 402);
@@ -126,7 +130,7 @@ test('власник: сторінка закрита для інших, ски�
   // Запит учителя: потрібна пошта, власник бачить запит, вмикає на термін, а після нього тариф закінчується сам.
   await w('PATCH', `/api/owner/users/${t.id}`, { plan: null }); assert.equal((await t('POST', '/api/classes', { name: 'В' })).status, 402);
   assert.equal((await t('POST', '/api/account/upgrade')).status, 400); assert.equal((await self('POST', '/api/account/upgrade')).status, 403);
-  await t('PATCH', '/api/account', { email: 'plan@example.com', old: 'secret1' }); assert.equal((await t('POST', '/api/account/upgrade')).status, 200);
+  await t('PATCH', '/api/account', { email: 'plan@example.com', old: 'secret-1' }); assert.equal((await t('POST', '/api/account/upgrade')).status, 200);
   assert.deepEqual((await w('GET', '/api/owner')).body.wants.map((x) => x.id), [t.id]); assert.ok((await t('GET', '/api/account')).body.tariff.asked);
   assert.equal((await w('PATCH', `/api/owner/users/${t.id}`, { plan: 'pro', until: Date.now() - 1 })).status, 400);
   await w('PATCH', `/api/owner/users/${t.id}`, { plan: 'pro', until: Date.now() + 864e5 }); assert.equal((await t('GET', '/api/account')).body.tariff.plan, 'pro'); assert.equal((await w('GET', '/api/owner')).body.wants.length, 0);
@@ -208,4 +212,32 @@ test('заставка до запуску: пояснення для старо
   assert.match(html, /<main[^>]*><div class="boot">/); assert.match(src, /^\/v\/\w+\/js\/boot\.js$/);
   const code = await (await fetch(base + src)).text();
   assert.doesNotMatch(code, /=>|\bconst\b|\blet\b|`|\?\?|\?\./, 'лише синтаксис, який розуміють старі браузери');
+});
+test('паролі: учителеві від 8 символів і не з найпростіших, учневі досить 6', async () => {
+  const reg = (role, login, password) => client()('POST', '/api/register', { role, name: 'Проба', login, password }).then((r) => r.status);
+  for (const p of ['short-1', '12345678', '87654321', 'qwertyui', 'aaaaaaaa', 'password1', 'Пароль123', 'klitynka2026', 'weakone1']) assert.equal(await reg('teacher', 'weakone', p), 400, p);
+  assert.equal(await reg('teacher', 'weakone', 'дощ і сонце'), 200); assert.equal(await reg('student', 'weakkid', 'k4m9xt'), 200); assert.equal(await reg('student', 'weakkid2', 'demo123'), 400);
+  const t = await person('teacher'); assert.equal((await t('POST', '/api/account/password', { old: 'secret-1', password: '12345678' })).status, 400);
+  await t('POST', '/api/account/password', { old: 'secret-1', password: 'дощ і сонце' }); assert.equal((await client()('POST', '/api/login', { login: t.login, password: 'дощ і сонце' })).status, 200);
+});
+test('демокабінети: на хостингу пароль не діє, на ноутбуці діє, команда прибирає лише незмінені', async () => {
+  const d = openDb(join(dir, 'demo.db')), pass = await hashPassword(DEMO_PASS), own = await hashPassword('secret-1');
+  const add = (role, login, p) => d.insert('INSERT INTO users (role,name,login,pass,created) VALUES (?,?,?,?,1)', role, login, login, p), t = add('teacher', 'teacher', pass); add('student', 'student1', pass); add('student', 'student2', own); const real = add('student', 'real', own);
+  const c = d.insert("INSERT INTO classes (teacher_id,name,code,created) VALUES (?,'А','ABCDEF',1)", t); d.run('INSERT INTO members VALUES (?,?,1)', c, real);
+  const enter = async (hosted, login, password) => { const s = createApp(d, { hosted }); await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); const r = await fetch(`http://127.0.0.1:${s.address().port}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login, password }) }); await r.arrayBuffer(); s.closeAllConnections(); s.close(); return r.status; };
+  assert.deepEqual([await enter(true, 'teacher', DEMO_PASS), await enter(false, 'teacher', DEMO_PASS), await enter(true, 'student2', 'secret-1')], [403, 200, 200]);
+  const demo = await demoUsers(d); assert.deepEqual(demo.map((u) => u.login), ['teacher', 'student1']); assert.deepEqual(guests(d, demo), ['real']);
+  dropDemo(d, demo); assert.deepEqual(d.all('SELECT login FROM users ORDER BY id').map((u) => u.login), ['student2', 'real']); d.close();
+});
+test('мало місця: старі копії поступаються новій, остання лишається, файли не приймаються', async () => {
+  const d = openDb(join(dir, 'space.db')), at = join(dir, 'space'); let room = Infinity; const b = createBackups(d, at, { keep: 5, free: () => room });
+  const files = () => readdirSync(at).sort(), old = ['01', '02', '03'].map((x) => `klitynka-2026-01-${x}-000000.db`);
+  await b.make(); const size = b.list()[0].size; for (const f of old) writeFileSync(join(at, f), Buffer.alloc(size)); const [fresh] = files().slice(-1);
+  // Місця не вистачить, навіть якщо прибрати все: нічого не чіпаємо.
+  room = 0; assert.equal(b.short(), true); await assert.rejects(b.make()); assert.equal(files().length, 4); assert.equal(b.failed(), true);
+  // Бракує рівно однієї копії: зникає найстаріша.
+  let gone = size * 11.1 - size / 2; const c = createBackups(d, at, { keep: 5, free: () => gone + (4 - files().filter((f) => !f.endsWith('.part')).length) * size });
+  await new Promise((ok) => setTimeout(ok, 1050)); await c.make(); assert.deepEqual(files().slice(0, 3), [old[1], old[2], fresh]); assert.equal(files().length, 4); assert.equal(c.failed(), false); d.close();
+  const t = await person('teacher'), png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(100)]), send = () => t.raw('/api/files?kind=pic&name=a', { method: 'POST', body: png, headers: { 'Content-Type': 'application/octet-stream' } });
+  assert.equal((await send()).status, 200); space = 100 * 1048576; assert.equal((await send()).status, 507); space = Infinity;
 });

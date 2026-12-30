@@ -12,19 +12,19 @@
 
 ```bash
 apt update && apt install -y git caddy ufw
-curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 apt install -y nodejs
-node -v    # має бути 22.13 або новіша
+node -v    # має бути v24
 ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
 ```
 
 ## 3. Код сайту
 
-Перенесіть архів `klitynka-dlya-noutbuka.zip` на сервер і розпакуйте його так, щоб код лежав у `/opt/klitynka`:
+Перенесіть архів `klitynka-2.8.1.zip` на сервер і розпакуйте його так, щоб код лежав у `/opt/klitynka`:
 
 ```bash
 useradd --system --home /var/lib/klitynka --shell /usr/sbin/nologin klitynka
-apt install -y unzip && unzip klitynka-dlya-noutbuka.zip -d /opt
+apt install -y unzip && unzip klitynka-2.8.1.zip -d /opt
 cd /opt/klitynka && npm install --omit=dev
 ```
 
@@ -62,23 +62,40 @@ cd /opt/klitynka && sudo -u klitynka DB_FILE=/var/lib/klitynka/klitynka.db npm r
 
 ## Перенести дані з ноутбука
 
-Зупиніть сайт на ноутбуці, скопіюйте вміст його теки `data` у `/var/lib/klitynka`, а потім виконайте `chown -R klitynka:klitynka /var/lib/klitynka` і `systemctl restart klitynka`. Якщо в цій базі є демокабінети, спершу видаліть їх.
+Зупиніть сайт на ноутбуці, скопіюйте вміст його теки `data` у `/var/lib/klitynka`, а потім виконайте `chown -R klitynka:klitynka /var/lib/klitynka` і `systemctl restart klitynka`. Якщо на ноутбуці ви вмикали сайт через `START`, у базі є демокабінети. Видаліть їх, доки сайт зупинено:
+
+```bash
+systemctl stop klitynka
+cd /opt/klitynka && sudo -u klitynka DB_FILE=/var/lib/klitynka/klitynka.db npm run demo-off
+systemctl start klitynka
+```
+
+Якщо цього не зробити, увійти з паролем `demo123` на хостингу все одно не вийде, але демокласи лишаться в базі.
 
 ## Оновлення
 
 ```bash
 systemctl stop klitynka
 mv /opt/klitynka /opt/klitynka-stara
-unzip klitynka-dlya-noutbuka.zip -d /opt
+unzip klitynka-2.8.1.zip -d /opt
 cd /opt/klitynka && npm install --omit=dev
 systemctl start klitynka
 ```
 
 Дані лежать у `/var/lib/klitynka`, тож оновлення їх не зачіпає. Стару теку видаліть, коли переконаєтеся, що все працює.
 
+### Якщо на сервері стоїть Node.js 22
+
+Його оновлення безпеки закінчуються 30 квітня 2027 року. Зупиніть сайт, виконайте дві команди й запустіть його знову:
+
+```bash
+curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
+apt install -y nodejs
+```
+
 ## Резервні копії
 
-Сайт щодня робить копію бази в `/var/lib/klitynka/backups` і зберігає останні 14. Вони лежать на тому самому диску, тож раз на тиждень завантажуйте копію зі сторінки «Сайт» на свій комп’ютер. У копії є все: кабінети, вправи, результати, завантажені картинки, звуки й записи голосу.
+Сайт щодня робить копію бази в `/var/lib/klitynka/backups` і зберігає останні 14. Якщо на диску мало місця, старі копії видаляються раніше, а на сторінці «Сайт» з’являється попередження. Вони лежать на тому самому диску, тож раз на тиждень завантажуйте копію зі сторінки «Сайт» на свій комп’ютер. У копії є все: кабінети, вправи, результати, завантажені картинки, звуки й записи голосу.
 
 ## Перед тим як запросити людей
 

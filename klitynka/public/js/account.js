@@ -26,7 +26,7 @@ export async function account(setUser) {
     await save({ ...(!a.managed && { name: d.name }), lang: d.lang, ...(teacher && { scale: d.scale }) });
     if (!setLang(d.lang)) { toast($('Зміни збережено')); go('/account'); }
   });
-  const password = part($('Пароль'), $('Після зміни пароля вхід на інших пристроях закриється.'), [field($('Поточний пароль'), pass('old', 'current-password')), field($('Новий пароль'), pass('password', 'new-password'), $('Щонайменше 6 символів'))], $('Змінити пароль'),
+  const password = part($('Пароль'), $('Після зміни пароля вхід на інших пристроях закриється.'), [field($('Поточний пароль'), pass('old', 'current-password')), field($('Новий пароль'), pass('password', 'new-password'), teacher ? $('Щонайменше 8 символів') : $('Щонайменше 6 символів'))], $('Змінити пароль'),
     async (d, form) => { await post('/account/password', d); form.reset(); toast($('Пароль змінено')); });
   const email = teacher && part($('Електронна пошта'), a.mail ? $('Потрібна лише для того, щоб відновити забутий пароль.') : $('Знадобиться, щоб відновити забутий пароль, коли сайт почне надсилати листи.'), [
     field($('Адреса'), h('input', { name: 'email', type: 'email', value: a.email ?? '', autocomplete: 'email', maxlength: 120 }), $('Залиште порожньою, щоб прибрати')), field($('Поточний пароль'), pass('old', 'current-password'))], $('Зберегти пошту'),
@@ -66,7 +66,7 @@ export const forgot = () => {
 };
 export const reset = (q) => {
   const token = q.get('t') ?? ''; history.replaceState(null, '', '/#/reset');
-  return authForm($('Новий пароль'), [field($('Новий пароль'), pass('password', 'new-password'), $('Щонайменше 6 символів'))], $('Зберегти пароль'), async (d) => {
+  return authForm($('Новий пароль'), [field($('Новий пароль'), pass('password', 'new-password'), $('Учителю щонайменше 8 символів, учневі 6'))], $('Зберегти пароль'), async (d) => {
     const r = await post('/reset', { token, password: d.password }); toast($('Пароль змінено. Увійдіть з новим')); go(`/login?l=${encodeURIComponent(r.login)}`);
   }, h('p', { class: 'small' }, link($('Попросити нове посилання'), '/forgot')));
 };

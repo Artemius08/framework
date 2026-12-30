@@ -74,7 +74,7 @@ export function mountAccount({ on, db, fail, throttle, trial, ipOf, password, pu
   on(null, 'GET', '/api/about', () => ({ operator: setting(db, 'operator'), contact: setting(db, 'contact'), price: setting(db, 'price'), limits: setting(db, 'limits') === '1', free: FREE }));
   on('any', 'POST', '/api/account/password', async (ctx) => {
     await confirm(ctx);
-    const hash = await hashPassword(password(ctx.body.password));
+    const hash = await hashPassword(password(ctx.body.password, ctx.user));
     db.whole(() => { db.run('UPDATE users SET pass = ? WHERE id = ?', hash, ctx.user.id); db.run('DELETE FROM sessions WHERE user_id = ? AND token <> ?', ctx.user.id, ctx.token); db.run('DELETE FROM resets WHERE user_id = ?', ctx.user.id); });
     return {};
   });
@@ -112,8 +112,8 @@ export function mountAccount({ on, db, fail, throttle, trial, ipOf, password, pu
   on(null, 'POST', '/api/reset', async (ctx) => {
     throttle(`reset|${ipOf(ctx.req)}`, 20)();
     const key = tokenHash(String(ctx.body.token ?? '').slice(0, 100)), dead = () => fail(410, $('Посилання вже не діє. Попросіть нове'));
-    const find = () => db.get('SELECT u.id, u.login FROM resets r JOIN users u ON u.id = r.user_id WHERE r.token = ? AND r.expires > ? AND u.blocked = 0', key, Date.now()) ?? dead();
-    find(); const hash = await hashPassword(password(ctx.body.password));
+    const find = () => db.get('SELECT u.id, u.login, u.role FROM resets r JOIN users u ON u.id = r.user_id WHERE r.token = ? AND r.expires > ? AND u.blocked = 0', key, Date.now()) ?? dead();
+    const who = find(), hash = await hashPassword(password(ctx.body.password, who));
     return db.whole(() => { const u = find(); db.run('UPDATE users SET pass = ? WHERE id = ?', hash, u.id); db.run('DELETE FROM resets WHERE user_id = ?', u.id); db.run('DELETE FROM sessions WHERE user_id = ?', u.id); return { login: u.login }; });
   });
   return { room, emailInput };

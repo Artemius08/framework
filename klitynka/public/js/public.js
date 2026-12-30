@@ -10,12 +10,12 @@ export const login = (setUser, q) => { const l = q?.get('l') ?? '', p = q?.get('
 ], $('Увійти'), async (d) => { setUser(await post('/login', d)); goHome(); },
 h('p', { class: 'small' }, link($('Забули пароль?'), '/forgot')), h('p', { class: 'small' }, $('Ще немає кабінету? '), link($('Зареєструватися'), '/register/student'))); };
 
-export const register = (setUser, role) => { const mail = h('div', { hidden: role !== 'teacher' }, field($('Електронна пошта'), h('input', { name: 'email', type: 'email', autocomplete: 'email', maxlength: 120 }), $('Необов’язково. Лише щоб відновити забутий пароль'))); return authForm($('Новий кабінет'), [
+export const register = (setUser, role) => { const least = (r) => (r === 'teacher' ? $('Щонайменше 8 символів') : $('Щонайменше 6 символів')), hint = h('span', null, least(role)), mail = h('div', { hidden: role !== 'teacher' }, field($('Електронна пошта'), h('input', { name: 'email', type: 'email', autocomplete: 'email', maxlength: 120 }), $('Необов’язково. Лише щоб відновити забутий пароль'))); return authForm($('Новий кабінет'), [
   h('fieldset', { class: 'roles' }, h('legend', { class: 'sr' }, $('Роль')), [['teacher', $('Я вчитель')], ['student', $('Я учень')]].map(([v, t]) =>
-    h('label', null, h('input', { type: 'radio', name: 'role', value: v, checked: role === v, onchange: () => { mail.hidden = v !== 'teacher'; } }), t))),
+    h('label', null, h('input', { type: 'radio', name: 'role', value: v, checked: role === v, onchange: () => { mail.hidden = v !== 'teacher'; hint.textContent = least(v); } }), t))),
   field($('Прізвище та ім’я'), h('input', { name: 'name', autocomplete: 'name', maxlength: 80 })),
   field($('Логін'), h('input', { name: 'login', autocomplete: 'username', autocapitalize: 'none', maxlength: 60 }), $('Латинські літери та цифри, наприклад olena.k')),
-  field($('Пароль'), h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }), $('Щонайменше 6 символів')), mail,
+  field($('Пароль'), h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }), hint), mail,
 h('p', { class: 'small soft' }, $('Створюючи кабінет, ви погоджуєтеся з '), link($('умовами користування'), '/terms'), $(' і правилами '), link($('приватності'), '/privacy'), '.'),
 ], $('Створити кабінет'), async ({ email, ...d }) => { setUser(await api('POST', '/register', { ...d, ...(d.role === 'teacher' && email && { email }) })); goHome(); },
 h('p', { class: 'small' }, $('Уже є кабінет? '), link($('Увійти'), '/login'))); };
