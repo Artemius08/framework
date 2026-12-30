@@ -15,7 +15,7 @@ main() {
     rm -rf "$code"
     git clone -q --depth 1 --filter=blob:none --no-checkout --branch "$branch" "$repo" "$code"
     git -C "$code" sparse-checkout set --no-cone '/klitynka/' '!/klitynka/tools/' '!/klitynka/test/'
-    git -C "$code" checkout -q "$branch"
+    git -C "$code" checkout -q --no-progress "$branch"
   fi
   cd "$code/klitynka"
   # Потрібно лише для листів і чернеток від ШІ. Не вийде — сайт працюватиме без них.

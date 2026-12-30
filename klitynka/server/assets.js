@@ -14,9 +14,16 @@ export const tagOf = (body) => `"${createHash('sha1').update(body).digest('base6
 /** Brotli на найвищому рівні повільний, зате рахуємо його один раз на файл. Для сторінок, які створюються щоразу, рівень менший. */
 export const pack = async (body, once = false) => { const [g, b] = await Promise.all([zip(body), br(body, { params: { [constants.BROTLI_PARAM_QUALITY]: once ? 11 : 5, [constants.BROTLI_PARAM_SIZE_HINT]: body.length } })]); return { gzip: g, br: b }; };
 /** Стиснене один раз зберігаємо в PACK_DIR: на слабкому сервері кожен запуск інакше рахував би те саме по десять секунд. */
-export async function packOnce(body) {
+const packing = new Map();
+export function packOnce(body) {
+  const id = createHash('sha1').update(body).digest('hex');
+  // Клас відкриває сайт разом: те саме стискаємо один раз, решта чекає на готове.
+  if (!packing.has(id)) packing.set(id, packed(body, id).finally(() => packing.delete(id)));
+  return packing.get(id);
+}
+async function packed(body, id) {
   const dir = process.env.PACK_DIR; if (!dir) return pack(body, true);
-  const name = join(dir, createHash('sha1').update(body).digest('hex'));
+  const name = join(dir, id);
   try { const [g, b] = await Promise.all([readFile(`${name}.gz`), readFile(`${name}.br`)]); return { gzip: g, br: b }; } catch { /* ще не стискали */ }
   const p = await pack(body, true);
   try {
@@ -55,7 +62,12 @@ export const release = () => (known && Date.now() - at < 2000 ? Promise.resolve(
 export async function warm() { const { first } = await release(); for (const f of [...new Set(Object.values(first).flat())].map((n) => `js/${n}.js`).concat('vendor/three-188.js', 'style.css', 'play.css', 'arcade.css', 'home.css', 'print.css')) await load(join(PUBLIC, f)); }
 /** Картинки й звук тримаємо в пам’яті, доки їх менше ніж STATIC_CACHE_MB, решту щоразу читаємо з диска. Код лишається завжди. */
 const kept = new Map(), room = (Number(process.env.STATIC_CACHE_MB) || 64) * 1048576; let heavy = 0;
-async function load(path) {
+const loading = new Map();
+function load(path) {
+  if (!loading.has(path)) loading.set(path, fresh(path).finally(() => loading.delete(path)));
+  return loading.get(path);
+}
+async function fresh(path) {
   const ext = extname(path), s = await stat(path).catch(() => null);
   if (!s?.isFile()) return null;
   let f = kept.get(path);
