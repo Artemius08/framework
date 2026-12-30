@@ -332,7 +332,7 @@ test('кілька правильних: лише повний набір без
 });
 
 test('інструкція з розміщення: усі налаштування справді є в коді, а файли, на які вона посилається, на місці', () => {
-  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), code = ['index', 'app', 'ai', 'mail', 'backup'].map((f) => read(`server/${f}.js`)).join('\n');
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), code = ['index', 'app', 'ai', 'mail', 'backup', 'offsite', 'first-owner'].map((f) => read(`server/${f}.js`)).join('\n');
   const names = [...read('deploy/klitynka.env.example').matchAll(/^#?([A-Z_]+)=/gm)].map((m) => m[1]); assert.ok(names.length >= 8);
   for (const n of names) assert.match(code, new RegExp(`\\b${n}\\b`), n);
   for (const f of read('deploy/README.md').match(/deploy\/[\w.]+|Caddyfile/g)) assert.ok(read(f.startsWith('deploy/') ? f : `deploy/${f}`).length > 50, f);

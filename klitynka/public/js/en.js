@@ -2708,5 +2708,10 @@ export default {
   "Учителі не можуть додавати нові фото й музику, доки місця не побільшає.": "Teachers cannot add new photos or music until there is more space.",
   "Старі копії доведеться видаляти раніше, ніж за два тижні.": "Old copies will have to be deleted sooner than after two weeks.",
   "Завантажте останню копію на свій комп’ютер і збільште диск на хостингу.": "Download the latest copy to your computer and get a larger disk from your host.",
-  "Вільне місце на диску": "Free disk space"
+  "Вільне місце на диску": "Free disk space",
+  "Копії поза сервером": "Off-server copies",
+  "Не налаштовано. Копії лежать лише там, де й сайт.": "Not set up. Copies are kept only where the site is.",
+  "Не надсилаються: {0}": "Not being sent: {0}",
+  "Остання: {0}. Її зашифровано.": "Latest: {0}. It is encrypted.",
+  "Перша копія ще надсилається.": "The first copy is still being sent."
 };

@@ -80,7 +80,9 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   /** Пароль перевіряється довго. Тож спробу рахуємо наперед, а після вдалої повертаємо: інакше сотня одночасних спроб пройшла б повз лічильник. */
   const trial = (key, limit) => { throttle(key, limit)(); return () => { const f = fails.get(key); if (f) f.n--; }; };
 
-  const ipOf = (req) => (trustProxy && req.headers['x-forwarded-for']?.split(',').at(-1).trim()) || req.socket.remoteAddress;
+  /** За Cloudflare справжню адресу дає її власний заголовок: перший запис x-forwarded-for відвідувач може підробити, а останній там один на всіх. */
+  const edgeIp = (req) => process.env.BEHIND_CLOUDFLARE === '1' && req.headers['cf-connecting-ip'];
+  const ipOf = (req) => (trustProxy && (edgeIp(req) || req.headers['x-forwarded-for']?.split(',').at(-1).trim())) || req.socket.remoteAddress;
   const live = createLive(fail), problems = createProblems(db);
 
   // ── Облікові записи ──
@@ -90,7 +92,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   /** Учень бачить оцінки в шкалі свого вчителя. */
   const scaleOf = (u) => (u.role === 'teacher' ? u.scale : db.get('SELECT t.scale FROM members m JOIN classes c ON c.id = m.class_id JOIN users t ON t.id = c.teacher_id WHERE m.user_id = ? ORDER BY m.joined DESC LIMIT 1', u.id)?.scale) ?? '12';
   const teacherScale = (id) => db.get('SELECT scale FROM users WHERE id = ?', id)?.scale ?? '12';
-  const secure = (req) => trustProxy && req.headers['x-forwarded-proto'] === 'https';
+  const secure = (req) => (trustProxy && req.headers['x-forwarded-proto'] === 'https') || (hosted && !!base?.startsWith('https:'));
   const startSession = (ctx, userId) => {
     const token = newToken();
     db.run('DELETE FROM sessions WHERE expires < ?', Date.now()); sweep(db);

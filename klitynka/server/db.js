@@ -12,6 +12,7 @@ export function openDb(file) {
   raw.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('teacher','student')),
       name TEXT NOT NULL, login TEXT NOT NULL UNIQUE, pass TEXT NOT NULL, created INTEGER NOT NULL);

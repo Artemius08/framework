@@ -20,11 +20,11 @@ ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw --force enable
 
 ## 3. Код сайту
 
-Перенесіть архів `klitynka-2.8.1.zip` на сервер і розпакуйте його так, щоб код лежав у `/opt/klitynka`:
+Перенесіть архів `klitynka-2.8.2.zip` на сервер і розпакуйте його так, щоб код лежав у `/opt/klitynka`:
 
 ```bash
 useradd --system --home /var/lib/klitynka --shell /usr/sbin/nologin klitynka
-apt install -y unzip && unzip klitynka-2.8.1.zip -d /opt
+apt install -y unzip && unzip klitynka-2.8.2.zip -d /opt
 cd /opt/klitynka && npm install --omit=dev
 ```
 
@@ -77,7 +77,7 @@ systemctl start klitynka
 ```bash
 systemctl stop klitynka
 mv /opt/klitynka /opt/klitynka-stara
-unzip klitynka-2.8.1.zip -d /opt
+unzip klitynka-2.8.2.zip -d /opt
 cd /opt/klitynka && npm install --omit=dev
 systemctl start klitynka
 ```
@@ -95,7 +95,7 @@ apt install -y nodejs
 
 ## Резервні копії
 
-Сайт щодня робить копію бази в `/var/lib/klitynka/backups` і зберігає останні 14. Якщо на диску мало місця, старі копії видаляються раніше, а на сторінці «Сайт» з’являється попередження. Вони лежать на тому самому диску, тож раз на тиждень завантажуйте копію зі сторінки «Сайт» на свій комп’ютер. У копії є все: кабінети, вправи, результати, завантажені картинки, звуки й записи голосу.
+Сайт щодня робить копію бази в `/var/lib/klitynka/backups` і зберігає останні 14. Якщо на диску мало місця, старі копії видаляються раніше, а на сторінці «Сайт» з’являється попередження. Вони лежать на тому самому диску, тож раз на тиждень завантажуйте копію зі сторінки «Сайт» на свій комп’ютер. Або підключіть окреме сховище: зашифровані копії надсилатимуться туди щодня, кроки описано в [інструкції для Render](RENDER.md), розділ 2, а значення впишіть у `/etc/klitynka.env`. У копії є все: кабінети, вправи, результати, завантажені картинки, звуки й записи голосу.
 
 ## Перед тим як запросити людей
 

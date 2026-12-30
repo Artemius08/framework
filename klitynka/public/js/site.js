@@ -73,6 +73,7 @@ export async function site() {
         h('section', { class: 'sheet' }, h('h2', null, $('Стан сайту')), h('ul', { class: 'items plain' },
           h('li', null, h('b', null, $('Адреса')), h('div', { class: 'small soft' }, r.address ?? $('Не задано: сайт працює лише на цьому комп’ютері.'))),
           r.disk.free !== null && h('li', null, h('b', null, $('Вільне місце на диску')), h('div', { class: 'small soft' }, mb(r.disk.free))),
+          h('li', null, h('b', null, $('Копії поза сервером')), h('div', { class: 'small soft' }, !r.offsite ? $('Не налаштовано. Копії лежать лише там, де й сайт.') : r.offsite.error ? $`Не надсилаються: ${r.offsite.error}` : r.offsite.at ? $`Остання: ${dateTime(r.offsite.at)}. Її зашифровано.` : $('Перша копія ще надсилається.'))),
           h('li', null, h('b', null, $('Листи')), h('div', { class: 'small soft' }, r.mail ? $('Надсилаються: учителі можуть самі відновити пароль.') : $('Не налаштовано. Посилання на новий пароль створюєте ви у списку користувачів.'))),
           h('li', null, h('b', null, $('Голос вихователя')), h('div', { class: 'small soft' }, !v.on ? $('Готові вправи озвучено. Тексти з власних вправ учителів читає голос пристрою. Щоб сайт записував і їх, виконайте на сервері: npm run voice') : v.waiting ? $`Записує тексти вчителів. У черзі: ${v.waiting}` : $`Записує тексти вчителів. Готово: ${v.made}`)))))));
 }

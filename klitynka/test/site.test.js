@@ -17,6 +17,10 @@ import { gradeView } from '../public/js/scale.js';
 import { inScale } from '../server/lang.js';
 import { hashPassword, DEMO_PASS } from '../server/auth.js';
 import { demoUsers, guests, dropDemo } from '../server/demo.js';
+import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
+import { createOffsite, unseal } from '../server/offsite.js';
+import { firstOwner } from '../server/first-owner.js';
 
 let space = Infinity;
 
@@ -240,4 +244,24 @@ test('мало місця: старі копії поступаються нов
   await new Promise((ok) => setTimeout(ok, 1050)); await c.make(); assert.deepEqual(files().slice(0, 3), [old[1], old[2], fresh]); assert.equal(files().length, 4); assert.equal(c.failed(), false); d.close();
   const t = await person('teacher'), png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(100)]), send = () => t.raw('/api/files?kind=pic&name=a', { method: 'POST', body: png, headers: { 'Content-Type': 'application/octet-stream' } });
   assert.equal((await send()).status, 200); space = 100 * 1048576; assert.equal((await send()).status, 507); space = Infinity;
+});
+test('копії поза сервером: зашифровані, за днями тижня, відкриваються лише з паролем, збій видно', async () => {
+  const at = join(dir, 'off'), d = openDb(join(dir, 'off.db')), got = []; let answer = 200;
+  const store = createServer(async (req, res) => { const b = []; for await (const c of req) b.push(c); got.push({ url: req.url, headers: req.headers, body: Buffer.concat(b) }); res.writeHead(answer).end(answer === 200 ? '' : '<Error><Code>AccessDenied</Code></Error>'); });
+  await new Promise((ok) => store.listen(0, '127.0.0.1', ok));
+  const env = { BACKUP_S3_ENDPOINT: `http://127.0.0.1:${store.address().port}`, BACKUP_S3_BUCKET: 'kopii', BACKUP_S3_KEY: 'k', BACKUP_S3_SECRET: 's', BACKUP_S3_PASS: 'довгий пароль копій' };
+  assert.equal(createOffsite({}), null); assert.match(createOffsite({ ...env, BACKUP_S3_KEY: '' }).state.error, /не всі/); assert.match(createOffsite({ ...env, BACKUP_S3_PASS: 'short' }).state.error, /12/);
+  const b = createBackups(d, at, { offsite: createOffsite(env) }); const { name } = await b.make();
+  answer = 403; await b.share(); assert.match(b.offsite.error, /403 AccessDenied/); assert.equal(b.offsite.at, null);
+  answer = 200; await b.share(); await b.share(); assert.equal(got.length, 2, 'ту саму копію двічі не надсилаємо'); assert.equal(b.offsite.error, null);
+  const x = got[1]; assert.match(x.url, /^\/kopii\/klitynka-den-[1-7]\.enc$/); assert.equal(x.headers['x-amz-content-sha256'], createHash('sha256').update(x.body).digest('hex')); assert.ok(!x.body.includes('SQLite format'));
+  const enc = join(dir, 'copy.enc'), out = join(dir, 'copy.db'); writeFileSync(enc, x.body);
+  await assert.rejects(unseal(enc, out, 'інший пароль тут'), /пароль/); assert.ok(!existsSync(out)); await unseal(enc, out, env.BACKUP_S3_PASS); assert.deepEqual(readFileSync(out), readFileSync(join(at, name)));
+  x.body[x.body.length - 30] ^= 1; writeFileSync(enc, x.body); await assert.rejects(unseal(enc, `${out}2`, env.BACKUP_S3_PASS)); store.close(); d.close();
+});
+test('перший власник: з налаштувань, один раз, чужий кабінет власником не стає', async () => {
+  const d = openDb(':memory:'); assert.equal(await firstOwner(d, {}), null); assert.equal(await firstOwner(d, { OWNER_LOGIN: 'artem', OWNER_PASSWORD: '12345678' }), null);
+  d.run("INSERT INTO users (role,name,login,pass,created) VALUES ('teacher','Чужий','artem','x',1)"); assert.equal(await firstOwner(d, { OWNER_LOGIN: 'artem', OWNER_PASSWORD: 'дощ і сонце' }), null);
+  assert.ok(await firstOwner(d, { OWNER_LOGIN: 'Vlasnyk', OWNER_PASSWORD: 'дощ і сонце' })); assert.equal(await firstOwner(d, { OWNER_LOGIN: 'druhyi', OWNER_PASSWORD: 'дощ і сонце' }), null);
+  assert.deepEqual(d.all('SELECT login FROM users WHERE owner = 1').map((u) => u.login), ['vlasnyk']); d.close();
 });

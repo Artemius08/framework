@@ -1,0 +1,37 @@
+# Розгортання «Клітинки» на Render (render.com). Пояснення: klitynka/deploy/RENDER.md
+services:
+  - type: web
+    name: klitynka
+    runtime: node
+    region: frankfurt
+    plan: 0.5c-512mb
+    rootDir: klitynka
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    # Нову версію вмикаєте ви самі кнопкою Manual Deploy, а не кожна зміна в коді.
+    autoDeployTrigger: "off"
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: NODE_VERSION
+        value: 24.24.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: BEHIND_CLOUDFLARE
+        value: "1"
+      - key: DB_FILE
+        value: /data/klitynka.db
+      - key: BACKUP_KEEP
+        value: "5"
+      - key: FILES_LIMIT_MB
+        value: "1000"
+      # Ці два значення Render запитає під час створення: з ними ви ввійдете на сайт.
+      - key: OWNER_LOGIN
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false

@@ -8,7 +8,7 @@ const NAME = /^klitynka-\d{4}-\d\d-\d\d-\d{6}\.db$/;
 export const isBackup = (n) => NAME.test(n);
 const DAY = 864e5;
 
-export function createBackups(db, dir, { keep = Number(process.env.BACKUP_KEEP) || 14, free = () => freeIn(dir) } = {}) {
+export function createBackups(db, dir, { keep = Number(process.env.BACKUP_KEEP) || 14, free = () => freeIn(dir), offsite = null } = {}) {
   mkdirSync(dir, { recursive: true });
   const list = () => readdirSync(dir).filter(isBackup).sort().reverse().map((name) => { const s = statSync(join(dir, name)); return { name, size: s.size, at: s.mtimeMs }; });
   let busy = null, broken = false;
@@ -36,10 +36,15 @@ export function createBackups(db, dir, { keep = Number(process.env.BACKUP_KEEP) 
     for (const old of list().slice(keep)) rmSync(join(dir, old.name), { force: true });
     return list().find((x) => x.name === name);
   })().finally(() => { busy = null; }));
+  /** Найновішу копію надсилаємо в окреме сховище. Не вийшло — спробуємо знову за годину. */
+  const share = async () => { const [x] = list(); if (offsite && x && offsite.state.last !== x.name) await offsite.send(join(dir, x.name), x.name).catch((e) => console.error('Копію поза сервер не надіслано:', e.message)); };
   /** Раз на годину дивимося, чи не минула доба від останньої копії. */
   const daily = () => {
-    const look = () => { if (Date.now() - (list()[0]?.at ?? 0) > DAY) make().catch((e) => console.error('Резервна копія не вдалася:', e.message)); };
+    const look = async () => {
+      if (Date.now() - (list()[0]?.at ?? 0) > DAY) await make().catch((e) => console.error('Резервна копія не вдалася:', e.message));
+      await share();
+    };
     look(); const timer = setInterval(look, 36e5); timer.unref(); return () => clearInterval(timer);
   };
-  return { list, make, daily, failed: () => broken, /** Наступній копії доведеться витіснити старішу раніше часу. */ short: () => list().length < keep && free() < need(), path: (name) => join(dir, name) };
+  return { list, make, daily, share, offsite: offsite?.state ?? null, failed: () => broken, /** Наступній копії доведеться витіснити старішу раніше часу. */ short: () => list().length < keep && free() < need(), path: (name) => join(dir, name) };
 }

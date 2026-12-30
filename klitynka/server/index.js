@@ -7,6 +7,8 @@ import { createBackups } from './backup.js';
 import { createVoice } from './voice.js';
 import { warm } from './assets.js';
 import { freeIn } from './space.js';
+import { createOffsite } from './offsite.js';
+import { firstOwner } from './first-owner.js';
 
 export const DB_FILE = process.env.DB_FILE || fileURLToPath(new URL('../data/klitynka.db', import.meta.url));
 const port = Number(process.env.PORT) || 3000;
@@ -16,12 +18,15 @@ export const lanBase = (p) => {
   const ip = all.find((x) => x.startsWith('192.168.')) ?? all.find((x) => /^10\.|^172\.(1[6-9]|2\d|3[01])\./.test(x));
   return ip ? `http://${ip}:${p}` : null;
 };
+// Render сам каже адресу, яку дав сайту. Власний домен вказують у PUBLIC_URL.
+const address = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
 // Адресу мережі показуємо лише тоді, коли сайт справді відкрито для неї. PUBLIC_URL — адреса на хостингу.
-const base = process.env.PUBLIC_URL?.replace(/\/$/, '') || (process.env.HOST === '0.0.0.0' ? lanBase(port) : null);
+const base = address?.replace(/\/$/, '') || (process.env.HOST === '0.0.0.0' ? lanBase(port) : null);
 const db = openDb(DB_FILE), data = dirname(DB_FILE);
-const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups')), voice = createVoice(join(data, 'voice'));
+const backups = createBackups(db, process.env.BACKUP_DIR || join(data, 'backups'), { offsite: createOffsite() }), voice = createVoice(join(data, 'voice'));
+await firstOwner(db);
 backups.daily(); voice.catchUp(db);
-const server = createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice, hosted: !!process.env.PUBLIC_URL || process.env.TRUST_PROXY === '1', free: () => freeIn(data) });
+const server = createApp(db, { trustProxy: process.env.TRUST_PROXY === '1', base, backups, voice, hosted: !!address || process.env.TRUST_PROXY === '1', free: () => freeIn(data) });
 server.listen(port, process.env.HOST || undefined, () => { console.log(`Клітинка працює: http://localhost:${port}`); warm().catch(() => {}); });
 // Хостинг зупиняє сайт перед оновленням: даємо запитам завершитися й охайно закриваємо базу.
 const stop = () => { server.close(() => { db.close(); process.exit(0); }); server.closeIdleConnections(); setTimeout(() => server.closeAllConnections(), 3000).unref(); };
