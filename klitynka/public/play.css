@@ -668,6 +668,11 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 .gates.imaged.gates.gates .opt .pic{width:auto;height:58px;max-width:96px;margin:0}.gates.imaged.gates.gates .opt{padding:6px 12px}
 @media(max-width:700px){.stage.gated.gated.w3-soon{padding-bottom:clamp(250px,39vh,360px)}.gated .hintrow{margin:0}.gated .askrow,.gated .q{margin-bottom:8px}}
 @media(max-width:640px){.gates.gates.gates .opt{font-size:.94rem;padding:6px 11px 6px 7px;gap:7px;min-height:44px}.gates.gates .opt kbd{width:26px;height:26px;font-size:.86rem}.gates.kid.gates.gates .opt{font-size:1.4rem;padding:6px 14px}.gates.imaged.gates.gates .opt .pic{height:52px;max-width:72px}.gates.imaged.gates.gates .opt{padding:5px 8px;min-width:0}}
+.more-tiles{align-self:center;padding:6px 12px;border-radius:999px;background:#0b153ab3;color:#fff;font-weight:700}
+@media(max-width:620px){.stage.stage.gated.stay.w3-soon{padding-bottom:196px}.stay .gates.gates .opt kbd{display:none}.stay .gates.gates.gates .opt{padding:6px 9px;font-size:.9rem;min-width:0}.stay .gates.kid.gates.gates .opt{font-size:1.2rem}.stay .gates:not(.kid):has(.opt:nth-of-type(3)) .opt.opt.opt{font-size:.78rem;padding:6px;overflow-wrap:normal;word-break:normal;hyphens:none}.stay .tiles{gap:8px;margin-block:8px}}
+@media(orientation:landscape) and (max-height:500px){.stay .gates.kid.gates.gates .opt{font-size:1.05rem;padding:4px 10px}}
+/* Кошики для групування: обрана картка чекає, тож таблички підсвічуються. */
+.gates.armed.gates.gates .opt:not(:disabled){background:#fff8d6;box-shadow:inset 0 0 0 5px var(--tone),0 5px 0 var(--dk),0 12px 22px #0b153a59}
 /* Телефон, повернутий набік: шапка сайту ховається, назва й кнопки вправи стають одним рядком, а двері видно цілком. */
 @media(orientation:landscape) and (max-height:500px){
   html:not(.zen) body:has(#main .stage):not(:has(.maker)) #top{display:none}
@@ -676,10 +681,16 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
   .page.page.slim:has(.holder):not(.mine){grid-template-columns:auto minmax(0,1fr) auto!important}.page.page.slim:not(.mine)>.back+.head+.switches{grid-column:3!important;grid-row:1;flex-wrap:nowrap;margin-bottom:6px;max-width:min(50vw,430px)}.page.page.slim:not(.mine)>.switches~*{grid-row:auto}
   .page.page.slim:not(.mine)>.switches>.playways:not(.kinds){flex:0 1 260px;min-width:120px}.page.page.slim:not(.mine)>.switches .kinds{flex:none}.page.page.slim:not(.mine)>.switches .kinds .way-list{left:auto;right:0}.kinds .kind-name small{display:none}
   .page:has(.stage):not(.mine)>.head>.row .keep{display:none}.page:has(.stage):not(:has(.maker))>.head{margin-bottom:6px}.page:has(.stage):not(:has(.maker))>.head h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1rem}
-  html:not(.zen) .page:not(:has(.maker)) .stage.stage.stage.gated{min-height:max(280px,calc(100dvh - var(--above)))}
-  .stage.stage.stage.gated.gated.w3-soon{padding:8px 12px clamp(162px,49vh,200px)}
-  .gated .hud{top:8px;zoom:.82}.gated .play :is(.q,.askrow){max-width:min(100%,calc((100vw - 400px)/var(--z,1)));margin:0 auto 6px}.gated.gated .fb{margin-top:4px;min-height:0;gap:6px 10px}.gated .hintrow{margin:0;gap:6px}
+  html:not(.zen) .page:not(:has(.maker)) .stage.stage.stage{min-height:max(280px,calc(100dvh - var(--above)))}
+  /* Без дверей: завдання вгорі поруч із лічильником, а герой унизу невеликий. */
+  .stage.stage.stage:has(>.hud){padding:8px 12px 10px;align-content:start}.stage.stage.stage.w3-soon:has(>.hud){padding-bottom:78px}.stage.stage.stage.landed:has(>.hud){padding-bottom:70px}.stage>.hud~.strip{zoom:.5}
+  .stage.stage.stage.gated.gated.w3-soon:has(>.hud){padding:8px 12px clamp(162px,49vh,200px)}
+  .stage>.hud{top:8px;zoom:.82}.stage:has(>.hud) .play :is(.q,.askrow){max-width:min(100%,calc((100vw - 400px)/var(--z,1)));margin:0 auto 6px}.stage.stage:has(>.hud) .fb{margin-top:4px;min-height:0;gap:6px 10px}.stage .hintrow{margin:0;gap:6px}
   .page.page.slim:not(.mine)>.switches>.playways:not(.kinds){min-width:0}@media(max-width:760px){.page.slim:not(.mine)>.switches .kind-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
-  .gated.gated .fb p.why{padding:5px 12px!important}.gated .fb .btn{min-height:44px;padding-block:6px}
+  .stage.stage .fb p.why{padding:5px 12px!important}.stage .fb .btn{min-height:44px;padding-block:6px}
+  /* Довгі списки: кнопка чи картки стають збоку, а не під ними. */
+  .stage .rankbox:not(.live *){grid-template-columns:minmax(0,1fr) auto;align-items:end}.stage .rankbox .ranks{width:100%;gap:6px}.stage .ranks li{padding-block:5px;min-height:0}
+  .airy.airy :has(>.slots):has(>.tiles){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:0 24px;align-items:start}.airy.airy :has(>.slots):has(>.tiles)>.q{grid-column:1/-1}.airy.airy :has(>.slots):has(>.tiles)>.slots{grid-row:2/span 2;width:100%}.airy.airy :has(>.slots):has(>.tiles)>.tiles,.airy.airy :has(>.slots):has(>.tiles)>.fb{grid-column:2}.stage.stage .slots{gap:6px}.stage.stage .slots .p,.stage.stage .slots .slot{padding-block:7px;min-height:0}
+  .stage .twinbox .memo.words{--n:6!important}.stage .twinbox .flip.word{aspect-ratio:1.5}.stage .twinbox .moves{margin:0}.stage .wheelbox{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:24px}.airy.airy .wheel{width:min(46vw,370px)}
   .gates.gates.gates .opt{min-height:44px;padding:4px 12px 4px 7px;gap:7px;font-size:.92rem;line-height:1.12}.gates.gates .opt kbd{width:24px;height:24px;font-size:.82rem}.gates.kid.gates.gates .opt{font-size:1.3rem;min-height:46px;padding:4px 14px}.gates.imaged.gates.gates .opt .pic{height:42px}.gates.imaged.gates.gates .opt{padding:4px 9px}
 }

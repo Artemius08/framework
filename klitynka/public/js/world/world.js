@@ -82,7 +82,7 @@ export class World {
   constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null, paint = null, gate = null }) {
     const th = World.theme(bg, paint), moving = game === 'quest' || game === 'race' || game === 'gates' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
     Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, gate, chain: Promise.resolve(), cues: () => {} });
-    this.moving = moving; this.rise = 0; this.L = moving ? total * (game === 'gates' ? GAP : STRIDE[game] ?? STEP) : 0;
+    this.moving = moving; this.rise = 0; this.L = moving ? (gate?.stay ? 1 : total) * (game === 'gates' ? GAP : STRIDE[game] ?? STEP) : 0;
     const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
     this.cam = new T.PerspectiveCamera(FOV, 1, 0.5, 140);
     if (th.paint) this.canvas(th.paint);

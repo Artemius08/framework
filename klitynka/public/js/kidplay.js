@@ -288,28 +288,28 @@ export function memory(view, { send, results, after, tap }) {
 }
 
 // ── Розклади по кошиках ──
-export function sortBoard(view, { send, results, after }) {
-  let picked = null, busy = false;
+export function sortBoard(view, { send, results, after, shelves }) {
+  let picked = null, busy = false, world = null;
   const box = h('div', { class: 'sortbox' });
   const place = async (name) => {
     if (busy) return;
     if (picked === null) { toast($('Спершу обери картинку')); return; }
-    busy = true;
-    const r = await send(picked, name);
+    busy = true; world?.pick(name);
+    const r = await send(picked, name, view.baskets); if (!r) world?.back();
     busy = false; picked = null; draw();
     if (r) after(r);
   };
   const draw = () => {
-    const rest = view.items.filter((x) => !results.has(x.i));
+    const rest = view.items.filter((x) => !results.has(x.i)); world?.draw(picked !== null, !rest.length);
     box.replaceChildren(h('div', { class: 'seq src' }, rest.map((x) => {
       const b = h('button', { type: 'button', class: 'card', 'aria-label': nameOf(x.pic), 'aria-pressed': String(picked === x.i), onclick: () => { picked = picked === x.i ? null : x.i; draw(); box.querySelector('[aria-pressed=true]')?.focus(); } }, picture(x.pic, '', ''));
       draggable(b, { pick: () => { picked = x.i; }, drop: place });
       return b;
-    })), h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
+    })), world?.on() ? '' : h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
       h('span', { class: 'inside' }, view.items.filter((x) => { const r = results.get(x.i); return r && (r.answer ?? r.given) === name; }).map((x) => h('span', { class: results.get(x.i).correct ? '' : 'n' }, picture(x.pic)))),
       h('b', null, rich(name)), h('i', { class: 'rim' })))));
   };
-  draw();
+  world = shelves?.(view.baskets, place, draw) ?? null; draw();
   return box;
 }
 

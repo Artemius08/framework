@@ -22,15 +22,21 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const LATE = $('Час вийшов');
 
 /** Чи стануть усі варіанти вправи на таблички над дверима. Повертає найбільшу кількість дверей, найдовший напис і чи є картинки. */
+export const WORLDS = ['doors', 'chest', 'eggs', 'moles', 'claw', 'goal', 'hoops', 'bowling', 'balloons', 'rocks', 'pads', 'circus', 'road'];
 export function gateOf(view, look) {
-  if (look.pick !== 'cards') return null;
+  if (look.pick !== 'cards' ? !WORLDS.includes(look.pick) : look.game !== 'quest') return null;
+  // Групування: кошики з назвами груп стоять у світі, а герой щоразу відносить туди картку.
+  const names = view.type === 'groups' ? view.groups : view.type === 'sort' ? view.baskets : null;
+  // На вузькому екрані кошики мають стати в один ряд під картками, інакше довелося б гортати: тоді лишаємо звичайні групи.
+  const tight = names && innerWidth < 620 && (innerHeight < 700 || names.length > 3 || (names.length === 3 && names.some((g) => bare(g).split(/[\s-]+/).some((w) => w.length > 11))));
+  if (names) return !tight && look.pick === 'cards' && names.length > 1 && names.length < 5 && names.every((g) => !hasOwn(g) && bare(g).length <= 22) ? { mode: 'baskets', stay: true, n: names.length, chars: Math.max(...names.map((g) => bare(g).length)), pic: names.some((g) => isLone(g)) } : null;
   let n = 0, chars = 0, pic = false;
   for (const x of view.items) {
     const o = x.options; if (!Array.isArray(o) || o.length < 2 || o.length > 4 || x.glyph || x.maze || x.puzzle || x.dots || x.diff || x.cards || x.slots || x.steps || x.ticks || x.words || x.scene?.peek || ['flash', 'anagram', 'typing'].includes(x.kind ?? view.type)) return null;
     for (const v of o) { if (v.pics || hasOwn(v.v ?? v)) return null; if (v.pic || isLone(v.v ?? v)) pic = true; else chars = Math.max(chars, bare(v.text ?? v.v ?? v).length); }
     n = Math.max(n, o.length);
   }
-  return n && chars <= (n > 2 ? 32 : 44) ? { n, chars, pic } : null;
+  return n && chars <= (n > 2 ? 32 : 44) ? { mode: look.pick === 'cards' ? 'gates' : look.pick, n, chars, pic } : null;
 }
 
 /**
@@ -97,16 +103,24 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const root = stageOf(look, view.kid, hud, paper);
   if (!quiet) { playMusic(look.music); if (loud && look.game !== 'none') playAmbience(look.bg); }
   // Відповіді стоять у самому світі: двері з табличками. Лише там, де варіантів мало й вони короткі, тож таблички легко прочитати.
-  const gate = look.game === 'quest' && !host && !view.wheel ? gateOf(view, look) : null, signs = gate && h('div', { class: `gates airy ${view.kid ? 'kid' : ''} ${gate.pic ? 'imaged' : ''}` });
+  const gate = !host && !view.wheel ? gateOf(view, look) : null, signs = gate && h('div', { class: `gates airy ${view.kid ? 'kid' : ''} ${gate.pic ? 'imaged' : ''}` });
   let plot = null, unhang = null;
-  const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3', 'gated'); unhang?.(); signs?.remove(); plot = null; place.hidden = true; if (look.game === 'none') return; const land = host ?? root; land.querySelector(':scope > .strip')?.remove(); plot = strip(host ? { ...look, bg: host.dataset.bg } : look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); land.classList.add('landed'); land.append(plot.el); };
-  if ((view.kid || look.game !== 'none') && has3d(look)) {
+  const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3', 'gated', 'stay'); unhang?.(); signs?.remove(); plot = null; place.hidden = true; if (look.game === 'none') return; const land = host ?? root; land.querySelector(':scope > .strip')?.remove(); plot = strip(host ? { ...look, bg: host.dataset.bg } : look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); land.classList.add('landed'); land.append(plot.el); };
+  if ((view.kid || look.game !== 'none' || gate) && has3d(look)) {
     host?.querySelector(':scope > .strip')?.remove(); host?.classList.remove('landed');
-    if (gate) { root.classList.add('gated'); root.append(signs); }
-    plot = live(host ?? root, { gate, look: host ? { ...look, bg: host.dataset.bg } : look, total, fall: flat, cues: (n, v) => { if (n === 'place') { place.hidden = false; place.textContent = $`${v} місце`; } else if (loud && !quiet) sfx(n, v); } });
+    if (gate) { root.classList.add('gated'); root.classList.toggle('stay', !!gate.stay); root.append(signs); }
+    plot = live(host ?? root, { gate, span: ['order', 'rank', 'phrase'].includes(view.type), look: host ? { ...look, bg: host.dataset.bg } : look, total, fall: flat, cues: (n, v) => { if (n === 'place') { place.hidden = false; place.textContent = $`${v} місце`; } else if (loud && !quiet) sfx(n, v); } });
     plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct));
   } else flat();
   let over = false, current = null, auto;
+  /** Групи як кошики у світі: таблички з назвами. Повертає null, коли світу немає і кошики треба малювати на сторінці. */
+  const shelves = (names, place, redraw) => {
+    if (!gate?.stay) return null;
+    const buttons = names.map((g, n) => h('button', { type: 'button', class: 'opt', 'data-drop': g, 'aria-label': $`Група ${named(g)}`, onclick: () => place(g), ondragover: (e) => e.preventDefault(), ondrop: (e) => { e.preventDefault(); place(g); } }, !view.kid && h('kbd', null, String(n + 1)), isLone(g) ? picture(g) : h('span', null, rich(g))));
+    if (!plot?.hang) return null;
+    signs.replaceChildren(h('div', { class: 'opts' }, buttons)); plot.hang(signs, buttons); unhang = () => queueMicrotask(redraw);
+    return { on: () => !!plot?.hang, pick: (g) => plot?.pick?.(names.indexOf(g)), back: () => plot?.back?.(), draw: (ready, all) => { signs.classList.toggle('armed', ready); buttons.forEach((b) => { b.disabled = all; }); } };
+  };
   drawGame();
 
   const drawCells = () => {
@@ -245,7 +259,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     : [(x.row ?? x.pics).map((p) => picture(p)), x.row && h('span', { class: 'next', 'aria-label': $('Що далі?') }, '?')]);
   function options(item, answer) {
     const opts = item.options.map((o) => (typeof o === 'string' ? { v: o } : o));
-    const play = look.pick !== 'cards', drawn = (o) => o.pic || isLone(o.v), words = (o) => bare(o.text ?? o.v);
+    const play = look.pick !== 'cards' && !(gate && plot?.hang), drawn = (o) => o.pic || isLone(o.v), words = (o) => bare(o.text ?? o.v);
     let game = null, going = false;
     const choose = async (o, n) => {
       if (going) return;
@@ -324,15 +338,16 @@ export function player(view, { check, finish, hint = null, left = null, answered
       else if (r.answer) drop(r.answer);
     };
     results.forEach(settle);
-    let picked = null, busy = false, last = null;
+    let picked = null, busy = false, last = null, world = null;
     const place = async (target) => {
       if (busy) return;
       if (!picked) { toast($('Спершу оберіть картку')); return; }
       busy = true;
       const tile = picked;
-      const r = await send(isGroups ? tile.item : target, isGroups ? target : tile.text);
+      world?.pick(target);
+      const r = await send(isGroups ? tile.item : target, isGroups ? target : tile.text, isGroups ? view.groups : undefined);
       busy = false;
-      if (!r) return;
+      if (!r) { world?.back(); return; }
       picked = null; last = isGroups ? `${bare(tile.text) ? quoted(bare(tile.text)) : $('Фото')}: ` : ''; settle(r); draw(r);
     };
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
@@ -345,11 +360,13 @@ export function player(view, { check, finish, hint = null, left = null, answered
     };
     function draw(r) {
       drawCells();
-      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.map((t) => h('button', {
+      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.slice(0, isGroups && world?.on() ? (innerWidth < 620 ? 3 : 6) : pool.length).map((t) => h('button', {
         type: 'button', class: 'tile', draggable: 'true', 'aria-pressed': String(picked === t),
         onclick: () => { picked = picked === t ? null : t; draw(r); body.querySelector('.tile[aria-pressed=true]')?.focus(); },
         ondragstart: (e) => { picked = t; e.dataTransfer.setData('text/plain', t.text); field.classList.add('armed'); }, 'aria-label': hasOwn(t.text) ? named(t.text) : null,
       }, rich(t.text))));
+      // У світі картки виходять потроху, щоб кошики лишалися на екрані.
+      if (tiles.childElementCount < pool.length) tiles.append(h('span', { class: 'more-tiles' }, `+${pool.length - tiles.childElementCount}`));
       const field = isLabels
         ? h('div', { class: 'labelled' }, h('div', { class: 'on-pic' }, picture(view.pic), view.items.map((x, k) => {
           const g = results.get(x.i);
@@ -369,13 +386,16 @@ export function player(view, { check, finish, hint = null, left = null, answered
           : h('div', { class: 'gaptext' }, view.parts.map((p) => (typeof p === 'string' ? rich(p) : slot(p.gap))));
       field.classList.toggle('armed', !!picked);
       const all = results.size === total;
+      // Поки картки розносить герой, назви груп висять над кошиками; наприкінці показуємо, що куди потрапило.
+      const away = isGroups && world?.on() && !all; if (isGroups) world?.draw(!!picked, all || dead());
       body.replaceChildren(
         h('p', { class: 'q' }, all ? $('Усе на місцях') : dead() ? $('Життя закінчилися') : isGroups ? $('Розкладіть картки за групами') : view.type === 'match' ? $('Доберіть кожній картці пару') : isLabels ? $('Поставте підписи на малюнок') : $('Вставте слова в текст')),
-        ...(isGroups ? [all ? null : tiles, field] : [field, all ? null : tiles]).filter(Boolean),
+        ...(isGroups ? [all ? null : tiles, away ? null : field] : [field, all ? null : tiles]).filter(Boolean),
         fb);
       if (all || (r && dead())) onward(fb, r, end, all);
       else fb.replaceChildren(...(r ? [verdict(r, last), r.why && h('p', { class: 'why' }, rich(r.why))].filter(Boolean) : [h('p', { class: 'soft small' }, $('Натисніть картку, а потім місце для неї, або перетягніть'))]));
     }
+    if (isGroups) world = shelves(view.groups, place, () => draw(null));
     draw(null);
   }
 
@@ -390,7 +410,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       else fb.replaceChildren(...[r && verdict(r), !view.kid && btn($('Завершити раніше'), end, 'quiet')].filter(Boolean));
     };
     drawCells();
-    const area = make(view, { send, results, after, tap: () => { if (!quiet) sfx('tap'); }, hint: look.hint === 'on' && hint ? (item) => hintBtn(item) : null });
+    const area = make(view, { shelves, send, results, after, tap: () => { if (!quiet) sfx('tap'); }, hint: look.hint === 'on' && hint ? (item) => hintBtn(item) : null });
     body.replaceChildren(view.kid ? askRow(view.ask) : h('p', { class: 'q' }, title), h('div', { class: 'enter' }, area), fb);
     after(null); if (view.kid) say(view.ask);
   }

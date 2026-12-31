@@ -2749,8 +2749,8 @@ export default {
   "Вправа в учнів за хвилину": "An exercise with your students in a minute",
   "Натисніть «Дати учням» біля готової вправи: код уже на екрані, реєструвати нікого не треба": "Press “Give to students” next to a ready-made exercise: the code is on the screen, nobody has to register",
   "Вправи одного класу чи предмета стали островами. Дитина збирає зірки, доходить до боса й повертається завтра": "Exercises for one grade or subject have become islands. A child collects stars, reaches the boss and comes back tomorrow",
-  "Відповіді стали дверима": "Answers have become doors",
-  "Герой біжить до дверей, які обрав учень. Чутно кроки, а три правильні поспіль додають швидкості": "The hero runs to the door the student picks. You can hear the steps, and three correct in a row add speed",
+  "Відповідають просто у світі гри": "Answers live inside the game world",
+  "Герой б’є у ворота, стрибає по лататтю, відчиняє скрині й скидає кеглі. Усе видно й на телефоні, повернутому набік": "The hero shoots at goals, hops across lily pads, opens chests and knocks down pins. It all fits a phone turned sideways too",
   "Що таке «Мапа пригод»?": "What is the “Adventure map”?",
   "Вправи твого класу або предмета стали островами. Пройди один, і відкриється наступний, а в кінці чекає бос. За кожен острів є до трьох зірок. На оцінки це не впливає.": "Exercises for your level or subject have become islands. Complete one and the next one opens, with a boss at the end. Each island gives up to three stars. It does not affect your grades."
 };

@@ -359,3 +359,9 @@ test('двері: на горизонтальному телефоні один 
   const g = readFileSync(new URL('../public/js/world/gates.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../public/play.css', import.meta.url), 'utf8');
   assert.match(g, /this\.wide = w > 560 && band < 215/); assert.match(g, /this\.wait \|\| \(this\.busy && k > here\)/); assert.match(css, /@media\(orientation:landscape\) and \(max-height:500px\)/);
 });
+test('відповіді у світі: кожна гра зі списку має свою ціль, довгі чи численні варіанти лишаються намальованими', () => {
+  const t = readFileSync(new URL('../public/js/world/targets.js', import.meta.url), 'utf8'), p = readFileSync(new URL('../public/js/player.js', import.meta.url), 'utf8');
+  const worlds = JSON.parse(/WORLDS = (\[[^\]]+\])/.exec(p)[1].replace(/'/g, '"')), kits = t.slice(t.indexOf('export const KITS')); assert.equal(worlds.length, 13);
+  for (const k of worlds) assert.match(kits, new RegExp(`\\b${k}\\b`), k);
+  assert.match(p, /o\.length > 4/); assert.match(p, /tight/);
+});

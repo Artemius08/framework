@@ -74,9 +74,9 @@ function slower(ms) {
   const kept = x.log.slice(); drop(); x.log = kept; x.start(kept);
 }
 /** Оселяє світ у box. Повертає {answer, restore, finish} одразу, а сам світ з’являється, щойно завантажиться. */
-export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {}, gate = null }) {
+export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {}, gate = null, span = false }) {
   const me = { box, log: [], over: false, fall, signs: null };
-  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: gate ? 'gates' : look.game, gate, hero: look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine) ? null : heroOf(look), ride: null, total, low: levelNow() === 'low', seed, paint: isMine(look.bg) || look.game === 'none' && look.bg === 'zoshyt' ? null : bgUrl(look.bg) });
+  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: gate ? 'gates' : span && look.game === 'quest' ? 'bridge' : look.game, gate, hero: !gate && (look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine)) ? null : heroOf(look), ride: gate?.mode === 'road' ? 'kart' : null, total, low: levelNow() === 'low', seed, paint: isMine(look.bg) || look.game === 'none' && look.bg === 'zoshyt' ? null : bgUrl(look.bg) });
   const fancy = () => levelNow() === 'high';
   /** Спершу картинки самої гри: побудова світу займає пристрій, і діти бачили б порожні місця. Довше ніж 1,5 с не чекаємо. */
   const drawn = async () => {
@@ -113,7 +113,7 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
   return {
     answer: (ok, right) => { me.log.push(ok); if (home === me && world && box.classList.contains('w3') && world.n < me.log.length) world.answer(ok, right); },
     /** Двері: нові таблички, вибір і повернення, коли відповідь не дійшла. */
-    hang: (layer, buttons) => { me.signs = { layer, buttons, k: me.log.length }; hang(); },
+    hang: (layer, buttons) => { me.signs = { layer, buttons, k: gate?.stay ? 0 : me.log.length }; hang(); },
     pick: (i) => { if (home === me) world?.pickDoor?.(i); }, back: () => { if (home === me) world?.giveUp?.(); },
     restore: (list) => { me.log.push(...list); },
     finish: () => { me.over = true; if (home === me && world && box.classList.contains('w3')) world.finish(); },

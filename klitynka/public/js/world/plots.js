@@ -5,8 +5,8 @@ import { NEW as N } from './lands.js';
 import { makeHero, KIND_NAMES } from './hero.js';
 
 /** Крок сюжету: на скільки світ просувається за одну відповідь. */
-export const STRIDE = { climb: 2.7, garden: 3.3, train: 6.2 };
-const RISE = 1.3, e3 = new T.Object3D(), spin = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
+export const STRIDE = { climb: 2.7, garden: 3.3, train: 6.2, bridge: 8.6 };
+const pair2 = (f) => [-1, 1].map(f), RISE = 1.3, e3 = new T.Object3D(), spin = (n, f) => Array.from({ length: n }, (_, i) => f((i / n) * TAU, i));
 /** Під водою замість хмаринок пливуть медузи. */
 export const jelly = () => weld(put(sph(20, 14), '#ff9fd0', [0, 0.3, 0], [0.52, 0.42, 0.5]), spin(9, (a) => put(sph(10, 8), '#ffc4e4', [Math.cos(a) * 0.4, 0.1, Math.sin(a) * 0.4], [0.17, 0.12, 0.17])), spin(6, (a, i) => Array.from({ length: 6 }, (_, j) => put(sph(8, 6), j % 2 ? '#ffb5dc' : '#ff9fd0', [Math.cos(a) * 0.26 + Math.sin(j * 1.3 + i) * 0.06, -0.02 - j * 0.14, Math.sin(a) * 0.26], [0.06 - j * 0.006, 0.09, 0.05]))), [-1, 1].map((k) => put(sph(10, 8), '#3b2350', [k * 0.16, 0.24, 0.47], [0.05, 0.065, 0.03])));
 
@@ -61,6 +61,34 @@ const gift = (i) => shade(weld(put(box(0.7, 0.62, 0.62, 0.05), WAGON[(i + 2) % 6
 export const pals = (me, n, seed = 3) => { const l = KIND_NAMES.filter((k) => k !== me), R = dice(seed); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(R(0, i + 0.999)); [l[i], l[j]] = [l[j], l[i]]; } return Array.from({ length: n }, (_, i) => l[i % l.length]); };
 
 export const PLOTS = {
+  /** Міст для вправ на порядок: дошки лягають на місця, і герой переходить річку. Переплутав порядок — середина падає, і міст складається наново. */
+  bridge() {
+    const h = this.hero, D = STRIDE.bridge, N = 8, at0 = (k) => k * D + 4.3, arch = (u) => 0.1 + Math.sin(u * Math.PI) * 0.62, WOOD = ['#d99a55', '#c58443', '#e5ad68'], hue = { space: '#6a4fe0', candy: '#ff9ccb', winter: '#8fd0f2' }[this.bg] ?? '#3fa9e8';
+    const water = new T.MeshStandardMaterial({ color: hue, roughness: 0.12, transparent: true, opacity: 0.94 }), bank = shade(weld(pair2((k) => Array.from({ length: 11 }, (_, i) => put(blob(0.26, i + 3 + k, 0.16), i % 2 ? '#c9c1b4' : '#aba395', [k * (1.72 + (i % 3) * 0.06), 0.02, -6 + i * 0.95], [1, 0.62, 1.15]))), pair2((k) => [-0.62, 0.86].map((z) => [put(cyl(0.9, 1, 12), '#9a6235', [k * 2, 0.5, z], [0.1, 1, 0.1]), put(sph(12, 8), '#ffd84a', [k * 2, 1.04, z], 0.12)]))), 0.6);
+    const boards = WOOD.map((c) => shade(weld(put(box(0.5, 0.1, 1.5, 0.03), c, [0, 0, 0]), pair2((k) => put(sph(8, 6), '#6b4426', [0, 0.055, k * 0.6], [0.035, 0.02, 0.035]))), 0.5)), spans = Array.from({ length: this.total }, (_, k) => {
+      const g = new T.Group(), w = new T.Mesh(new T.PlaneGeometry(3.3, 11).rotateX(-Math.PI / 2), water); w.receiveShadow = true; g.add(at(w, 0, 0.035, -1.4), mesh(bank, MAT.solid));
+      const set = Array.from({ length: N }, (_, i) => { const u = (i + 0.5) / N, m = mesh(boards[i % 3], MAT.solid); m.to = [(u - 0.5) * 3.9, arch(u), 0.12, Math.cos(u * Math.PI) * 0.46]; m.from = [-2.75 + (i % 2) * 0.12, 0.06 + (i >> 1) * 0.11, -1.35 + (i % 2) * 0.1, 0]; g.add(m); return m; });
+      this.scene.add(at(g, at0(k), 0, 0)); return { g, set };
+    });
+    const lay = (m, [x, y, z, r]) => { at(m, x, y, z); m.rotation.set(0, 0, r); }; spans.forEach((s) => s.set.forEach((m) => lay(m, m.from)));
+    const goal = mesh(shade(weld(blueprint(this.th.build)), 0.8), MAT.solid); goal.scale.setScalar(1.08); this.scene.add(at(goal, this.L + 2.6, 0, -2.4)); if (h) h.position.set(0, 0, 0.15);
+    const build = (s, list, mix) => this.run(0.16 * list.length + 0.3, (p) => list.forEach((i, j) => { const m = s.set[i], q = clamp((p * (0.16 * list.length + 0.3) - j * 0.16) / 0.3), e = ease(q), a = m.at ??= [m.position.x, m.position.y, m.position.z, m.rotation.z], b = m.to; lay(m, [lerp(a[0], b[0], e), lerp(a[1], b[1], e) + Math.sin(q * Math.PI) * 1.1, lerp(a[2], b[2], e), lerp(a[3], b[3] + (mix ? (i % 2 ? 0.3 : -0.3) : 0), e)]); if (q >= 1 && !m.hit) { m.hit = true; this.cues('hit'); } })).then(() => list.forEach((i) => { s.set[i].at = undefined; s.set[i].hit = false; }));
+    const walk = (k, a, b, sec) => { let puff = 0; return this.run(sec, (p, dt) => { const x = lerp(a, b, p), u = (x - at0(k)) / 3.9 + 0.5; this.x = x; h?.position.set(x, u > 0 && u < 1 ? arch(u) + 0.05 : 0, 0.15); if ((u < 0 || u > 1) && (puff += dt) > 0.13) { puff = 0; this.dust(x - 0.3); } }); };
+    this.skip = (ok, n) => { spans[n].set.forEach((m) => lay(m, m.to)); this.x = (n + 1) * D; h?.position.set(this.x, 0, 0.15); };
+    this.play = async (ok, n) => {
+      const s = spans[n], a = n * D, X = at0(n), all = Array.from({ length: N }, (_, i) => i); if (!h) { this.skip(ok, n); return; }
+      this.pose('work'); this.face(1.1); await build(s, all, !ok); this.pose('run'); this.face(this.side);
+      if (!ok) {
+        await walk(n, a, X - 0.2, 0.75); this.pose('fall'); this.cues('bump'); this.quake = 0.12; const y = h.position.y, mid = [2, 3, 4, 5];
+        await this.run(0.45, (p) => { mid.forEach((i) => { const m = s.set[i]; at(m, m.to[0], m.to[1] - p * p * 1.1, 0.12 + p * 0.3); m.rotation.z = m.to[3] + p * (i % 2 ? 1 : -1); }); h.position.y = y - p * p * 1.9; });
+        this.cues('land', 'sea'); this.burst(X - 0.2, 0.2, 0.4, { n: 20, dust: true, colors: ['#ffffff', '#a8e2ff'], up: 3.6, wide: 2.2, size: 0.2, life: 0.8 }); this.pose('jump');
+        await this.run(0.6, (p) => { this.x = lerp(X - 0.2, X - 2.7, p); h.position.set(this.x, -0.9 * (1 - p) + Math.sin(p * Math.PI) * 1.3, 0.15); }); this.pose('dizzy'); this.face(0.5); await this.run(0.5, () => {}); await build(s, mid, false); all.forEach((i) => lay(s.set[i], s.set[i].to)); this.pose('run'); this.face(this.side);
+      }
+      await walk(n, this.x, a + D, 1.05); if (ok) { this.pose('cheer'); this.face(0.3); this.cues('coin'); this.burst(this.x, 1.7, 0.3, { n: 12, colors: ['#ffd84a', '#fff3a8'], up: 3, wide: 2.4, size: 0.18, life: 0.8 }); await this.run(0.5, () => {}); } this.pose('idle'); this.face(0.4);
+    };
+    this.end = async () => { this.cues('win'); };
+  },
+
   /** Підйом: за правильну відповідь герой перестрибує на вищий острівець. */
   climb() {
     const h = this.hero, D = STRIDE.climb, n = this.total, cloud = this.bg === 'sea' ? jelly() : M.cloud(this.th.clouds || (this.th.stars ? '#8f86e8' : '#ffffff')), R = dice(5);

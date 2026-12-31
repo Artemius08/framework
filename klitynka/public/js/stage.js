@@ -60,8 +60,8 @@ function fit(root) {
     if (!root.isConnected || !paper || !paper.offsetWidth) return;
     const zen = document.documentElement.classList.contains('zen'), live = !!root.closest('.live,.demo');
     // Сцена займає рівно те, що лишилося під шапкою: героя видно без гортання.
-    // Телефон набік із дверима у світі: сцена нижча за звичайну, зате вся на екрані.
-    const flat = innerHeight < 500 && innerWidth > innerHeight && root.classList.contains('gated'), room = Math.max(flat ? 280 : 440, innerHeight - (root.getBoundingClientRect().top + scrollY) - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - (flat ? 8 : 16));
+    // Телефон набік: сцена нижча за звичайну, зате вся на екрані.
+    const flat = innerHeight < 500 && innerWidth > innerHeight, room = Math.max(flat ? 280 : 440, innerHeight - (root.getBoundingClientRect().top + scrollY) - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - (flat ? 8 : 16));
     if (!live) root.style.minHeight = zen ? '' : `${Math.round(room)}px`;
     const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : Math.round(room / 40)}`;
     if (key !== was) { was = key; zoom = 9; since = performance.now(); }
@@ -72,9 +72,9 @@ function fit(root) {
     // Поле, де ловлять і збивають відповіді, саме росте на все вільне місце. Після відповіді воно вже не змінюється: лишаємо запас на «Далі».
     const field = !live && paper.querySelector('.f-field');
     if (field) {
-      const z = w < 620 ? 1 : Math.min(1.5, Math.max(0.85, Math.min(H / 640, w / 900))), kin = [...(field.closest('.enter') ?? field).parentElement.parentElement.querySelectorAll('.fb')].reduce((a, x) => a + x.offsetHeight, 0);
+      const z = w < 620 ? 1 : Math.min(1.5, Math.max(flat ? 0.6 : 0.85, Math.min(H / 640, w / 900))), kin = [...(field.closest('.enter') ?? field).parentElement.parentElement.querySelectorAll('.fb')].reduce((a, x) => a + x.offsetHeight, 0);
       paper.style.zoom = String(Math.floor(z * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); paper.style.width = w < 620 ? '' : `${Math.min(1240, Math.floor(w / z))}px`;
-      if (!field.closest('.done')) { const rest = paper.offsetHeight - field.offsetHeight - kin, tall = Math.round(Math.max(280, Math.min(w < 620 ? 560 : 900, H / z - rest - 56))); if (Math.abs(tall - field.offsetHeight) > 6) field.style.height = `${tall}px`; }
+      if (!field.closest('.done')) { const rest = paper.offsetHeight - field.offsetHeight - kin, tall = Math.round(Math.max(flat ? 200 : 280, Math.min(w < 620 ? 560 : 900, H / z - rest - 56))); if (Math.abs(tall - field.offsetHeight) > 6) field.style.height = `${tall}px`; }
       return;
     }
     if (live || w < 620) { paper.style.zoom = ''; paper.style.removeProperty('--z'); paper.style.width = ''; return; }
