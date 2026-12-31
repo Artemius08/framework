@@ -5,7 +5,7 @@ import { createApp } from '../server/app.js';
 import { LIBRARY } from '../server/library.js';
 import { itemsOf } from '../server/content.js';
 import { drillItem, canDrill, GAP } from '../server/drill.js';
-import { parseNames, loginBase } from '../public/js/roster.js';
+import { parseNames, loginBase, firstName } from '../public/js/roster.js';
 
 const db = openDb(':memory:'), server = createApp(db);
 await new Promise((r) => server.listen(0, r));
@@ -27,6 +27,10 @@ async function person(role, name) { const c = client(), r = await c('POST', '/ap
 const quiz = (...q) => ({ questions: q.map(([text, ...options]) => ({ q: text, options, correct: 0 })) });
 const act = async (t, body) => { const r = await t('POST', '/api/activities', { title: 'Вправа', subject: 'Математика', type: 'quiz', content: quiz(['2 + 2', '4', '5']), ...body }); assert.equal(r.status, 200, r.body.error); return r.body.id; };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+test('вітання: ім’я знаходимо в будь-якому порядку', () => {
+  for (const [name, first] of [['Лисенко Анна', 'Анна'], ['Петро Коваль', 'Петро'], ['Теодор Семенко', 'Теодор'], ['Семенко Теодор', 'Теодор'], ['Петренко Марія Іванівна', 'Марія'], ['Марія Іванівна Петренко', 'Марія'], ['Anna Smith', 'Anna'], ['Оля', 'Оля']]) assert.equal(firstName(name), first, name);
+});
 
 test('список учнів: номери й табуляція прибираються, логіни за українською транслітерацією', () => {
   assert.deepEqual(parseNames('1. Бондар Софія\n2)\tГнатюк\tМарко\n\n  3 Іванчук  Дарина,\r\n12\n— Ткач Назар'), ['Бондар Софія', 'Гнатюк Марко', 'Іванчук Дарина', 'Ткач Назар']);

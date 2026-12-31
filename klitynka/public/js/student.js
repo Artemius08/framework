@@ -10,6 +10,7 @@ import { warmCard } from './warmup.js';
 import { weekCard, badgeBoard, newBadges } from './path.js';
 import { said, opensTag } from './said.js';
 import { mapCard } from './adventure.js';
+import { firstName } from './roster.js';
 
 function joinDialog() {
   const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
@@ -38,11 +39,11 @@ export async function tasks(user) {
   const due = (a) => a.due && h('p', { class: 'small' }, h('span', { class: a.due - now < 864e5 ? 'tag warn' : 'soft' }, $`Здати до ${dateTime(a.due)}`));
   const limit = (a) => a.time_limit && h('p', { class: 'small soft' }, $`${a.time_limit / 60} хв на виконання`);
   return h('div', { class: 'page' },
-    h('div', { class: 'hello-row' }, banner($`Привіт, ${user.name.split(' ').at(-1)}!`, classes.length ? `${todo.length ? $`Чекає ${pl(todo.length, $('завдання'), $('завдання'), $('завдань'))}` : $('Усі завдання виконано')}. ${classes.map((c) => c.name).join(', ')}` : $('Приєднайся до класу, щоб побачити завдання'), classes.length > 0 && btn($('Приєднатися до класу'), joinDialog)), path && classes.length > 0 && weekCard(path)),
+    h('div', { class: 'hello-row' }, banner($`Привіт, ${firstName(user.name)}!`, classes.length ? `${todo.length ? $`Чекає ${pl(todo.length, $('завдання'), $('завдання'), $('завдань'))}` : assignments.length ? $('Усі завдання виконано') : $('Завдань поки немає')}. ${classes.map((c) => c.name).join(', ')}` : $('Приєднайся до класу, щоб побачити завдання'), classes.length > 0 && btn($('Приєднатися до класу'), joinDialog)), path && classes.length > 0 && weekCard(path)),
     !classes.length ? vacant('school', '🎒', $('Почни з коду класу'), $('Учитель має код із шести символів. Введи його, і завдання класу з’являться тут.'), h('div', { class: 'row' }, btn($('Ввести код'), joinDialog, 'main big'), link($('Поки що потренуватися'), '/training', 'btn big')))
       : [news.length > 0 && h('section', { class: 'news', 'aria-label': $('Новий коментар учителя') }, picture('🔔', '', ''), h('div', null, news.map((a) => h('p', null, h('b', null, `${a.title}: `), a.comment))), btn($('Прочитано'), async () => { await post('/my/comments/seen'); refresh(); })), h('h2', { class: 'sr' }, $('Треба зробити')),
         todo.length ? trail(todo, user.hero, (a) => [due(a), limit(a), said(a.note), said(a.comment)])
-          : h('div', { class: 'done-all' }, greeter(user.hero), picture('🎈', '', ''), h('p', null, h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
+          : h('div', { class: 'done-all' }, greeter(user.hero), picture('🎈', '', ''), h('p', null, assignments.length > 0 && h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
         warm && warmCard(warm), map,
         soon.length > 0 && [h('h2', { class: 'part' }, $('Скоро')), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, soon.map((a) => h('li', null, h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type))), said(a.note)), opensTag(a)))))],
         wrong && mistakesCard(wrong),

@@ -1,6 +1,6 @@
 // Жива гра: великий екран учителя та пульт учня.
 import { $, lang } from './i18n.js';
-import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, rich, pl, vacant, saveCsv } from './ui.js';
+import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, rich, pl, vacant, saveCsv, ask as sure } from './ui.js';
 import { rank, phrase, ticks } from './arrange.js';
 import { gate, nameField, dataNote, nameKey, siteBase, isLocal, localNote } from './share.js';
 import { learnNames, isPic, isOwn, bare, named } from './pics.js';
@@ -67,7 +67,9 @@ export async function host(code) {
   const base = await siteBase(), root = h('div', { class: 'live-host' }), inner = h('div', { class: 'l-in' }), url = `${base}/g/${code}`;
   let bg = null, phase = '', key = '';
   const next = (t) => btn(t, () => post(`/live/${code}/next`), 'main big');
-  const quit = () => btn($('Завершити гру'), async () => { await api('DELETE', `/live/${code}`).catch(() => {}); go('/activities'); }, 'quiet');
+  const close = async () => { await api('DELETE', `/live/${code}`).catch(() => {}); go('/activities'); };
+  // Посеред гри кнопка стоїть поруч із «Показати відповідь»: випадковий дотик не має обривати гру всьому класу.
+  const quit = () => btn($('Завершити гру'), () => (/^(ask|reveal)/.test(phase) ? sure($('Завершити гру зараз?'), $('Гра закриється в усіх учнів, а бали не збережуться.'), $('Завершити гру'), close) : close()), 'quiet');
   const code_ = () => h('b', { class: 'l-code' }, `${code.slice(0, 3)} ${code.slice(3)}`);
   connect(`/api/live/${code}/host`, (g, timers) => {
     learnNames(g.names);
