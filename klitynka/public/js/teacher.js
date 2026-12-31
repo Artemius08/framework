@@ -66,7 +66,7 @@ export async function overview(q, user) {
         h('section', { class: 'sheet' }, h('h2', null, $('Рівні досягнень')), h('p', { class: 'soft small' }, $('Скільки робіт на кожному рівні, за найкращою спробою')), levelBars(r.levels))),
       h('div', { class: 'two' },
         h('section', { class: 'sheet' }, h('h2', null, $('Кому потрібна увага')), h('p', { class: 'soft small' }, $`Середня нижча за ${{ 12: fmt(5.5), 5: fmt(2.3) }[scale()] ?? '46%'}, два й більше пропусків або помітне зниження оцінок`), r.attention.length
-          ? h('ul', { class: 'list' }, r.attention.map((s) => h('li', null, h('div', null, link(s.name, `/students/${s.id}`, 't'), h('div', { class: 'small soft' }, s.class)), h('div', { class: 'row' }, s.reasons.map(reason)))))
+          ? h('ul', { class: 'list flagged' }, r.attention.map((s) => h('li', null, h('div', null, link(s.name, `/students/${s.id}`, 't'), h('div', { class: 'small soft' }, s.class)), h('div', { class: 'row' }, s.reasons.map(reason)))))
           : h('p', { class: 'soft' }, $('Усі учні встигають.'))),
         h('section', { class: 'sheet' }, h('h2', null, $('Найважчі запитання')), h('p', { class: 'soft small' }, $('Менше ніж 60% правильних відповідей з першої спроби')), r.hardest.length
           ? [itemList(r.hardest, true), r.collect.hardest && collect('hardest')] : h('p', { class: 'soft' }, $('Таких запитань немає.')))),

@@ -227,7 +227,7 @@ export default {
   "Варіанти": "Options",
   "Варіантів відповіді: {0}": "Answer options: {0}",
   "Варто повторити": "Worth practising",
-  "Варто повторити разом: {0}. У кабінеті дитини є кнопка «Повторити помилки», на оцінку вона не впливає.": "Worth practising together: {0}. There is a “Practise mistakes” button in the child’s account. It does not affect grades.",
+  "Варто повторити разом: {0}. У кабінеті дитини є розділ «Робота над помилками», на оцінку він не впливає.": "Worth practising together: {0}. There is a “Fix your mistakes” section in the child’s account. It does not affect grades.",
   "Варто повторити тему": "It is worth going over this topic again",
   "Ваш тариф": "Your plan",
   "Ваш тариф, діє до {0}": "Your plan, valid until {0}",

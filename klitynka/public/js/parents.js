@@ -11,7 +11,7 @@ function advice(r) {
   const out = [];
   const weak = r.subjects.filter((s) => s.avg < 7).map((s) => s.key);
   if (r.missed.length) out.push($`Не здано вчасно: ${names(r.missed.slice(0, 4))}. Запитайте, що завадило, і за потреби напишіть учителю.`);
-  if (r.again.length) out.push($`Варто повторити разом: ${names(r.again)}. У кабінеті дитини є кнопка «Повторити помилки», на оцінку вона не впливає.`);
+  if (r.again.length) out.push($`Варто повторити разом: ${names(r.again)}. У кабінеті дитини є розділ «Робота над помилками», на оцінку він не впливає.`);
   else if (weak.length) out.push($`Приділіть трохи більше часу: ${weak.join(', ')}.`);
   if (r.waiting.length) out.push($`Ще чекають на виконання: ${r.waiting.slice(0, 4).map((w) => `${quoted(w.title)}${w.due ? $` до ${day(w.due)}` : ''}`).join(', ')}.`);
   if (r.better.length) out.push($`Є за що похвалити: ${names(r.better)}.`);
