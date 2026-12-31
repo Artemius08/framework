@@ -20,7 +20,7 @@ The upstream project is archived; this is a fork. The base branch is `developmen
 | `X (VS Code).csproj` | Only for Core, Math.Core, Math and Statistics |
 
 The SDK-style project includes `*.cs` automatically. The classic one lists every file, so when adding,
-renaming or deleting a source file, also update `<Compile Include>` in `X.csproj` (and in `X (VS Code).csproj` if it exists).
+renaming or deleting a source file, also update `<Compile Include>` in `X.csproj`.
 
 ## Build and test on Linux (.NET SDK 8)
 
