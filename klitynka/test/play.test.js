@@ -355,3 +355,7 @@ test('двері з картинками: шар табличок не бере 
   const js = readFileSync(new URL('../public/js/player.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../public/play.css', import.meta.url), 'utf8');
   assert.match(js, /gate\.pic \? 'imaged'/); assert.ok(css.includes('.gates.imaged') && !css.includes('.gates.pic'));
 });
+test('двері: на горизонтальному телефоні один ряд на всю ширину, а раннє «Далі» не губить героя', () => {
+  const g = readFileSync(new URL('../public/js/world/gates.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../public/play.css', import.meta.url), 'utf8');
+  assert.match(g, /this\.wide = w > 560 && band < 215/); assert.match(g, /this\.wait \|\| \(this\.busy && k > here\)/); assert.match(css, /@media\(orientation:landscape\) and \(max-height:500px\)/);
+});

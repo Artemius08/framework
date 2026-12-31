@@ -42,19 +42,20 @@ export function gates() {
   const chest = mesh(shade(weld(put(box(0.8, 0.44, 0.52, 0.07), '#a8652f', [0, 0.22, 0]), put(cyl(1, 1, 16), '#c98042', [0, 0.44, 0], [0.26, 0.8, 0.26], [0, 0, 1.57]), put(box(0.15, 0.2, 0.08, 0.02), '#ffd84a', [0, 0.4, 0.28])), 0.5), MAT.solid); this.scene.add(at(chest, this.L - 0.9, 0, 0));
   const setOf = (k) => sets.find((s) => s.k === k), v = new T.Vector3();
   const put2 = (s) => {
-    const two = this.rows === 2 && s.n > 2, front = two ? Math.ceil(s.n / 2) : s.n, half = Math.min(this.W * 0.96, two ? 6 : s.n === 2 ? 3 : 4.9), scale = clamp(((half * 2) / Math.max(front, 2)) / WIDE / 1.12, 0.5, two ? 1 : 1.14);
+    const two = this.rows === 2 && s.n > 2, front = two ? Math.ceil(s.n / 2) : s.n, half = Math.min(this.W * 0.96, this.wide ? s.n * 2.3 : two ? 6 : s.n === 2 ? 3 : 4.9), scale = clamp(((half * 2) / Math.max(front, 2)) / WIDE / 1.12, 0.5, two ? 1 : 1.14);
     s.scale = scale; this.slot = (half * 2) / front; s.g.position.set(s.k * GAP, 0, 0); s.shelf.visible = two; const up = this.up; s.shelf.position.set(0, up, BACK - 1.75); s.shelf.scale.set(Math.min(1, (half * 1.6 + 0.6) / 9), up / 1.02, 1);
     s.doors.forEach((d, i) => { d.visible = i < s.n; const back = two && i >= front, c = back ? s.n - front : front, j = back ? i - front : i; d.position.set(((j + 0.5) / c - 0.5) * half * 2, back ? up : 0, back ? BACK - 1.5 : BACK); d.scale.setScalar(scale); });
     s.home = s.n > 1 ? (s.doors[0].position.x + s.doors[1].position.x) / 2 : 0;
   };
   const shut = (s) => { s.doors.forEach((d) => { d.hinge.rotation.y = 0; d.light.visible = false; }); };
-  /** Нове запитання: стільки дверей, скільки варіантів. */
-  this.station = (k, n) => { let s = setOf(k); if (!s) { s = sets.reduce((a, b) => (a.k < b.k ? a : b)); s.k = k; } s.n = n; s.g.visible = true; shut(s); put2(s); if (this.wait) { const w = this.wait; this.wait = null; this.act(() => leave(w)); } else if (!this.busy && h) h.position.set(k * GAP + s.home, 0, HOME); };
+  /** Нове запитання: стільки дверей, скільки варіантів. «Далі» можуть натиснути, поки герой ще біжить: тоді він спершу добіжить, а потім піде далі. */
+  this.station = (k, n) => { let s = setOf(k); if (!s) { s = sets.reduce((a, b) => (a.k < b.k ? a : b)); s.k = k; } s.n = n; s.g.visible = true; s.g.scale.y = this.wide && (this.wait || this.busy) ? 0.001 : 1; shut(s); put2(s); if (this.wait || (this.busy && k > here)) this.act(async () => { const w = this.wait; this.wait = null; if (w) await leave(w); s.g.scale.y = 1; }); else if (!this.busy && h) h.position.set(k * GAP + s.home, 0, HOME); };
   /** Де на екрані верхівки дверей: туди стають таблички. */
   this.signs = (k) => { const s = setOf(k); if (!s) return []; return s.doors.slice(0, s.n).map((d) => { v.set(s.g.position.x + d.position.x, d.position.y + HIGH * s.scale + 0.06, d.position.z).project(this.cam); return [(v.x + 1) / 2, (1 - v.y) / 2]; }); };
   /** Скільки світу має вміститися в смузі під завданням. */
-  this.need = (w, band) => { const r = this.rows = rowsFor(spec, w), slot = Math.min(w, 1100) / (r === 2 ? 2 : spec.n), room = signRoom(spec, slot) + 12, S = r === 2 ? 0.98 : 1.08, tall = HIGH * S + 0.55; const u = r === 2 ? (tall * 2 - 0.3) / Math.max(0.42, 1 - (2 * room) / band) : tall / Math.max(0.45, 1 - room / band); this.up = r === 2 ? HIGH * S + 0.1 + (room * u) / band : 0; return u; };
-  this.layout = () => { for (const s of sets) if (s.k >= 0) put2(s); if (this.busy) return; const s = setOf(here), d = this.wait && s?.doors[this.wait.i]; this.x = here * GAP; if (h) h.position.set(this.x + (d ? d.position.x : s?.home ?? 0), d ? d.position.y : 0, d ? d.position.z + 0.95 * s.scale : HOME); };
+  // Телефон набік: смуга низька й довга, тож двері стоять в один ряд на всю ширину.
+  this.need = (w, band) => { this.wide = w > 560 && band < 215; if (this.wide) { this.rows = 1; this.up = 0; return Math.max((HIGH * 1.08 + 0.55) / (1 - 46 / band), (18.8 * band) / w); } const r = this.rows = rowsFor(spec, w), slot = Math.min(w, 1100) / (r === 2 ? 2 : spec.n), room = signRoom(spec, slot) + 12, S = r === 2 ? 0.98 : 1.08, tall = HIGH * S + 0.55; const u = r === 2 ? (tall * 2 - 0.3) / Math.max(0.42, 1 - (2 * room) / band) : tall / Math.max(0.45, 1 - room / band); this.up = r === 2 ? HIGH * S + 0.1 + (room * u) / band : 0; return u; };
+  this.layout = () => { for (const s of sets) if (s.k >= 0) put2(s); if (this.busy) return; for (const s of sets) if (s.k < here) s.g.visible = false; const s = setOf(here), d = this.wait && s?.doors[this.wait.i]; this.x = here * GAP; if (h) h.position.set(this.x + (d ? d.position.x : s?.home ?? 0), d ? d.position.y : 0, d ? d.position.z + 0.95 * s.scale : HOME); };
   this.scenery = true;
 
   let here = 0; this.wait = null;
@@ -77,8 +78,9 @@ export function gates() {
   const leave = async ({ s: old, i }) => {
     if (i >= 0) await enter(old, i); else { this.pose('run'); await go(this.x + this.W + 1.4, 0, HOME, 0.8); }
     const n = ++here, a = this.x, b = n * GAP, s = setOf(n), to = b + (n >= this.total ? -0.2 : s?.home ?? 0), from = a - this.W - 1.6; h.position.set(from, 0, HOME); this.trail = []; this.gap = 0; this.pose('run'); this.face(1.35); gone(false); let puff = 0;
-    await this.run(1.25, (p, dt) => { this.x = this.camX = lerp(a, b, ease(clamp(p * 1.15))); h.position.x = lerp(from, to, 1 - (1 - p) ** 1.5); if ((puff += dt) > 0.13) { puff = 0; this.dust(h.position.x - 0.3, HOME); } });
-    this.x = b; this.pose('idle'); this.face(0.3);
+    // Коли двері стоять широко, наступні не вміщаються поруч із попередніми: ті ховаються в землю, а нові виростають.
+    const wide = this.wide; await this.run(1.25, (p, dt) => { if (wide) { if (old.k < n) old.g.scale.y = Math.max(0.001, 1 - p * 4); if (s) s.g.scale.y = Math.max(0.001, ease(clamp((p - 0.3) * 2.4))); } this.x = this.camX = lerp(a, b, ease(clamp(p * 1.15))); h.position.x = lerp(from, to, 1 - (1 - p) ** 1.5); if ((puff += dt) > 0.13) { puff = 0; this.dust(h.position.x - 0.3, HOME); } });
+    if (old.k < n) old.g.visible = false; if (s) s.g.scale.y = 1; this.x = b; this.pose('idle'); this.face(0.3);
   };
   this.skip = (ok, n) => { here = n + 1; this.x = (n + 1) * GAP; h?.position.set(this.x, 0, HOME); };
   this.pickDoor = (i) => { const n = this.n, s = setOf(n); this.at = i; return this.act(async () => { if (h && s?.doors[i]) await near(s, i); }); };

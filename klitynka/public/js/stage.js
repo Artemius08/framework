@@ -60,7 +60,8 @@ function fit(root) {
     if (!root.isConnected || !paper || !paper.offsetWidth) return;
     const zen = document.documentElement.classList.contains('zen'), live = !!root.closest('.live,.demo');
     // Сцена займає рівно те, що лишилося під шапкою: героя видно без гортання.
-    const room = Math.max(440, innerHeight - (root.getBoundingClientRect().top + scrollY) - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - 16);
+    // Телефон набік із дверима у світі: сцена нижча за звичайну, зате вся на екрані.
+    const flat = innerHeight < 500 && innerWidth > innerHeight && root.classList.contains('gated'), room = Math.max(flat ? 280 : 440, innerHeight - (root.getBoundingClientRect().top + scrollY) - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - (flat ? 8 : 16));
     if (!live) root.style.minHeight = zen ? '' : `${Math.round(room)}px`;
     const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : Math.round(room / 40)}`;
     if (key !== was) { was = key; zoom = 9; since = performance.now(); }
@@ -81,7 +82,7 @@ function fit(root) {
     const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox'), small = root.classList.contains('for-kid') && paper.querySelector('.memo,.maze,.dt-box,.df-box,.r-board,.sortbox,.linkbox,.trace');
     const base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
     // Телефон, повернутий набік: екран низький, тож краще трохи дрібніше, ніж гортати.
-    const low = zen && innerHeight < 500;
+    const low = flat || (zen && innerHeight < 500);
     const natural = paper.getBoundingClientRect().height / now;
     zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? (low ? 0.46 : 0.56) : root.classList.contains('for-kid') ? (low ? 0.5 : 0.7) : low ? 0.64 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.4)));
     paper.style.zoom = String(Math.floor(zoom * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); paper.style.width = `${base}px`;
