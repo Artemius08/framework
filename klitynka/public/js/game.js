@@ -1,6 +1,6 @@
-// Гра навколо вправи. Дошкільнятам — живий 3D-світ, школі — спокійна смужка над завданням. Сюжет однаковий, оцінка від нього не залежить.
+// Гра навколо вправи: живий 3D-герой біжить перед намальованим світом. Де пристрій не встигає, лишається смужка з картинок. Сюжет однаковий, оцінка від нього не залежить.
 import { h, picture } from './ui.js';
-import { isMine, thumbStyle, BOSSES, TASTE, cook, secretOf, residentOf } from './looks.js';
+import { isMine, bgUrl, thumbStyle, BOSSES, TASTE, cook, secretOf, residentOf } from './looks.js';
 import { CHARS, ITEMS, PETS } from './heroes.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -66,7 +66,7 @@ function play() {
   cancelAnimationFrame(loop); loop = requestAnimationFrame(frame);
 }
 /** Повна якість іде через обробку кадру; власний фон учителя прозорий, тому малюється напряму. */
-function paint() { if (gl.post && !world.th.own) gl.post.render(world.scene, world.cam, { focus: world.dist * world.zoom, range: world.focus ?? 11 }); else gl.r.render(world.scene, world.cam); }
+function paint() { const paint = !!world.th.paint; if (gl.post && (paint || !world.th.own)) gl.post.render(world.scene, world.cam, { focus: world.dist * world.zoom, range: paint ? 999 : world.focus ?? 11, shaft: world.shaft, full: paint ? 0.35 : 1 }); else gl.r.render(world.scene, world.cam); }
 /** Пристрій не встигає: переходимо на простіший варіант, не втрачаючи пройденого. Дуже повільний одразу пропускає сходинку. */
 function slower(ms) {
   const x = home, now = levelNow(); level = ms > SLOW[now] * 5 ? NEXT[NEXT[now]] ?? 'off' : NEXT[now]; write(sessionStorage, level);
@@ -76,7 +76,7 @@ function slower(ms) {
 /** Оселяє світ у box. Повертає {answer, restore, finish} одразу, а сам світ з’являється, щойно завантажиться. */
 export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {} }) {
   const me = { box, log: [], over: false, fall };
-  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine) ? null : heroOf(look), ride: null, total, low: levelNow() === 'low', seed });
+  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine) ? null : heroOf(look), ride: null, total, low: levelNow() === 'low', seed, paint: isMine(look.bg) || look.game === 'none' && look.bg === 'zoshyt' ? null : bgUrl(look.bg) });
   const fancy = () => levelNow() === 'high';
   /** Спершу картинки самої гри: побудова світу займає пристрій, і діти бачили б порожні місця. Довше ніж 1,5 с не чекаємо. */
   const drawn = async () => {
@@ -93,6 +93,8 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
       if (fancy() !== !!gl.post) { gl.post?.dispose(); gl.post = fancy() ? new Post(r) : null; }
       if (!fits) { world?.dispose(); quality.plush = !s.low; world = new World({ ...s, gl: r }); if (!world.n && !(log ?? me.log).length && !box.closest('.maker')) world.fly = 1; key = k; }
       world.cues = (n, v) => { if (home === me) cues(n, v); };
+      // Без картини під ногами героя була б порожнеча: чекаємо, доки вона розпакується.
+      await world.painted; if (home !== me || !world) return;
       if (!world.n) world.restore(log ?? me.log);
       box.prepend(r.domElement); size(); seen?.disconnect(); seen = new ResizeObserver(() => { if (home === me && world) { size(); if (!world.gone) paint(); } }); seen.observe(box);
       box.classList.add('w3'); if (me.over) world.finish(); play();

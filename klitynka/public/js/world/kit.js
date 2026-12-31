@@ -108,11 +108,13 @@ export const clockU = { value: 0 };
 export const rimU = { rim: { value: new T.Color('#dff0ff') }, rimK: { value: 0.5 } };
 /** Колір, яскравіший за білий, світиться сам: вікна, ліхтарі, фари. */
 export const SHINE = `#ifdef USE_COLOR\nfloat gl=max(max(vColor.r,vColor.g),vColor.b);if(gl>1.02)outgoingLight+=vColor.rgb*(gl-1.)*.55;\n#endif\n`;
+/** Де біжить герой: трава розступається під ногами. */
+export const heroU = { value: new T.Vector3(0, 0, 99) };
 const RIM = `${SHINE}float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.4);vec3 upV=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
   outgoingLight+=rim*fr*rimK*(.2+.8*clamp(dot(normal,upV)*.65+.45,0.,1.))*(.35+.65*diffuseColor.rgb);\n#include <opaque_fragment>`;
 export const patch = (m, key, code = '', more = {}, head = '') => { m.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, { time: clockU }, rimU, more);
-  s.vertexShader = `uniform float time;${head}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${code}`);
+  Object.assign(s.uniforms, { time: clockU, who: heroU }, rimU, more);
+  s.vertexShader = `uniform float time;uniform vec3 who;${head}\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${code}`);
   s.fragmentShader = `uniform vec3 rim;uniform float rimK;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', RIM);
 }; m.customProgramCacheKey = () => key; return m; };
 const base = (o) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74, ...o });
@@ -123,8 +125,8 @@ export const MAT = {
   glow: new T.MeshBasicMaterial({ vertexColors: true }),
   /** Самосвітні речі: кристали, ліхтарі, вікна. Далі їх підхоплює сяйво кадру. */
   lamp: patch(base({ roughness: 0.2, emissive: '#ffffff', emissiveIntensity: 0.55 }), 'lamp'),
-  wind: patch(base(), 'wind', `#ifdef USE_INSTANCING\n${BEND}transformed.x+=(sin(ph)*.6+sin(ph*2.3)*.25)*k*.022;transformed.z+=cos(ph*.8)*k*.01;\n#endif`),
-  grass: patch(base({ side: T.DoubleSide }), 'grass', `#ifdef USE_INSTANCING\n${BEND}transformed.x+=(sin(ph*1.4)*.7+sin(ph*3.1)*.3)*k*.55;\n#endif`),
+  wind: patch(base(), 'wind', `#ifdef USE_INSTANCING\n${BEND}transformed.x+=(sin(ph)*.6+sin(ph*2.3)*.25+.5*sin(time*.5-instanceMatrix[3].x*.22))*k*.026;transformed.z+=cos(ph*.8)*k*.01;\n#endif`),
+  grass: patch(base({ side: T.DoubleSide }), 'grass', `#ifdef USE_INSTANCING\n${BEND}float gust=.35+.65*smoothstep(-.2,1.,sin(time*.5-instanceMatrix[3].x*.22));transformed.x+=((sin(ph*1.4)*.7+sin(ph*3.1)*.3)*.6+gust*.5)*k*.75;vec2 away=instanceMatrix[3].xz-who.xz;float near=exp(-dot(away,away)*3.2)*smoothstep(1.1,.1,who.y-instanceMatrix[3].y);transformed.xz+=normalize(away+.001)*near*transformed.y*.85;transformed.y*=1.-near*.5;\n#endif`),
   weed: patch(base(), 'weed', '#ifdef USE_INSTANCING\nfloat ph=time*1.3+instanceMatrix[3].x;transformed.x+=sin(ph+transformed.y*1.8)*.16*transformed.y;\n#endif'),
   spin: patch(base({ roughness: 0.2, metalness: 0.35, emissive: '#ff9d00', emissiveIntensity: 0.42 }), 'spin', '#ifdef USE_INSTANCING\nfloat a=time*2.6+instanceMatrix[3].x*.7;float cs=cos(a),sn=sin(a);transformed.xz=mat2(cs,-sn,sn,cs)*transformed.xz;transformed.y+=sin(time*2.4+instanceMatrix[3].x)*.07;\n#endif'),
 };

@@ -108,8 +108,10 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
     if (!K.robot) face.brows = both((k) => at(mesh(put(cap(0.02, 0.085), K.brow ?? K.d, [0, 0, 0], 1, [0, 0, 1.57]), MAT.solid, false), k * 0.19, (K.eyes?.[0] ?? 0.035) + 0.2, K.eyes ? 0.3 : 0.445));
     head.add(face.eyes, face.open, face.smile, ...(face.brows ?? []));
   }
-  const arm = () => mesh(shade(weld(put(cap(0.095, 0.2), K.body ?? limb, [0, -0.15, 0]), put(sph(14, 10), K.robot ? K.d : limb, [0, -0.31, 0.005], [0.122, 0.118, 0.12]), !K.robot && put(sph(8, 6), K.b, [0, -0.35, 0.08], [0.06, 0.05, 0.05])), 0.5), fur());
-  const leg = () => mesh(shade(weld(put(cap(0.12, 0.12), K.legs ?? limb, [0, -0.1, 0]), put(sph(16, 10), K.d, [0, -0.24, 0.06], [0.145, 0.095, 0.205])), 0.5), fur());
+  // Рука й нога мають по два суглоби: лікоть і коліно згинаються окремо, тож біг не схожий на ходу олов’яного солдатика.
+  const joint = (up, low, y) => { const a = mesh(shade(weld(up), 0.5), fur()), b = at(mesh(shade(weld(low), 0.5), fur()), 0, y, 0), hold = at(new T.Group(), 0, -y, 0); b.add(hold); a.add(b); a.low = b; a.hold = hold; return a; };
+  const arm = () => joint([put(cap(0.096, 0.09), K.body ?? limb, [0, -0.085, 0])], [put(cap(0.092, 0.07), K.body ?? limb, [0, -0.045, 0]), put(sph(14, 10), K.robot ? K.d : limb, [0, -0.15, 0.005], [0.122, 0.118, 0.12]), !K.robot && put(sph(8, 6), K.b, [0, -0.19, 0.08], [0.06, 0.05, 0.05])], -0.16);
+  const leg = () => joint([put(cap(0.125, 0.05), K.legs ?? limb, [0, -0.06, 0])], [put(cap(0.112, 0.05), K.legs ?? limb, [0, -0.045, 0]), put(sph(16, 10), K.d, [0, -0.13, 0.06], [0.145, 0.095, 0.205])], -0.11);
   const L = { armL: at(arm(), -0.34, 0.2, 0), armR: at(arm(), 0.34, 0.2, 0), legL: at(leg(), -0.16, -0.27, 0), legR: at(leg(), 0.16, -0.27, 0) };
   at(head, 0, 0.72, 0.02);
   body.add(head, ...(bare ? [] : Object.values(L)));
@@ -117,40 +119,59 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
   if (K.wings && !bare) { wings = both((k) => { const w = new T.Mesh(sph(), new T.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.72, roughness: 0.3 })); w.scale.set(0.34, 0.2, 0.03); return at(group(at(w, k * 0.3, 0.1, 0)), 0, 0.2, -0.26); }); body.add(...wings); }
   at(body, 0, 0.6, 0);
   const root = group(body);
-  // Поза — кути суглобів. Перехід між позами плавний, тому рухи не смикаються.
-  const J = { aL: 0.15, aR: -0.15, sL: 0, sR: 0, lL: 0, lR: 0, y: 0, lean: 0, hx: 0, hy: 0, sq: 1, roll: 0 }, want = { ...J };
-  let name = 'idle', t = Math.random() * 9, blink = 0, oy = 0, vx = 0, vy = 0, mouth = 0, brow = 0;
-  const FACE = { drum: [0.6, 0.03], strum: [0.75, 0.03], squeeze: [0.7, 0.03], shake: [0.9, 0.05], horn: [0.1, 0.05], cheer: [1, 0.05], jump: [0.9, 0.05], wave: [0.75, 0.04], run: [0.35, 0], fall: [0.7, 0.07, 1], dizzy: [0.18, 0.03, 1], throw: [0.8, -0.02], work: [0, -0.03], duck: [0, -0.02] };
+  // Поза — кути суглобів. Кожен суглоб тягне пружина: рух починається м’яко, трохи перелітає ціль і заспокоюється, як у живого.
+  // a, s — рука вбік і вперед, e — лікоть, l — нога, k — коліно, tw — поворот тулуба, hz — нахил голови.
+  const REST = { aL: 0.15, aR: -0.15, sL: 0, sR: 0, eL: -0.25, eR: -0.25, lL: 0, lR: 0, kL: 0, kR: 0, y: 0, lean: 0, tw: 0, hx: 0, hy: 0, hz: 0, sq: 1, roll: 0 }, J = { ...REST }, V = Object.fromEntries(Object.keys(REST).map((q) => [q, 0])), want = { ...REST };
+  let name = 'idle', t = Math.random() * 9, blink = 0, oy = 0, vx = 0, vy = 0, mouth = 0, brow = 0, step = 0, py = 0, up = 0, px = 0, far = 0, whim = 3 + Math.random() * 4, gaze = 0, gx2 = 0, wink = 3;
+  const FACE = { crouch: [0.1, -0.02], drum: [0.6, 0.03], strum: [0.75, 0.03], squeeze: [0.7, 0.03], shake: [0.9, 0.05], horn: [0.1, 0.05], cheer: [1, 0.05], jump: [0.9, 0.05], wave: [0.75, 0.04], run: [0.35, 0], fall: [0.7, 0.07, 1], dizzy: [0.18, 0.03, 1], throw: [0.8, -0.02], work: [0, -0.03], duck: [0, -0.02] };
   const POSES = {
-    idle: () => ({ aL: 0.2 + Math.sin(t * 2) * 0.06, aR: -0.2 - Math.sin(t * 2) * 0.06, y: Math.sin(t * 2.2) * 0.012, hy: Math.sin(t * 0.7) * 0.3, hx: Math.sin(t * 1.1) * 0.06, sq: 1 + Math.sin(t * 2.2) * 0.018 }),
-    run: () => { const p = Math.sin(t * 15); return { sL: p * 1.1, sR: -p * 1.1, lL: -p * 1.05, lR: p * 1.05, aL: 0.25, aR: -0.25, y: Math.abs(Math.cos(t * 15)) * 0.13, lean: 0.24, hx: -0.12, sq: 1 }; },
-    jump: () => ({ aL: 2.5, aR: -2.5, lL: 0.7, lR: -0.5, lean: 0.08, hx: -0.25, sq: 1.06 }),
+    idle: () => {
+      const b = Math.sin(t * 2.1), w = Math.sin(t * 0.55), o = { aL: 0.2 + b * 0.05, aR: -0.2 - b * 0.05, eL: -0.35 - b * 0.08, eR: -0.35 + b * 0.06, sL: b * 0.04, sR: -b * 0.04, y: b * 0.012, roll: w * 0.035, tw: w * 0.07, hz: -w * 0.05, hy: Math.sin(t * 0.7) * 0.28, hx: Math.sin(t * 1.1) * 0.05, sq: 1 + b * 0.018 };
+      // Час від часу герой озирається, потягується, підстрибує чи махає рукою: стояти нерухомо дитячому героєві нецікаво.
+      const f = whim < 1.5 ? 1 - Math.abs(whim - 0.75) / 0.75 : 0; if (!f) return o; const e = Math.min(1, f * 2.2);
+      return Object.assign(o, [{ aL: 0.2 + 2.3 * e, aR: -0.2 - 2.3 * e, eL: -0.5, eR: -0.5, hx: -0.3 * e, sq: 1 + 0.07 * e }, { hy: 0.85 * e, tw: 0.22 * e, hz: 0.1 * e }, { aR: -0.2 - 2.2 * e, eR: -0.7 + Math.sin(t * 13) * 0.5 * e, hz: -0.14 * e }, { y: Math.abs(Math.sin(whim * 8.4)) * 0.13 * e, aL: 0.6, aR: -0.6, lL: 0.2 * e, lR: -0.2 * e }][far % 4]);
+    },
+    run: () => {
+      // Фаза бігу залежить від швидкості, тож ступні не ковзають. Коліно згинається, коли нога летить уперед.
+      const p = Math.sin(step), c = Math.cos(step), k = 1.05 + 0.1 * Math.min(1, pace / 6);
+      return { lL: -p * k, lR: p * k, kL: 0.25 + Math.max(0, c) * 1.35, kR: 0.25 + Math.max(0, -c) * 1.35, sL: p * 1.05 - 0.1, sR: -p * 1.05 - 0.1, eL: -1.35 - p * 0.3, eR: -1.35 + p * 0.3, aL: 0.22, aR: -0.22, y: Math.abs(Math.cos(step + 0.35)) * 0.15 - 0.03, lean: 0.2 + Math.min(0.12, pace * 0.018), tw: p * 0.2, roll: p * 0.05, hy: -p * 0.17, hz: -p * 0.05, hx: -0.16 + Math.abs(c) * 0.07, sq: 0.97 + Math.abs(c) * 0.07 };
+    },
+    jump: () => { const u = Math.max(-1, Math.min(1, up / 5)), a = (1 - u) / 2; return { aL: 1.2 + 1.4 * u + a * 0.9, aR: -1.2 - 1.4 * u - a * 0.9, eL: -0.4 - a * 0.4, eR: -0.4 - a * 0.4, sL: -0.5 * u, sR: -0.5 * u, lL: -0.9 + a * 0.55, lR: 0.55 - a * 0.95, kL: 1.15 - a * 0.95, kR: 0.9 - a * 0.7, lean: 0.12 + u * 0.1, hx: -0.2 + a * 0.35, sq: 1.02 + Math.abs(u) * 0.09 }; },
+    crouch: () => ({ sL: 0.9, sR: 0.9, eL: -0.6, eR: -0.6, aL: 0.35, aR: -0.35, lL: -0.75, lR: -0.75, kL: 1.4, kR: 1.4, y: -0.13, lean: 0.34, hx: -0.25, sq: 0.84 }),
     fall: () => ({ aL: 1.3 + Math.sin(t * 24) * 0.5, aR: -1.3 + Math.sin(t * 24) * 0.5, lL: 0.9, lR: -0.6, lean: 1.15, y: -0.3, hx: -0.5, sq: 0.95 }),
     dizzy: () => ({ aL: 0.5, aR: -0.5, lL: -1.4, lR: -1.4, y: -0.27, lean: -0.1, roll: Math.sin(t * 5) * 0.12, hx: 0.15, hy: Math.sin(t * 5) * 0.4, sq: 0.97 }),
-    cheer: () => { const p = Math.abs(Math.sin(t * 6)); return { aL: 2.6 + Math.sin(t * 14) * 0.25, aR: -2.6 - Math.sin(t * 14) * 0.25, y: p * 0.42, lL: p * 0.4, lR: -p * 0.4, hx: -0.18, sq: 0.94 + p * 0.1 }; },
-    wave: () => ({ aL: 0.2, aR: -2.6 + Math.sin(t * 10) * 0.35, hy: 0.1, sq: 1 + Math.sin(t * 3) * 0.015 }),
-    work: () => ({ aR: -0.3, sR: -1.5 + Math.sin(t * 16) * 1.1, sL: -0.7, aL: 0.2, lean: 0.12, sq: 1 }),
-    throw: () => ({ sR: -2.6, aR: -0.3, sL: 0.6, lean: -0.15, sq: 1.03 }),
+    cheer: () => { const q = (t * 1.75) % 1, air = q < 0.68 ? 4 * (q / 0.68) * (1 - q / 0.68) : 0, low = q >= 0.68 ? Math.sin(((q - 0.68) / 0.32) * Math.PI) : 0; return { aL: 2.65 - low * 1.5 + Math.sin(t * 15) * 0.14, aR: -2.65 + low * 1.5 - Math.sin(t * 15) * 0.14, eL: -0.2 - low * 0.7, eR: -0.2 - low * 0.7, y: air * 0.46 - low * 0.09, lL: air * 0.45 - low * 0.5, lR: -air * 0.45 - low * 0.5, kL: air * 1.1 + low, kR: air * 0.3 + low, tw: Math.sin(t * 5.5) * 0.12, hz: Math.sin(t * 5.5) * 0.09, hx: -0.18 + low * 0.2, sq: 1 + air * 0.07 - low * 0.15 }; },
+    wave: () => ({ aL: 0.2, aR: -2.35 + Math.sin(t * 10) * 0.12, eR: -0.25, tw: Math.sin(t * 2.5) * 0.06, roll: Math.sin(t * 5) * 0.04, hz: 0.1, ...((w) => ({ eR: w - 0.3 }))(Math.sin(t * 10) * 0.55), hy: 0.1, sq: 1 + Math.sin(t * 3) * 0.015 }),
+    work: () => ({ aR: -0.3, sR: -1.5 + Math.sin(t * 16) * 0.8, eR: -0.7 - Math.sin(t * 16 - 0.6) * 0.5, tw: Math.sin(t * 16) * 0.08, sL: -0.7, eL: -0.6, aL: 0.2, lean: 0.12, sq: 1 }),
+    throw: () => ({ sR: -2.9, aR: -0.3, eR: -1.2, sL: -0.9, eL: -0.3, lL: -0.4, lR: 0.35, tw: -0.4, hy: 0.35, lean: -0.2, sq: 1.03 }),
     // Музиканти: барабанить, перебирає струни, сурмить, розтягує гармонь, трясе маракасами.
     drum: () => ({ sL: -1.15 + Math.sin(t * 13) * 0.42, sR: -1.15 - Math.sin(t * 13) * 0.42, aL: 0.12, aR: -0.12, y: Math.abs(Math.sin(t * 6.5)) * 0.04, hx: 0.08 + Math.sin(t * 13) * 0.05, hy: Math.sin(t * 3) * 0.2, sq: 1 }),
     strum: () => ({ sL: -1.05, aL: 0.75, sR: -1.0 + Math.sin(t * 12) * 0.3, aR: 0.5, y: Math.abs(Math.sin(t * 5)) * 0.05, hx: 0.05, hy: Math.sin(t * 2.5) * 0.3, roll: Math.sin(t * 5) * 0.05, sq: 1 }),
     horn: () => ({ sL: -1.95, sR: -1.95, aL: -0.55, aR: 0.55, lean: -0.1 + Math.sin(t * 5) * 0.06, hx: -0.05, y: Math.abs(Math.sin(t * 5)) * 0.04, sq: 1 + Math.sin(t * 10) * 0.02 }),
     squeeze: () => ({ sL: -1.1, sR: -1.1, aL: 0.12 + Math.sin(t * 6) * 0.16, aR: -0.12 - Math.sin(t * 6) * 0.16, roll: Math.sin(t * 3) * 0.08, hy: Math.sin(t * 3) * 0.2, y: Math.abs(Math.sin(t * 6)) * 0.03, sq: 1 }),
     shake: () => ({ sL: -1.9 + Math.sin(t * 15) * 0.35, sR: -1.9 - Math.sin(t * 15) * 0.35, aL: 0.4, aR: -0.4, y: Math.abs(Math.sin(t * 7.5)) * 0.1, hy: Math.sin(t * 4) * 0.25, roll: Math.sin(t * 7.5) * 0.06, sq: 1 }),
-    duck: () => ({ aL: 0.9, aR: -0.9, sL: -1.8, sR: -1.8, y: -0.2, lean: 0.35, hx: 0.35, sq: 0.8 }),
-    sit: () => ({ sL: -1.15, sR: -1.15, aL: 0.1, aR: -0.1, lL: -1.4, lR: -1.4, hy: Math.sin(t * 0.8) * 0.18, y: 0, sq: 1 + Math.sin(t * 3) * 0.01 }),
+    duck: () => ({ aL: 0.9, aR: -0.9, sL: -1.8, sR: -1.8, eL: -1.1, eR: -1.1, lL: -0.7, lR: -0.7, kL: 1.3, kR: 1.3, y: -0.2, lean: 0.35, hx: 0.35, sq: 0.84 }),
+    sit: () => ({ sL: -1.15, sR: -1.15, aL: 0.1, aR: -0.1, lL: -1.4, lR: -1.4, eL: -0.15, eR: -0.15, hy: Math.sin(t * 0.8) * 0.18, y: 0, sq: 1 + Math.sin(t * 3) * 0.01 }),
   };
   root.kind = kind;
-  root.arms = [L.armL, L.armR];
-  root.pose = (n) => { name = n; };
+  root.arms = [L.armL.hold, L.armR.hold]; let pace = 0;
+  root.pose = (n) => { if (n === name) return; if (n === 'cheer') t = Math.ceil(t * 1.75) / 1.75; name = n; };
+  /** Поштовх: герой стискається й відпружинює. */
+  root.hit = (k = 1) => { V.sq -= 5 * k; V.y -= 1.6 * k; };
   root.tick = (dt) => {
     t += dt;
-    Object.assign(want, { aL: 0.15, aR: -0.15, sL: 0, sR: 0, lL: 0, lR: 0, y: 0, lean: 0, hx: 0, hy: 0, sq: 1, roll: 0 }, POSES[name]());
-    const k = 1 - Math.exp(-dt * (name === 'run' ? 26 : 13));
-    for (const q in J) J[q] = lerp(J[q], want[q], k);
-    L.armL.rotation.set(J.sL, 0, -J.aL); L.armR.rotation.set(J.sR, 0, -J.aR); L.legL.rotation.x = J.lL; L.legR.rotation.x = J.lR;
-    body.position.y = 0.6 + J.y + (K.wings ? 0.12 + Math.sin(t * 3) * 0.05 : 0); body.rotation.set(J.lean, 0, J.roll); body.scale.set(1 / Math.sqrt(J.sq), J.sq, 1 / Math.sqrt(J.sq));
-    head.rotation.set(J.hx, J.hy, 0);
+    // Швидкість беремо з самого руху сцени: від неї залежать темп бігу, політ у стрибку й сила приземлення.
+    const P = root.position, was = up, go = Math.abs(P.x - px) / Math.max(dt, 0.001); up = dt ? (P.y - py) / dt : 0; if (Math.abs(up) > 14 || go > 40) up = 0; else pace = lerp(pace, go, 1 - Math.exp(-dt * 12)); py = P.y; px = P.x;
+    if (was < -1.6 && up > -0.4) root.hit(Math.min(1.5, -was / 4.4));
+    step += dt * Math.max(10.5, Math.min(18, pace * 2.9)); if (name === 'idle') { if ((whim -= dt) < 0) { whim = 5 + Math.random() * 5; far = Math.floor(Math.random() * 4); } } else whim = Math.max(whim, 2.5);
+    Object.assign(want, REST, POSES[name]());
+    const quick = ['run', 'drum', 'strum', 'shake', 'squeeze', 'work', 'fall'].includes(name), k = quick ? 1500 : name === 'jump' || name === 'crouch' || name === 'cheer' ? 620 : 240, c = quick ? 62 : name === 'jump' || name === 'crouch' || name === 'cheer' ? 34 : 19;
+    for (let left = Math.min(dt, 0.5); left > 1e-5; left -= 0.012) { const h = Math.min(left, 0.012); for (const q in J) { V[q] += ((want[q] - J[q]) * k - V[q] * c) * h; J[q] += V[q] * h; } }
+    J.sq = Math.max(0.68, Math.min(1.28, J.sq)); for (const q of ['kL', 'kR']) J[q] = Math.max(0, J[q]);
+    L.armL.rotation.set(J.sL, 0, -J.aL); L.armR.rotation.set(J.sR, 0, -J.aR); L.armL.low.rotation.set(J.eL, 0, 0); L.armR.low.rotation.set(J.eR, 0, 0);
+    L.legL.rotation.set(J.lL, -J.tw * 0.7, 0); L.legR.rotation.set(J.lR, -J.tw * 0.7, 0); L.legL.low.rotation.x = J.kL; L.legR.low.rotation.x = J.kR;
+    body.position.y = 0.6 + J.y + (K.wings ? 0.12 + Math.sin(t * 3) * 0.05 : 0); body.rotation.set(J.lean, J.tw, J.roll); body.scale.set(1 / Math.sqrt(J.sq), J.sq, 1 / Math.sqrt(J.sq));
+    head.rotation.set(J.hx, J.hy - J.tw * 0.6, J.hz);
     if (wings) wings.forEach((w, i) => { w.rotation.y = (i ? -1 : 1) * (0.5 + Math.sin(t * 46) * 0.5); });
     // Вушка, хвіст і плащ відстають від тіла й догойдуються, як на пружині.
     const lift = (body.position.y - oy) / Math.max(dt, 0.001); oy = body.position.y;
@@ -159,7 +180,7 @@ export function makeHero({ kind = 'fox', wear = [], bare = false } = {}) {
     ears.x += vx * Math.min(dt, 0.03); ears.y += vy * Math.min(dt, 0.03); tail.set(ears.x * 2.1, -ears.y * 0.7);
     if (face.eyes) {
       const [m = 0, b = 0, sad = 0] = FACE[name] ?? []; mouth = lerp(mouth, m, 1 - Math.exp(-dt * 16)); brow = lerp(brow, b, 1 - Math.exp(-dt * 14));
-      blink = (blink + dt) % 3.4; const shut = blink < 0.13 ? 0.08 : name === 'dizzy' ? 0.55 : name === 'cheer' ? 0.82 : 1; face.eyes.scale.y = lerp(face.eyes.scale.y, shut, 1 - Math.exp(-dt * 40));
+      blink += dt; if (blink > wink) { blink = 0; wink = Math.random() < 0.2 ? 0.32 : 1.8 + Math.random() * 3.2; } if ((gaze -= dt) < 0) { gaze = 0.7 + Math.random() * 1.8; gx2 = (Math.random() - 0.5) * 0.034; } face.eyes.position.x = lerp(face.eyes.position.x, name === 'idle' || name === 'sit' ? gx2 : 0, 1 - Math.exp(-dt * 30)); const shut = blink < 0.13 ? 0.08 : name === 'dizzy' ? 0.55 : name === 'cheer' ? 0.82 : 1; face.eyes.scale.y = lerp(face.eyes.scale.y, shut, 1 - Math.exp(-dt * 40));
       face.open.visible = mouth > 0.08; face.smile.visible = !face.open.visible; face.open.scale.set(0.7 + mouth * 0.45, Math.max(0.05, mouth), 1);
       face.brows?.forEach((x, i) => { x.position.y = (K.eyes?.[0] ?? 0.035) + 0.2 + brow; x.rotation.z = (i ? -1 : 1) * (sad ? 0.42 : -0.1 + brow); });
     }

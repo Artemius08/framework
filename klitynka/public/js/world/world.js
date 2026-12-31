@@ -1,5 +1,5 @@
 // Світ навколо вправи: земля, рослини, повітря, камера й один із сюжетів гри.
-import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, lerp, clamp, ease, bounce, dice, TAU } from './kit.js';
+import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, heroU, lerp, clamp, ease, bounce, dice, TAU } from './kit.js';
 import { THEMES, MODELS, blueprint } from './themes.js';
 import { LANDS } from './lands.js';
 import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
@@ -10,27 +10,29 @@ import { SHOWS } from './shows.js';
 import { cook } from '../looks.js';
 export { quality };
 
+/** Розгін, гальмування й дуга стрибка, як під дією тяжіння. */
+const START = (p) => p ** 1.55, STOP = (p) => 1 - (1 - p) ** 1.75, ARC = (h) => (p) => 4 * p * (1 - p) * h;
 const FOV = 30, STEP = 7, FEET = 0.42;
 const v3 = new T.Vector3(), q4 = new T.Quaternion(), e3 = new T.Object3D();
 const NOISE = 'float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}';
 
 function groundMaterial(th, race) {
-  const m = new T.MeshStandardMaterial({ roughness: 0.92 }), c = (x) => ({ value: new T.Color(x) });
+  const m = new T.MeshStandardMaterial({ roughness: 0.92, transparent: !!th.paint }), c = (x) => ({ value: new T.Color(x) });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { time: clockU, ga: c(th.ground[0]), gb: c(th.ground[1]), gp: c(race ? '#6b7690' : th.ground[2]) });
     s.vertexShader = `varying vec3 vW;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
     s.fragmentShader = `varying vec3 vW;uniform float time;uniform vec3 ga,gb,gp;${NOISE}\n${s.fragmentShader}`.replace('#include <color_fragment>', `
-      float n=ns(vW.xz*.32)*.62+ns(vW.xz*1.4)*.38;vec3 g=mix(ga,gb,smoothstep(.34,.66,n));g*=.95+.09*ns(vW.xz*7.);
+      float n=ns(vW.xz*.32)*.62+ns(vW.xz*1.4)*.38;vec3 g=mix(ga,gb,smoothstep(.34,.66,n));g*=.93+.12*ns(vW.xz*7.);${th.grass && !race ? 'g*=.9+.2*ns(vec2(vW.x*46.,vW.z*9.))*smoothstep(-16.,-2.,vW.z);' : ''}
       ${th.desk ? 'g=mix(ga,gb,smoothstep(.3,.7,ns(vec2(vW.x*.18,vW.z*3.))));g*=1.-.12*step(.975,fract(vW.z*.31));' : ''}
       float w=${race ? '2.35' : '1.02'}+(ns(vec2(vW.x*.8,3.))-.5)*${race ? '.04' : '.34'},d=abs(vW.z-${race ? '(-.28)' : '.12'}),p=1.-smoothstep(w-.05,w+.05,d);
       g*=1.-.2*(smoothstep(w+.4,w,d))*(1.-p);
-      vec3 r=gp*(.93+.12*ns(vW.xz*3.2));${race ? 'float ln=(1.-smoothstep(.035,.06,abs(abs(vW.z+.28)-.8)))*step(.45,fract(vW.x*.42));r=mix(r,vec3(1.),ln*.85);float kb=1.-smoothstep(.1,.12,abs(d-2.24));r=mix(r,mix(vec3(1.),vec3(.86,.12,.16),step(.5,fract(vW.x*.6))),kb);' : ''}
+      vec3 r=gp*(.9+.12*ns(vW.xz*3.2)+.08*ns(vW.xz*17.));${!race && !th.desk ? 'vec2 pc=vW.xz*vec2(2.6,3.4);vec2 pi=floor(pc);float ph=hs(pi);vec2 pq=fract(pc)-.5-(vec2(hs(pi+3.),hs(pi+7.))-.5)*.5;float peb=(1.-smoothstep(.06+.1*ph,.09+.12*ph,length(pq*vec2(1.,1.3))))*step(.62,ph);r=mix(r,r*(.78+.5*fract(ph*13.)),peb*.7);r*=1.-.16*smoothstep(w-.5,w,d);' : ''}${race ? 'float ln=(1.-smoothstep(.035,.06,abs(abs(vW.z+.28)-.8)))*step(.45,fract(vW.x*.42));r=mix(r,vec3(1.),ln*.85);float kb=1.-smoothstep(.1,.12,abs(d-2.24));r=mix(r,mix(vec3(1.),vec3(.86,.12,.16),step(.5,fract(vW.x*.6))),kb);' : ''}
       ${th.clouds ? 'g*=1.-.17*smoothstep(.42,.74,ns(vW.xz*.075+vec2(time*.06,time*.02)));g*=.9+.16*smoothstep(-13.,1.5,vW.z);' : ''}
       ${th.desk && !race ? 'r=mix(vec3(.99),vec3(.62,.78,.97),max(step(.95,fract(vW.x*1.8)),step(.95,fract(vW.z*1.8))));' : ''}
       g=mix(g,r,p);${th.rays ? 'float cz=pow(1.-abs(ns(vW.xz*.9+time*.35)-ns(vW.xz*1.1-time*.3)),14.);g+=vec3(.22,.3,.3)*cz;' : ''}
-      diffuseColor.rgb=g;`);
+      diffuseColor.rgb=g;${th.paint ? race ? 'diffuseColor.a*=smoothstep(-3.5,-2.85,vW.z+(ns(vW.xz*7.)-.5)*.3);' : 'diffuseColor.a*=smoothstep(-3.3,-1.9,vW.z+(ns(vW.xz*1.6)-.5)*1.3+(ns(vW.xz*7.)-.5)*.5);' : ''}`);
   };
-  m.customProgramCacheKey = () => `ground${race}${th.desk}${th.rays}`;
+  m.customProgramCacheKey = () => `ground${race}${th.desk}${th.rays}${!!th.paint}${!!th.grass}${!!th.clouds}`;
   return m;
 }
 const AIR = { float: 0, fire: 1, bubble: 2, spark: 3, snow: 4, leaf: 5 };
@@ -76,18 +78,19 @@ function critter(kind, i, cols) {
 }
 export const COIN = () => weld(put(cyl(1, 1, 22), '#ffc21f', [0, 0, 0], [0.25, 0.07, 0.25], [1.57, 0, 0]), put(star(1, 0.3), '#fff3a8', [0, 0, 0], [0.12, 0.12, 0.17]));
 export class World {
-  constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null }) {
-    const th = (THEMES[bg] ?? LANDS[bg] ?? THEMES.my)(), moving = game === 'quest' || game === 'race' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
+  constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null, paint = null }) {
+    const th = World.theme(bg, paint), moving = game === 'quest' || game === 'race' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
     Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, chain: Promise.resolve(), cues: () => {} });
     this.moving = moving; this.rise = 0; this.L = moving ? total * (STRIDE[game] ?? STEP) : 0;
     const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
     this.cam = new T.PerspectiveCamera(FOV, 1, 0.5, 140);
+    if (th.paint) this.canvas(th.paint);
     if (!th.own) { this.sky(th); scene.fog = new T.Fog(th.sky[2] && th.stars ? th.sky[2] : new T.Color(th.sky[1]).lerp(new T.Color(th.sky[2]), 0.35), 30, 90); }
     rimU.rim.value.set(th.sky[1]).lerp(new T.Color('#ffffff'), 0.35); rimU.rimK.value = low ? 0.35 : th.stars ? 0.95 : 0.6;
-    if (gl && !low) { this.env = studio(gl, th.sky[0], th.ground[0], th.sun[0]); scene.environment = this.env.texture; scene.environmentIntensity = 0.42; }
-    scene.add(new T.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * (this.env ? 0.62 : 1)));
-    const sun = this.sun = new T.DirectionalLight(...th.sun); scene.add(sun, sun.target);
-    if (!low) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3; }
+    if (gl && !low) { this.env = studio(gl, th.sky[0], th.ground[0], th.sun[0]); scene.environment = this.env.texture; scene.environmentIntensity = 0.4; }
+    scene.add(new T.HemisphereLight(th.hemi[0], th.hemi[1], th.hemi[2] * (this.env ? 0.54 : 1)));
+    const sun = this.sun = new T.DirectionalLight(th.sun[0], th.sun[1] * (this.env ? 1.14 : 1)); this.shaft = th.paint || th.rays || th.stars ? 0 : 0.85 + (th.beams ?? 0) * 1.5; scene.add(sun, sun.target);
+    if (!low) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.4; sun.shadow.intensity = 0.92; }
     this.X0 = -24; this.X1 = this.L + 26;
     this.land(th, game === 'race'); this.plant(th, R, game === 'race');
     this.far = new T.Group(); scene.add(this.far); this.backdrop(th, R);
@@ -99,6 +102,18 @@ export class World {
       if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { const up = this.hero.ride === 'craft'; p.scale.setScalar(0.74); p.rotation.y = up ? 0.2 : 1.15; at(p, ...this.hero.petAt); if (up && p.air) p.position.y += 0.6; this.hero.body.add(p); } else scene.add(p); } }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
     (this[`plot_${game}`] ?? PLOTS[game] ?? SHOWS[game])?.call(this);
+  }
+  /** Світ для школи: ті самі герої, перешкоди й світло, а довкілля замінює готова картина з Blender. */
+  static theme(bg, paint) {
+    const th = (THEMES[bg] ?? LANDS[bg] ?? THEMES.my)(); if (!paint) return th;
+    const near = th.scatter.filter(([, d, z0, z1, , , m]) => Math.max(z0, z1) > -4 && m !== 'far').slice(0, 5).map(([g, d, , , a, b, m, o]) => [g, d * 0.45, -2.6, -1.5, a, b, m, o]).filter(([g]) => { g.boundingBox ?? g.computeBoundingBox(); return g.boundingBox.max.y < 1.1; });
+    return { ...th, own: true, paint, hills: 0, far: null, clouds: null, beams: 0, rays: null, stars: null, planets: null, arch: null, critters: [th.critters[0], 0], scatter: near, air: [th.air[0], th.air[1], Math.round(th.air[2] * 0.6)] };
+  }
+  /** Картина лежить так само, як фон сторінки під нею, і ледь помітно зсувається за камерою: з’являється глибина. */
+  canvas(url) {
+    const m = new T.ShaderMaterial({ depthWrite: false, depthTest: false, fog: false, uniforms: { t: { value: null }, k: { value: new T.Vector2(1, 1) }, o: { value: new T.Vector2() } }, vertexShader: 'uniform vec2 k,o;varying vec2 u;void main(){u=vec2(.5+(uv.x-.5)*k.x+o.x,uv.y*k.y+o.y);gl_Position=vec4(position.xy,.9999,1.);}', fragmentShader: 'uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(t,u).rgb,1.);\n#include <colorspace_fragment>\n}' });
+    const x = this.back = new T.Mesh(new T.PlaneGeometry(2, 2), m); x.frustumCulled = false; x.renderOrder = -10; x.visible = false; this.scene.add(x);
+    const im = new Image(); im.src = url; this.painted = im.decode().then(() => { if (this.gone) return; const t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; m.uniforms.t.value = t; this.backAt = im.naturalWidth / im.naturalHeight; x.visible = true; }).catch(() => { this.th.paint = null; });
   }
   /** Небо малює відеокарта: перехід кольорів, сонце з ореолом і тоненькі хмаринки, що пливуть. */
   sky(th) {
@@ -216,15 +231,24 @@ export class World {
     const cx = this.camX = lerp(this.camX, this.aim(), 1 - Math.exp(-dt * 5)), c = this.cam, tilt = 0.11, cy = this.V / 2 - FEET;
     this.zoom = lerp(this.zoom, this.zoomTo, 1 - Math.exp(-dt * 3.2)); this.quake *= Math.exp(-dt * 6);
     const f = this.fly = Math.max(0, this.fly - dt / 1.9), e = ease(f), d = this.dist * this.zoom * (1 + e * 0.5), low = (1 - this.zoom) * (cy - 1.05), sx = Math.sin(this.t * 47) * this.quake, sy = Math.sin(this.t * 61) * this.quake;
-    const fx = cx + e * this.W * 1.5 + (this.zoom < 1 ? (this.eye ?? 0) * (1 - this.zoom) : 0), rise = this.rise = lerp(this.rise, this.floor ?? 0, 1 - Math.exp(-dt * 4)), fy = cy - low + e * this.V * 0.35 + rise;
+    const hy = this.moving && this.hero ? Math.max(0, this.hero.position.y - (this.floor ?? 0)) : 0; this.hop = lerp(this.hop ?? 0, hy * 0.16, 1 - Math.exp(-dt * 7));
+    const fx = cx + e * this.W * 1.5 + (this.zoom < 1 ? (this.eye ?? 0) * (1 - this.zoom) : 0), rise = this.rise = lerp(this.rise, this.floor ?? 0, 1 - Math.exp(-dt * 4)), fy = cy - low + e * this.V * 0.35 + rise + this.hop;
+    if (this.hero) heroU.value.copy(this.hero.position); else heroU.value.z = 99;
+    if (this.back?.visible) { const a = c.aspect / this.backAt, z = this.L ? 1.13 : 1.045, u = this.back.material.uniforms, X = Math.min(1, a) / z, Y = Math.min(1, 1 / a) / z; u.k.value.set(X, Y); const free = (1 - X) / 2; u.o.value.set(clamp(((cx / Math.max(1, this.L)) - 0.5) * 2 * free, -free, free), clamp(rise * 0.012, 0, 1 - Y)); }
     c.position.set(fx + Math.sin(this.t * 0.22) * 0.12 + sx, fy + Math.sin(tilt + e * 0.16) * d + sy, Math.cos(tilt + e * 0.16) * d); c.lookAt(fx + sx * 0.5, fy + sy * 0.5, 0);
     if (this.dome) this.dome.material.uniforms.ar.value = c.aspect;
     if (this.stains && this.hero) { const i = this.stains.count - 1, fl = this.groundY ?? this.floor ?? 0, y = this.hero.position.y - fl; e3.position.set(this.hero.position.x, fl + 0.035, this.hero.position.z + 0.04); e3.rotation.set(0, 0, 0); const r = (this.riding ? 1.15 : 0.62) * Math.max(0.35, 1 - y * 0.35); e3.scale.set(r, 1, r * 0.62); e3.updateMatrix(); this.stains.setMatrixAt(i, e3.matrix); this.stains.instanceMatrix.needsUpdate = true; }
-    this.sun.position.set(cx - 7, 13 + rise, 9); this.sun.target.position.set(cx, 1 + rise, -1); this.far.position.y = rise * (this.farK ?? 0.86); this.air.position.y = rise; this.flock.position.y = rise;
+    this.shine(cx, 1 + rise, -1); this.far.position.y = rise * (this.farK ?? 0.86); this.air.position.y = rise; this.flock.position.y = rise;
     this.far.position.x = cx * 0.86; this.air.material.uniforms.cx.value = cx; this.air.material.uniforms.px.value = this.px; if (this.starry) this.starry.material.uniforms.px.value = this.px;
     this.clouds?.forEach((m, i) => { m.position.x += dt * (0.18 + i * 0.03); if (m.position.x > 32) m.position.x = -32; });
     for (const p of this.pets) p.tick(this.t, cx);
     this.drawSparks(dt);
+  }
+
+  /** Сонце їде за камерою кроками в одну точку тіні, тож краї тіней не тремтять. */
+  shine(x, y, z) {
+    const s = this.sun, D = (this.sunAt ??= (() => { const d = new T.Vector3(-8.2, 11.4, 8.6), r = new T.Vector3(0, 1, 0).cross(d).normalize(), u = d.clone().cross(r).normalize(); return { d, r, u }; })()), p = v3.set(x, y, z), cam = s.shadow.camera, a = (cam.right - cam.left) / s.shadow.mapSize.x, b = (cam.top - cam.bottom) / s.shadow.mapSize.y;
+    const i = p.dot(D.r), j = p.dot(D.u); p.addScaledVector(D.r, Math.round(i / a) * a - i).addScaledVector(D.u, Math.round(j / b) * b - j); s.target.position.copy(p); s.position.copy(p).add(D.d);
   }
 
   // ── Відповідь і фінал ──
@@ -259,21 +283,21 @@ export class World {
     this.scene.add(im, ...this.items, at(goal, X, 0, 0));
     if (h) h.position.set(0, 0, 0.15);
     const hide = (i) => { const c = this.coin[i]; if (!c?.live) return false; c.live = false; e3.position.copy(c.p); e3.scale.setScalar(0); e3.updateMatrix(); im.setMatrixAt(i, e3.matrix); im.instanceMatrix.needsUpdate = true; return true; };
-    const go = async (a, b, sec, y = () => 0, k = -1) => { let puff = 0; await this.run(sec, (p, dt) => { this.x = lerp(a, b, p); h.position.set(this.x, y(p), 0.15); if (this.riding) h.speed = 6; if (!y(p) && (puff += dt) > 0.13) { puff = 0; this.dust(this.x - 0.3); } if (k >= 0) for (let i = 0; i < 5; i++) if (this.coin[k * 5 + i].p.x < this.x + 0.35 && hide(k * 5 + i)) { const c = this.coin[k * 5 + i].p; this.burst(c.x, c.y, 0.3, { n: 5, colors: ['#ffd84a', '#fff3a8'], up: 2, wide: 1.6, size: 0.12, life: 0.5 }); this.cues('coin'); } }); };
+    const go = async (a, b, sec, y = () => 0, k = -1, path = (p) => p) => { let puff = 0; await this.run(sec, (p, dt) => { this.x = lerp(a, b, path(p)); h.position.set(this.x, y(p), 0.15); if (this.riding) h.speed = 6; if (!y(p) && (puff += dt) > 0.13) { puff = 0; this.dust(this.x - 0.3); } if (k >= 0) for (let i = 0; i < 5; i++) if (this.coin[k * 5 + i].p.x < this.x + 0.35 && hide(k * 5 + i)) { const c = this.coin[k * 5 + i].p; this.burst(c.x, c.y, 0.3, { n: 5, colors: ['#ffd84a', '#fff3a8'], up: 2, wide: 1.6, size: 0.12, life: 0.5 }); this.cues('coin'); } }); };
     const rest = () => { if (this.riding) h.speed = 0; this.pose('idle'); this.face(0.4); };
     this.skip = (ok, n) => { this.x = (n + 1) * STEP; h?.position.set(this.x, 0, 0.15); if (ok) for (let i = 0; i < 5; i++) hide(n * 5 + i); };
     this.play = async (ok, n) => {
       const a = n * STEP; if (!h) { this.x = a + STEP; return; }
       this.face(this.side); this.pose('run');
-      if (ok) { await go(a, a + 2.3, 0.42, undefined, n); this.pose('jump'); this.cues('jump'); await go(a + 2.3, a + 4.95, 0.58, (p) => Math.sin(p * Math.PI) * 1.35, n); this.dust(this.x); this.pose('run'); await go(a + 4.95, a + STEP, 0.38, undefined, n); this.pose('cheer'); this.face(0.4); if (this.riding) h.speed = 0; await this.run(0.45, () => {}); } else {
-        const ob = this.items[n]; await go(a, a + 2.75, 0.5); this.pose('fall'); this.cues('bump'); this.burst(a + 3.2, 0.9, 0.4, { n: 8, colors: ['#ffffff', '#ffd84a'], wide: 2, up: 2.6, size: 0.14, life: 0.6 });
-        await this.run(0.42, (p) => { ob.rotation.z = Math.sin(p * 18) * 0.16 * (1 - p); h.position.y = Math.sin(p * Math.PI) * 0.28; this.x = a + 2.75 - p * 0.35; h.position.x = this.x; }); if (this.riding) h.speed = 0;
+      if (ok) { await go(a, a + 1.95, 0.56, undefined, n, START); this.pose('crouch'); await go(a + 1.95, a + 2.3, 0.1, undefined, n); this.pose('jump'); this.cues('jump'); this.dust(this.x); await go(a + 2.3, a + 4.95, 0.62, ARC(1.4), n); this.dust(this.x); this.pose('run'); await go(a + 4.95, a + STEP, 0.62, undefined, n, STOP); this.pose('cheer'); this.face(0.4); if (this.riding) h.speed = 0; await this.run(0.45, () => {}); } else {
+        const ob = this.items[n]; await go(a, a + 2.75, 0.62, undefined, -1, START); this.pose('fall'); this.quake = 0.16; this.cues('bump'); this.burst(a + 3.2, 0.9, 0.4, { n: 8, colors: ['#ffffff', '#ffd84a'], wide: 2, up: 2.6, size: 0.14, life: 0.6 });
+        await this.run(0.42, (p) => { ob.rotation.z = Math.sin(p * 18) * 0.16 * (1 - p); h.position.y = 4 * p * (1 - p) * 0.3; this.x = a + 2.75 - p * 0.35; h.position.x = this.x; }); if (this.riding) h.speed = 0;
         this.pose('dizzy'); this.face(0.5); let s = 0; await this.run(0.95, (p, dt) => { if ((s += dt) > 0.16) { s = 0; const q = p * 14; this.burst(this.x + Math.cos(q) * 0.42, 1.55, 0.15 + Math.sin(q) * 0.3, { n: 1, wide: 0.1, up: 0.5, size: 0.13, life: 0.5 }); } });
-        this.pose('run'); this.face(this.side); await go(a + 2.4, a + 2.9, 0.15); this.pose('jump'); await go(a + 2.9, a + 4.6, 0.42, (p) => Math.sin(p * Math.PI) * 1.1); this.pose('run'); await go(a + 4.6, a + STEP, 0.42);
+        this.pose('run'); this.face(this.side); await go(a + 2.4, a + 2.9, 0.16, undefined, -1, START); this.pose('jump'); await go(a + 2.9, a + 4.6, 0.46, ARC(1.15)); this.dust(this.x); this.pose('run'); await go(a + 4.6, a + STEP, 0.68, undefined, -1, STOP);
       }
       rest();
     };
-    this.end = async () => { if (!h) return; this.face(this.side); this.pose('run'); await go(this.x, X + 1.9, 0.6); if (this.riding) h.speed = 0; this.cues('win'); };
+    this.end = async () => { if (!h) return; this.face(this.side); this.pose('run'); await go(this.x, X + 1.9, 0.85, undefined, -1, STOP); if (this.riding) h.speed = 0; this.cues('win'); };
   }
 
   // ── Перегони: двоє суперників їдуть рівно, гравець — від своїх відповідей ──
@@ -337,5 +361,5 @@ export class World {
     };
     this.end = async () => { this.pose('work'); const left = this.parts.map((p, i) => (p.on ? -1 : i)).filter((i) => i >= 0); await drop(left, Math.min(0.4, 1.8 / Math.max(1, left.length))); this.cues('win'); };
   }
-  dispose() { this.gone = true; this.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); if (o.material && !Object.values(MAT).includes(o.material)) o.material.dispose(); }); this.scene.background?.dispose?.(); this.sun.shadow.map?.dispose(); this.env?.dispose(); }
+  dispose() { this.gone = true; this.scene.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.geometry.shared) o.geometry.dispose(); if (o.material && !Object.values(MAT).includes(o.material)) o.material.dispose(); }); this.scene.background?.dispose?.(); this.back?.material.uniforms.t.value?.dispose(); this.sun.shadow.map?.dispose(); this.env?.dispose(); }
 }

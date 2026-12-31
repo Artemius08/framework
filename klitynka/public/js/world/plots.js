@@ -77,11 +77,11 @@ export const PLOTS = {
     this.play = async (ok) => {
       const [x, y] = spot(this.P); this.face(this.side);
       if (ok) {
-        const k = this.P++, [u, v] = spot(this.P); this.pose('jump'); this.cues('jump');
-        await this.run(0.72, (p) => { this.x = lerp(x, u, p); const q = lerp(y, v, p) + Math.sin(p * Math.PI) * 1.15; h?.position.set(this.x, q, 0.1); this.floor = p < 0.5 ? y : v; if (p > 0.62 && this.gold[k].visible) { this.gold[k].visible = false; this.cues('coin'); this.burst(u, v + 1.9, 0.2, { n: 10, colors: ['#ffd84a', '#fff3a8'], up: 2.4, wide: 2, size: 0.15, life: 0.6 }); } });
+        const k = this.P++, [u, v] = spot(this.P); this.pose('crouch'); await this.run(0.14, () => {}); this.pose('jump'); this.cues('jump');
+        await this.run(0.72, (p) => { this.x = lerp(x, u, p); const q = lerp(y, v, p) + 4 * p * (1 - p) * 1.2; h?.position.set(this.x, q, 0.1); this.floor = p < 0.5 ? y : v; if (p > 0.62 && this.gold[k].visible) { this.gold[k].visible = false; this.cues('coin'); this.burst(u, v + 1.9, 0.2, { n: 10, colors: ['#ffd84a', '#fff3a8'], up: 2.4, wide: 2, size: 0.15, life: 0.6 }); } });
         const m = this.isles[k]; puffs(u, v); this.pose('cheer'); this.face(0.4); await this.run(0.45, (p) => { m.rotation.z = Math.sin(p * 12) * 0.05 * (1 - p); });
       } else {
-        this.pose('jump'); await this.run(0.36, (p) => { this.x = lerp(x, x + D * 0.46, p); h?.position.set(this.x, y + Math.sin(p * Math.PI * 0.62) * 0.95, 0.1); });
+        this.pose('crouch'); await this.run(0.12, () => {}); this.pose('jump'); await this.run(0.36, (p) => { this.x = lerp(x, x + D * 0.46, p); h?.position.set(this.x, y + Math.sin(p * Math.PI * 0.62) * 0.95, 0.1); });
         this.pose('fall'); this.cues('bump'); this.burst(x + D * 0.6, y + 1.2, 0.3, { n: 8, colors: ['#ffffff', '#ffd84a'], wide: 2, up: 2.4, size: 0.14, life: 0.6 }); const a = h?.position.y ?? y;
         await this.run(0.42, (p) => { this.x = lerp(x + D * 0.46, x + 0.15, p); h?.position.set(this.x, lerp(a, y, p * p), 0.1); }); puffs(this.x, y);
         this.pose('dizzy'); this.face(0.5); let s = 0; await this.run(0.85, (p, dt) => { if ((s += dt) > 0.16) { s = 0; const q = p * 14; this.burst(this.x + Math.cos(q) * 0.42, y + 1.55, 0.15 + Math.sin(q) * 0.3, { n: 1, wide: 0.1, up: 0.5, size: 0.13, life: 0.5 }); } }); this.x = x; h?.position.set(x, y, 0.1);

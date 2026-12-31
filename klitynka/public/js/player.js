@@ -84,7 +84,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   if (!quiet) playMusic(look.music);
   let plot = null;
   const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3'); plot = null; place.hidden = true; if (look.game === 'none') return; const land = host ?? root; land.querySelector(':scope > .strip')?.remove(); plot = strip(host ? { ...look, bg: host.dataset.bg } : look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); land.classList.add('landed'); land.append(plot.el); };
-  if (view.kid && has3d(look)) {
+  if ((view.kid || look.game !== 'none') && has3d(look)) {
     host?.querySelector(':scope > .strip')?.remove(); host?.classList.remove('landed');
     plot = live(host ?? root, { look: host ? { ...look, bg: host.dataset.bg } : look, total, fall: flat, cues: (n, v) => { if (n === 'place') { place.hidden = false; place.textContent = $`${v} місце`; } else if (loud && !quiet) sfx(n); } });
     plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct));
@@ -389,7 +389,7 @@ export function resultView(r, ...actions) {
   const praise = r.kid ? line(r.lang ?? 'uk', `end${starsOf(r.grade)}`) : '';
   const look = cleanLook(r.look, r.kid), root = stageOf(look, r.kid, sheet(r, actions, praise)), list = Array.from({ length: r.max }, (_, k) => k < r.score);
   const flat = () => { root.classList.remove('w3-soon', 'w3'); if (look.game === 'none' || !r.fresh) return; const g = strip(look, r.max); g.restore(list); root.classList.add('landed'); root.append(g.el); setTimeout(g.finish, 300); };
-  if (!r.kid || !has3d(look)) flat();
+  if ((!r.kid && (look.game === 'none' || !r.fresh)) || !has3d(look)) flat();
   else {
     const g = live(root, { look, total: r.max, fall: flat, cues: (n) => { if (n === 'coin') sfx(n); } });
     g.restore(list); if (r.fresh) g.finish();
