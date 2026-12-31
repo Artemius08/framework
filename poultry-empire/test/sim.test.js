@@ -10,6 +10,7 @@ function play(days, log) {
   const s = Sim.fresh(), first = {}; let low = 1e9; s.auto.feed = s.auto.grain = true;
   for (let h = 0; h < days * 24; h++) {
     Sim.advance(s, 1); low = Math.min(low, s.money);
+    if (s.choice) { const o = Sim.choiceView(s).opts, i = Math.floor(Math.random() * o.length); Sim.act(s, 'choose', o[i].cost > s.money ? o.length - 1 : i); }
     if (h % 3) continue;
     if (!s.quests.includes('feed') && s.houses.h1.n) Sim.act(s, 'buyFeed', 15);
     for (const id in Sim.BUILD) { const a = Sim.hint(s, id); if (a && !(a.act === 'fill' && s.money < Sim.houseCap(s.b[id]) * 45) ) Sim.act(s, a.act, a.arg); }
@@ -50,4 +51,15 @@ console.log('найнижчий баланс, тис. ₴:', lows.join(' '));
 // бездіяльність заводить у мінус, але дотація рятує
 { const s = Sim.fresh(); Sim.advance(s, 24 * 120); assert(!Sim.act(s, 'aid')); assert(s.money > 250e3); assert(!Sim.act(s, 'fill', 'h1')); }
 assert(Sim.act(Sim.fresh(), 'build', 'h4')); assert(Sim.act(Sim.fresh(), 'build', 'kill'));
+// хвора птиця без грошей не заводить у глухий кут
+{ const s = Sim.fresh(); Sim.act(s, 'fill', 'h1'); s.houses.h1.sick = true; s.money = -4e5; assert(!Sim.act(s, 'treat', 'h1') && !s.houses.h1.sick); }
+// кожна подія: обидва варіанти працюють, безкоштовний завжди останній, без відповіді настає сам
+for (const id in Sim.EVENTS) for (const pick of [0, 1, 'wait']) {
+  const s = long.s, c = JSON.parse(JSON.stringify(s)); c.t = 24 * (id === 'heat' ? 15 : id === 'frost' ? 35 : 25) + 8; c.money = 5e7; c.feed = 0; c.price.grain = 7500; c.meat = 20000; c.contracts = c.contracts.filter(x => !x.rush); c.mods = [];
+  for (const h of Sim.HOUSES) c.houses[h] = { n: 9000, p: .8, sick: false, rest: 0 };
+  assert(Sim.EVENTS[id].when(c), id + ' не настає'); c.choice = { id, d: Sim.EVENTS[id].make(c), left: 24 }; const v = Sim.choiceView(c);
+  assert(v.opts.length === 2 && !v.opts[1].cost && v.text && !/NaN|undefined/.test(JSON.stringify(v)), id);
+  if (pick === 'wait') Sim.advance(c, 25); else assert(!Sim.act(c, 'choose', pick)); assert(c.choice === null || c.choice.id !== id, id); assert(Number.isFinite(c.money) && Sim.growRate(c) > 0, id); Sim.advance(c, 24 * 6);
+}
+// збереження без нових полів має відкриватися: їх додає load() в ui.js
 console.log('OK');

@@ -19,7 +19,7 @@
 </header>
 <nav id="nav" aria-label="Розділи"></nav>
 <aside id="right">
-  <section id="clock"></section>
+  <section id="clock"><div id="ck"></div><div id="spd" class="spd"></div></section>
   <section id="events"><h2>Події</h2><div id="evl"></div></section>
 </aside>
 <section id="deals"><h2>Контракти</h2><div id="dl"></div></section>
@@ -27,6 +27,7 @@
 <div id="news"></div>
 <div id="zoom"><button data-home aria-label="Уся карта"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button data-z="1.35" aria-label="Наблизити">+</button><button data-z=".74" aria-label="Віддалити">−</button></div>
 <section id="panel" hidden aria-live="off"><header><h2 id="pt"></h2><button id="px" aria-label="Закрити">×</button></header><div id="pb"></div></section>
+<section id="choice" role="dialog" aria-label="Подія: потрібне рішення" hidden></section>
 <div id="toasts" role="alert"></div>
 <div id="load">Будуємо птахофабрику…</div>
 <script src="vendor/three.min.js"></script>

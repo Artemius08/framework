@@ -2,7 +2,7 @@
 'use strict';
 const { BUILD, BUYERS, HOUSES, RECIPES, RESEARCH, QUESTS, ACHIEVEMENTS, SEASONS, MAXLVL, DAY, fmt, dec } = Sim;
 const $ = id => document.getElementById(id), KEY = 'chubatka-save-2', HPS = .6; // ігрових годин за секунду на швидкості 1×
-let S, speed = 1, open = null, down = false, tab = 'deals', prefs = { sound: true, labels: 'pins' };
+let S, speed = 1, ff = null, held = null, open = null, down = false, tab = 'deals', prefs = { sound: true, labels: 'pins' };
 try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem('chubatka-prefs')) }; } catch (e) { /* типові налаштування */ }
 
 /* ---------- Іконки ---------- */
@@ -11,7 +11,7 @@ const P = {
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>', prod: '<path d="M3 21V11l5 3v-3l5 3V4h3v10h5v7zM7 17h2M12 17h2M17 17h1"/>', house: '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/>',
   egg: '<path d="M12 3c4 0 7 6 7 10.5a7 7 0 0 1-14 0C5 9 8 3 12 3z"/>', feed: '<path d="M12 21V8M12 12c-4 0-6-2-6-5 4 0 6 2 6 5zM12 12c4 0 6-2 6-5-4 0-6 2-6 5zM12 18c-4 0-6-2-6-5 4 0 6 2 6 5zM12 18c4 0 6-2 6-5-4 0-6 2-6 5zM12 7c-2-2-2-3 0-5 2 2 2 3 0 5z"/>',
   box: '<path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"/>', doc: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/>', lab: '<path d="M9 3h6M10 3v6l-5 9c-1 2 0 3 2 3h10c2 0 3-1 2-3l-5-9V3M8 14h8"/>', fin: '<path d="M4 20v-5M9 20v-9M14 20V9M19 20V4"/>',
-  cup: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v4M8 20h8"/>', gear: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/>', farm: '<path d="M3 21V10l6-5 6 5v11M3 21h18M15 12h6v9M7 21v-6h4v6M18 15v2"/>', build: '<path d="M14 6l4-3 4 4-3 4M16 8L5 19l-2-2L14 6M4 9l5-5 3 2-6 6z"/>', market: '<path d="M4 9l2-5h12l2 5M4 9v11h16V9M4 9c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M9 20v-5h6v5"/>', goal: '<path d="M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0"/>', plus: '<path d="M12 5v14M5 12h14"/>', silo: '<path d="M6 21V9l6-5 6 5v12zM6 12h12M6 16h12"/>', bird: '<path d="M4 10c4 3 6 2 8 0 1-3 2-5 5-5 2 0 3 2 3 4 0 6-3 9-8 9s-8-3-8-8zM20 8l2 1-2 1M10 18v3M14 18v3"/>', kill: '<path d="M4 21V9h9v12M13 13h7v8M4 21h16M7 13h3M7 17h3M7 9V5h3v4"/>', vet: '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>', fuel: '<path d="M5 21V4h9v17M4 21h11M7 8h5M14 11h3v6c0 2 3 2 3 0V9l-3-3"/>', pump: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', pause: '<path d="M8 5v14M16 5v14"/>'
+  cup: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v4M8 20h8"/>', gear: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/>', farm: '<path d="M3 21V10l6-5 6 5v11M3 21h18M15 12h6v9M7 21v-6h4v6M18 15v2"/>', build: '<path d="M14 6l4-3 4 4-3 4M16 8L5 19l-2-2L14 6M4 9l5-5 3 2-6 6z"/>', market: '<path d="M4 9l2-5h12l2 5M4 9v11h16V9M4 9c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M9 20v-5h6v5"/>', goal: '<path d="M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0"/>', plus: '<path d="M12 5v14M5 12h14"/>', silo: '<path d="M6 21V9l6-5 6 5v12zM6 12h12M6 16h12"/>', bird: '<path d="M4 10c4 3 6 2 8 0 1-3 2-5 5-5 2 0 3 2 3 4 0 6-3 9-8 9s-8-3-8-8zM20 8l2 1-2 1M10 18v3M14 18v3"/>', kill: '<path d="M4 21V9h9v12M13 13h7v8M4 21h16M7 13h3M7 17h3M7 9V5h3v4"/>', vet: '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>', fuel: '<path d="M5 21V4h9v17M4 21h11M7 8h5M14 11h3v6c0 2 3 2 3 0V9l-3-3"/>', pump: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', next: '<path d="M4 5l7 7-7 7zM12 5l7 7-7 7zM21 5v14"/>', pause: '<path d="M8 5v14M16 5v14"/>'
 };
 const pic = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
 const RI = {
@@ -52,7 +52,7 @@ const DETAIL = {
   hatch: () => { const h = S.hatch; return (h.n ? kv('Інкубація', `${fmt(h.n)} яєць`) + bar(h.p) + kv('До виводу', left((1 - h.p) * 48)) : kv('Стан', 'Вільний')) + kv('Яйця', fmt(S.eggs)) + kv('Свої курчата', fmt(S.chicks)) + '<p>Курчата без місця в пташнику гинуть, по 15% на день.</p>' + `<div class="row">${h.n ? '' : btn('hatch', '', 'Запустити партію', { off: S.eggs < 500 })}${btn('buyEggs', 5000, `Купити 5 000 яєць за ₴ ${fmt(5000 * S.price.egg * 2.2)}`, { alt: 1 })}</div>`; },
   house: id => {
     const h = S.houses[id], w = Sim.weight(S, h.p), ok = h.p >= .6 && !h.sick, f = Sim.fillPlan(S, id);
-    if (!h.n) return h.rest > 0 ? kv('Стан', `Прибирання, ще ${left(h.rest)}`) : kv('Стан', 'Порожній') + kv('Свої курчата', fmt(f.own)) + kv('Докупити на ринку', f.buy ? `${fmt(f.buy)} за ₴ ${fmt(f.cost)}` : 'не потрібно') + kv('Корму на партію треба', `${dec(f.n * .0041)} т`) + `<div class="row">${btn('fill', id, `Заселити ${fmt(f.n)}`, { off: f.n < 500 })}</div>`;
+    if (!h.n) return h.rest > 0 ? kv('Стан', `Прибирання, ще ${left(h.rest)}`) : kv('Стан', 'Порожній') + kv('Свої курчата', fmt(f.own)) + kv('Докупити на ринку', f.buy ? `${fmt(f.buy)} за ₴ ${fmt(f.cost)}` : 'не потрібно') + kv('Корму на партію треба', `${dec(f.n * .0041)} т`) + `<div class="row">${btn('fill', id, `Заселити ${fmt(f.n)}`, { off: f.n < 500 })}</div>` + (S.stats.fills ? '' : '<p>Перша партія вже підрощена: коштує дорожче, зате готова вдвічі швидше.</p>');
     return kv('Поголів’я', `${fmt(h.n)} / ${fmt(Sim.houseCap(S.b[id]))}`) + kv('Середня вага', `${w.toFixed(2).replace('.', ',')} кг`) + bar(h.p, h.sick ? 'bad' : h.p >= .97 ? '' : 'blue') + kv(h.sick || h.p >= 1 || S.hungry ? 'Стан' : 'До повної ваги', h.sick ? 'Хвороба: птиця гине' : S.hungry ? 'Немає корму' : h.p < 1 ? left((1 - h.p) / Sim.growRate(S)) : 'Повна вага', h.sick || S.hungry ? 'neg' : '') + kv('Корм у бункерах', `${dec(S.feed)} т`) + (S.feed < Sim.flockFeed(S) ? kv('Ще з’їсть до повної ваги', `${dec(Sim.flockFeed(S))} т`) + `<div class="row">${feedBtns()}</div>` : '') + `<div class="row">${h.sick ? btn('treat', id, `Лікувати за ₴ ${fmt(Sim.treatCost(h))}`, { bad: 1 }) : (S.b.kill ? btn('ship', id, 'На забій', { off: !ok }) : '') + btn('live', id, `Продати живою за ₴ ${short(Sim.liveWorth(S, h))}`, { off: !ok, alt: S.b.kill })}</div>` + (h.p < .6 ? '<p>Продати птицю можна від 1,3 кг.</p>' : '');
   },
   kill: () => kv('У черзі', S.kill.n ? `${fmt(S.kill.n)} голів` : 'Порожньо') + kv('Стан', S.full ? 'Зупинено: склад повний' : S.kill.n ? `Працює, ще ${left(S.kill.n / Sim.killRate(S.b.kill))}` : 'Чекає на птицю', S.full ? 'neg' : ''),
@@ -85,8 +85,8 @@ const ST = {
 };
 const state = id => ST[HOUSES.includes(id) ? 'house' : id](id), COL = { gold: 'var(--gold)', blue: 'var(--blue)' };
 const pin = (id, s, tag = 'span', at = '') => `<${tag} class="pin${s[3] ? ' warn' : ''}${s[1] ? '' : ' idle'}" style="--p:${Sim.clamp(s[1], 0, 1).toFixed(3)};--c:${s[3] ? 'var(--bad)' : COL[s[2]] || 'var(--go)'}" ${at}>${icon(id)}</${tag}>`;
-const AI = { fill: 'bird', live: 'market', ship: 'kill', treat: 'vet', sow: 'feed', harvest: 'feed', hatch: 'egg' };
-const actBtn = a => `<button class="act${a.bad ? ' bad' : ''}" data-act="${a.act}" data-arg="${a.arg ?? ''}" data-k="${a.act}-${a.arg ?? ''}">${ic(P[AI[a.act]])}${a.label}</button>`;
+const AI = { fill: 'bird', live: 'market', ship: 'kill', treat: 'vet', sow: 'feed', harvest: 'feed', hatch: 'egg', care: 'bird' };
+const actBtn = a => `<button class="act${a.bad ? ' bad' : a.soft ? ' soft' : ''}" data-act="${a.act}" data-arg="${a.arg ?? ''}" data-k="${a.act}-${a.arg ?? ''}">${ic(P[AI[a.act]])}${a.label}</button>`;
 
 /* ---------- Ринок ---------- */
 const trend = k => { const d = S.price[k] / S.old[k] - 1; return Math.abs(d) < .004 ? '' : `<span class="${d > 0 ? 'pos' : 'neg'}"> ${d > 0 ? '▲' : '▼'}</span>`; };
@@ -103,7 +103,7 @@ const GOODS = {
   chick: () => ['Курчата', `${dec(S.price.chick)} за голову`, 'Купуються автоматично під час заселення', '', 'chick']
 };
 function goods(k, bare) { const g = GOODS[k](); return bare ? `<div class="row">${g[3]}</div>${g[5] || ''}` : `<div class="g">${RI[k === 'chick' ? 'bird' : k]}<b>${g[0]}</b><span class="pr">₴ ${g[1]}${trend(g[4])}</span><small>${g[2]}</small>${g[3] ? `<div class="row">${g[3]}</div>` : ''}</div>${g[5] || ''}`; }
-const dealRow = c => c.wait > 0 ? `<div class="d">${emb(c.who)}<b>${BUYERS[c.who].name}</b><small>Нова пропозиція через ${left(c.wait)}</small></div>` : `<div class="d">${emb(c.who)}<b>${BUYERS[c.who].name}</b><small>${fmt(c.kg)} кг по ₴ ${c.price}, ще ${left(c.left)}</small>${btn('deal', c.id, 'Виконати', { off: S.meat < c.kg })}</div>`;
+const dealRow = c => c.wait > 0 ? `<div class="d">${emb(c.who)}<b>${BUYERS[c.who].name}</b><small>Нова пропозиція через ${left(c.wait)}</small></div>` : `<div class="d">${emb(c.who)}<b>${BUYERS[c.who].name}${c.rush ? ' <mark>терміново</mark>' : ''}</b><small>${fmt(c.kg)} кг по ₴ ${c.price}, ще ${left(c.left)}</small>${btn('deal', c.id, 'Виконати', { off: S.meat < c.kg })}</div>`;
 const tabs = l => `<div class="tabs">${l.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}" data-k="tb-${k}">${n}</button>`).join('')}</div>`;
 function dealsTab() {
   if (!S.b.store) return `<div class="c"><h3>Контракти</h3><p>Торгові мережі купують м’ясо значно дорожче за гуртовий ринок. Щоб працювати з ними, потрібні склад і забійний комплекс.</p><div class="row"><button class="go" data-open="build" data-k="gob">До будівництва</button></div></div>`;
@@ -112,10 +112,12 @@ function dealsTab() {
 }
 const questTip = q => q.id === 'live' && HOUSES.some(h => S.houses[h].p >= .97) ? 'Птиця набрала вагу. Натисніть «Продати» над пташником.' : q.tip || '';
 const goalNow = () => QUESTS.find(q => !S.quests.includes(q.id));
+/* наслідки подій, що діють зараз */
+const effects = () => S.mods.length ? `<div class="c"><h3>Діє зараз</h3>${S.mods.map(m => kv(m.name, `${m.k === 'grow' ? `ріст ${m.f < 1 ? '−' : '+'}${Math.round(Math.abs(m.f - 1) * 100)}%` : `ризик хвороб ×${m.f}`}, ще ${left(m.until - S.t)}`, (m.k === 'grow') === m.f < 1 ? 'neg' : 'pos')).join('')}</div>` : '';
 const PANELS = {
   farm: ['Ферма', () => {
     const on = ['h1', 'h2', 'h3', 'h4', 'kill', 'store', 'hatch', 'parent', 'mill', 'elev', 'field', 'lab'].filter(k => S.b[k]);
-    return on.map(id => { const s = state(id), a = Sim.hint(S, id); return `<div class="f">${pin(id, s)}<button class="t" data-b="${id}" data-k="f-${id}"><b>${BUILD[id].name}</b><span class="${s[3] ? 'warn' : ''}">${s[0]}</span></button>${a ? actBtn(a) : ''}</div>`; }).join('') +
+    return effects() + on.map(id => { const s = state(id), a = Sim.hint(S, id); return `<div class="f">${pin(id, s)}<button class="t" data-b="${id}" data-k="f-${id}"><b>${BUILD[id].name}</b><span class="${s[3] ? 'warn' : ''}">${s[0]}</span></button>${a ? actBtn(a) : ''}</div>`; }).join('') +
       `<div class="c"><h3>Автоматика</h3>${autoFeed()}${S.b.mill ? autoGrain() : ''}${Sim.has(S, 'auto') ? autoBox('fill', 'Заселяти пташники') + autoBox('ship', 'Відправляти дорослу птицю') + (S.b.hatch ? autoBox('hatch', 'Запускати інкубатор') : '') + (S.b.field ? autoBox('harvest', 'Сіяти й збирати врожай') : '') : '<p>Решту автоматизує дослідження в лабораторії.</p>'}</div>`;
   }],
   build: ['Будівництво', () => {
@@ -133,7 +135,7 @@ const PANELS = {
   }],
   goals: ['Завдання', () => { if (tab !== 'cups') tab = 'todo'; const todo = QUESTS.filter(q => !S.quests.includes(q.id)), row = (q, ok) => `<div class="q ${ok ? 'ok' : ''}"><i></i><div>${q.name}${ok ? '' : `<small>${q.goal > 1 ? `${short(Math.min(q.goal, q.val(S)))} / ${short(q.goal)}. ` : ''}${q.pay ? `Нагорода ₴ ${fmt(q.pay)}` : `+${q.xp} XP`}</small>`}</div></div>`;
     return `<div class="c">${kv('Рівень ' + S.lvl, `${fmt(S.xp)} / ${fmt(Sim.xpNeed(S.lvl))} XP`)}${bar(S.xp / Sim.xpNeed(S.lvl), 'gold')}</div>` + tabs([['todo', 'Завдання'], ['cups', 'Досягнення']]) + (tab === 'todo' ? `<div class="c">${todo.slice(0, 6).map(q => row(q)).join('') || '<p>Усі завдання виконано!</p>'}</div><div class="c"><h3>Виконано ${S.quests.length} з ${QUESTS.length}</h3>${QUESTS.filter(q => S.quests.includes(q.id)).map(q => row(q, true)).join('')}</div>` : ACHIEVEMENTS.map(a => { const v = Math.min(a.goal, Math.max(0, a.val(S))); return `<div class="c"><h3>${a.name}${S.ach.includes(a.id) ? '<span class="pos">Отримано</span>' : ''}</h3><p>${short(v)} / ${short(a.goal)} ${a.unit}</p>${bar(v / a.goal, 'gold')}</div>`; }).join('')); }],
-  set: ['Налаштування', () => `<div class="c"><button class="tg ${prefs.sound ? 'on' : ''}" role="switch" aria-checked="${prefs.sound}" data-set="sound" data-k="s1"><span>Звук</span><i></i></button><h3 style="margin-top:8px">Позначки на карті</h3><div class="seg">${[['pins', 'Значки'], ['all', 'З назвами'], ['off', 'Лише дії']].map(([k, n]) => `<button class="${prefs.labels === k ? 'on' : ''}" data-set="lb-${k}" data-k="lb-${k}">${n}</button>`).join('')}</div></div><div class="c"><h3>Як грати</h3><p>Заселіть пташник, купуйте корм і продавайте дорослу птицю. На зароблене добудовуйте ланцюг: забій, свій корм, поле, інкубатор. Кожна власна ланка здешевлює птицю.</p><p>Карту можна тягнути, наближати колесом або двома пальцями. Поблизу з’являються назви будівель. Пробіл ставить паузу, клавіші 1, 2, 3 змінюють швидкість.</p><p>Гра зберігається в цьому браузері. Усі компанії та мережі вигадані.</p></div><div class="c"><h3>Нова гра</h3><p>Поточний прогрес буде стерто.</p><div class="row">${wipe ? '<button class="go bad" data-set="wipe2" data-k="w2">Так, стерти й почати</button><button class="alt" data-set="keep" data-k="w3">Залишити</button>' : '<button class="alt" data-set="wipe" data-k="w1">Почати спочатку</button>'}</div></div>`]
+  set: ['Налаштування', () => `<div class="c"><button class="tg ${prefs.sound ? 'on' : ''}" role="switch" aria-checked="${prefs.sound}" data-set="sound" data-k="s1"><span>Звук</span><i></i></button><h3 style="margin-top:8px">Позначки на карті</h3><div class="seg">${[['pins', 'Значки'], ['all', 'З назвами'], ['off', 'Лише дії']].map(([k, n]) => `<button class="${prefs.labels === k ? 'on' : ''}" data-set="lb-${k}" data-k="lb-${k}">${n}</button>`).join('')}</div></div><div class="c"><h3>Як грати</h3><p>Заселіть пташник, купуйте корм і продавайте дорослу птицю. На зароблене добудовуйте ланцюг: забій, свій корм, поле, інкубатор. Кожна власна ланка здешевлює птицю.</p><p>Карту можна тягнути, наближати колесом або двома пальцями. Поблизу з’являються назви будівель. Кнопка «До події» перемотує час, доки не з’явиться робота. Пробіл ставить паузу, клавіші 1, 2, 3 змінюють швидкість, 4 перемотує.</p><p>Гра зберігається в цьому браузері. Усі компанії та мережі вигадані.</p></div><div class="c"><h3>Нова гра</h3><p>Поточний прогрес буде стерто.</p><div class="row">${wipe ? '<button class="go bad" data-set="wipe2" data-k="w2">Так, стерти й почати</button><button class="alt" data-set="keep" data-k="w3">Залишити</button>' : '<button class="alt" data-set="wipe" data-k="w1">Почати спочатку</button>'}</div></div>`]
 };
 let wipe = false;
 const NAV = [['farm', 'Ферма', 'farm'], ['build', 'Будівлі', 'build'], ['market', 'Ринок', 'market'], ['lab', 'Наука', 'lab'], ['fin', 'Фінанси', 'fin'], ['goals', 'Цілі', 'goal']];
@@ -152,21 +154,40 @@ function drawLabels() {
     const gate = id === 'gate', lot = !gate && !S.b[id], lk = lot && Sim.lock(S, id), a = gate ? null : Sim.hint(S, id), name = gate ? 'КПП' : BUILD[id].name; let h = '';
     if (lot) { if (!lk) h = `<button class="pin plus${S.money < Sim.upCost(S, id) ? ' off' : ''}" data-b="${id}" data-k="lb-${id}" aria-label="Збудувати: ${name}">${ic(P.plus)}</button><div class="tag"><b>${name}</b><span>₴ ${short(Sim.upCost(S, id))}</span></div>`; }
     else { const s = state(id); if (a) h = actBtn(a); else if (prefs.labels !== 'off' && !(gate && !S.b.store)) h = pin(id, s, 'button', `data-b="${id}" data-k="lb-${id}" aria-label="${name}: ${s[0]}"`); h += `<div class="tag"><b>${name}</b><span class="${s[3] ? 'warn' : ''}">${s[0]}</span></div>`; }
-    lbs[id].classList.toggle('top', cur === id); set(lbs[id], h);
+    const el = lbs[id], was = el._h; el.classList.toggle('top', cur === id); set(el, h); if (was !== h) el._w = el.querySelector('.act')?.offsetWidth || 0;
   }
 }
-function placeLabels() { $('labels').className = prefs.labels === 'all' ? 'all' : World.view.zoom > 1.75 ? 'near' : ''; for (const id in lbs) { const [x, y] = World.labelAt(id); lbs[id].style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; } }
+function placeLabels() {
+  $('labels').className = prefs.labels === 'all' ? 'all' : World.view.zoom > 1.75 ? 'near' : ''; const put = [];
+  for (const id in lbs) {
+    let [x, y] = World.labelAt(id); const el = lbs[id], w = el._w;
+    // кнопки дій не ховаються під верхньою смугою й не накладаються: нижня опускається, верхня піднімається
+    if (w) {
+      const min = phone.matches ? innerHeight <= 500 ? 106 : 158 : 0; if (y > 20 && y < min) y = min;
+      for (let k = 0; k < 4; k++) { const o = put.find(p => Math.abs(p[0] - x) < (p[2] + w) / 2 + 4 && Math.abs(p[1] - y) < 52); if (!o) break; y = o[1] + (y >= o[1] || o[1] - 52 < min ? 52 : -52); }
+      put.push([x, y, w]);
+    }
+    el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+  }
+}
+/* вузький екран: чотири головні показники з короткими числами */
+const phone = matchMedia('(max-width:900px),(max-height:500px)');
+const tiny = n => Math.abs(n) >= 1e6 ? dec2(n / 1e6) + ' млн' : Math.abs(n) >= 1e5 ? Math.round(n / 1e3) + ' тис' : fmt(n), dec2 = n => (Math.abs(n) < 100 ? n.toFixed(Math.abs(n) < 10 ? 2 : 1) : Math.round(n) + '').replace('.', ',');
 function hud() {
+  const sm = phone.matches;
   const net = S.today.inc - S.today.exp, days = S.feed / Math.max(.01, Sim.feedNeed(S) * DAY), any = Sim.birds(S) > 0;
-  const R = [['money', 'fin', 'Рахунок', '₴ ' + fmt(S.money), signed(net) + ' сьогодні', net < 0], ['bird', 'farm', 'Птиця', fmt(Sim.birds(S)), S.chicks >= 1 ? `+${fmt(S.chicks)} курчат` : `місць ${fmt(Sim.allCap(S))}`], ['feed', 'goods', 'Корм', dec(S.feed) + ' т', any ? days > 99 ? 'вистачає' : `на ${left(days * DAY)}` : 'витрат немає', any && days < 1],
-    S.b.elev && ['grain', 'goods', 'Зерно', fmt(S.grain) + ' т', `з ${fmt(Sim.capGrain(S.b.elev))}`], (S.b.hatch || S.b.parent) && ['egg', 'b:hatch', 'Яйця', fmt(S.eggs), `+${fmt(Sim.eggRate(S) * DAY)}/день`], S.b.store && ['meat', 'market', 'Продукція', fmt(S.meat) + ' кг', `з ${fmt(Sim.storeCap(S))}`, S.full]].filter(Boolean);
-  set($('res'), R.map(r => `<button class="r" data-open="${r[1]}" data-k="r-${r[0]}" aria-label="${r[2]}">${RI[r[0]]}<div><span>${r[2]}</span><b>${r[3]}</b><i class="${r[5] ? 'neg' : ''}">${r[4]}</i></div></button>`).join(''));
+  const R = [['money', 'fin', 'Рахунок', '₴ ' + (sm ? tiny(S.money) : fmt(S.money)), sm ? (net < 0 ? '−' : '+') + tiny(Math.abs(net)) : signed(net) + ' сьогодні', net < 0], ['bird', 'farm', 'Птиця', sm ? tiny(Sim.birds(S)) : fmt(Sim.birds(S)), sm ? `з ${tiny(Sim.allCap(S))}` : S.chicks >= 1 ? `+${fmt(S.chicks)} курчат` : `місць ${fmt(Sim.allCap(S))}`], ['feed', 'goods', 'Корм', dec(S.feed) + ' т', any ? days > 99 ? sm ? 'досить' : 'вистачає' : `на ${left(days * DAY)}` : sm ? 'запас' : 'витрат немає', any && days < 1],
+    !sm && S.b.elev && ['grain', 'goods', 'Зерно', fmt(S.grain) + ' т', `з ${fmt(Sim.capGrain(S.b.elev))}`], !sm && (S.b.hatch || S.b.parent) && ['egg', 'b:hatch', 'Яйця', fmt(S.eggs), `+${fmt(Sim.eggRate(S) * DAY)}/день`], S.b.store && ['meat', 'market', 'Продукція', sm ? dec(S.meat / 1e3) + ' т' : fmt(S.meat) + ' кг', sm ? `з ${dec(Sim.storeCap(S) / 1e3)} т` : `з ${fmt(Sim.storeCap(S))}`, S.full]].filter(Boolean);
+  set($('res'), R.map(r => `<button class="r" data-open="${r[1]}" data-k="r-${r[0]}" aria-label="${r[2]}: ${r[3]}, ${r[4]}">${RI[r[0]]}<div><span>${r[2]}</span><b>${r[3]}</b><i class="${r[5] ? 'neg' : ''}">${r[4]}</i></div></button>`).join(''));
   set($('lvl'), `<p><b>Рів<span class="x">ень</span> ${S.lvl}</b></p>${bar(S.xp / Sim.xpNeed(S.lvl), 'gold')}<p>${fmt(S.xp)} / ${fmt(Sim.xpNeed(S.lvl))} XP</p>`);
   const h = S.t % DAY, night = h < 5 || h > 20, w = S.weather;
-  set($('clock'), `<div class="w">${pic(night && w.k === 'sun' ? WX.moon : WX[w.k])}<b>${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}</b><span>День ${Math.floor(S.t / DAY) + 1}, ${SEASONS[Sim.season(S)].toLowerCase()}</span></div><span>${WNAME[w.k]}, ${w.temp > 0 ? '+' : ''}${w.temp}°C</span><div class="spd">${[0, 1, 3, 8].map(v => `<button class="${speed === v ? 'on' : ''}" data-spd="${v}" data-k="sp-${v}" aria-label="${v ? `Швидкість ${v}` : 'Пауза'}">${v ? v + '×' : ic(P.pause)}</button>`).join('')}</div>`);
+  set($('ck'), `<div class="w">${pic(night && w.k === 'sun' ? WX.moon : WX[w.k])}<b>${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}</b><span>День ${Math.floor(S.t / DAY) + 1}${sm ? '' : ', ' + SEASONS[Sim.season(S)].toLowerCase()}</span></div><span class="wt">${WNAME[w.k]}, ${w.temp > 0 ? '+' : ''}${w.temp}°C</span>`);
+  set($('spd'), `${[0, 1, 3, 8].map(v => `<button class="${speed === v && !ff ? 'on' : ''}" data-spd="${v}" data-k="sp-${v}" aria-label="${v ? `Швидкість ${v}` : 'Пауза'}">${v ? v + '×' : ic(P.pause)}</button>`).join('')}<button class="ff${ff ? ' on' : ''}" data-ff data-k="sp-ff" aria-label="Перемотати до події">${ic(P.next)}<span>${ff ? 'Зупинити' : 'До події'}</span></button>`);
   set($('evl'), S.events.slice(0, 3).map(e => `<div class="ev">${EV[e.k]}<div>${e.title}<span>${e.text}</span></div></div>`).join(''));
+  const ch = Sim.choiceView(S); $('choice').hidden = !ch;
+  if (ch) set($('choice'), `<h2>${ch.name}</h2><p>${ch.text}</p>${ch.opts.map((o, i) => `<button class="${i ? 'alt' : 'go'} up${o.cost > S.money ? ' off' : ''}" data-act="choose" data-arg="${i}" data-k="ch-${i}"><div>${o.label}<span>${o.note}</span></div>${o.cost ? `<b>₴ ${short(o.cost)}</b>` : ''}</button>`).join('')}`);
   $('deals').hidden = !S.b.store || !!open; set($('dl'), S.contracts.map(dealRow).join(''));
-  const q = goalNow(); $('goal').hidden = !q || !!open; if (q) { $('goal').dataset.open = q.open && !['feed'].includes(q.id) ? q.open : q.id === 'feed' ? 'goods' : 'goals'; set($('goal'), `${ic(P.goal)}<b>${q.name}${q.goal > 1 ? `, ${short(Math.min(q.goal, q.val(S)))} / ${short(q.goal)}` : ''}</b><span>${questTip(q) || (q.pay ? `Нагорода ₴ ${fmt(q.pay)}` : '')}</span>`); }
+  const q = goalNow(); $('goal').hidden = !q || !!open || !!ch; if (q) { $('goal').dataset.open = q.open && !['feed'].includes(q.id) ? q.open : q.id === 'feed' ? 'goods' : 'goals'; set($('goal'), `${ic(P.goal)}<b>${q.name}${q.goal > 1 ? `, ${short(Math.min(q.goal, q.val(S)))} / ${short(q.goal)}` : ''}</b><span>${questTip(q) || (q.pay ? `Нагорода ₴ ${fmt(q.pay)}` : '')}</span>`); }
   set($('news'), `<p>${S.news[Math.floor(performance.now() / 9000) % S.news.length]}</p>`);
   set($('nav'), NAV.map(([k, n, i]) => { const [c, bad] = BADGE[k] ? BADGE[k]() : [0]; return `<button class="${open === k ? 'on' : ''}" data-open="${k}" data-k="n-${k}">${ic(P[i])}${n}${c ? `<em class="${bad ? 'bad' : ''}">${c}</em>` : ''}</button>`; }).join(''));
   drawLabels(); if (open) try { panel(); } catch (e) { console.error(e); set($('pb'), '<p>Це вікно не відкрилося. Закрийте його, гра триває.</p>'); }
@@ -175,17 +196,27 @@ function panel() { const b = open.startsWith('b:') ? open.slice(2) : null; $('pt
 function show(k) { if (k === 'goods') { tab = 'goods'; k = 'market'; } else if (k === 'market' && open !== k) tab = 'deals'; open = k; wipe = false; $('panel').hidden = !open; $('pb').scrollTop = 0; World.mark(open && open.startsWith('b:') ? open.slice(2) : null); hud(); }
 function openB(id) { if (id === 'gate') return show('market'); if (id === 'lab' && S.b.lab) return show('lab'); show('b:' + id); }
 function floatPay(id, t) { const d = document.createElement('div'); d.className = 'pay'; d.textContent = t; const [x, y] = World.labelAt(id); $('labels').append(d); d.animate([{ transform: `translate(${x}px,${y - 40}px) translateX(-50%)`, opacity: 1 }, { transform: `translate(${x}px,${y - 130}px) translateX(-50%)`, opacity: 0 }], { duration: 1900, easing: 'ease-out' }).onfinish = () => d.remove(); }
+/* ---------- Перемотка до події: зупиняється, щойно з'являється нова робота чи новина ---------- */
+const signs = () => new Set([...Object.keys(BUILD).flatMap(k => { const a = Sim.hint(S, k), n = !S.b[k] && !Sim.lock(S, k) && S.money >= Sim.upCost(S, k); return [a && !a.soft && a.act + k, n && 'new' + k]; }), ...S.contracts.map(c => !(c.wait > 0) && S.meat >= c.kg && 'deal' + c.id), S.choice && 'choice', S.full && 'full', S.hungry && 'hungry', !S.auto.feed && !S.hungry && Sim.birds(S) && S.feed < Sim.feedNeed(S) * 5 && 'feed', 'lvl' + S.lvl, 'lab' + S.research.done.length, 'q' + S.quests.length].filter(Boolean));
+function forward(on) { ff = on && !S.choice ? { seen: signs(), end: S.t + 10 * DAY } : null; if (ff) { show(null); if (!speed) speed = 1; } hud(); }
+function run(dt) {
+  if (!ff) { if (speed) Sim.advance(S, dt * HPS * speed); return; }
+  for (let left = dt * 26; left > 0 && ff; left -= .5) {
+    Sim.advance(S, Math.min(.5, left)); const now = signs();
+    if (S.t > ff.end || [...now].some(k => !ff.seen.has(k))) { ff = null; hud(); } else ff.seen = now;
+  }
+}
 const savePrefs = () => { try { localStorage.setItem('chubatka-prefs', JSON.stringify(prefs)); } catch (e) { /* сховище недоступне */ } };
 
 /* ---------- Події вводу ---------- */
 document.addEventListener('pointerdown', e => { if (e.target.closest('button')) down = true; }); for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => setTimeout(() => down = false));
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || (dragged && b.closest('#labels'))) return; const d = b.dataset;
-  if (d.act) { const m0 = S.money, er = Sim.act(S, d.act, d.arg); if (er) { toast(er, 'bad'); beep(180, 140); } else { World.sync(); beep(520, 660); if (S.money > m0 + 1000 && (d.act === 'deal' || d.act === 'live' || d.act.startsWith('sell'))) floatPay(d.act === 'live' ? d.arg : 'store', '+₴ ' + fmt(S.money - m0)); } hud(); save(); }
-  else if (d.open) show(open === d.open ? null : d.open); else if (d.tab) { tab = d.tab; $('pb').scrollTop = 0; hud(); } else if (d.b) openB(d.b); else if (d.spd) { speed = +d.spd; hud(); } else if (d.z) World.zoom(+d.z); else if ('home' in d) World.home(); else if (b.id === 'px') show(null);
-  else if (d.set) { if (d.set === 'sound') prefs.sound = !prefs.sound; if (d.set.startsWith('lb-')) prefs.labels = d.set.slice(3); savePrefs(); if (d.set === 'wipe') wipe = true; if (d.set === 'keep') wipe = false; if (d.set === 'wipe2') { S = Sim.fresh(); World.setState(S); save(); World.home(); return show(null); } hud(); }
+  if (d.act) { if (ff) ff = null; const m0 = S.money, er = Sim.act(S, d.act, d.arg); if (er) { toast(er, 'bad'); beep(180, 140); } else { World.sync(); if (d.act === 'care') floatPay(d.arg, 'Ріст +3%'); if (d.act === 'choose' && held !== null) { speed = speed || held; held = null; } beep(520, 660); if (S.money > m0 + 1000 && (d.act === 'deal' || d.act === 'live' || d.act.startsWith('sell'))) floatPay(d.act === 'live' ? d.arg : 'store', '+₴ ' + fmt(S.money - m0)); } hud(); save(); }
+  else if (d.open) show(open === d.open ? null : d.open); else if (d.tab) { tab = d.tab; $('pb').scrollTop = 0; hud(); } else if (d.b) openB(d.b); else if (d.spd) { speed = +d.spd; ff = null; held = null; hud(); } else if ('ff' in d) forward(!ff); else if (d.z) World.zoom(+d.z); else if ('home' in d) World.home(); else if (b.id === 'px') show(null);
+  else if (d.set) { if (d.set === 'sound') prefs.sound = !prefs.sound; if (d.set.startsWith('lb-')) prefs.labels = d.set.slice(3); savePrefs(); if (d.set === 'wipe') wipe = true; if (d.set === 'keep') wipe = false; if (d.set === 'wipe2') { S = Sim.fresh(); ff = held = null; speed = 1; World.setState(S); save(); World.home(); return show(null); } hud(); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') show(null); else if (e.code === 'Space' && !e.target.closest('button')) { speed = speed ? 0 : 1; hud(); } else if ('123'.includes(e.key)) { speed = [1, 3, 8][e.key - 1]; hud(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') show(null); else if (e.code === 'Space' && !e.target.closest('button')) { speed = speed ? 0 : 1; ff = held = null; hud(); } else if (e.key === '4') forward(!ff); else if ('123'.includes(e.key)) { speed = [1, 3, 8][e.key - 1]; ff = held = null; hud(); } });
 /* Тягнути карту можна з будь-якої точки, також із підпису будівлі. */
 const map = $('map'), pts = new Map(); let moved = 0, pinch = 0, onMap = false, dragged = false;
 document.addEventListener('pointerdown', e => {
@@ -213,13 +244,16 @@ function load(hot) {
 const fit = () => { World.resize(innerWidth, innerHeight); };
 function start(hot) {
   if (S) return; S = load(hot);
-  Sim.onNote((k, d) => { if (k === 'bad') { beep(300, 220, 160); toast(d, 'bad'); } if (k === 'quest' && d) { toast(`${d.name}: виконано${d.pay ? `, +₴ ${fmt(d.pay)}` : ''}`, 'ok'); beep(523, 659, 784, 1046); } if (k === 'level') { toast(`Рівень ${d.lvl}${d.open.length ? '. Доступно: ' + d.open.join(', ') : ''}`, 'ok'); beep(440, 554, 659, 880); } World.send[k] && World.send[k](d); });
+  Sim.onNote((k, d) => { if (k === 'bad') { beep(300, 220, 160); toast(d, 'bad'); } if (k === 'quest' && d) { toast(`${d.name}: виконано${d.pay ? `, +₴ ${fmt(d.pay)}` : ''}`, 'ok'); beep(523, 659, 784, 1046); } if (k === 'level') { toast(`Рівень ${d.lvl}${d.open.length ? '. Доступно: ' + d.open.join(', ') : ''}`, 'ok'); beep(440, 554, 659, 880); }
+    if (k === 'choice') { ff = null; held = speed; speed = 0; beep(587, 784); show(null); } if (k === 'outcome') toast(d.text, d.k === 'bad' ? 'bad' : 'ok');
+    World.send[k] && World.send[k](d); });
   $('gear').innerHTML = ic(P.gear);
   try { World.init(map, S); } catch (e) { console.error(e); $('load').textContent = 'Для гри потрібен WebGL. Увімкніть апаратне прискорення або відкрийте гру в іншому браузері.'; return; }
+  if (S.choice) { held = 1; speed = 0; }
   makeLabels(); fit(); World.home(); addEventListener('resize', fit); hud(); placeLabels(); $('load').remove();
   document.fonts?.load('900 40px "Exo 2"', 'Чубатка').then(() => World.relabel()).catch(() => {});
   let last = performance.now(), next = 0;
-  const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; if (speed) Sim.advance(S, dt * HPS * speed); World.frame(now / 1000, dt, speed); placeLabels(); if (now > next && !down) { next = now + 250; World.sync(); hud(); if (now - saved > 5000) { saved = now; save(); } } };
+  const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; run(dt); World.frame(now / 1000, dt, ff ? 8 : speed); placeLabels(); if (now > next && !down) { next = now + 250; World.sync(); hud(); if (now - saved > 5000) { saved = now; save(); } } };
   requestAnimationFrame(loop); addEventListener('pagehide', save);
   window.claude?.hot?.snapshot?.(() => S); window.__game = { get S() { return S; }, World };
 }
