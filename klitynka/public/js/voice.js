@@ -13,7 +13,7 @@ export const hasVoice = (lang, text) => Object.hasOwn(own, lineId(lang, text));
 export const forget = (v) => clips.delete(voiceUrl(v));
 /** Запис фрази або null, якщо його немає. Невдалу спробу не запам’ятовуємо: інтернет може повернутися. */
 function clip(lang, text) {
-  const id = lineId(lang, text), key = Object.hasOwn(own, id) ? voiceUrl(own[id]) : `/voice/${lang}/${id}.mp3?2`; // «?2» — другий набір записів: інакше пристрій ще грав би збережені старі
+  const id = lineId(lang, text), key = Object.hasOwn(own, id) ? voiceUrl(own[id]) : `/voice/${lang}/${id}.mp3?3`; // «?3» — третій набір записів: інакше пристрій ще грав би збережені старі
  
   if (!clips.has(key)) {
     if (clips.size > 80) clips.delete(clips.keys().next().value);
