@@ -7,6 +7,7 @@ import { makePet } from './pets.js';
 import { makeBoss } from './boss.js';
 import { PLOTS, STRIDE } from './plots.js';
 import { SHOWS } from './shows.js';
+import { gates, GAP } from './gates.js';
 import { cook } from '../looks.js';
 export { quality };
 
@@ -78,10 +79,10 @@ function critter(kind, i, cols) {
 }
 export const COIN = () => weld(put(cyl(1, 1, 22), '#ffc21f', [0, 0, 0], [0.25, 0.07, 0.25], [1.57, 0, 0]), put(star(1, 0.3), '#fff3a8', [0, 0, 0], [0.12, 0.12, 0.17]));
 export class World {
-  constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null, paint = null }) {
-    const th = World.theme(bg, paint), moving = game === 'quest' || game === 'race' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
-    Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, chain: Promise.resolve(), cues: () => {} });
-    this.moving = moving; this.rise = 0; this.L = moving ? total * (STRIDE[game] ?? STEP) : 0;
+  constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null, paint = null, gate = null }) {
+    const th = World.theme(bg, paint), moving = game === 'quest' || game === 'race' || game === 'gates' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
+    Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, gate, chain: Promise.resolve(), cues: () => {} });
+    this.moving = moving; this.rise = 0; this.L = moving ? total * (game === 'gates' ? GAP : STRIDE[game] ?? STEP) : 0;
     const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
     this.cam = new T.PerspectiveCamera(FOV, 1, 0.5, 140);
     if (th.paint) this.canvas(th.paint);
@@ -101,7 +102,7 @@ export class World {
     if (hero) { const h = makeHero(game === 'cake' ? cook(hero) : hero); const on = { race: ride ?? 'kart', train: 'train', flight: 'craft', climb: null, garden: null, band: null, dig: null, cake: null, art: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
       if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { const up = this.hero.ride === 'craft'; p.scale.setScalar(0.74); p.rotation.y = up ? 0.2 : 1.15; at(p, ...this.hero.petAt); if (up && p.air) p.position.y += 0.6; this.hero.body.add(p); } else scene.add(p); } }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
-    (this[`plot_${game}`] ?? PLOTS[game] ?? SHOWS[game])?.call(this);
+    (this[`plot_${game}`] ?? { gates }[game] ?? PLOTS[game] ?? SHOWS[game])?.call(this);
   }
   /** Світ для школи: ті самі герої, перешкоди й світло, а довкілля замінює готова картина з Blender. */
   static theme(bg, paint) {
@@ -152,6 +153,7 @@ export class World {
         if (this.game === 'band' && Math.abs(x) < 7.4 && z < -0.3 && z > -4.6) z = z > -1.4 ? 1.5 + R(0, 0.9) : -4.8 - R(0, 1.6);
         if ((this.game === 'cake' || this.game === 'art') && Math.abs(x) < 4.2 && z < 0.6 && z > -2.6) z = -2.8 - R(0, 1.6);
         if (this.game === 'dig' && z > -1.1) z = -1.2 - R(0, 2.6);
+        if (this.game === 'gates' && m !== 'grass' && !far && z > -2.3) z = -2.4 - R(0, 0.6);
         const s = R(s0, s1); e3.position.set(x, this.height(x, z) + (o.lift ?? 0) * s - 0.02, z); e3.rotation.set(0, o.yaw === undefined ? R(0, TAU) : R(-o.yaw, o.yaw), 0); if (z1 > 0 && o.yaw === undefined) e3.rotation.y = R(-0.6, 0.6); e3.scale.setScalar(s); e3.updateMatrix();
         if (!far && m !== 'grass' && !o.lift) { geo.boundingBox ?? geo.computeBoundingBox(); const b = geo.boundingBox; spots.push([x, this.height(x, z), z, s * Math.max(0.12, Math.min(1.25, (b.max.x - b.min.x) * 0.55))]); }
         const k = Math.floor(x / C); bins.set(k, [...(bins.get(k) ?? []), e3.matrix.clone()]);
@@ -203,7 +205,7 @@ export class World {
   face(k) { if (this.hero && !this.riding) this.turn = k; }
 
   resize(w, h, band) {
-    const c = this.cam, V = (h / Math.max(90, band)) * 2.5; this.W = (V / 2) * (w / h); this.dist = V / 2 / Math.tan((FOV * Math.PI) / 360);
+    const c = this.cam, V = (h / Math.max(90, band)) * (this.need?.(w, band) ?? 2.5); this.W = (V / 2) * (w / h); this.dist = V / 2 / Math.tan((FOV * Math.PI) / 360);
     this.V = V; c.aspect = w / h; c.far = this.dist + 120; c.updateProjectionMatrix(); this.px = h / Math.tan((FOV * Math.PI) / 360) / 2;
     if (this.scene.fog) { const k = this.th.fog ?? 1; this.scene.fog.near = this.dist + 8 * k; this.scene.fog.far = this.dist + 62 * k; }
     const s = this.sun.shadow; if (this.sun.castShadow) { const r = Math.min(16, this.W + 4); Object.assign(s.camera, { left: -r, right: r, top: 11, bottom: -8, near: 1, far: 60 }); s.camera.updateProjectionMatrix(); }
@@ -220,14 +222,14 @@ export class World {
     q.x = lerp(q.x, x, e); q.y = lerp(q.y, y + air, first ? 1 : 1 - Math.exp(-dt * (air ? 5 : 40))); q.z = lerp(q.z, h.z + (this.over ? 0.85 : 0.55), e);
     p.rotation.y = lerp(p.rotation.y, fast > 0.4 ? 1.2 * Math.sign(run) : 0.35, 1 - Math.exp(-dt * 9)); p.tick(dt, fast / 2);
   }
-  aim() { return this.moving ? this.x + this.W * ({ garden: 0.12, train: -0.16, climb: 0.3 }[this.game] ?? 0.36) : 0; }
+  aim() { return this.moving ? this.x + this.W * ({ garden: 0.12, train: -0.16, climb: 0.3, gates: 0 }[this.game] ?? 0.36) : 0; }
   tick(dt) {
     dt = Math.min(dt, 0.07); this.t += dt; clockU.value += dt;
-    const k = this.busy > 1 ? 2.2 : 1, end = [];
+    const k = (this.busy > (this.game === 'gates' ? 2 : 1) ? 2.2 : 1) * (this.streak > 2 ? 1.25 : 1), end = [];
     this.tweens = this.tweens.filter((w) => { w.t += dt * k; const p = clamp(w.t / w.s); w.fn(p, dt * k); if (p >= 1) { end.push(w.done); return false; } return true; });
     end.forEach((f) => f());
     if (this.hero) { this.hero.tick(dt * k); if (!this.riding && this.turn !== undefined) this.hero.rotation.y = lerp(this.hero.rotation.y, this.turn, 1 - Math.exp(-dt * 12)); }
-    this.step?.(dt); if (this.pal) this.heel(dt * k);
+    this.step?.(dt); if (this.pal) this.heel(dt * k); if (this.hero) this.feel(dt);
     const cx = this.camX = lerp(this.camX, this.aim(), 1 - Math.exp(-dt * 5)), c = this.cam, tilt = 0.11, cy = this.V / 2 - FEET;
     this.zoom = lerp(this.zoom, this.zoomTo, 1 - Math.exp(-dt * 3.2)); this.quake *= Math.exp(-dt * 6);
     const f = this.fly = Math.max(0, this.fly - dt / 1.9), e = ease(f), d = this.dist * this.zoom * (1 + e * 0.5), low = (1 - this.zoom) * (cy - 1.05), sx = Math.sin(this.t * 47) * this.quake, sy = Math.sin(this.t * 61) * this.quake;
@@ -235,7 +237,7 @@ export class World {
     const fx = cx + e * this.W * 1.5 + (this.zoom < 1 ? (this.eye ?? 0) * (1 - this.zoom) : 0), rise = this.rise = lerp(this.rise, this.floor ?? 0, 1 - Math.exp(-dt * 4)), fy = cy - low + e * this.V * 0.35 + rise + this.hop;
     if (this.hero) heroU.value.copy(this.hero.position); else heroU.value.z = 99;
     if (this.back?.visible) { const a = c.aspect / this.backAt, z = this.L ? 1.13 : 1.045, u = this.back.material.uniforms, X = Math.min(1, a) / z, Y = Math.min(1, 1 / a) / z; u.k.value.set(X, Y); const free = (1 - X) / 2; u.o.value.set(clamp(((cx / Math.max(1, this.L)) - 0.5) * 2 * free, -free, free), clamp(rise * 0.012, 0, 1 - Y)); }
-    c.position.set(fx + Math.sin(this.t * 0.22) * 0.12 + sx, fy + Math.sin(tilt + e * 0.16) * d + sy, Math.cos(tilt + e * 0.16) * d); c.lookAt(fx + sx * 0.5, fy + sy * 0.5, 0);
+    c.position.set(fx + (this.slot ? 0 : Math.sin(this.t * 0.22) * 0.12) + sx, fy + Math.sin(tilt + e * 0.16) * d + sy, Math.cos(tilt + e * 0.16) * d); c.lookAt(fx + sx * 0.5, fy + sy * 0.5, 0);
     if (this.dome) this.dome.material.uniforms.ar.value = c.aspect;
     if (this.stains && this.hero) { const i = this.stains.count - 1, fl = this.groundY ?? this.floor ?? 0, y = this.hero.position.y - fl; e3.position.set(this.hero.position.x, fl + 0.035, this.hero.position.z + 0.04); e3.rotation.set(0, 0, 0); const r = (this.riding ? 1.15 : 0.62) * Math.max(0.35, 1 - y * 0.35); e3.scale.set(r, 1, r * 0.62); e3.updateMatrix(); this.stains.setMatrixAt(i, e3.matrix); this.stains.instanceMatrix.needsUpdate = true; }
     this.shine(cx, 1 + rise, -1); this.far.position.y = rise * (this.farK ?? 0.86); this.air.position.y = rise; this.flock.position.y = rise;
@@ -252,7 +254,18 @@ export class World {
   }
 
   // ── Відповідь і фінал ──
-  answer(ok) { const n = this.n++; if (ok) { this.right++; this.pal?.joy(); } this.streak = ok ? this.streak + 1 : 0; if (!ok) this.quake = 0.09; else if (this.streak > 2) { this.zoomTo = 0.9; this.ring(this.hero?.position.x ?? 0, 0.9 + (this.floor ?? 0), 0.3); } return this.act(async () => { await (this.play ? this.play(ok, n) : this.nod(ok)); if (!this.over) this.zoomTo = 1; }); }
+  answer(ok, right) { const n = this.n++; if (ok) { this.right++; this.pal?.joy(); } this.streak = ok ? this.streak + 1 : 0; if (!ok) this.quake = 0.09; else if (this.streak > 2) { this.zoomTo = 0.9; this.ring(this.hero?.position.x ?? 0, 0.9 + (this.floor ?? 0), 0.3); } return this.act(async () => { await (this.play ? this.play(ok, n, right) : this.nod(ok)); if (!this.over) this.zoomTo = 1; }); }
+  /** Звуки ходи й приземлення та сяйво серії: рахуємо за тим, як герой насправді рухається. */
+  feel(dt) {
+    const p = this.hero.position, a = this.was ??= p.clone(), way = Math.hypot(p.x - a.x, p.z - a.z), vy = (p.y - a.y) / Math.max(dt, 0.001), soft = !this.riding && this.hero.visible;
+    if (soft && way < 1.2) { if (Math.abs(vy) < 0.4) this.walked = (this.walked ?? 0) + way; if (this.walked > 0.82) { this.walked = 0; this.cues('step', this.bg); } if ((this.fall ?? 0) < -2 && vy > -0.4) this.cues('land', this.bg); }
+    this.fall = vy; a.copy(p);
+    const hot = this.streak > 2 && !this.over && this.hero.visible;
+    if (hot && !this.aura) { this.aura = new T.Mesh(new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { time: clockU, k: { value: 0 } }, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float time,k;varying vec2 u;void main(){float r=length(u),a=atan(u.y,u.x),w=.75+.25*sin(a*7.+time*3.);gl_FragColor=vec4(1.,.72,.2,k*w*(smoothstep(1.,.45,r)*.55+.6*smoothstep(.09,0.,abs(r-.72))));}' })); this.aura.renderOrder = 2; this.scene.add(this.aura); }
+    if (!this.aura) return;
+    const k = this.aura.material.uniforms.k; k.value = lerp(k.value, hot ? 1 : 0, 1 - Math.exp(-dt * 6)); this.aura.visible = k.value > 0.02; this.aura.scale.setScalar(1.25 + Math.sin(this.t * 5) * 0.07); at(this.aura, p.x, (this.groundY ?? this.floor ?? 0) + 0.05, p.z);
+    if (hot && way > 0.02 && (this.glint = (this.glint ?? 0) + dt) > 0.07) { this.glint = 0; this.burst(p.x, p.y + 0.35 + Math.random() * 0.8, p.z - 0.15, { n: 1, colors: [['#ffd84a', '#ff9f43', '#fff3a8'][Math.floor(Math.random() * 3)]], wide: 0.5, up: 0.8, size: 0.17, life: 0.6 }); }
+  }
   /** Кільце-спалах: серія відповідей, удар, перемога. */
   ring(x, y, z, color = '#fff3b0', size = 2.6) {
     const m = new T.Mesh(ring(0.09, TAU, 40), new T.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); m.scale.setScalar(0.01); this.scene.add(at(m, x, y, z));

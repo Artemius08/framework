@@ -7,6 +7,7 @@ import { stopMusic } from './audio.js';
 import * as pub from './public.js';
 import * as S from './student.js';
 import * as L from './library.js';
+import * as A from './adventure.js';
 import { leaveZen, airOf } from './stage.js';
 import { skyOf, seasonOf } from './season.js';
 import { heroPage, coins } from './hero.js';
@@ -46,7 +47,7 @@ const served = (() => {
   return own && new URL(own.href).pathname === location.pathname && (!both || locale.startsWith(lang())) ? { path: location.pathname, title: document.title, about: about.content } : null;
 })();
 // Відкриті всім: вправа за посиланням і гра з класом. Гість не повинен мати облікового запису.
-const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/c/([A-Z2-9]{8})', ([c]) => kit.kitPage(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parents.parentPage(k)], ['/pricing', () => info.pricing(user)], ['/help', () => info.help(user)], ['/privacy', () => info.privacy(user)], ['/terms', () => info.terms(user)], ['/training(?:/([a-z\\d-]{2,60}))?', L.training], ['/tools(?:/(groups|timer|dice))?', ([k]) => lesson.tools(user, k)], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id)], ['/try/(\\d+)/print', ([id]) => print.sheetPage(id, true, true)], ['/worksheets', () => print.kidBook()]];
+const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/c/([A-Z2-9]{8})', ([c]) => kit.kitPage(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parents.parentPage(k)], ['/pricing', () => info.pricing(user)], ['/help', () => info.help(user)], ['/privacy', () => info.privacy(user)], ['/terms', () => info.terms(user)], ['/training(?:/([a-z\\d-]{2,60}))?', (m) => L.training(m, null, null, user)], ['/adventure', () => A.adventures(user)], ['/adventure/([a-z\\d-]{2,60})(?:/(\\d+))?', (m) => A.adventure(m, user)], ['/tools(?:/(groups|timer|dice))?', ([k]) => lesson.tools(user, k)], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id, user)], ['/try/(\\d+)/print', ([id]) => print.sheetPage(id, true, true)], ['/worksheets', () => print.kidBook()]];
 /** Картку відкрили там, де вже хтось увійшов: на спільному планшеті це звична річ. */
 const already = () => h('div', { class: 'page' }, empty($`Зараз відкрито кабінет: ${user.name}`, $('Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.'), h('div', { class: 'row' }, btn($('Вийти й увійти за карткою'), async () => { await post('/logout'); setUser(null); refresh(); }, 'main'), link($('Залишитися'), '/', 'btn'))));
 const ROUTES = {
@@ -55,7 +56,7 @@ const ROUTES = {
     ['/library', L.library], ['/library/(\\d+)', ([id]) => L.libraryItem(id)], ['/library/shared', sharedLibrary], ['/library/shared/(\\d+)', ([id]) => sharedItem(id)],
     ['/classes', T.classes], ['/classes/(\\d+)', ([id]) => T.classPage(id)], ['/classes/(\\d+)/cards', ([id]) => cards.cardsPage(id)], ['/login', () => already()], ['/students/(\\d+)', ([id]) => T.studentPage(id)]],
   student: [['/', () => S.tasks(user)], ['/account', () => account(setUser)], ['/repeat/(\\d+)', ([id]) => L.repeat(id)], ['/play/(\\d+)', ([id], _, alive) => S.play(id, alive)], ['/progress', S.progress], ['/mistakes', mistakes], ['/warmup', warmup], ['/login', () => already()], ['/hero', () => heroPage(user, () => header('/hero'))]],
-  guest: [['/', home.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r]) => pub.register(setUser, r)]],
+  guest: [['/', home.landing], ['/login', (_, q) => pub.login(setUser, q)], ['/forgot', forgot], ['/register/(teacher|student)', ([r], q) => pub.register(setUser, r, q)]],
 };
 const NAV = {
   teacher: [['/', $('Огляд'), '📊'], ['/library', $('Готові вправи'), '📚', $('Готові')], ['/templates', $('Шаблони'), '🧩'], ['/activities', $('Мої вправи'), '🎨', $('Мої')], ['/assignments', $('Задані завдання'), '📝', $('Задані')], ['/classes', $('Класи й учні'), '🎓', $('Класи')]],
@@ -66,7 +67,7 @@ const tune = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('
 const otherLang = () => { const to = lang() === 'uk' ? 'en' : 'uk'; return h('button', { type: 'button', class: 'btn quiet lang', lang: to, 'aria-label': LANGS[to], onclick: () => { if (leaving()) setLang(to); } }, to === 'en' ? 'EN' : 'УКР'); };
 function header(path) {
   const role = user?.role ?? 'guest', nav = user?.owner ? [...NAV.teacher, ['/site', $('Сайт'), '🏠']] : NAV[role];
-  const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat|mistakes|warmup)/.test(path) : p === '/training' ? /^\/(training|try)/.test(path) : p === '/activities' ? /^\/(activities|folders)/.test(path) : path.startsWith(p));
+  const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat|mistakes|warmup)/.test(path) : p === '/training' ? /^\/(training|try|adventure)/.test(path) : p === '/activities' ? /^\/(activities|folders)/.test(path) : path.startsWith(p));
   for (const r of ['teacher', 'student', 'guest']) document.body.classList.toggle(r, r === role);
   top.replaceChildren(h('div', { class: 'bar' },
     h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
@@ -116,9 +117,9 @@ async function render() {
   await dive(view);
   if (!view.querySelector('.stage')) leaveZen();
   // Світ за сторінками учня й добіркою вправ. Під час вправи його немає: там своя сцена.
-  const world = (user?.role === 'student' || /^\/training/.test(path)) && user?.role !== 'teacher' && !view.querySelector('.stage,.gate') && !view.matches('.live-pad');
+  const world = (user?.role === 'student' || /^\/(training|adventure)/.test(path)) && user?.role !== 'teacher' && !view.querySelector('.stage,.gate') && !view.matches('.live-pad');
   document.body.classList.toggle('world', world);
-  if (!world) { sky.replaceChildren(); sky.removeAttribute('style'); } else if (!sky.hasAttribute('style')) {
+  if (!world) { sky.replaceChildren(); sky.removeAttribute('style'); } else if (!sky.style.backgroundImage) {
     const bg = skyOf(), air = { yule: 'winter', meadow: seasonOf() === 'spring' ? 'spring' : 'meadow' }[bg] ?? bg;
     sky.style.backgroundImage = `url(/bg/${bg}.webp)`; document.body.dataset.sky = bg; sky.append(airOf(air) ?? '');
   }

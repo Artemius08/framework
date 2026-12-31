@@ -1,6 +1,7 @@
 import { $, lang, LANGS, locale } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
 import { whatsNew } from './whatsnew.js';
+import { startPage } from './start.js';
 import { draftOf, draftBar } from './draft.js';
 import { player } from './player.js';
 import { typeList } from './templates.js';
@@ -48,6 +49,8 @@ export async function overview(q, user) {
   const select = (label, k, val, opts) => h('select', { 'aria-label': label, style: 'width:auto', onchange: nav(k) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === val }, t)));
   const kpi = (v, t, pic) => h('div', null, pic && picture(pic, '', ''), h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
   const collect = (from) => h('p', { class: 'unfold' }, btn($('Зібрати вікторину для повторення'), async () => { const x = await post('/overview/collect', { from, class: cls, days }); toast($`Вікторину створено: ${pl(x.n, $('запитання'), $('запитання'), $('запитань'))}`); go(`/activities/${x.id}/edit`); }));
+  // Немає ні учнів, ні завдань: класу людина ще не веде, тож показуємо найкоротший шлях до учнів.
+  if (!r.start.results && !r.start.assignments && !r.start.students) return startPage(r, user, firstSteps(r));
   if (!r.start.results) return h('div', { class: 'page' }, head($`Вітаємо, ${user.name}`, $('Чотири кроки, і тут з’явиться аналіз робіт'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn')), firstSteps(r), toolStrip());
   return h('div', { class: 'page' },
     head($`Вітаємо, ${user.name}`, r.active ? $`Зараз триває ${pl(r.active, $('завдання'), $('завдання'), $('завдань'))}` : $('Активних завдань немає'), link($('Готові вправи'), '/library', 'btn'), link($('Створити вправу'), '/activities/new', 'btn main')),

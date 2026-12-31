@@ -742,12 +742,16 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'DELETE', '/api/assignments/:id', (ctx, id) => { const a = ownAssignment(ctx, id); return toTrash(ctx, 'assignment', a, { type: a.type, class: db.get('SELECT name FROM classes WHERE id = ?', a.class_id).name }); });
 
   // ── Учитель: аналітика ──
+  /** Хто вже відкрив вправу за посиланням: лише числа й кілька останніх імен. */
+  const cameTo = (id) => ({ ...db.get('SELECT count(*) opened, count(finished) done FROM runs WHERE activity_id = ? AND kit IS NULL', id), names: db.all('SELECT name, finished, score, max FROM runs WHERE activity_id = ? AND kit IS NULL ORDER BY started DESC LIMIT 12', id).map(({ finished, ...x }) => ({ ...x, done: !!finished })) });
+  const lastDoor = (teacher) => { const a = db.get('SELECT * FROM activities WHERE teacher_id = ? AND share IS NOT NULL ORDER BY id DESC LIMIT 1', teacher); return a ? { id: a.id, title: a.title, share: a.share, live: canLive(a.type), items: itemsOf(a.type, JSON.parse(a.content)).length, ...cameTo(a.id) } : null; };
+  on('teacher', 'GET', '/api/activities/:id/door', (ctx, id) => cameTo(ownActivity(ctx, id).id));
   on('teacher', 'GET', '/api/overview', (ctx) => {
     const cid = Number(ctx.query.get('class')) || null;
     if (cid) ownClass(ctx, cid);
     // Перші кроки нового вчителя: що вже зроблено, незалежно від обраного класу й періоду.
     const has = (sql) => !!db.get(`SELECT EXISTS(${sql}) n`, ctx.user.id).n, given = 'FROM assignments a JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ?';
-    const start = { students: has('SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE c.teacher_id = ?'), activities: has('SELECT 1 FROM activities WHERE teacher_id = ?'), assignments: has(`SELECT 1 ${given}`), results: has(`SELECT 1 FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND t.finished IS NOT NULL`) };
+    const start = { students: has('SELECT 1 FROM members m JOIN classes c ON c.id = m.class_id WHERE c.teacher_id = ?'), activities: has('SELECT 1 FROM activities WHERE teacher_id = ?'), assignments: has(`SELECT 1 ${given}`), results: has(`SELECT 1 FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE c.teacher_id = ? AND t.finished IS NOT NULL`), shared: lastDoor(ctx.user.id) };
     const days = Math.max(0, Number(ctx.query.get('days')) || 0);
     const all = overview(db, ctx.user.id, cid, days), fading = fadingOf(db, ctx.user.id, cid, days ? Date.now() - days * 864e5 : 0), askable = (rows) => rows.filter((x) => canAsk(x.type)).length > 1;
     return { ...all, fading, start, collect: { hardest: askable(all.hardest), fading: askable(fading) } };
@@ -939,6 +943,13 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
 
   // ── Свій герой: монети лише за виконані завдання, справжніх грошей тут немає ──
+  // ── Мапа пригод ──
+  on('student', 'GET', '/api/my/steps', (ctx) => Object.fromEntries(db.all('SELECT lib, stars FROM steps WHERE user_id = ?', ctx.user.id).map((x) => [x.lib, x.stars])));
+  on('student', 'POST', '/api/my/steps', (ctx) => {
+    const { id, stars } = ctx.body; if (!Number.isInteger(id) || !LIBRARY[id]) missing(); if (![1, 2, 3].includes(stars)) fail(400, $('Зірок може бути від однієї до трьох'));
+    db.run('INSERT INTO steps (user_id, lib, stars, at) VALUES (?,?,?,?) ON CONFLICT (user_id, lib) DO UPDATE SET stars = max(stars, excluded.stars), at = excluded.at', ctx.user.id, id, stars, Date.now());
+    return {};
+  });
   on('student', 'POST', '/api/my/hero', (ctx) => {
     const { owned } = purse(ctx.user), hero = cleanHero(ctx.body, owned);
     db.run('UPDATE users SET hero = ? WHERE id = ?', JSON.stringify(hero), ctx.user.id);

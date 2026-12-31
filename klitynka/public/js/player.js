@@ -4,7 +4,7 @@ import { scale, levelOfGrade } from './scale.js';
 import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
 import { cleanLook, FIELDS } from './looks.js';
-import { playMusic, stopMusic, sfx, isMuted, setMuted } from './audio.js';
+import { playMusic, stopMusic, playAmbience, sfx, isMuted, setMuted } from './audio.js';
 import { stageOf, track, effect, burst, toggleZen, zoom } from './stage.js';
 import { easy, easyTool } from './read.js';
 import { live, strip, has3d } from './game.js';
@@ -20,6 +20,18 @@ import { trace, maze, puzzle, dots, spot, peek, order, memory, sortBoard, linkBo
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** Замість відповіді, коли час на пункт вийшов. */
 const LATE = $('Час вийшов');
+
+/** Чи стануть усі варіанти вправи на таблички над дверима. Повертає найбільшу кількість дверей, найдовший напис і чи є картинки. */
+export function gateOf(view, look) {
+  if (look.pick !== 'cards') return null;
+  let n = 0, chars = 0, pic = false;
+  for (const x of view.items) {
+    const o = x.options; if (!Array.isArray(o) || o.length < 2 || o.length > 4 || x.glyph || x.maze || x.puzzle || x.dots || x.diff || x.cards || x.slots || x.steps || x.ticks || x.words || x.scene?.peek || ['flash', 'anagram', 'typing'].includes(x.kind ?? view.type)) return null;
+    for (const v of o) { if (v.pics || hasOwn(v.v ?? v)) return null; if (v.pic || isLone(v.v ?? v)) pic = true; else chars = Math.max(chars, bare(v.text ?? v.v ?? v).length); }
+    n = Math.max(n, o.length);
+  }
+  return n && chars <= (n > 2 ? 32 : 44) ? { n, chars, pic } : null;
+}
 
 /**
  * Програвач вправи. check(item, answer) → {correct, answer?, why?}; hint(item, options) → {text} або {drop};
@@ -48,8 +60,10 @@ export function player(view, { check, finish, hint = null, left = null, answered
   // ── Ігрові режими: життя, бали й серії, час на запитання ──
   const game = { points: 0, streak: 0, best: 0, lives: look.lives === 'none' ? null : Math.max(0, Number(look.lives) - answered.filter((a) => a.correct === false).length) };
   const scored = look.points === 'on', perItem = look.timer === 'none' ? 0 : Number(look.timer) * 1000;
-  const hearts = h('span', { class: 'hearts', role: 'img' }), purse = h('span', { class: 'purse', 'aria-live': 'polite' }), ring = h('span', { class: 'ring', hidden: true, role: 'timer' }, h('b'));
+  const hearts = h('span', { class: 'hearts', role: 'img' }), purse = h('span', { class: 'purse', 'aria-live': 'polite' }), ring = h('span', { class: 'ring', hidden: true, role: 'timer' }, h('b')), flame = h('span', { class: 'streak flame', hidden: true, 'aria-live': 'polite' });
   const drawGame = () => {
+    // Три правильні поспіль: герой світиться й біжить швидше, а на панелі горить вогник. Помилка нічого не забирає.
+    flame.hidden = game.streak < 3; flame.replaceChildren(...(game.streak < 3 ? [] : [picture('🔥', '', ''), h('b', { class: 'num' }, `×${game.streak}`), h('span', { class: 'sr' }, $`${game.streak} правильних поспіль`)]));
     if (game.lives !== null) { hearts.setAttribute('aria-label', $`Життів: ${game.lives}`); hearts.replaceChildren(...Array.from({ length: Number(look.lives) }, (_, k) => picture('❤', k < game.lives ? '' : 'off', ''))); }
     if (scored) purse.replaceChildren(...[h('b', { class: 'num' }, String(game.points)), game.streak > 1 && h('span', { class: 'streak' }, picture('🔥', '', ''), `${game.streak}`)].filter(Boolean));
   };
@@ -78,15 +92,18 @@ export function player(view, { check, finish, hint = null, left = null, answered
   const dead = () => game.lives === 0;
 
   // Лічильник і кнопки стоять угорі екрана, окремо від завдання.
-  const hud = h('div', { class: `hud airy ${view.kid ? 'kid' : ''} ${total > 12 ? 'many' : ''} ${total > 7 || scored || perItem || game.lives !== null || left !== null ? 'busy' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored && purse, timeEl, !view.kid && easyTool(), loud && mute, full)));
+  const hud = h('div', { class: `hud airy ${view.kid ? 'kid' : ''} ${total > 12 ? 'many' : ''} ${total > 7 || scored || perItem || game.lives !== null || left !== null ? 'busy' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored ? purse : flame, timeEl, !view.kid && easyTool(), loud && mute, full)));
   const paper = h('div', { class: `book play airy t-${view.type} ${view.kid ? 'kid' : ''}` }, way && h('div', { class: 'sr' }, cells), body);
   const root = stageOf(look, view.kid, hud, paper);
-  if (!quiet) playMusic(look.music);
-  let plot = null;
-  const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3'); plot = null; place.hidden = true; if (look.game === 'none') return; const land = host ?? root; land.querySelector(':scope > .strip')?.remove(); plot = strip(host ? { ...look, bg: host.dataset.bg } : look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); land.classList.add('landed'); land.append(plot.el); };
+  if (!quiet) { playMusic(look.music); if (loud && look.game !== 'none') playAmbience(look.bg); }
+  // Відповіді стоять у самому світі: двері з табличками. Лише там, де варіантів мало й вони короткі, тож таблички легко прочитати.
+  const gate = look.game === 'quest' && !host && !view.wheel ? gateOf(view, look) : null, signs = gate && h('div', { class: `gates airy ${view.kid ? 'kid' : ''} ${gate.pic ? 'imaged' : ''}` });
+  let plot = null, unhang = null;
+  const flat = () => { host?.classList.remove('w3-soon', 'w3'); root.classList.remove('w3-soon', 'w3', 'gated'); unhang?.(); signs?.remove(); plot = null; place.hidden = true; if (look.game === 'none') return; const land = host ?? root; land.querySelector(':scope > .strip')?.remove(); plot = strip(host ? { ...look, bg: host.dataset.bg } : look, total); plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct)); land.classList.add('landed'); land.append(plot.el); };
   if ((view.kid || look.game !== 'none') && has3d(look)) {
     host?.querySelector(':scope > .strip')?.remove(); host?.classList.remove('landed');
-    plot = live(host ?? root, { look: host ? { ...look, bg: host.dataset.bg } : look, total, fall: flat, cues: (n, v) => { if (n === 'place') { place.hidden = false; place.textContent = $`${v} місце`; } else if (loud && !quiet) sfx(n); } });
+    if (gate) { root.classList.add('gated'); root.append(signs); }
+    plot = live(host ?? root, { gate, look: host ? { ...look, bg: host.dataset.bg } : look, total, fall: flat, cues: (n, v) => { if (n === 'place') { place.hidden = false; place.textContent = $`${v} місце`; } else if (loud && !quiet) sfx(n, v); } });
     plot.restore([...results.values()].filter((r) => !r.saved).map((r) => r.correct));
   } else flat();
   let over = false, current = null, auto;
@@ -106,12 +123,12 @@ export function player(view, { check, finish, hint = null, left = null, answered
     over = true; clearInterval(tick); clearTimeout(auto); auto = null; stopClock(); stopMusic();
     try { await finish(results, scored ? { points: game.points, best: game.best } : null); } catch (e) { over = false; toast(e.message); }
   };
-  const send = async (item, answer) => {
+  const send = async (item, answer, options) => {
     try {
       const r = { item, given: answer, ...(await check(item, answer)) };
       // Без інтернету відповідь збережено, але чи правильна вона, стане відомо пізніше.
-      if (r.saved) { results.set(item, r); drawCells(); return r; }
-      results.set(item, r); reward(r.correct); drawCells(); plot?.answer(r.correct);
+      if (r.saved) { results.set(item, r); drawCells(); plot?.back?.(); return r; }
+      results.set(item, r); reward(r.correct); drawCells(); plot?.answer(r.correct, options?.findIndex((o) => (o.v ?? o) === (r.correct ? answer : r.answer)) ?? -1);
       if (loud && !quiet) sfx(r.correct ? 'yes' : 'no');
       if (r.correct && look.fx !== 'none') burst(body);
       return r;
@@ -125,7 +142,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
 
   /** Далі: сама за мить або після кнопки, як обрав учитель. Паузу після правильної відповіді й після помилки вчитель задає повзунками. */
   /** На телефоні кнопка «Далі» може опинитися під нижнім меню: під’їжджаємо до неї, лише коли її не видно. */
-  const reach = (b) => { const nav = document.querySelector('#top nav'), edge = nav && !document.documentElement.classList.contains('zen') && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight, low = b.getBoundingClientRect().bottom + 12 - edge; if (low > 0) scrollBy({ top: low, behavior: calm() ? 'auto' : 'smooth' }); };
+  const reach = (b) => { const nav = document.querySelector('#top nav'), edge = nav?.offsetHeight && !document.documentElement.classList.contains('zen') && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : innerHeight, low = b.getBoundingClientRect().bottom + 12 - edge; if (low > 0) scrollBy({ top: low, behavior: calm() ? 'auto' : 'smooth' }); };
   const onward = (fb, r, next, last, told = null) => {
     const why = r?.why && h('p', { class: 'why' }, picture('💡', 'inline', ''), rich(r.why)), out = dead() && !last;
     const go = () => { clearTimeout(auto); auto = null; if (last || out || calm()) { (last || out ? end : next)(); return; } body.classList.add('leave'); setTimeout(() => { body.classList.remove('leave'); next(); }, 170); };
@@ -196,7 +213,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const answer = async (value, paint) => {
       if (busy) return;
       busy = true; stopClock();
-      const r = await send(next.i, value);
+      const r = await send(next.i, value, next.options);
       if (!r) { busy = false; return; }
       paint(r); help?.remove(); shown?.reveal(); if (ear) ask.replaceChildren(...rich(next.prompt));
       let told = null;
@@ -209,7 +226,8 @@ export function player(view, { check, finish, hint = null, left = null, answered
     const help = kind === 'flash' || next.glyph || next.maze || next.puzzle || next.dots || next.diff ? null : hintBtn(() => next, next.options?.map((o) => o.v ?? o), area.drop);
     // Поки картинки на виду, варіантів ще немає: інакше дитина дивилася б на них, а не запам’ятовувала.
     shown = next.scene?.peek ? peek(next.scene, (on) => { area.inert = !on; area.classList.toggle('pk-wait', !on); }, (n) => { if (loud && !quiet) sfx(n); }) : null;
-    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), shown ?? scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind === 'flash' ? voiced && h('div', { class: 'flash-say' }, sayBtn(next.prompt)) : voiced ? h('div', { class: 'askrow voiced' }, sayBtn(next.prompt), ask) : ask]), next.pic && shotOf(next.pic), h('div', { class: 'enter' }, area), help, fb].filter(Boolean));
+    body.replaceChildren(...[...(view.kid ? [askRow(next.prompt), shown ?? scene(next.scene)] : [next.from && h('p', { class: 'from' }, next.from), kind === 'flash' ? voiced && h('div', { class: 'flash-say' }, sayBtn(next.prompt)) : voiced ? h('div', { class: 'askrow voiced' }, sayBtn(next.prompt), ask) : ask]), next.pic && shotOf(next.pic), !plot?.hang || !gate ? h('div', { class: 'enter' }, area) : null, help, fb].filter(Boolean));
+    if (gate && plot?.hang) { const spot = h('div', { class: 'enter' }); signs.replaceChildren(area); signs.classList.remove('up'); plot.hang(signs, [...area.children]); unhang = () => { [...area.children].forEach((b) => { b.style.transform = ''; }); spot.append(area); fb.before(spot); }; }
     if (view.kid || voiced) say(next.prompt);
     // Коли час вийшов, пункт зараховується як помилка.
     if (!['flash'].includes(kind) && !next.glyph && !next.maze && !next.puzzle && !next.dots && !next.diff && !next.scene?.peek) startClock(() => answer(LATE, area.lock ?? (() => { area.inert = true; })));
@@ -233,6 +251,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       if (going) return;
       going = true; let done = false;
       if (game && loud && !quiet) sfx(look.pick);
+      if (gate) plot?.pick?.(n);
       await game?.go(n);
       await answer(o.v, (r) => {
         done = true;
@@ -244,7 +263,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
         });
       });
       // Відповідь не дійшла: варіант можна обрати ще раз.
-      if (!done) { going = false; game?.back(n); }
+      if (!done) { going = false; game?.back(n); if (gate) plot?.back?.(); }
     };
     const buttons = opts.map((o, n) => {
       const face = [!view.kid && h('kbd', null, String(n + 1)), o.pics ? o.pics.map((p) => picture(p, '', '')) : drawn(o) ? picture(o.pic ?? o.v) : h('span', null, rich(o.text ?? o.v))];

@@ -6,7 +6,7 @@ import { BGS } from '../public/js/looks.js';
 import { itemsOf } from './content.js';
 import { inLang } from './lang.js';
 import { LIBRARY } from './library.js';
-import { shelves, shelfPath, shelfTitle } from '../public/js/shelves.js';
+import { shelves, shelfPath, shelfTitle, shelfName } from '../public/js/shelves.js';
 
 const SHELL = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -17,7 +17,7 @@ const CABINET = /^\/(account|site|templates|folders\/\d+\/(runs|print)|activitie
 /** Добірки з власною адресою: за класом, предметом і для дошкільнят. */
 const SHELVES = new Map(['uk', 'en'].flatMap((l) => shelves(LIBRARY.map((a, id) => ({ ...a, id })).filter((a) => a.lang === l), l)).map((x) => [shelfPath(x), x]));
 /** Відкриті сторінки, які варто знаходити через пошук. */
-export const FOUND = ['/', '/training', '/worksheets', ...SHELVES.keys(), '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
+export const FOUND = ['/', '/training', '/adventure', '/worksheets', ...SHELVES.keys(), '/register/teacher', '/pricing', '/help', '/privacy', '/terms', ...Object.keys(TOOLS).map(toolPath), ...LIBRARY.map((_, i) => `/try/${i}`)];
 
 /** Що відомо про сторінку за її адресою. share — функція, що знаходить вправу за кодом посилання. */
 function about(path, share) {
@@ -25,6 +25,9 @@ function about(path, share) {
   if (path === '/') return { title: $('Клітинка: інтерактивні завдання для уроків'), text: $('Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.'), open: true };
   if (path === '/training') return { title: `${$('Готові інтерактивні завдання')} – ${site}`, text: $`Готові вправи: ${LIBRARY.filter((a) => a.lang === lang()).length}. Математика, мови, природознавство, лічба й літери. Відкриваються одразу, без реєстрації.`, open: true };
   if (path === '/worksheets') return { title: `${$('Робочі аркуші з картинками: надрукувати безкоштовно')} – ${site}`, text: $('Оберіть лічбу, логіку, увагу чи літери, і сайт складе зошит із картинками. Можна надрукувати або зберегти як PDF. Без реєстрації.'), open: true };
+  if (path === '/adventure') return { title: `${$('Мапа пригод: завдання, які хочеться проходити')} – ${site}`, text: $('Готові вправи за класами й предметами стали островами. Дитина збирає зірки, доходить до боса й повертається завтра. Без реєстрації.'), open: true };
+  const trip = /^\/adventure\/([a-z\d-]{2,60})(\/\d{1,6})?$/.exec(path), land = trip && SHELVES.get(`/training/${trip[1]}`);
+  if (land) return inLang(land.lang, () => ({ title: `${$`Мапа пригод: ${shelfName(land)}`} – ${$('Клітинка')}`, text: '', only: land.lang }));
   const shelf = SHELVES.get(path);
   if (shelf) return inLang(shelf.lang, () => {
     const n = shelf.items.length, what = shelf.kind === 'grade' ? [...new Set(shelf.items.map((a) => a.subject))] : shelf.items.map((a) => a.title.replace(/^(НМТ|Зимові свята|Winter holidays): /, '').replace(/, [\d–-]+ клас.*/, ''));

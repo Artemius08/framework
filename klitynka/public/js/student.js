@@ -9,6 +9,7 @@ import { mistakesCard } from './mistakes.js';
 import { warmCard } from './warmup.js';
 import { weekCard, badgeBoard, newBadges } from './path.js';
 import { said, opensTag } from './said.js';
+import { mapCard } from './adventure.js';
 
 function joinDialog() {
   const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
@@ -29,7 +30,7 @@ const trail = (list, hero, notes) => h('ol', { class: 'trail' }, list.map((a, i)
 export const savedNote = () => h('div', { class: 'done-all' }, picture('🎈', '', ''), h('p', null, h('b', null, $('Роботу збережено на цьому пристрої.')), $(' Щойно з’явиться інтернет, вона надішлеться сама, і ти побачиш результат. Не виходь зі свого кабінету.')));
 let justDone = null;
 export async function tasks(user) {
-  const [{ classes, assignments }, wrong, path, warm] = await Promise.all([get('/my'), get('/my/mistakes').catch(() => null), get('/my/path').catch(() => null), get('/my/warmup').catch(() => null)]);
+  const [{ classes, assignments }, wrong, path, warm] = await Promise.all([get('/my'), get('/my/mistakes').catch(() => null), get('/my/path').catch(() => null), get('/my/warmup').catch(() => null)]), map = await mapCard(user).catch(() => null);
   const now = Date.now();
   const canPlay = (a) => !(a.opens > now) && (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
   const todo = assignments.filter((a) => a.open || (!a.best && canPlay(a))).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
@@ -42,7 +43,7 @@ export async function tasks(user) {
       : [news.length > 0 && h('section', { class: 'news', 'aria-label': $('Новий коментар учителя') }, picture('🔔', '', ''), h('div', null, news.map((a) => h('p', null, h('b', null, `${a.title}: `), a.comment))), btn($('Прочитано'), async () => { await post('/my/comments/seen'); refresh(); })), h('h2', { class: 'sr' }, $('Треба зробити')),
         todo.length ? trail(todo, user.hero, (a) => [due(a), limit(a), said(a.note), said(a.comment)])
           : h('div', { class: 'done-all' }, greeter(user.hero), picture('🎈', '', ''), h('p', null, h('b', null, $('Усе здано.')), $(' Нові завдання з’являться тут.'))),
-        warm && warmCard(warm),
+        warm && warmCard(warm), map,
         soon.length > 0 && [h('h2', { class: 'part' }, $('Скоро')), h('div', { class: 'sheet' }, h('ul', { class: 'list' }, soon.map((a) => h('li', null, h('div', null, h('div', { class: 't' }, a.title), h('div', { class: 'meta' }, h('span', null, a.subject), h('span', null, typeName(a.type))), said(a.note)), opensTag(a)))))],
         wrong && mistakesCard(wrong),
         rest.length > 0 && [h('h2', { class: 'part' }, $('Завершені')), whole(h('ul', { class: 'list' }), rest.map((a) => h('li', { class: canPlay(a) ? null : 'keep' },

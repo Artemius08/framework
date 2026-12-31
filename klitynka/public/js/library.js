@@ -6,6 +6,7 @@ import { canTeams } from './types.js';
 import { libraryTabs } from './shared.js';
 import { gradeOf } from './scale.js';
 import { alike, shelves, shelfPath, shelfName, shelfTitle } from './shelves.js';
+import { mapCard } from './adventure.js';
 import { playsOf, playOf, asPlay } from './looks.js';
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
@@ -41,7 +42,7 @@ function kindsRow(now, first, kinds, pick) {
   return row;
 }
 /** Програвач без збереження результату: готові вправи та перегляд учителем. */
-export async function practice(path, { quiet = false, look, host, saver } = {}, ...extra) {
+export async function practice(path, { quiet = false, look, host, saver, done } = {}, ...extra) {
   // kind — вид, у якому зміст показано зараз; null — той, у якому вправу складено.
   let kind = null; const as = () => (kind ? `?as=${kind}` : '');
   const load = async () => { const x = await get(`${path}/preview${as()}`); return look ? { ...x, look } : x; };
@@ -55,11 +56,13 @@ export async function practice(path, { quiet = false, look, host, saver } = {}, 
     quiet, host,
     check: (item, answer) => post(`${path}/check${as()}`, { item, answer }),
     hint: (item, options) => post(`${path}/hint${as()}`, { item, options }),
-    finish: (res, game) => {
+    finish: async (res, game) => {
       const list = [...res.values()], score = list.filter((r) => r.correct).length, max = view.items.length;
+      // Повторення самих помилок зірок не додає: рахуємо лише повне проходження.
+      if (max === v.items.length) await done?.(score, max);
       const wrong = view.items.map((x) => x.i).filter((i) => !res.get(i)?.correct);
       stage.replaceChildren(resultView({ kid: view.kid, look: view.look, fresh: !quiet, grade: gradeOf(score, max), score, max, game, names: view.names, lang: view.lang },
-        wrong.length > 0 && !SOLID.includes(view.type) && btn($('Повторити помилки'), () => play({ ...view, items: view.items.filter((x) => wrong.includes(x.i)) }), 'main'),
+        wrong.length > 0 && !SOLID.includes(view.type) && btn($('Повторити помилки'), () => play({ ...view, items: view.items.filter((x) => wrong.includes(x.i)) }), done ? '' : 'main'),
         btn($('Пройти ще раз'), async () => play(await load()), extra.length || (wrong.length && !SOLID.includes(view.type)) ? '' : 'main'), ...extra));
     },
   })); };
@@ -100,7 +103,7 @@ async function byLang(name, card, { ready, ...opts } = {}) {
   return [h('div', { class: 'langrow' }, h('span', { class: 'soft small' }, $('Мова вправ')), seg), box];
 }
 /** Вільне тренування: відкрите гостям і учням, результат не зберігається. */
-export async function training([slug] = []) {
+export async function training([slug] = [], _ = null, __ = null, user = null) {
   let mine = null;
   // Добірка належить одній мові: спершу шукаємо мовою сайту, потім іншими.
   if (slug) for (const l of [lang(), ...Object.keys(LANGS).filter((x) => x !== lang())]) { mine = shelves(await get(`/library?lang=${l}`), l).find((x) => x.slug === slug); if (mine) { shelfLang = l; break; } }
@@ -114,7 +117,7 @@ export async function training([slug] = []) {
   };
   if (mine) title.textContent = shelfTitle(mine);
   if (mine?.kind === 'kid') about.textContent = paper;
-  return h('div', { class: 'page' }, top, await byLang('training', (a) => ({ href: `/try/${a.id}` }), { simple: true, ready }), more);
+  return h('div', { class: 'page' }, top, !slug && await mapCard(user).catch(() => null), await byLang('training', (a) => ({ href: `/try/${a.id}` }), { simple: true, ready }), more);
 }
 
 export async function library() {
@@ -133,17 +136,19 @@ function similar(id, path) {
 }
 export async function libraryItem(id) {
   const { title, type, stage, switcher, kind } = await practice(`/library/${id}`);
+  // Одна дія замість трьох: вправу додано до своїх, посилання відкрито, код на екрані.
+  let given = null; const hand = async () => { const as = kind() ? `?as=${kind()}` : ''; if (given?.as !== as) given = { as, id: (await post(`/library/${id}/add${as}`)).id }; await (await import('./share.js')).shareDialog({ id: given.id, title }); };
   // На широкому екрані кнопки видно всі, на вужчому другорядні лежать у меню «Ще»: вправі потрібне місце.
   const extra = (c) => [canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, `btn ${c}`), link($('Друкувати'), `/library/${id}/print`, `btn ${c}`)];
-  return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id, kind), 'main')), switcher, stage, similar(id, '/library'));
+  return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id, kind)), btn($('Дати учням'), hand, 'main')), switcher, stage, similar(id, '/library'));
 }
 /** Повторення помилок після здачі. Оцінку не змінює. */
 export async function repeat(id) {
   const { title, stage } = await practice(`/my/attempts/${id}/repeat`, {}, link($('До завдань'), '/', 'btn'));
   return h('div', { class: 'page' }, link($('До результату'), `/play/${id}`, 'back'), head(title, $('Лише те, де були помилки. На оцінку це не впливає.')), stage);
 }
-export async function tryItem(id) {
+export async function tryItem(id, user) {
   const { title, type, stage, switcher } = await practice(`/library/${id}`, {}, link($('Інші вправи'), '/training', 'btn'));
   // Аркуш для дошкільняти друкують і батьки без кабінету. У шкільних вправах на ньому є відповіді, тож він лише для вчителів.
-  return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title, null, isKid(type) && link($('Надрукувати'), `/try/${id}/print`, 'btn keep')), switcher, stage, similar(id, '/try'));
+  return h('div', { class: 'page slim' }, link($('До вправ'), '/training', 'back'), head(title, null, isKid(type) && link($('Надрукувати'), `/try/${id}/print`, 'btn keep')), switcher, stage, !user && h('aside', { class: 'sheet give-cta' }, picture('🎓', '', ''), h('p', null, h('b', null, $('Ви вчитель?')), $(' Дайте цю вправу своїм учням: вони відкриють її за кодом без реєстрації, а ви побачите результати.')), link($('Дати учням'), `/register/teacher?take=${id}`, 'btn main')), similar(id, '/try'));
 }

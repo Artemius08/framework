@@ -86,6 +86,9 @@ export function openDb(file) {
     CREATE TABLE IF NOT EXISTS comments (
       assignment_id INTEGER NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, at INTEGER NOT NULL, seen INTEGER, PRIMARY KEY (assignment_id, user_id));
+    -- Мапа пригод: зірки за готові вправи, які учень пройшов сам. На оцінки не впливають.
+    CREATE TABLE IF NOT EXISTS steps (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, lib INTEGER NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, lib));
     CREATE TABLE IF NOT EXISTS problems (id TEXT PRIMARY KEY, kind TEXT NOT NULL, text TEXT NOT NULL, place TEXT NOT NULL, agent TEXT NOT NULL, n INTEGER NOT NULL, at INTEGER NOT NULL);
     -- Кошик: знімок видаленого з усіма результатами. people — чиї роботи всередині, щоб прибрати їх разом з обліковим записом.
     CREATE TABLE IF NOT EXISTS trash (

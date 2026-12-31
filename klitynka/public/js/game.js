@@ -61,7 +61,7 @@ function play() {
     if (graphics() === 'auto' && level !== 'off' && ++n > 10) { sum += gap; if (n === 18 || n === 60) { const avg = sum / (n - 10); if (avg > SLOW[levelNow()] * (n === 18 ? 2.2 : 1)) { slower(avg); return; } } }
     if ((odd = !odd) && !world.busy && !world.tweens.length) { home.lag = (home.lag ?? 0) + gap; return; }
     const r = home.box.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
-    world.tick((gap + (home.lag ?? 0)) / 1000); home.lag = 0; paint();
+    world.tick((gap + (home.lag ?? 0)) / 1000); home.lag = 0; paint(); home.hang?.();
   };
   cancelAnimationFrame(loop); loop = requestAnimationFrame(frame);
 }
@@ -74,9 +74,9 @@ function slower(ms) {
   const kept = x.log.slice(); drop(); x.log = kept; x.start(kept);
 }
 /** Оселяє світ у box. Повертає {answer, restore, finish} одразу, а сам світ з’являється, щойно завантажиться. */
-export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {} }) {
-  const me = { box, log: [], over: false, fall };
-  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: look.game, hero: look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine) ? null : heroOf(look), ride: null, total, low: levelNow() === 'low', seed, paint: isMine(look.bg) || look.game === 'none' && look.bg === 'zoshyt' ? null : bgUrl(look.bg) });
+export function live(box, { look, total, seed = 7, cues = () => {}, fall = () => {}, gate = null }) {
+  const me = { box, log: [], over: false, fall, signs: null };
+  const spec = () => ({ bg: isMine(look.bg) ? 'my' : look.bg, game: gate ? 'gates' : look.game, gate, hero: look.pick !== 'cards' || (look.game === 'none' && look.hero === 'none' && !mine) ? null : heroOf(look), ride: null, total, low: levelNow() === 'low', seed, paint: isMine(look.bg) || look.game === 'none' && look.bg === 'zoshyt' ? null : bgUrl(look.bg) });
   const fancy = () => levelNow() === 'high';
   /** Спершу картинки самої гри: побудова світу займає пристрій, і діти бачили б порожні місця. Довше ніж 1,5 с не чекаємо. */
   const drawn = async () => {
@@ -96,14 +96,25 @@ export function live(box, { look, total, seed = 7, cues = () => {}, fall = () =>
       // Без картини під ногами героя була б порожнеча: чекаємо, доки вона розпакується.
       await world.painted; if (home !== me || !world) return;
       if (!world.n) world.restore(log ?? me.log);
-      box.prepend(r.domElement); size(); seen?.disconnect(); seen = new ResizeObserver(() => { if (home === me && world) { size(); if (!world.gone) paint(); } }); seen.observe(box);
-      box.classList.add('w3'); if (me.over) world.finish(); play();
+      box.prepend(r.domElement); size(); seen?.disconnect(); seen = new ResizeObserver(() => { if (home === me && world) { size(); if (!world.gone) paint(); if (me.signs) me.signs.w = null; me.hang(); } }); seen.observe(box);
+      hang(); box.classList.add('w3'); if (me.over) world.finish(); play();
     } catch (e) { console.error(e); level = 'off'; drop(); fall(); }
   };
-  home = me; box.classList.add('w3-soon');
+  /** Таблички з відповідями тримаються верхівок дверей, хоч куди їде камера. */
+  const hang = () => {
+    const s = me.signs; if (!s || !world?.station || home !== me) return; if (s.world !== world) { s.world = world; world.station(s.k, s.buttons.length); paint(); }
+    const W = box.clientWidth, H = box.clientHeight; if (!s.w) { s.layer.style.setProperty('--slot', `${Math.max(64, Math.floor((world.slot / world.W / 2) * W) - 6)}px`); s.w = s.buttons.map((b) => b.offsetWidth / 2); } const half = s.w;
+    world.signs(s.k).forEach(([x, y], i) => { const b = s.buttons[i], q = x * W, edge = q > -40 && q < W + 40 ? Math.max(half[i] + 6, Math.min(W - half[i] - 6, q)) : q; b.style.transform = `translate(${Math.round(edge - half[i])}px,${Math.round(y * H)}px) translateY(-100%)`; });
+    // Поки камера підлітає, таблички налазили б одна на одну: показуємо їх, коли вона майже на місці.
+    s.layer.classList.toggle('up', !(world.fly > 0.2));
+  };
+  me.hang = hang; home = me; box.classList.add('w3-soon');
   me.start();
   return {
-    answer: (ok) => { me.log.push(ok); if (home === me && world && box.classList.contains('w3') && world.n < me.log.length) world.answer(ok); },
+    answer: (ok, right) => { me.log.push(ok); if (home === me && world && box.classList.contains('w3') && world.n < me.log.length) world.answer(ok, right); },
+    /** Двері: нові таблички, вибір і повернення, коли відповідь не дійшла. */
+    hang: (layer, buttons) => { me.signs = { layer, buttons, k: me.log.length }; hang(); },
+    pick: (i) => { if (home === me) world?.pickDoor?.(i); }, back: () => { if (home === me) world?.giveUp?.(); },
     restore: (list) => { me.log.push(...list); },
     finish: () => { me.over = true; if (home === me && world && box.classList.contains('w3')) world.finish(); },
   };

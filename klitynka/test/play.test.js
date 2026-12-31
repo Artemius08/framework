@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDb } from '../server/db.js';
@@ -257,9 +257,9 @@ test('таблиця результатів за посиланням: вимк�
 });
 test('перші кроки: огляд каже, що вже зроблено', async () => {
   const t = await person('teacher'), start = async () => (await t('GET', '/api/overview')).body.start;
-  assert.deepEqual(await start(), { students: false, activities: false, assignments: false, results: false });
+  assert.deepEqual(await start(), { students: false, activities: false, assignments: false, results: false, shared: null });
   const id = await make(t), cls = (await t('POST', '/api/classes', { name: '1-А' })).body; await t('POST', `/api/classes/${cls.id}/students`, { names: ['Бондар Софія'] });
-  await t('POST', '/api/assignments', { activity: id, class: cls.id }); assert.deepEqual(await start(), { students: true, activities: true, assignments: true, results: false });
+  await t('POST', '/api/assignments', { activity: id, class: cls.id }); assert.deepEqual(await start(), { students: true, activities: true, assignments: true, results: false, shared: null });
 });
 
 test('жива гра без варіантів: впиши слово, порядок, підсумок учителя й ще одна гра з тими самими учнями', async () => {
@@ -321,4 +321,37 @@ test('вид вправи змінюється, а завдання лишаєт
   const was = (await t('GET', '/api/library/76/preview')).body, to = was.kinds.map((k) => k[0]).find((k) => k !== was.type), now = (await t('GET', `/api/library/76/preview?as=${to}`)).body;
   assert.equal(now.type, to); assert.equal((await t('GET', '/api/library/76/preview?as=trace')).status, 404);
   const copy = (await t('POST', `/api/library/76/add?as=${to}`, {})).body.id; assert.equal((await t('GET', `/api/activities/${copy}`)).body.type, to);
+});
+
+test('мапа пригод: кожна добірка має острови без повторів, бос останній, відкривається лише наступний', async () => {
+  const { maps, standing, lookAt, spots } = await import('../public/js/journey.js'), { shelves } = await import('../public/js/shelves.js'), { BOSSES } = await import('../public/js/looks.js');
+  for (const l of ['uk', 'en']) {
+    const list = (await client()('GET', `/api/library?lang=${l}`)).body; let n = 0;
+    for (const x of shelves(list, l)) for (const m of maps(x)) {
+      n++; assert.ok(m.stops.length >= 4 && m.stops.length <= 8, x.slug); assert.equal(new Set(m.stops.map((a) => a.id)).size, m.stops.length); assert.deepEqual(m.stops.map((a) => a.boss), m.stops.map((_, i) => i === m.stops.length - 1));
+      const boss = lookAt(m.stops.at(-1)); assert.equal(boss.game, 'boss'); assert.ok(Object.hasOwn(BOSSES, boss.bg)); assert.ok(m.stops.every((a) => a.type !== 'flash')); assert.equal(spots(m.stops.length).length, m.stops.length);
+      assert.equal(standing(m, {}).now, 0); assert.equal(standing(m, { [m.stops[0].id]: 2 }).now, 1); assert.deepEqual(standing(m, Object.fromEntries(m.stops.map((a) => [a.id, 3]))), { now: m.stops.length, stars: m.stops.length * 3, done: m.stops.length });
+    }
+    assert.ok(n > 6, String(n));
+  }
+});
+test('зірки мапи зберігає кабінет учня: найкращий результат лишається, чуже й вигадане не приймаємо', async () => {
+  const s = await person('student'), t = await person('teacher');
+  assert.deepEqual((await s('GET', '/api/my/steps')).body, {});
+  await s('POST', '/api/my/steps', { id: 3, stars: 3 }); await s('POST', '/api/my/steps', { id: 3, stars: 1 }); assert.deepEqual((await s('GET', '/api/my/steps')).body, { 3: 3 });
+  for (const bad of [{ id: 3, stars: 4 }, { id: 3 }, { id: 3, stars: '2' }]) assert.equal((await s('POST', '/api/my/steps', bad)).status, 400);
+  for (const id of [99999, -1, '3', 'length']) assert.equal((await s('POST', '/api/my/steps', { id, stars: 2 })).status, 404);
+  assert.notEqual((await t('GET', '/api/my/steps')).status, 200); assert.equal((await client()('GET', '/api/my/steps')).status, 401);
+});
+test('перші хвилини вчителя: готова вправа, код, перший учень без жодного класу', async () => {
+  const t = await person('teacher'), other = await person('teacher'), guest = client(), door = async () => (await t('GET', '/api/overview')).body.start.shared;
+  const { id } = (await t('POST', '/api/library/0/add')).body; assert.equal(await door(), null);
+  const { share } = (await t('POST', `/api/activities/${id}/share`, { on: true })).body; let d = await door(); assert.deepEqual([d.id, d.share, d.opened, d.done, d.names], [id, share, 0, 0, []]);
+  await guest('POST', `/api/share/${share}/start`, { name: 'Марко Бойко' }); d = (await t('GET', `/api/activities/${id}/door`)).body;
+  assert.deepEqual([d.opened, d.done, d.names[0].name, d.names[0].done], [1, 0, 'Марко Бойко', false]); assert.ok(!('token' in d.names[0]));
+  assert.equal((await other('GET', `/api/activities/${id}/door`)).status, 404); assert.equal((await guest('GET', `/api/activities/${id}/door`)).status, 401);
+});
+test('двері з картинками: шар табличок не бере класу звичайної картинки, інакше стискається до її розміру', () => {
+  const js = readFileSync(new URL('../public/js/player.js', import.meta.url), 'utf8'), css = readFileSync(new URL('../public/play.css', import.meta.url), 'utf8');
+  assert.match(js, /gate\.pic \? 'imaged'/); assert.ok(css.includes('.gates.imaged') && !css.includes('.gates.pic'));
 });
