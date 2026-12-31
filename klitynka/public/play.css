@@ -684,7 +684,7 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
   html:not(.zen) .page:not(:has(.maker)) .stage.stage.stage{min-height:max(280px,calc(100dvh - var(--above)))}
   /* Без дверей: завдання вгорі поруч із лічильником, а герой унизу невеликий. */
   .stage.stage.stage:has(>.hud){padding:8px 12px 10px;align-content:start}.stage.stage.stage.w3-soon:has(>.hud){padding-bottom:78px}.stage.stage.stage.landed:has(>.hud){padding-bottom:70px}.stage>.hud~.strip{zoom:.5}
-  .stage.stage.stage.gated.gated.w3-soon:has(>.hud){padding:8px 12px clamp(162px,49vh,200px)}
+  .stage.stage.stage.gated.gated.w3-soon:has(>.hud){padding:8px 12px clamp(162px,49vh,200px)}.stage.stage.stage.gated.gated.stay.w3-soon:has(>.hud){padding-bottom:138px}
   .stage>.hud{top:8px;zoom:.82}.stage:has(>.hud) .play :is(.q,.askrow){max-width:min(100%,calc((100vw - 400px)/var(--z,1)));margin:0 auto 6px}.stage.stage:has(>.hud) .fb{margin-top:4px;min-height:0;gap:6px 10px}.stage .hintrow{margin:0;gap:6px}
   .page.page.slim:not(.mine)>.switches>.playways:not(.kinds){min-width:0}@media(max-width:760px){.page.slim:not(.mine)>.switches .kind-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
   .stage.stage .fb p.why{padding:5px 12px!important}.stage .fb .btn{min-height:44px;padding-block:6px}
