@@ -71,7 +71,7 @@ export function mountAccount({ on, db, fail, throttle, trial, ipOf, password, pu
     return {};
   });
   /** Хто відповідає за сайт і скільки коштує повний тариф: це власник пише сам. */
-  on(null, 'GET', '/api/about', () => ({ operator: setting(db, 'operator'), contact: setting(db, 'contact'), price: setting(db, 'price'), limits: setting(db, 'limits') === '1', free: FREE }));
+  on(null, 'GET', '/api/about', () => ({ operator: setting(db, 'operator'), contact: setting(db, 'contact'), host: setting(db, 'host') ?? (process.env.HOSTED_BY || null), price: setting(db, 'price'), limits: setting(db, 'limits') === '1', free: FREE }));
   on('any', 'POST', '/api/account/password', async (ctx) => {
     await confirm(ctx);
     const hash = await hashPassword(password(ctx.body.password, ctx.user));

@@ -23,7 +23,7 @@ function client() {
   return c;
 }
 let n = 0;
-async function person(role, name) { const c = client(), r = await c('POST', '/api/register', { role, name: name ?? `Особа ${++n}`, login: `teach${++n}`, password: 'secret-1' }); assert.equal(r.status, 200); return Object.assign(c, { id: r.body.id }); }
+async function person(role, name) { const c = client(), r = await c('POST', '/api/register', { role, name: name ?? `Особа ${++n}`, login: `teach${++n}`, password: 'secret-1', agree: true }); assert.equal(r.status, 200); return Object.assign(c, { id: r.body.id }); }
 const quiz = (...q) => ({ questions: q.map(([text, ...options]) => ({ q: text, options, correct: 0 })) });
 const act = async (t, body) => { const r = await t('POST', '/api/activities', { title: 'Вправа', subject: 'Математика', type: 'quiz', content: quiz(['2 + 2', '4', '5']), ...body }); assert.equal(r.status, 200, r.body.error); return r.body.id; };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -34,13 +34,13 @@ test('список учнів: номери й табуляція прибира
 });
 test('картки: логіни не повторюються, за карткою можна увійти, чужий клас закрито', async () => {
   const t = await person('teacher'), other = await person('teacher'), cls = (await t('POST', '/api/classes', { name: '3-А' })).body;
-  const r = await t('POST', `/api/classes/${cls.id}/students`, { names: ['1. Бондар Софія', 'Бондар Степан', 'Ткач Назар'] });
+  const r = await t('POST', `/api/classes/${cls.id}/students`, { names: ['1. Бондар Софія', 'Бондар Степан', 'Ткач Назар'], agree: true });
   assert.equal(r.status, 200, r.body.error); assert.deepEqual(r.body.cards.map((c) => c.login), ['bondar.s', 'bondar.s2', 'tkach.n']);
   const s = client(), me = await s('POST', '/api/login', { login: 'bondar.s2', password: r.body.cards[1].password });
   assert.equal(me.body.name, 'Бондар Степан'); assert.equal((await s('GET', '/api/my')).body.classes[0].name, '3-А');
   for (const [m, p, b] of [['POST', 'students', { names: ['Хтось Інший'] }], ['POST', 'cards', { students: [me.body.id] }], ['PATCH', `students/${me.body.id}`, { name: 'Х' }]]) assert.equal((await other(m, `/api/classes/${cls.id}/${p}`, b)).status, 404);
-  assert.equal((await t('POST', `/api/classes/${cls.id}/students`, { names: [' ', '12'] })).status, 400);
-  assert.equal((await t('POST', `/api/classes/${cls.id}/students`, { names: Array(61).fill('Учень Новий') })).status, 400);
+  assert.equal((await t('POST', `/api/classes/${cls.id}/students`, { names: [' ', '12'], agree: true })).status, 400);
+  assert.equal((await t('POST', `/api/classes/${cls.id}/students`, { names: Array(61).fill('Учень Новий'), agree: true })).status, 400);
   // Нова картка скасовує старий пароль лише обраному учневі.
   const again = (await t('POST', `/api/classes/${cls.id}/cards`, { students: [me.body.id] })).body.cards;
   assert.equal(again.length, 1); assert.equal((await s('GET', '/api/my')).status, 401);

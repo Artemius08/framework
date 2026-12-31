@@ -2,7 +2,7 @@
 import { $, lang } from './i18n.js';
 import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, rich, pl, vacant, saveCsv } from './ui.js';
 import { rank, phrase, ticks } from './arrange.js';
-import { gate, nameField, nameKey, siteBase, isLocal, localNote } from './share.js';
+import { gate, nameField, dataNote, nameKey, siteBase, isLocal, localNote } from './share.js';
 import { learnNames, isPic, isOwn, bare, named } from './pics.js';
 import { airOf, effect } from './stage.js';
 import { bgStyle } from './looks.js';
@@ -105,7 +105,7 @@ export async function host(code) {
 
 // ── Учень ──
 export function join(code) {
-  return gate({ bg: 'space' }, $('Гра з класом'), $('Код гри показано на великому екрані'), [field($('Код гри'), h('input', { name: 'code', inputmode: 'numeric', maxlength: 7, autocomplete: 'off', class: 'codein', value: code ?? '' })), field($('Ім’я'), nameField(24))], $('Приєднатися'), async (d) => {
+  return gate({ bg: 'space' }, $('Гра з класом'), $('Код гри показано на великому екрані'), [field($('Код гри'), h('input', { name: 'code', inputmode: 'numeric', maxlength: 7, autocomplete: 'off', class: 'codein', value: code ?? '' })), field($('Ім’я'), nameField(24)), dataNote()], $('Приєднатися'), async (d) => {
     const r = await post('/live/join', d);
     try { localStorage.setItem(nameKey, d.name.trim()); } catch { /* приватний режим */ }
     go(`/gp/${r.token}`);

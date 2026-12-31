@@ -42,9 +42,12 @@ export function gate(look, title, sub, fields, submit, onsubmit) {
 }
 export const nameField = (max) => h('input', { name: 'name', maxlength: max, autocomplete: 'name', value: remembered() });
 
+/** Під полем з іменем: дитині без кабінету досить самого імені. */
+export const dataNote = () => h('p', { class: 'small soft' }, $('Прізвище писати не обов’язково: досить імені. Що зберігає сайт: '), link($('приватність'), '/privacy'));
+
 export async function open(code) {
   const a = await get(`/share/${code}`);
-  return gate(a.look, a.title, $`${pl(a.items, $('завдання'), $('завдання'), $('завдань'))}. Реєстрація не потрібна`, field($('Прізвище та ім’я'), nameField(60), a.board ? $('Учитель побачить його повністю, інші учні в таблиці результатів — скорочено: Софія Б.') : $('Його побачить учитель поруч із результатом')), $('Почати'),
+  return gate(a.look, a.title, $`${pl(a.items, $('завдання'), $('завдання'), $('завдань'))}. Реєстрація не потрібна`, [field($('Прізвище та ім’я'), nameField(60), a.board ? $('Учитель побачить його повністю, інші учні в таблиці результатів — скорочено: Софія Б.') : $('Його побачить учитель поруч із результатом')), dataNote()], $('Почати'),
     async ({ name }) => { const r = await post(`/share/${code}/start`, { name }); remember(name.trim()); go(`/r/${r.token}`); });
 }
 /** Таблиця результатів під вправою, пройденою за посиланням. */

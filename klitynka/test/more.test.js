@@ -24,7 +24,7 @@ function client() {
   };
 }
 let n = 0;
-async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `more${n}`, password: 'secret-1' }); assert.equal(r.status, 200); return Object.assign(c, { id: r.body.id }); }
+async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `more${n}`, password: 'secret-1', agree: true }); assert.equal(r.status, 200); return Object.assign(c, { id: r.body.id }); }
 const quiz = (...q) => ({ questions: q.map(([text, ...options]) => ({ q: text, options, correct: 0 })) });
 async function levelled() {
   const t = await person('teacher'), a = await person('student'), b = await person('student'), cls = (await t('POST', '/api/classes', { name: '3-Б' })).body;

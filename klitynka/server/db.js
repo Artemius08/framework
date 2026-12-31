@@ -124,6 +124,8 @@ export function openDb(file) {
   add('activities', 'published', 'INTEGER');
   add('activities', 'taken', 'INTEGER NOT NULL DEFAULT 0');
   // Хто створив обліковий запис учня списком: цей учитель може виправити ім’я.
+  // consent — коли підтверджено згоду батьків: сам учень під час реєстрації або вчитель, який додав його списком.
+  add('users', 'consent', 'INTEGER');
   add('users', 'made_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
   for (const name of ['email', 'lang', 'scale', 'plan']) add('users', name);
   // plan_until — до якого дня діє повний тариф (порожньо — без кінця), wants — коли вчитель попросив його ввімкнути.

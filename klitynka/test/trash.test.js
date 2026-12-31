@@ -17,7 +17,7 @@ const client = () => {
   };
 };
 let n = 0;
-async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `trash${n}`, password: 'secret-1' }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id }); }
+async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `trash${n}`, password: 'secret-1', agree: true }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id }); }
 const content = { questions: [{ q: '2 + 2', options: ['4', '5'], correct: 0 }, { q: '3 + 3', options: ['6', '7'], correct: 0 }] };
 const TABLES = ['classes', 'members', 'activities', 'assignments', 'attempts', 'answers', 'comments', 'drills', 'badges', 'weeks', 'runs'];
 const all = (t) => db.raw.prepare(`SELECT * FROM ${t}`).all().map((x) => JSON.stringify(x)).sort();

@@ -1,7 +1,7 @@
 // Добірка: уся папка вправ одним посиланням. Учень пише ім’я один раз і проходить вправи одну за одною.
 import { $ } from './i18n.js';
 import { h, link, btn, get, post, api, field, modal, toast, refresh, picture, pl, mark, stars, isKid, head, empty, vacant, dateTime, cell, gradeText, kindOf, saveCsv } from './ui.js';
-import { gate, nameField, remember, siteBase, isLocal, localNote, sendLinks, copy, startKit, visitIn, forgetVisit } from './share.js';
+import { gate, nameField, dataNote, remember, siteBase, isLocal, localNote, sendLinks, copy, startKit, visitIn, forgetVisit } from './share.js';
 import { qr } from './qr.js';
 import { setScale } from './scale.js';
 import { effect } from './stage.js';
@@ -12,7 +12,7 @@ export async function kitPage(code) {
   const visit = visitIn(code), k = await get(`/kit/${code}${visit ? `?visit=${visit}` : ''}`); setScale(k.scale);
   if (!k.items.length) return h('div', { class: 'page' }, empty(k.title, $('У цій добірці поки немає вправ. Зазирніть пізніше.'), link($('Інші вправи'), '/training', 'btn main')));
   const kid = k.items.every((a) => isKid(a.type)), done = k.items.filter((a) => a.mine?.state === 'done'), next = k.items.find((a) => a.mine?.state !== 'done');
-  if (!k.name) return gate(k.items[0].look, k.title, $`${pl(k.items.length, $('вправа'), $('вправи'), $('вправ'))}. Реєстрація не потрібна`, field($('Прізвище та ім’я'), nameField(60), $('Напишіть один раз: учитель побачить результати всіх вправ разом')), $('Почати'),
+  if (!k.name) return gate(k.items[0].look, k.title, $`${pl(k.items.length, $('вправа'), $('вправи'), $('вправ'))}. Реєстрація не потрібна`, [field($('Прізвище та ім’я'), nameField(60), $('Напишіть один раз: учитель побачить результати всіх вправ разом')), dataNote()], $('Почати'),
     async ({ name }) => { await startKit(code, k.items[0].id, name); remember(name.trim()); });
   const start = (a) => startKit(code, a.id).catch((e) => toast(e.message)), all = done.length === k.items.length;
   const tile = (a, i) => {

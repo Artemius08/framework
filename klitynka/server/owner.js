@@ -10,7 +10,7 @@ import { cleanLook } from '../public/js/looks.js';
 
 const DAY = 864e5;
 /** Що власник розповідає про себе на сторінках «Тарифи», «Приватність» і «Умови». */
-const ABOUT = [['operator', 120], ['contact', 120], ['price', 80]];
+const ABOUT = [['operator', 120], ['contact', 120], ['host', 120], ['price', 80]];
 export function mountOwner({ on, db, fail, free, backups, base, mail, voice, problems, maxReports }) {
   const owner = (method, path, fn) => on('teacher', method, path, (ctx, ...a) => { if (!ctx.user.owner) fail(403, $('Немає доступу')); return fn(ctx, ...a); });
   const count = (sql, ...p) => db.get(sql, ...p).n;
@@ -22,7 +22,7 @@ export function mountOwner({ on, db, fail, free, backups, base, mail, voice, pro
       fresh: count("SELECT COUNT(*) n FROM users WHERE role = 'teacher' AND created > ?", week), works: count('SELECT COUNT(*) n FROM attempts WHERE finished > ?', week) + count('SELECT COUNT(*) n FROM runs WHERE finished > ?', week),
       active: count('SELECT COUNT(DISTINCT c.teacher_id) n FROM attempts t JOIN assignments a ON a.id = t.assignment_id JOIN classes c ON c.id = a.class_id WHERE t.started > ?', week),
       shared: count('SELECT COUNT(*) n FROM activities WHERE published IS NOT NULL'), files: count('SELECT COALESCE(SUM(size), 0) n FROM files'),
-      limits: setting(db, 'limits') === '1', free: FREE, mail: !!mail, address: base, backups: backups?.list() ?? null, disk: { free: Number.isFinite(free()) ? free() : null, low: free() < keepFree(), short: !!backups?.short(), failed: !!backups?.failed() }, offsite: backups?.offsite ?? null, about: Object.fromEntries(ABOUT.map(([k]) => [k, setting(db, k)])),
+      limits: setting(db, 'limits') === '1', free: FREE, mail: !!mail, address: base, backups: backups?.list() ?? null, disk: { free: Number.isFinite(free()) ? free() : null, low: free() < keepFree(), short: !!backups?.short(), failed: !!backups?.failed() }, offsite: backups?.offsite ?? null, about: Object.fromEntries(ABOUT.map(([k]) => [k, setting(db, k) ?? (k === 'host' ? process.env.HOSTED_BY || null : null)])),
       wants: db.all('SELECT id, name, login, email, wants, (SELECT COUNT(*) FROM activities WHERE teacher_id = users.id) activities FROM users WHERE wants IS NOT NULL ORDER BY wants'), voice: voice?.state() ?? { on: false }, problems: problems.list(),
       reports: db.all(`SELECT a.id, a.title, a.subject, a.type, a.vetted, u.name author, u.login, u.id author_id, COUNT(*) n FROM reports r JOIN activities a ON a.id = r.activity_id JOIN users u ON u.id = a.teacher_id
         WHERE a.published IS NOT NULL GROUP BY a.id ORDER BY n DESC, MAX(r.created) DESC LIMIT 100`).map((a) => ({ ...a, hidden: !a.vetted && a.n >= maxReports, reasons: db.all('SELECT reason, created FROM reports WHERE activity_id = ? ORDER BY created DESC LIMIT 10', a.id) })),

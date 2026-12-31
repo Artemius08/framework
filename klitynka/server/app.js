@@ -116,13 +116,14 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     // Цілий клас може реєструватися з однієї адреси, а от сотні кабінетів за десять хвилин створює лише програма.
     throttle(`new|${ipOf(ctx.req)}`, 150)();
     if (role !== 'teacher' && role !== 'student') fail(400, $('Оберіть роль'));
+    if (role === 'student' && ctx.body.agree !== true) fail(400, $('Позначте, що батьки згодні або тобі вже є 18'));
     const n = cleanText(name, $('Ім’я'), 80);
     const l = String(login ?? '').trim().toLowerCase();
     if (!/^[a-z0-9._@-]{3,60}$/.test(l)) fail(400, $('Логін: 3–60 латинських літер, цифр або знаків . _ - @'));
     const email = role === 'teacher' ? emailInput(ctx.body.email) : null;
     const hash = await hashPassword(password(p, { role, login: l }));
     if (db.get('SELECT 1 FROM users WHERE login = ?', l)) fail(409, $('Такий логін уже зайнятий'));
-    const id = db.insert('INSERT INTO users (role,name,login,pass,created,email,lang,scale) VALUES (?,?,?,?,?,?,?,?)', role, n, l, hash, Date.now(), email, lang(), role === 'teacher' && lang() !== 'uk' ? '100' : null);
+    const id = db.insert('INSERT INTO users (role,name,login,pass,created,email,lang,scale,consent) VALUES (?,?,?,?,?,?,?,?,?)', role, n, l, hash, Date.now(), email, lang(), role === 'teacher' && lang() !== 'uk' ? '100' : null, role === 'student' ? Date.now() : null);
     startSession(ctx, id);
     return publicUser(db.get('SELECT * FROM users WHERE id = ?', id));
   });
@@ -194,6 +195,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'POST', '/api/classes/:id/students', async (ctx, id) => {
     const c = ownClass(ctx, id), names = parseNames(Array.isArray(ctx.body.names) ? ctx.body.names.slice(0, ROSTER.once + 1).join('\n') : '');
     if (!names.length) fail(400, $('Впишіть хоча б одного учня'));
+    if (ctx.body.agree !== true) fail(400, $('Позначте, що маєте згоду батьків або вписали ініціали'));
     if (names.length > ROSTER.once) fail(400, $`За один раз можна додати не більше ${ROSTER.once} учнів`);
     const long = names.find((n) => n.length > ROSTER.name); if (long) fail(400, $`Задовге ім’я: «${long.slice(0, 40)}…»`);
     const room = () => { if (db.get('SELECT COUNT(*) n FROM members WHERE class_id = ?', c.id).n + names.length > ROSTER.total) fail(409, $`У класі може бути не більше ${ROSTER.total} учнів`); };
@@ -202,7 +204,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     return { cards: db.whole(() => { room(); return made.map(({ name, password, hash }) => {
       const base = loginBase(name); let login = base;
       for (let k = 2; db.get('SELECT 1 FROM users WHERE login = ?', login); k++) login = `${base}${k}`;
-      const uid = db.insert("INSERT INTO users (role,name,login,pass,created,made_by,lang) VALUES ('student',?,?,?,?,?,?)", name, login, hash, Date.now(), ctx.user.id, ctx.user.lang);
+      const uid = db.insert("INSERT INTO users (role,name,login,pass,created,made_by,lang,consent) VALUES ('student',?,?,?,?,?,?,?)", name, login, hash, Date.now(), ctx.user.id, ctx.user.lang, Date.now());
       db.run('INSERT INTO members VALUES (?,?,?)', ownClass(ctx, c.id).id, uid, Date.now());
       return { id: uid, name, login, password };
     }); }) };

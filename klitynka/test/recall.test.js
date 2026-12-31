@@ -20,7 +20,7 @@ const client = () => {
   };
 };
 let n = 0;
-async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `recall${n}`, password: 'secret-1' }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id }); }
+async function person(role) { const c = client(), r = await c('POST', '/api/register', { role, name: `Особа ${++n}`, login: `recall${n}`, password: 'secret-1', agree: true }); assert.equal(r.status, 200, r.body.error); return Object.assign(c, { id: r.body.id }); }
 const quiz = (name, k) => ({ questions: Array.from({ length: k }, (_, i) => ({ q: `${name}: ${i} + 1`, options: [String(i + 1), 'ні'], correct: 0 })) });
 
 /** Клас і учень, який здав дві роботи; wrong — номери пунктів першої з помилкою. */

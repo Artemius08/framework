@@ -12,7 +12,7 @@ const base = `http://localhost:${srv.address().port}`;
 test.after(() => { srv.closeAllConnections(); srv.close(); });
 let n = 0;
 async function person(role) {
-  const r = await fetch(`${base}/api/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, name: 'Ім’я', login: `file${++n}`, password: 'secret-1' }) });
+  const r = await fetch(`${base}/api/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role, name: 'Ім’я', login: `file${++n}`, password: 'secret-1', agree: true }) });
   const cookie = r.headers.get('set-cookie').split(';')[0];
   const call = (method, path, body, headers = {}) => fetch(base + path, { method, headers: { cookie, ...(body && !Buffer.isBuffer(body) && { 'Content-Type': 'application/json' }), ...headers }, body: Buffer.isBuffer(body) ? body : body && JSON.stringify(body) });
   call.json = async (...a) => (await call(...a)).json();

@@ -24,6 +24,8 @@ services:
         value: "1"
       - key: BEHIND_CLOUDFLARE
         value: "1"
+      - key: HOSTED_BY
+        value: Render, сервер у Франкфурті (Німеччина)
       - key: DB_FILE
         value: /data/klitynka.db
       - key: BACKUP_KEEP

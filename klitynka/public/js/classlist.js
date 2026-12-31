@@ -12,14 +12,16 @@ const show = (cls, cards) => { ready = { cls: String(cls), cards }; go(`/classes
 export function rosterDialog(cls, students) {
   const have = new Set(students.map((s) => s.name.toLowerCase()));
   const input = h('textarea', { rows: 10, placeholder: $('Бондар Софія\nГнатюк Марко\nІванчук Дарина'), oninput: () => draw() }), info = h('p', { class: 'small', 'aria-live': 'polite' });
+  const agree = h('input', { type: 'checkbox' });
   const draw = () => {
     const names = parseNames(input.value), same = names.filter((n, i) => have.has(n.toLowerCase()) || names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) !== i);
     info.replaceChildren(names.length ? h('b', null, $`Буде додано: ${pl(names.length, $('учень'), $('учні'), $('учнів'))}.`) : '', names.length > ROSTER.once ? $` За один раз можна не більше ${ROSTER.once}.` : '',
       same.length ? h('span', { class: 'tag warn', style: 'margin-left:8px' }, $`Повторюється: ${same.slice(0, 3).join(', ')}${same.length > 3 ? $(' та інші') : ''}`) : '');
   };
   modal($('Додати учнів списком'), h('div', { class: 'stack' }, field($('Прізвище та ім’я, кожен учень з нового рядка'), input, $('Можна вставити стовпчик з Excel або Word. Номери приберуться самі.')), info,
-    h('p', { class: 'small soft' }, $('Сайт придумає кожному логін і пароль та підготує картки для друку. Учням не треба реєструватися.'))), {
-    ok: $('Створити й показати картки'), onok: async () => { const names = parseNames(input.value); show(cls.id, (await post(`/classes/${cls.id}/students`, { names })).cards); },
+    h('p', { class: 'small soft' }, $('Сайт придумає кожному логін і пароль та підготує картки для друку. Учням не треба реєструватися.')),
+    h('label', { class: 'check' }, agree, h('span', null, $('Я маю згоду батьків (або самих учнів, якщо їм уже є 18) або вписую ініціали чи прізвиська замість імен'), h('br'), h('span', { class: 'small soft' }, link($('Що зберігає сайт про учнів'), '/privacy'))))), {
+    ok: $('Створити й показати картки'), onok: async () => { const names = parseNames(input.value); show(cls.id, (await post(`/classes/${cls.id}/students`, { names, agree: agree.checked })).cards); },
   });
 }
 export function cardsDialog(cls, students) {
