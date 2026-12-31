@@ -72,7 +72,7 @@ const RESEARCH = {
 const built = id => s => s.b[id] ? 1 : 0;
 const QUESTS = [
   { id: 'fill', name: 'Заселити пташник №1', goal: 1, val: s => s.stats.fills, xp: 60, pay: 0, tip: 'Натисніть «Заселити» над пташником. Курчат привезуть із ринку.' },
-  { id: 'feed', name: 'Купити 15 т корму', goal: 15, val: s => s.stats.feedBought, xp: 60, pay: 0, open: 'market', tip: 'Без корму птиця не росте. Відкрийте «Ринок» і купіть корм.' },
+  { id: 'feed', name: 'Купити 10 т корму', goal: 10, val: s => s.stats.feedBought && birds(s) && s.feed >= flockFeed(s) ? 10 : s.stats.feedBought, xp: 60, pay: 0, open: 'market', tip: 'Без корму птиця не росте. Відкрийте «Ринок» і купіть корм.' },
   { id: 'care', name: 'Двічі доглянути птицю', goal: 2, val: s => has(s, 'auto') || s.stats.ships ? 2 : s.stats.care, xp: 50, pay: 10e3, tip: 'Над пташником з’являються сині кнопки догляду. Птиця росте швидше.' },
   { id: 'live', name: 'Продати першу партію птиці', goal: 1, val: s => s.stats.ships, xp: 170, pay: 60e3, tip: 'Чекайте, поки птиця набере вагу. Час можна пришвидшити.' },
   { id: 'h2', name: 'Побудувати пташник №2', goal: 1, val: built('h2'), xp: 120, pay: 40e3, open: 'build', tip: 'Дві партії дають дохід частіше.' },
@@ -108,7 +108,7 @@ const ACHIEVEMENTS = [
 
 function fresh() {
   const s = {
-    v: 2, t: 8, money: 555e3, grain: 0, feed: 2, eggs: 0, chicks: 0, meat: 0, xp: 0, lvl: 1,
+    v: 2, t: 8, money: 300e3, grain: 0, feed: 2, eggs: 0, chicks: 0, meat: 0, xp: 0, lvl: 1,
     b: Object.fromEntries(Object.keys(BUILD).map(k => [k, k === 'h1' ? 1 : 0])),
     houses: Object.fromEntries(HOUSES.map(h => [h, { n: 0, p: 0, sick: false, rest: 0 }])),
     field: { g: 0, cut: 0, sown: false }, hatch: { n: 0, p: 0 }, kill: { n: 0, kg: 0 },
@@ -155,7 +155,10 @@ const spot = s => s.price.meat * .9 * (1 - s.glut);
 const livePrice = s => s.price.meat * .6 * (1 - s.glut * .6);
 const liveWorth = (s, h) => h.n * weight(s, h.p) * livePrice(s);
 const risk = s => clamp((1 - .15 * s.b.vet) * (has(s, 'vent') ? .5 : 1) * recipe(s).risk * (season(s) === 3 ? 1.5 : 1) * mod(s, 'risk'), 0, 5);
-const fillPlan = (s, id) => { const cap = houseCap(s.b[id]), own = Math.min(cap, Math.floor(s.chicks)), chick = s.price.chick * (s.stats.fills ? 1 : 1.8), can = Math.floor(Math.max(0, s.money) / chick), buy = Math.min(cap - own, can); return { n: own + buy, own, buy, cost: Math.round(buy * chick) }; };
+/* заселяємо лише стільки птиці, скільки вистачить грошей прогодувати до кінця, із запасом на утримання */
+const feedCost = s => s.b.mill ? s.price.grain + recipe(s).cost : feedPrice(s);
+const birdFeed = s => .0042 * feedCost(s) / recipe(s).grow * (has(s, 'feed') ? .9 : 1);
+const fillPlan = (s, id) => { const cap = houseCap(s.b[id]), first = !s.stats.fills, f = birdFeed(s) * (first ? .65 : 1), chick = s.price.chick * (first ? 1.8 : 1), room = Math.max(0, s.money + (s.feed - flockFeed(s)) * feedCost(s) - upkeep(s) * 3), own = Math.max(0, Math.min(cap, Math.floor(s.chicks), Math.floor(room / f))), buy = Math.max(0, Math.min(cap - own, Math.floor((room - own * f) / (chick + f)))); return { n: own + buy, own, buy, cap, cost: Math.round(buy * chick) }; };
 /* корм відпускають у борг під заставу птиці, тож партію завжди можна догодувати */
 const feedCredit = s => birds(s) * 65;
 /* скільки корму ще з'їсть нинішня птиця до повної ваги */
@@ -211,7 +214,7 @@ const ACT = {
   fill(s, id) {
     const h = s.houses[id];
     if (!s.b[id]) return 'Пташник ще не збудовано'; if (h.n) return 'Пташник зайнятий'; if (h.rest > 0) return 'Триває прибирання';
-    const p = fillPlan(s, id); if (p.n < 500) return 'Бракує грошей на курчат';
+    const p = fillPlan(s, id); if (p.n < 500) return 'Бракує грошей на курчат і корм для них';
     if (p.cost) cash(s, 'Курчата', -p.cost); s.chicks -= p.own;
     /* перша партія вже підрощена, щоб не чекати повний цикл */
     s.houses[id] = { n: p.n, p: s.stats.fills ? 0 : .5, sick: false, rest: 0 }; s.stats.fills++; s.careIn = Math.min(s.careIn, 9); note('fill', id);
@@ -274,7 +277,7 @@ const ACT = {
   },
   loan(s) { if (s.loan) return 'Спершу поверніть попередній кредит'; const n = 150e3 + 100e3 * s.lvl; cash(s, 'Кредит', n); s.loan = n; },
   repay(s) { if (!s.loan) return 'Кредиту немає'; const e = pay(s, 'Кредит', s.loan); if (e) return e; s.loan = 0; },
-  aid(s) { if (!canAid(s)) return 'Дотація зараз недоступна'; cash(s, 'Дотація', 300e3 - s.money); s.aid = s.t + 15 * DAY; event(s, 'ok', 'Державна дотація', 'Кошти на нову партію птиці'); }
+  aid(s) { if (!canAid(s)) return 'Дотація зараз недоступна'; cash(s, 'Дотація', 300e3 - s.money); s.aid = s.t + 8 * DAY; event(s, 'ok', 'Державна дотація', 'Кошти на нову партію птиці'); }
 };
 
 /* ---------- Події з вибором. Останній варіант безкоштовний: він настає сам, якщо не відповісти за добу. ---------- */
@@ -397,6 +400,7 @@ function newDay(s) {
   s.glut *= .72;
   if (s.t > 8 * DAY && Math.random() < .5) { s.news.unshift(pick(NEWS)(s)); s.news.length = Math.min(3, s.news.length); }
   if (Math.floor(s.t / DAY) % SEASON_DAYS === 0) event(s, 'star', SEASONS[season(s)], 'Почалася нова пора року');
+  if (canAid(s)) ACT.aid(s);   // з повного банкрутства завжди є вихід
 }
 
 function step(s, dt) {

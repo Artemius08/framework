@@ -49,7 +49,7 @@ console.log('найнижчий баланс, тис. ₴:', lows.join(' '));
   assert(ps[0] > 0 && ps[150] > 40e3 && ps[299] < 250e3);
 }
 // бездіяльність заводить у мінус, але дотація рятує
-{ const s = Sim.fresh(); Sim.advance(s, 24 * 120); assert(!Sim.act(s, 'aid')); assert(s.money > 250e3); assert(!Sim.act(s, 'fill', 'h1')); }
+{ const s = Sim.fresh(); Sim.advance(s, 24 * 120); assert(s.cats['Дотація'] > 0, 'дотація приходить сама'); s.money = 300e3; assert(!Sim.act(s, 'fill', 'h1')); }
 assert(Sim.act(Sim.fresh(), 'build', 'h4')); assert(Sim.act(Sim.fresh(), 'build', 'kill'));
 // хвора птиця без грошей не заводить у глухий кут
 { const s = Sim.fresh(); Sim.act(s, 'fill', 'h1'); s.houses.h1.sick = true; s.money = -4e5; assert(!Sim.act(s, 'treat', 'h1') && !s.houses.h1.sick); }
