@@ -110,6 +110,8 @@ async function render() {
   } catch (e) {
     if (e.status === 401 && user) { ready(); setUser(null); wanted.page = shown; go('/login'); return; }
     view = h('div', { class: 'page' }, vacant('sea', '⚓', $('Не вдалося відкрити сторінку'), e.message, btn($('Спробувати ще раз'), refresh, 'main')));
+    // Інтернет повернувся: сторінка відкривається сама, якщо її досі чекають.
+    const failed = view; if (!navigator.onLine) addEventListener('online', () => setTimeout(() => failed.isConnected && refresh(), 300), { once: true });
     if (!e.status && e.status !== 0) { console.error(e); oops(e); }
   }
   ready();

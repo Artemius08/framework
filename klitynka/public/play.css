@@ -652,6 +652,8 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 
 @container (max-width:700px){}
 .pt.wordy .pt-pot.pt-pot b{font-size:clamp(.84rem,1.2vw,1.05rem);padding-inline:9px}
+/* Чотири банки в ряд на телефоні: слово на кшталт «комахи» лишається цілим. */
+@container (max-width:700px){.pt.n4:not(.wordy) .pt-pot b{padding-inline:4px;font-size:clamp(.8rem,4.5cqw,1.05rem)}.pt.pt.mid .pt-pots{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){.page.page.slim:has(.stage)>.head h1{font-size:.92rem;line-height:1.25}}
 /* Відповіді у світі: таблички висять над дверима, тож кнопки лишаються справжніми кнопками. */
 .stage.gated.gated.w3-soon{padding-bottom:clamp(270px,47vh,560px)}.zen .stage.stage.gated.w3-soon{padding-bottom:clamp(250px,50dvh,620px)}.stage.gated{align-content:start}
@@ -709,8 +711,13 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 
 .settled .l-digits b,.settled .l-who li:not(:last-child) button{animation:none}
 /* Кнопки ведучого завжди на екрані: із 30 учнями «Почати гру» ховалася під низом. */
-.live-host .l-bar{position:sticky;bottom:12px;z-index:4}
+@media(min-height:560px){.live-host:not(.teams) .l-bar{position:sticky;bottom:12px;z-index:4}}
 .live-host{overflow:clip}
 /* Герої внизу сцени: пояснення відповіді не має їх закривати. */
 @media(min-width:701px){.stage.scenic.landed{padding-bottom:158px}}@media(min-width:900px) and (min-height:640px){.stage.scenic.landed{padding-bottom:178px}}@media(min-width:900px) and (min-height:860px){.stage.scenic.landed{padding-bottom:222px}}@media(min-width:1500px) and (min-height:1000px){.stage.scenic.landed{padding-bottom:264px}}
 @media(max-width:700px){.stage.scenic.landed:has(.why){padding-bottom:128px}}
+/* Невисокий телефон (Safari з панелями): варіанти щільніші, щоб герой унизу лишався на екрані. */
+@media(max-width:700px) and (max-height:760px){.stage:is(.w3-soon,.landed) .airy:not(.kid) .opts{gap:6px}.stage:is(.w3-soon,.landed) .airy:not(.kid) .opt{min-height:54px;padding-block:6px}.stage:is(.w3-soon,.landed) .airy .q{margin-bottom:10px}}
+/* Телефон боком: таймер, серця й бали праворуч широкі, тож запитання стає між ними й лічильником. */
+@media(orientation:landscape) and (max-height:500px){.hud.busy .cells i{display:none}.hud.busy .cells:before{content:attr(data-n);font-weight:750;padding:0 4px;white-space:nowrap}
+  .stage:has(>.hud.busy .hearts:not(:empty)) .play.play :is(.q,.askrow){max-width:min(100%,calc((100vw - 450px)/var(--z,1)));translate:calc(-87px/var(--z,1)) 0}}

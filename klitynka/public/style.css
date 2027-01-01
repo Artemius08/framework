@@ -836,3 +836,7 @@ input{text-overflow:ellipsis}
 @media(max-width:360px){.catalog .part{width:100%!important;flex-wrap:wrap}.nb.nb.nb h3{font-size:.86rem;letter-spacing:-.02em}}
 @media(max-width:360px){.whatsnew .head{flex-wrap:wrap!important;gap:4px 12px}.page:has(.stage)>.head>.row .btn.btn.btn{white-space:normal!important;padding-inline:8px;line-height:1.15;min-width:0}}
 @media(max-width:340px){.ranks li{font-size:.86rem;hyphens:auto}}
+/* Вузький телефон: кнопки конструктора в один рядок, щоб панель не з’їдала екран. */
+@media(max-width:380px){.teacher .sticky{gap:8px;padding-top:10px}.teacher .sticky .btn{flex:1 1 auto;padding-inline:8px;font-size:.92rem;min-width:0;white-space:nowrap}}
+/* Слово без пробілів (посилання чи довга назва) переноситься, а не розсовує сторінку. */
+.say-card h3,.meta>span,.paper :is(h1,h2,h3,p,li,b,td){overflow-wrap:anywhere;min-width:0}

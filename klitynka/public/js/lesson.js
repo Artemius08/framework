@@ -46,11 +46,12 @@ function wheel(user) {
   function draw() {
     list = names.list.map((n, i) => [n, i]).filter(([, i]) => !out.has(i));
     const n = list.length, step = 360 / (n || 1);
-    const size = Math.min(13, 420 / (n || 1) + 1.5, 118 / Math.max(5, ...list.map(([x]) => Math.min(x.length, 18))));
+    // Одне довге ім’я не зменшує решту більш ніж у півтора раза.
+    const fit = (len) => Math.min(13, 420 / (n || 1) + 1.5, 118 / Math.max(5, Math.min(len, 18))), least = fit(Math.max(0, ...list.map(([x]) => x.length)));
     const disc = s('g', { class: 'disc' }, list.map(([name], k) => {
       const color = TONES[(k + (k === n - 1 && k % TONES.length === 0 && n > 1 ? 1 : 0)) % TONES.length], a = step * (k + 0.5), [x, y] = at(a, n > 1 ? 93 : 0);
       return s('g', null, n === 1 ? s('circle', { r: 98, fill: color }) : s('path', { d: `M0 0L${at(step * k, 98)}A98 98 0 ${step > 180 ? 1 : 0} 1 ${at(step * (k + 1), 98)}Z`, fill: color }),
-        s('text', { x, y, 'font-size': size.toFixed(1), style: `text-anchor:${n > 1 ? 'end' : 'middle'}`, transform: n > 1 ? `rotate(${a - 90} ${x} ${y})` : null, fill: color === '#ffc531' || color === '#ff8a3d' ? '#16224f' : '#fff' }, name.length > 18 ? `${name.slice(0, 17)}…` : name));
+        s('text', { x, y, 'font-size': Math.min(fit(name.length), least * 1.5).toFixed(1), style: `text-anchor:${n > 1 ? 'end' : 'middle'}`, transform: n > 1 ? `rotate(${a - 90} ${x} ${y})` : null, fill: color === '#ffc531' || color === '#ff8a3d' ? '#16224f' : '#fff' }, name.length > 18 ? `${name.slice(0, 17)}…` : name));
     }));
     turn = 0;
     box.replaceChildren(s('svg', { viewBox: WHEEL_BOX, class: 'wheel', role: 'img', 'aria-label': $`Колесо, імен: ${n}` }, dressed(disc)));

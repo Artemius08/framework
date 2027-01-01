@@ -52,7 +52,7 @@ export async function teams(path, back) {
     playMusic(view.look.music);
     const race = h('div', { class: 't-race', role: 'list' }), box = h('div', { class: 't-game' });
     let turn = 0;
-    const loot = mix(Array.from({ length: total }, (_, k) => LOOT[k % LOOT.length])), owner = Array(total).fill(null), gone = new Set(), cols = innerWidth < 700 ? 3 : columns(total);
+    const loot = mix(Array.from({ length: total }, (_, k) => LOOT[k % LOOT.length])), owner = Array(total).fill(null), gone = new Set(), cols = total === 4 ? 2 : innerWidth < 700 ? 3 : columns(total);
     const near = (k) => [k % cols ? k - 1 : -1, (k + 1) % cols ? k + 1 : -1, k - cols, k + cols].filter((j) => j >= 0 && j < total);
     const drawRace = () => {
       const top = Math.max(POINTS * Math.ceil(total / team.length), ...team.map((t) => t.score));
