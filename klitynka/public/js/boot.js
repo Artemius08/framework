@@ -18,6 +18,8 @@
     if (waiting()) { waiting().className = 'boot stuck'; done = true; }
   }
   function slow() { say(en ? 'The page is taking a while' : 'Сторінка довго відкривається', en ? 'Check the internet connection and try again.' : 'Перевірте інтернет і спробуйте ще раз.', true); }
+  // iPhone збільшує сторінку від дотику до дрібного поля й не повертає її назад. Ця межа його зупиняє, а збільшити двома пальцями однаково можна.
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) document.querySelector('meta[name=viewport]').content += ', maximum-scale=1';
   var word = waiting() && waiting().querySelector('.sr'); if (word && en) word.textContent = 'Loading';
 
   if (!('noModule' in document.createElement('script')) || !Object.hasOwn || !Array.prototype.findLastIndex || !window.ResizeObserver) { old(); return; }

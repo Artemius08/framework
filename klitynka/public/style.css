@@ -23,6 +23,9 @@ h2{font-size:1.3rem;font-weight:700;letter-spacing:-.01em;line-height:1.3}
 h3{font-size:1rem;font-weight:650}
 a{color:var(--pen)}
 button,input,select,textarea{font:inherit;color:inherit}
+/* Телефон не має збільшувати сторінку ні від двох швидких дотиків, ні від дотику до поля: iPhone робить це, коли шрифт у полі менший за 16px. */
+:where(html,button,a,label,summary,input,select){touch-action:manipulation}
+@media(pointer:coarse){input,select,textarea{font-size:max(16px,1em)}}
 :focus-visible{outline:3px solid var(--pen);outline-offset:2px}
 main:focus{outline:none}
 .soft{color:var(--soft)}
