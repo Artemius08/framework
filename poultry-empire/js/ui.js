@@ -5,22 +5,14 @@ const $ = id => document.getElementById(id), KEY = 'chubatka-save-2', HPS = .6; 
 let S, speed = 1, ff = null, held = null, open = null, down = false, tab = 'deals', prefs = { sound: true, music: true, labels: 'pins' };
 try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem('chubatka-prefs')) }; } catch (e) { /* типові налаштування */ }
 
-/* ---------- Іконки ---------- */
+/* ---------- Іконки: об'ємні картинки з Blender (assets/ui) і кілька лінійних знаків ---------- */
 const ic = (d, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const P = {
-  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>', prod: '<path d="M3 21V11l5 3v-3l5 3V4h3v10h5v7zM7 17h2M12 17h2M17 17h1"/>', house: '<path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6"/>',
-  egg: '<path d="M12 3c4 0 7 6 7 10.5a7 7 0 0 1-14 0C5 9 8 3 12 3z"/>', feed: '<path d="M12 21V8M12 12c-4 0-6-2-6-5 4 0 6 2 6 5zM12 12c4 0 6-2 6-5-4 0-6 2-6 5zM12 18c-4 0-6-2-6-5 4 0 6 2 6 5zM12 18c4 0 6-2 6-5-4 0-6 2-6 5zM12 7c-2-2-2-3 0-5 2 2 2 3 0 5z"/>',
-  box: '<path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10M8 5l8 4"/>', doc: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7"/>', lab: '<path d="M9 3h6M10 3v6l-5 9c-1 2 0 3 2 3h10c2 0 3-1 2-3l-5-9V3M8 14h8"/>', fin: '<path d="M4 20v-5M9 20v-9M14 20V9M19 20V4"/>',
-  cup: '<path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3c0 4 2 5 4 5M17 6h4c0 4-2 5-4 5M12 15v4M8 20h8"/>', gear: '<circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M19 5l-2.8 2.8M7.8 16.2L5 19"/>', farm: '<path d="M3 21V10l6-5 6 5v11M3 21h18M15 12h6v9M7 21v-6h4v6M18 15v2"/>', build: '<path d="M14 6l4-3 4 4-3 4M16 8L5 19l-2-2L14 6M4 9l5-5 3 2-6 6z"/>', market: '<path d="M4 9l2-5h12l2 5M4 9v11h16V9M4 9c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M9 20v-5h6v5"/>', goal: '<path d="M5 21V4M5 5c5-3 8 3 14 0v9c-6 3-9-3-14 0"/>', plus: '<path d="M12 5v14M5 12h14"/>', silo: '<path d="M6 21V9l6-5 6 5v12zM6 12h12M6 16h12"/>', bird: '<path d="M4 10c4 3 6 2 8 0 1-3 2-5 5-5 2 0 3 2 3 4 0 6-3 9-8 9s-8-3-8-8zM20 8l2 1-2 1M10 18v3M14 18v3"/>', kill: '<path d="M4 21V9h9v12M13 13h7v8M4 21h16M7 13h3M7 17h3M7 9V5h3v4"/>', vet: '<path d="M9 4h6v5h5v6h-5v5H9v-5H4V9h5z"/>', fuel: '<path d="M5 21V4h9v17M4 21h11M7 8h5M14 11h3v6c0 2 3 2 3 0V9l-3-3"/>', pump: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>', next: '<path d="M4 5l7 7-7 7zM12 5l7 7-7 7zM21 5v14"/>', pause: '<path d="M8 5v14M16 5v14"/>'
-};
+const P = { plus: '<path d="M12 5v14M5 12h14"/>', pause: '<path d="M9 5v14M15 5v14"/>', next: '<path d="M4 5l7 7-7 7zM13 5l7 7-7 7z"/>', ok: '<path d="M5 13l5 5L20 7"/>' };
+const img = (n, c = '') => `<img class="im ${c}" src="assets/ui/${n}.webp" alt="" draggable="false" decoding="sync">`;
+/* портрет будівлі на потрібному рівні */
+const face = (id, l = S.b[id]) => id === 'field' ? img('grain', 'sm') : id === 'gate' ? img('truck', 'sm') : img(`b-${HOUSES.includes(id) ? 'house' : id}-${Sim.clamp(l, 1, MAXLVL)}`);
 const pic = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
-const RI = {
-  money: pic('<rect x="3" y="9" width="24" height="14" rx="2" fill="#2f9e5b"/><rect x="6" y="6" width="24" height="14" rx="2" fill="#55cd84"/><circle cx="18" cy="13" r="4" fill="#d9f7e4"/>'),
-  grain: pic('<g fill="#f0b63f"><ellipse cx="16" cy="6" rx="3" ry="5"/><ellipse cx="10" cy="13" rx="3" ry="5" transform="rotate(-30 10 13)"/><ellipse cx="22" cy="13" rx="3" ry="5" transform="rotate(30 22 13)"/><ellipse cx="10" cy="21" rx="3" ry="5" transform="rotate(-30 10 21)"/><ellipse cx="22" cy="21" rx="3" ry="5" transform="rotate(30 22 21)"/></g><path d="M16 10v20" stroke="#c98a1c" stroke-width="2"/>'),
-  feed: pic('<path d="M3 25c3-9 8-15 13-15s10 6 13 15z" fill="#c99455"/><path d="M8 25c2-6 5-10 8-10s4 4 4 10z" fill="#e3b87c"/>'), egg: pic('<path d="M16 3c6 0 10 9 10 15a10 10 0 0 1-20 0C6 12 10 3 16 3z" fill="#f6e3cb"/><path d="M10 18c0-5 2-9 5-11" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/>'),
-  bird: pic('<path d="M4 12c4 4 8 4 11 3 2-5 3-9 7-9s5 3 5 6c0 9-4 14-12 14S4 20 4 12z" fill="#fff"/><path d="M20 6c0-4 5-4 6 0" fill="#e23b2e"/><path d="M27 10l4 2-4 2z" fill="#f5a623"/><circle cx="23.5" cy="10" r="1.3" fill="#14222e"/><path d="M13 26v4M18 26v4" stroke="#f5a623" stroke-width="2"/>'),
-  meat: pic('<path d="M5 17C4 9 11 4 18 5s11 7 9 13-9 9-14 8-7-4-8-9z" fill="#e0685f"/><path d="M8 17c0-6 5-9 10-8s7 5 6 9-6 6-10 5-6-3-6-6z" fill="#f29a90"/><circle cx="19" cy="14" r="2.5" fill="#fff"/>')
-};
+const RI = { money: 'coin', bird: 'bird', feed: 'feed', grain: 'grain', egg: 'egg', meat: 'meat' };
 const WX = { sun: '<circle cx="16" cy="16" r="6.5" fill="#ffd23f"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M7 7l3 3M22 22l3 3M25 7l-3 3M10 22l-3 3" stroke="#ffd23f" stroke-width="2.5" stroke-linecap="round"/>', moon: '<path d="M21 4a12 12 0 1 0 7 17A11 11 0 0 1 21 4z" fill="#cfdcff"/>', cloud: '<path d="M8 24a6 6 0 0 1 0-12 8 8 0 0 1 15 1 5.5 5.5 0 0 1 1 11z" fill="#c8dbe8"/>' };
 WX.rain = WX.cloud + '<path d="M10 26l-1 4M16 26l-1 4M22 26l-1 4" stroke="#48aef7" stroke-width="2" stroke-linecap="round"/>'; WX.snow = WX.cloud + '<g fill="#fff"><circle cx="10" cy="28" r="1.5"/><circle cx="16" cy="29" r="1.5"/><circle cx="22" cy="28" r="1.5"/></g>';
 const WNAME = { sun: 'Ясно', cloud: 'Хмарно', rain: 'Дощ', snow: 'Сніг' };
@@ -31,9 +23,22 @@ const emb = w => `<span class="em" style="background:${BUYERS[w].color}">${ic(EM
 
 /* ---------- Звук: короткі синтезовані тони ---------- */
 const beep = (...n) => Music.beep(...n);
-function toast(t, c = '') { const d = document.createElement('div'); d.textContent = t; d.className = c; $('toasts').append(d); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => { d.classList.add('bye'); setTimeout(() => d.remove(), 220); }, 2700); }
+function toast(t, c = '', i = '') { const d = document.createElement('div'); if (i) d.innerHTML = img(i); d.append(t); d.className = c; $('toasts').append(d); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); setTimeout(() => { d.classList.add('bye'); setTimeout(() => d.remove(), 220); }, 2900); }
 
-const set = (el, h) => { if (el._h !== h) { const k = el.contains(document.activeElement) && document.activeElement.dataset.k; el._h = h; el.innerHTML = h; if (k) el.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); } };
+/* Оновлюємо лише те, що змінилося: картинки не миготять, смуги рухаються плавно, фокус не губиться. */
+function morph(a, b) {
+  for (let i = 0; i < b.childNodes.length; i++) {
+    const n = b.childNodes[i], o = a.childNodes[i];
+    if (!o) { a.append(...[...b.childNodes].slice(i).map(x => x.cloneNode(true))); break; }
+    if (o.nodeName !== n.nodeName || (o.dataset && o.dataset.k !== n.dataset.k)) { o.replaceWith(n.cloneNode(true)); continue; }
+    if (n.nodeType === 3) { if (o.data !== n.data) o.data = n.data; continue; }
+    for (const x of [...o.attributes]) if (!n.hasAttribute(x.name)) o.removeAttribute(x.name); for (const x of n.attributes) if (o.getAttribute(x.name) !== x.value) o.setAttribute(x.name, x.value);
+    morph(o, n);
+  }
+  while (a.childNodes.length > b.childNodes.length) a.lastChild.remove();
+}
+const tpl = document.createElement('template');
+const set = (el, h) => { if (el._h === h) return; const k = el.contains(document.activeElement) && document.activeElement.dataset.k; el._h = h; tpl.innerHTML = h; morph(el, tpl.content); if (k && document.activeElement.dataset.k !== k) el.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); };
 const btn = (act, arg, label, o = {}) => `<button class="${o.alt ? 'alt' : 'go'}${o.off ? ' off' : ''}${o.bad ? ' bad' : ''} ${o.c || ''}" data-act="${act}" data-arg="${arg ?? ''}" data-k="${act}-${arg ?? ''}">${label}</button>`;
 const bar = (v, c = '') => `<div class="bar ${c}"><i style="width:${Math.round(Sim.clamp(v, 0, 1) * 1000) / 10}%"></i></div>`;
 const kv = (a, b, c = '') => `<div class="kv"><span>${a}</span><b class="${c}">${b}</b></div>`;
@@ -60,21 +65,33 @@ const DETAIL = {
   lab: () => `<div class="row"><button class="go" data-open="lab" data-k="golab">${S.research.cur ? 'Триває: ' + RESEARCH[S.research.cur].name : 'Обрати дослідження'}</button></div>`
 };
 const pc = v => Math.round(v * 100) + '%';
-function upBtn(id) {
-  const l = S.b[id]; if (l >= MAXLVL) return '<p>Найвищий рівень.</p>';
-  const c = Sim.upCost(S, id), lk = Sim.lock(S, id);
-  return btn('build', id, `<div>${l ? `Покращити до рівня ${l + 1}` : 'Збудувати'}<span>${lk || (l ? 'Далі: ' : '') + BUILD[id].eff(l + 1)}</span></div><b>₴ ${short(c)}</b>`, { off: lk || S.money < c, c: 'up', alt: l && DETAIL[HOUSES.includes(id) ? 'house' : id](id).includes('class="go') });
+/* «місткість 14 000 кг» і «місткість 26 000 кг» -> місткість 14 000 → 26 000 кг */
+function step(a, b) {
+  const A = a.split(' '), B = b.split(' '), m = Math.min(A.length, B.length); let i = 0, j = 0; while (i < m && A[i] === B[i]) i++; while (j < m - i && A[A.length - 1 - j] === B[B.length - 1 - j]) j++;
+  const x = A.slice(i, A.length - j), y = B.slice(i, B.length - j); return x.length !== 1 || y.length !== 1 ? `<b>${b}</b>` : `${A.slice(0, i).join(' ')} ${x[0]} <em>→</em> <b>${y[0]}</b> ${A.slice(A.length - j).join(' ')}`;
 }
-const pips = l => `<span class="pips" aria-label="Рівень ${l} з 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</span>`;
-function card(id, brief) {
-  const l = S.b[id], b = BUILD[id];
-  return `<div class="c"><h3>${b.name}${l ? pips(l) : ''}</h3><p>${l ? 'Зараз: ' + b.eff(l) : b.why}</p>${l && !brief ? DETAIL[HOUSES.includes(id) ? 'house' : id](id) : ''}${upBtn(id)}</div>`;
+const price = (c, can) => `<b class="pr${can ? '' : ' no'}">${img('coin')}${short(c)}</b>`;
+function upBtn(id) {
+  const l = S.b[id]; if (l >= MAXLVL) return `<div class="max">${img('star')}Найвищий рівень</div>`;
+  const c = Sim.upCost(S, id), lk = Sim.lock(S, id);
+  return btn('build', id, lk ? `<span class="lk">${img('lock')}${lk}</span>` : `<span>${l ? 'Покращити' : 'Збудувати'}</span>${price(c, S.money >= c)}`, { off: lk || S.money < c, c: 'up', alt: !lk && l && open && open.startsWith('b:') && DETAIL[HOUSES.includes(id) ? 'house' : id](id).includes('class="go') });
+}
+const pips = l => `<span class="pips" role="img" aria-label="Рівень ${l} з 5">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= l ? 'on' : ''}"></i>`).join('')}</span>`;
+/* у списку будівництва */
+function card(id) {
+  const l = S.b[id], b = BUILD[id], lk = Sim.lock(S, id);
+  return `<div class="bc${lk ? ' lock' : ''}"><button class="pic" data-b="${id}" data-k="pc-${id}" aria-label="${b.name}">${face(id, l + 1)}${l ? `<i class="lv">Рів ${l}</i>` : ''}</button><div class="tx"><h3>${b.name}</h3>${l ? `<p class="st">${step(b.eff(l), b.eff(l + 1))}</p>` : `<p>${b.why}</p><p class="st"><b>${b.eff(1)}</b></p>`}${upBtn(id)}</div></div>`;
+}
+/* окреме вікно будівлі */
+function sheet(id) {
+  const l = S.b[id], b = BUILD[id], in_ = l ? DETAIL[HOUSES.includes(id) ? 'house' : id](id) : '';
+  return `<div class="hero">${face(id, l || 1)}${l ? pips(l) : ''}</div>${in_ ? `<div class="c">${in_}</div>` : ''}<div class="c"><h3>${l >= MAXLVL ? 'Максимум' : l ? `Рівень ${l + 1}` : 'Нова будівля'}</h3>${l ? '' : `<p>${b.why}</p>`}<p class="st">${l && l < MAXLVL ? step(b.eff(l), b.eff(l + 1)) : `<b>${b.eff(Math.max(1, l))}</b>`}</p>${upBtn(id)}</div>`;
 }
 const autoBox = (k, t) => `<button class="tg ${S.auto[k] ? 'on' : ''}" role="switch" aria-checked="${S.auto[k]}" data-act="auto" data-arg="${k}" data-k="au-${k}"><span>${t}</span><i></i></button>`;
 
 /* ---------- Стан будівлі одним рядком: [текст, прогрес, колір, тривога] ---------- */
-const BI = { field: 'feed', elev: 'silo', mill: 'prod', parent: 'bird', hatch: 'egg', kill: 'kill', store: 'box', vet: 'vet', fuel: 'fuel', pump: 'pump', lab: 'lab', gate: 'doc' };
-const icon = id => ic(P[BI[id] || 'house']);
+const BI = { field: 'grain', elev: 'grain', mill: 'feed', parent: 'egg', hatch: 'chick', kill: 'meat', store: 'truck', vet: 'cross', fuel: 'fuel', pump: 'drop', lab: 'lab', gate: 'truck' };
+const icon = id => img(BI[id] || 'bird');
 const ST = {
   field: () => S.field.cut ? ['Жнива', S.field.cut, 'gold'] : !S.field.sown ? ['Не засіяно', 0] : [`Достигло ${pc(S.field.g)}`, S.field.g, 'gold'], elev: () => [`${fmt(S.grain)} / ${fmt(Sim.capGrain(S.b.elev))} т`, S.grain / Sim.capGrain(S.b.elev), 'gold'],
   mill: () => [`Корм ${fmt(S.feed)} т`, S.feed / Sim.feedCap(S)], parent: () => [`${fmt(Sim.eggRate(S) * DAY)} яєць/день`, 1], hatch: () => S.hatch.n ? [`Вивід через ${left((1 - S.hatch.p) * 48)}`, S.hatch.p] : ['Вільний', 0],
@@ -84,8 +101,8 @@ const ST = {
 };
 const state = id => ST[HOUSES.includes(id) ? 'house' : id](id), COL = { gold: 'var(--gold)', blue: 'var(--blue)' };
 const pin = (id, s, tag = 'span', at = '') => `<${tag} class="pin${s[3] ? ' warn' : ''}${s[1] ? '' : ' idle'}" style="--p:${Sim.clamp(s[1], 0, 1).toFixed(3)};--c:${s[3] ? 'var(--bad)' : COL[s[2]] || 'var(--go)'}" ${at}>${icon(id)}</${tag}>`;
-const AI = { fill: 'bird', live: 'market', ship: 'kill', treat: 'vet', sow: 'feed', harvest: 'feed', hatch: 'egg', care: 'bird' };
-const actBtn = a => `<button class="act${a.bad ? ' bad' : a.soft ? ' soft' : ''}" data-act="${a.act}" data-arg="${a.arg ?? ''}" data-k="${a.act}-${a.arg ?? ''}">${ic(P[AI[a.act]])}${a.label}</button>`;
+const AI = { fill: 'chick', live: 'coin', ship: 'meat', treat: 'cross', sow: 'grain', harvest: 'grain', hatch: 'egg', care: 'heart' };
+const actBtn = a => `<button class="act${a.bad ? ' bad' : a.soft ? ' soft' : ''}" data-act="${a.act}" data-arg="${a.arg ?? ''}" data-k="${a.act}-${a.arg ?? ''}">${img(AI[a.act])}${a.label}</button>`;
 
 /* ---------- Ринок ---------- */
 const trend = k => { const d = S.price[k] / S.old[k] - 1; return Math.abs(d) < .004 ? '' : `<span class="${d > 0 ? 'pos' : 'neg'}"> ${d > 0 ? '▲' : '▼'}</span>`; };
@@ -97,49 +114,78 @@ const GOODS = {
   bird: () => ['Жива птиця', `${dec(Sim.livePrice(S))} за кг`, 'Продається з картки пташника, від 1,3 кг', '', 'meat'],
   chick: () => ['Курчата', `${dec(S.price.chick)} за голову`, 'Привозять під час заселення, оплата з продажу партії', '', 'chick']
 };
-function goods(k, bare) { const g = GOODS[k](); return bare ? `<div class="row">${g[3]}</div>${g[5] || ''}` : `<div class="g">${RI[k === 'chick' ? 'bird' : k]}<b>${g[0]}</b><span class="pr">₴ ${g[1]}${trend(g[4])}</span><small>${g[2]}</small>${g[3] ? `<div class="row">${g[3]}</div>` : ''}</div>${g[5] || ''}`; }
+function goods(k, bare) { const g = GOODS[k](); return bare ? `<div class="row">${g[3]}</div>` : `<div class="c g"><div class="gi">${img(k)}</div><b>${g[0]}</b><span class="pr">₴ ${g[1]}${trend(g[4])}</span><small>${g[2]}</small>${g[3] ? `<div class="row">${g[3]}</div>` : ''}</div>`; }
 const dealRow = c => c.wait > 0 ? `<div class="d">${emb(c.who)}<b>${BUYERS[c.who].name}</b><small>Нова пропозиція через ${left(c.wait)}</small></div>` : `<div class="d">${emb(c.who)}<b>${BUYERS[c.who].name}${c.rush ? ' <mark>терміново</mark>' : ''}</b><small>${fmt(c.kg)} кг по ₴ ${c.price}, ще ${left(c.left)}</small>${btn('deal', c.id, 'Виконати', { off: S.meat < c.kg })}</div>`;
 const tabs = l => `<div class="tabs">${l.map(([k, n]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}" data-k="tb-${k}">${n}</button>`).join('')}</div>`;
+/* контракт як накладна: кому, скільки, що на складі, скільки заплатять */
+const hearts = n => `<span class="hearts" role="img" aria-label="Довіра ${Math.min(n, 10)} з 10">${[1, 2, 3, 4, 5].map(i => `<i style="--f:${Sim.clamp(n / 2 - i + 1, 0, 1) * 100}%"></i>`).join('')}</span>`;
+function order(c) {
+  const b = BUYERS[c.who], ok = S.meat >= c.kg, head = `<header style="background:${b.color}">${emb(c.who)}<h3>${b.name}</h3>${hearts(S.rep[c.who])}</header>`;
+  if (c.wait > 0) return `<div class="ord off">${head}<p>Нова пропозиція через ${left(c.wait)}</p></div>`;
+  return `<div class="ord">${head}<div class="in"><div class="gi">${img('meat')}</div><div><b>${fmt(Math.min(S.meat, c.kg))} / ${fmt(c.kg)} кг</b>${bar(S.meat / c.kg, ok ? '' : 'gold')}<small>₴ ${c.price} за кг, ще ${left(c.left)}${c.rush ? ' <mark>терміново</mark>' : ''}</small></div></div><div class="row">${btn('deal', c.id, `<span>Виконати</span>${price(Sim.dealPay(S, c) * 1.1 * (1 - Sim.fee(S)) - Sim.haul(S, c.kg), ok)}`, { off: !ok, c: 'up' })}${btn('skip', c.id, 'Відмовити', { alt: 1, c: 'sk' })}</div></div>`;
+}
 function dealsTab() {
-  if (!S.b.store) return `<div class="c"><h3>Контракти</h3><p>Торгові мережі купують м’ясо значно дорожче за гуртовий ринок. Щоб працювати з ними, потрібні склад і забійний комплекс.</p><div class="row"><button class="go" data-open="build" data-k="gob">До будівництва</button></div></div>`;
+  if (!S.b.store) return `<div class="c mid">${img('truck', 'xl')}<h3>Контракти ще закриті</h3><p>Торгові мережі купують м’ясо значно дорожче за гуртовий ринок. Потрібні склад і забійний комплекс.</p><div class="row"><button class="go" data-open="build" data-k="gob">До будівництва</button></div></div>`;
   const next = Object.values(BUYERS).filter(b => b.research ? !Sim.has(S, b.research) : S.lvl < b.lvl);
-  return `<div class="c">${kv('На складі', `${fmt(S.meat)} кг`)}${kv('Гуртова ціна для порівняння', `₴ ${dec(Sim.spot(S))} за кг`)}${autoBox('trade', 'Бригада продає сама')}<p>Якщо виконати контракт особисто, виручка на 10% більша.</p></div>` + S.contracts.map(c => `<div class="c">${dealRow(c)}${c.wait > 0 ? '' : kv('Після доставки й податків, з бонусом', '₴ ' + fmt(c.kg * c.price * 1.1 * (1 - Sim.fee(S)) - Sim.haul(S, c.kg)))}${kv('Довіра партнера', `${Math.min(S.rep[c.who], 10)} з 10`)}${bar(S.rep[c.who] / 10, 'gold')}${c.wait > 0 ? '' : `<div class="row">${btn('skip', c.id, 'Відмовитися, довіра −1', { alt: 1 })}</div>`}</div>`).join('') + next.map(b => `<div class="c"><h3>${b.name}</h3><p>${b.research ? 'Потрібен експортний сертифікат' : `З рівня ${b.lvl}`}</p></div>`).join('');
+  return S.contracts.map(order).join('') + `<div class="c">${kv('На складі', `${fmt(S.meat)} кг`)}${kv('Гуртова ціна для порівняння', `₴ ${dec(Sim.spot(S))} за кг`)}${autoBox('trade', 'Бригада продає сама')}<p>Особисто виконаний контракт дає на 10% більше. Відмова коштує одиницю довіри.</p></div>` + next.map(b => `<div class="c lockd">${img('lock')}<div><h3>${b.name}</h3><p>${b.research ? 'Потрібен експортний сертифікат' : `Відкриється на рівні ${b.lvl}`}</p></div></div>`).join('');
 }
 const questTip = q => q.id === 'live' && HOUSES.some(h => S.houses[h].p >= .97) ? 'Птиця набрала вагу. Натисніть «Продати» над пташником.' : q.tip || '';
 const goalNow = () => QUESTS.find(q => !S.quests.includes(q.id));
 /* наслідки подій, що діють зараз */
-const effects = () => S.mods.length ? `<div class="c"><h3>Діє зараз</h3>${S.mods.map(m => kv(m.name, `${m.k === 'grow' ? `ріст ${m.f < 1 ? '−' : '+'}${Math.round(Math.abs(m.f - 1) * 100)}%` : `ризик хвороб ×${m.f}`}, ще ${left(m.until - S.t)}`, (m.k === 'grow') === m.f < 1 ? 'neg' : 'pos')).join('')}</div>` : '';
+const effects = () => S.mods.length ? `<div class="c"><h3>Діє зараз</h3>${S.mods.map(m => kv(m.name, `${m.k === 'risk' ? `ризик хвороб ×${m.f}` : `${m.k === 'grow' ? 'ріст' : 'ціни'} ${m.f < 1 ? '−' : '+'}${Math.round(Math.abs(m.f - 1) * 100)}%`}, ще ${left(m.until - S.t)}`, (m.k === 'risk') === m.f > 1 ? 'neg' : 'pos')).join('')}</div>` : '';
 /* нескінченні покращення й перезапуск ферми */
-const biz = () => Object.entries(Sim.PERKS).map(([k, b]) => { const l = Sim.perk(S, k), c = Sim.perkCost(S, k), end = b.max && l >= b.max; return `<div class="c"><h3>${b.name}<span class="pos">${l ? 'рівень ' + l : ''}</span></h3><p>${l ? 'Зараз: ' + b.eff(l) : 'Ще не розвивали'}</p>${end ? '<p>Найвищий рівень.</p>' : btn('perk', k, `<div>Покращити<span>Далі: ${b.eff(l + 1)}</span></div><b>₴ ${short(c)}</b>`, { off: S.money < c, c: 'up' })}</div>`; }).join('') + star();
+const PI = { brand: 'star', breed: 'ripe', diet: 'feed', night: 'moon' };
+const biz = () => Object.entries(Sim.PERKS).map(([k, b]) => { const l = Sim.perk(S, k), c = Sim.perkCost(S, k), end = b.max && l >= b.max; return `<div class="bc"><div class="pic">${img(PI[k], 'sm')}${l ? `<i class="lv">Рів ${l}</i>` : ''}</div><div class="tx"><h3>${b.name}</h3><p class="st">${end ? `<b>${b.eff(l)}</b>` : l ? step(b.eff(l), b.eff(l + 1)) : `<b>${b.eff(1)}</b>`}</p>${end ? `<div class="max">${img('star')}Найвищий рівень</div>` : btn('perk', k, `<span>Покращити</span>${price(c, S.money >= c)}`, { off: S.money < c, c: 'up' })}</div></div>`; }).join('') + star();
 function star() {
   const n = Sim.starsFor(S), next = (n + 1) ** 2 * 30e6;
   return `<div class="c"><h3>Нова ферма${S.stars ? `<span class="pos">★ ${S.stars}, ціни +${S.stars * 25}%</span>` : ''}</h3><p>Продайте господарство й почніть спочатку. Кожна зірка назавжди підвищує всі ціни на 25%.</p>${kv('Зірок за продаж зараз', n)}${kv('Виручка до наступної зірки', `₴ ${short(S.stats.earned)} / ${short(next)}`)}${bar(S.stats.earned / next, 'gold')}${n ? `<div class="row">${sure ? btn('rebirth', '', `Так, продати за ${n} ★`, { bad: 1 }) + '<button class="alt" data-set="keep" data-k="rb2">Залишити</button>' : '<button class="alt" data-set="sure" data-k="rb1">Продати ферму</button>'}</div>` : ''}</div>`;
 }
+/* ---------- Сьогодні: календар подарунків, три завдання, скриня ---------- */
+const prize = g => `${g.gold ? `<span class="pz">${img('gold')}${g.gold}</span>` : ''}${g.cash ? `<span class="pz">${img('coin')}${short(g.cash)}</span>` : ''}`;
+const ready = () => { const d = S.day; return d ? (Sim.giftNow(S) ? 1 : 0) + d.list.filter(q => !q.ok && Sim.taskVal(S, q) >= q.n).length + (!d.open && d.list.every(q => q.ok) ? 1 : 0) : 0; };
+function calendar() {
+  const now = Sim.giftNow(S), n = S.login.n, at = now ? n % 7 : n % 7 || (n ? 7 : 0);
+  return `<div class="cal">${Sim.gifts(S).map((g, i) => `<div class="${i < at ? 'done' : i === at && now ? 'now' : ''}"><small>День ${i + 1}</small>${img(i === 6 ? 'chest' : g.gold ? 'gold' : 'coin')}<b>${i === 6 ? `${g.gold} яєць` : g.gold ? g.gold : short(g.cash)}</b>${i < at ? `<u>${ic(P.ok)}</u>` : ''}</div>`).join('')}</div>${now ? `<div class="row">${btn('gift', '', 'Забрати подарунок')}</div>` : '<p class="ctr">Наступний подарунок завтра. Пропущений день нічого не забирає.</p>'}`;
+}
+function dayTab() {
+  const d = S.day, done = d.list.filter(q => q.ok).length, all = done === 3;
+  return `<div class="c"><h3>Подарунок дня</h3>${calendar()}</div><div class="c"><h3>Завдання дня</h3>${d.list.map(q => { const t = Sim.TASKS[q.id], v = Sim.taskVal(S, q), ok = v >= q.n; return `<div class="tk${q.ok ? ' done' : ''}"><div class="gi">${img(t.icon)}</div><div><b>${t.name(q.n)}</b>${bar(v / q.n, ok ? '' : 'gold')}<small>${q.ok ? 'Нагороду отримано' : `${short(v)} / ${short(q.n)}`}</small></div>${q.ok ? `<u>${ic(P.ok)}</u>` : ok ? btn('task', q.id, `Забрати ${img('gold')}${q.gold}`) : `<span class="pz">${img('gold')}${q.gold}</span>`}</div>`; }).join('')}
+    <div class="chest${all && !d.open ? ' hot' : ''}">${img(d.open ? 'chest2' : 'chest')}<div><b>${d.open ? 'Скриню відкрито' : 'Скриня дня'}</b>${bar(done / 3, 'gold')}<small>${d.open ? 'Завтра буде нова' : all ? 'Можна відкривати!' : `Виконайте всі три завдання, готово ${done}`}</small></div>${all && !d.open ? btn('chest', '', 'Відкрити') : ''}</div></div>`;
+}
+const RE = { auto: 'gear', vent: 'fan', agro: 'grain', feed: 'feed', export: 'truck', cold: 'snow', gene: 'dna', solar: 'sun' }, BO = { turbo: 'bolt', sale: 'tag', ripe: 'ripe' };
+function boostPanel() {
+  return `<div class="bal eggs">${img('gold')}<div><small>Золоті яйця</small><div class="big">${S.gold}</div></div></div>` + Object.entries(Sim.BOOSTS).map(([k, b]) => { const m = S.mods.find(m => m.boost === k && m.until > S.t); return `<div class="bc"><div class="pic${m ? ' on' : ''}">${img(BO[k], 'sm')}</div><div class="tx"><h3>${b.name}</h3><p>${b.note}${b.days ? `, ${b.days} дні гри` : ''}</p>${m ? `<p class="st"><b>Діє ще ${left(m.until - S.t)}</b></p>` : ''}${btn('boost', k, `<span>${m ? 'Продовжити' : 'Увімкнути'}</span><b class="pr${S.gold >= b.gold ? '' : ' no'}">${img('gold')}${b.gold}</b>`, { off: S.gold < b.gold, c: 'up' })}</div></div>`; }).join('') +
+    `<div class="c"><h3>Звідки беруться яйця</h3><p>Подарунок дня, завдання дня та скриня, новий рівень (+3) і досягнення (+10). За гроші вони не продаються.</p><div class="row"><button class="alt" data-open="day" data-k="gday">До завдань дня</button></div></div>`;
+}
+const quest = (q, top) => { const v = Math.min(q.goal, q.val(S)); return `<div class="tk${top ? ' top' : ''}"><div class="gi">${img(top ? 'goals' : 'star')}</div><div><b>${q.name}</b>${q.goal > 1 ? bar(v / q.goal, 'gold') : ''}<small>${q.goal > 1 ? `${short(v)} / ${short(q.goal)}` : top && questTip(q) || `+${q.xp} XP`}</small></div>${q.pay ? `<span class="pz">${img('coin')}${short(q.pay)}</span>` : ''}</div>`; };
 const PANELS = {
-  farm: ['Ферма', () => {
+  farm: ['Моя ферма', () => {
     const on = ['h1', 'h2', 'h3', 'h4', 'kill', 'store', 'hatch', 'parent', 'mill', 'elev', 'field', 'lab'].filter(k => S.b[k]);
-    return effects() + on.map(id => { const s = state(id), a = Sim.hint(S, id); return `<div class="f">${pin(id, s)}<button class="t" data-b="${id}" data-k="f-${id}"><b>${BUILD[id].name}</b><span class="${s[3] ? 'warn' : ''}">${s[0]}</span></button>${a ? actBtn(a) : ''}</div>`; }).join('') +
+    return effects() + `<div class="c list">${on.map(id => { const s = state(id), a = Sim.hint(S, id); return `<div class="f"><button class="t" data-b="${id}" data-k="f-${id}"><span class="pc">${face(id)}</span><span><b>${BUILD[id].name}</b><small class="${s[3] ? 'warn' : ''}">${s[0]}</small>${bar(s[1], s[3] ? 'bad' : s[2] || '')}</span></button>${a ? actBtn(a) : ''}</div>`; }).join('')}</div>` +
       `<div class="c"><h3>Бригада працює сама</h3>${autoBox('fill', 'Заселяти пташники')}${autoBox('ship', 'Продавати дорослу птицю')}${S.b.store ? autoBox('trade', 'Виконувати контракти') : ''}${S.b.hatch ? autoBox('hatch', 'Запускати інкубатор') : ''}${S.b.field ? autoBox('harvest', 'Сіяти й збирати врожай') : ''}<p>Бригада чекає ${Sim.has(S, 'auto') ? 'коротку мить' : 'кілька секунд'}. Якщо встигнете раніше, продаж дасть +10%.</p></div>`;
-  }],
+  }, 'farm'],
   build: ['Будівництво', () => {
-    const t = ['up', 'biz'].includes(tab) ? tab : 'new'; const ids = Object.keys(BUILD), fresh = ids.filter(k => !S.b[k]).sort((a, b) => !!Sim.lock(S, a) - !!Sim.lock(S, b) || BUILD[a].need - BUILD[b].need), up = ids.filter(k => S.b[k] && S.b[k] < MAXLVL).sort((a, b) => !!Sim.lock(S, a) - !!Sim.lock(S, b) || Sim.upCost(S, a) - Sim.upCost(S, b));
-    tab = t; return tabs([['new', `Нове (${fresh.length})`], ['up', `Рівні (${up.length})`], ['biz', 'Розвиток']]) + (t === 'biz' ? biz() : (t === 'new' ? fresh : up).map(k => card(k, true)).join('') || '<div class="c"><p>Тут усе зроблено.</p></div>');
-  }],
-  market: ['Ринок', () => { if (tab !== 'goods') tab = 'deals'; return tabs([['deals', 'Контракти'], ['goods', 'Товари']]) + (tab === 'deals' ? dealsTab() : ['feed', S.b.elev && 'grain', 'chick', 'bird', S.b.store && 'meat', (S.b.parent || S.b.hatch) && 'egg'].filter(Boolean).map(k => goods(k)).join('')); }],
-  lab: ['Дослідження', () => !S.b.lab ? card('lab') : Object.entries(RESEARCH).sort((a, b) => Sim.has(S, a[0]) - Sim.has(S, b[0])).map(([id, r]) => { const done = Sim.has(S, id), cur = S.research.cur === id, lk = S.lvl < (r.need || 1), t = r.days * DAY / (1 + (S.b.lab - 1) * .25); return `<div class="c"><h3>${r.name}${done ? '<span class="pos">Готово</span>' : ''}</h3><p>${r.note}</p>${cur ? bar(S.research.p, 'blue') + kv('Залишилось', left((1 - S.research.p) * t)) : done ? '' : btn('study', id, `<div>Дослідити<span>${lk ? `Потрібен рівень ${r.need}` : left(t)}</span></div><b>₴ ${short(r.cost)}</b>`, { off: lk || S.research.cur || S.money < r.cost, c: 'up' })}</div>`; }).join('')],
+    const t = ['up', 'biz'].includes(tab) ? tab : 'new'; const ids = Object.keys(BUILD), fresh = ids.filter(k => !S.b[k]).sort((a, b) => !!Sim.lock(S, a) - !!Sim.lock(S, b) || (BUILD[a].need || 1) - (BUILD[b].need || 1)), up = ids.filter(k => S.b[k] && S.b[k] < MAXLVL).sort((a, b) => !!Sim.lock(S, a) - !!Sim.lock(S, b) || Sim.upCost(S, a) - Sim.upCost(S, b));
+    tab = t; return tabs([['new', `Нове (${fresh.length})`], ['up', `Рівні (${up.length})`], ['biz', 'Розвиток']]) + (t === 'biz' ? biz() : (t === 'new' ? fresh : up).map(card).join('') || `<div class="c mid">${img('goals', 'xl')}<h3>Тут усе зроблено</h3></div>`);
+  }, 'build'],
+  market: ['Ринок', () => { if (tab !== 'goods') tab = 'deals'; return tabs([['deals', 'Контракти'], ['goods', 'Товари']]) + (tab === 'deals' ? dealsTab() : ['feed', S.b.elev && 'grain', 'chick', 'bird', S.b.store && 'meat', (S.b.parent || S.b.hatch) && 'egg'].filter(Boolean).map(k => goods(k)).join('')); }, 'market'],
+  lab: ['Дослідження', () => !S.b.lab ? card('lab') : Object.entries(RESEARCH).sort((a, b) => (S.research.cur === b[0]) - (S.research.cur === a[0]) || Sim.has(S, a[0]) - Sim.has(S, b[0]) || (S.lvl < (a[1].need || 1)) - (S.lvl < (b[1].need || 1))).map(([id, r]) => { const done = Sim.has(S, id), cur = S.research.cur === id, lk = S.lvl < (r.need || 1), t = r.days * DAY / (1 + (S.b.lab - 1) * .25); return `<div class="bc${done ? ' done' : lk ? ' lock' : ''}"><div class="pic${cur ? ' on' : ''}">${img(RE[id], 'sm')}${done ? `<u>${ic(P.ok)}</u>` : ''}</div><div class="tx"><h3>${r.name}</h3><p>${r.note}</p>${cur ? bar(S.research.p, 'blue') + `<small>Залишилось ${left((1 - S.research.p) * t)}</small>` : done ? '' : btn('study', id, lk ? `<span class="lk">${img('lock')}Потрібен рівень ${r.need}</span>` : `<span>Дослідити<small>${left(t)}</small></span>${price(r.cost, S.money >= r.cost)}`, { off: lk || S.research.cur || S.money < r.cost, c: 'up' })}</div></div>`; }).join(''), 'lab'],
   fin: ['Фінанси', () => {
     const h = [...S.hist, S.today], m = Math.max(1, ...h.flatMap(d => [d.inc, d.exp])), cats = Object.entries(S.cats).filter(c => c[0] !== 'Кредит' && Math.abs(c[1]) >= 1).sort((a, b) => b[1] - a[1]), own = S.b.mill ? S.price.grain + RECIPES[S.recipe].cost : Sim.feedPrice(S), ck = S.stats.chicks ? 10 : S.price.chick, kg = Sim.weight(S, 1), feed = own * .0042 * (Sim.has(S, 'feed') ? .9 : 1) * .97 ** Sim.perk(S, 'diet'), inc = (S.b.kill ? kg * .76 * Sim.spot(S) - 6 : kg * Sim.livePrice(S)) * (1 - Sim.fee(S)), owe = S.tab + HOUSES.reduce((a, k) => a + (S.houses[k].debt || 0), 0);
-    return `<div class="c"><p>На рахунку</p><div class="big">₴ ${fmt(S.money)}</div>${kv('Прибуток за день у середньому', S.run.length ? '₴ ' + signed(Sim.daily(S)) : 'ще немає даних', 'pos')}${kv('Множник цін продажу', '×' + Sim.boost(S).toFixed(2).replace('.', ','))}${kv('Курчата й корм у роботі', '₴ ' + fmt(owe))}<p>Самі собою гроші не зменшуються. Курчат, корм, зарплати й доставку вираховують лише з виручки.</p><div class="cols" role="img" aria-label="Доходи й витрати за останні дні">${h.map(d => `<div><i style="height:${d.inc / m * 100}%"></i><i style="height:${d.exp / m * 100}%"></i></div>`).join('')}</div><div class="key"><span><i></i>Доходи</span><span><i></i>Витрати</span><span style="margin-left:auto">останній стовпець: сьогодні</span></div></div>
+    return `<div class="bal">${img('coin')}<div><small>На рахунку</small><div class="big">₴ ${fmt(S.money)}</div><small>${S.run.length ? `У середньому ₴ ${signed(Sim.daily(S))} за день` : 'Перший прибуток уже росте'}</small></div></div>
+    <div class="c"><h3>Доходи й витрати за днями</h3><div class="cols" role="img" aria-label="Доходи й витрати за останні дні, найбільше значення ₴ ${short(m)}">${h.map(d => `<div><i style="height:${d.inc / m * 100}%"></i><i style="height:${d.exp / m * 100}%"></i></div>`).join('')}</div><div class="key"><span><i></i>Доходи</span><span><i></i>Витрати</span><span style="margin-left:auto">останній: сьогодні</span></div>${kv('Множник цін продажу', '×' + Sim.boost(S).toFixed(2).replace('.', ','))}${kv('Курчата й корм у роботі', '₴ ' + fmt(owe))}<p>Самі собою гроші не зменшуються. Курчат, корм, зарплати й доставку вираховують лише з виручки.</p></div>
     <div class="c"><h3>Прибуток з однієї птиці</h3>${kv(S.b.kill ? 'М’ясо гуртом після податків' : 'Продаж живою після податків', '₴ ' + dec(inc))}${kv(S.stats.chicks ? 'Курча зі свого інкубатора, приблизно' : 'Курча від постачальника', '₴ ' + dec(ck))}${kv(S.b.mill ? 'Корм власного заводу' : 'Корм постачальника', '₴ ' + dec(feed))}${kv('Залишається вам', '₴ ' + dec(inc - ck - feed), 'pos')}</div>
     <div class="c"><h3>Кредит</h3>${S.loan ? kv('Ще повернути', '₴ ' + fmt(S.loan)) + `<p>Сплачується сам: чверть виручки з кожного продажу.</p><div class="row">${btn('repay', '', 'Повернути все одразу', { alt: 1, off: S.money < S.loan })}</div>` : `<p>Переплата 15%. Повертається сам, чвертю виручки з продажів.</p><div class="row">${btn('loan', '', `Взяти ₴ ${fmt(150e3 + 100e3 * S.lvl)}`, { alt: 1 })}</div>`}</div>
     <div class="c"><h3>За весь час</h3>${cats.map(([k, v]) => kv(k, '₴ ' + signed(v), v < 0 ? 'neg' : 'pos')).join('')}</div>`;
-  }],
-  goals: ['Завдання', () => { if (tab !== 'cups') tab = 'todo'; const todo = QUESTS.filter(q => !S.quests.includes(q.id)), row = (q, ok) => `<div class="q ${ok ? 'ok' : ''}"><i></i><div>${q.name}${ok ? '' : `<small>${q.goal > 1 ? `${short(Math.min(q.goal, q.val(S)))} / ${short(q.goal)}. ` : ''}${q.pay ? `Нагорода ₴ ${fmt(q.pay)}` : `+${q.xp} XP`}</small>`}</div></div>`;
-    return `<div class="c">${kv('Рівень ' + S.lvl, `${fmt(S.xp)} / ${fmt(Sim.xpNeed(S.lvl))} XP`)}${bar(S.xp / Sim.xpNeed(S.lvl), 'gold')}</div>` + tabs([['todo', 'Завдання'], ['cups', 'Досягнення']]) + (tab === 'todo' ? `<div class="c">${todo.slice(0, 6).map(q => row(q)).join('') || '<p>Усі завдання виконано!</p>'}</div><div class="c"><h3>Виконано ${S.quests.length} з ${QUESTS.length}</h3>${QUESTS.filter(q => S.quests.includes(q.id)).map(q => row(q, true)).join('')}</div>` : ACHIEVEMENTS.map(a => { const v = Math.min(a.goal, Math.max(0, a.val(S))); return `<div class="c"><h3>${a.name}${S.ach.includes(a.id) ? '<span class="pos">Отримано</span>' : ''}</h3><p>${short(v)} / ${short(a.goal)} ${a.unit}</p>${bar(v / a.goal, 'gold')}</div>`; }).join('')); }],
-  set: ['Налаштування', () => `<div class="c"><button class="tg ${prefs.sound ? 'on' : ''}" role="switch" aria-checked="${prefs.sound}" data-set="sound" data-k="s1"><span>Звуки</span><i></i></button><button class="tg ${prefs.music ? 'on' : ''}" role="switch" aria-checked="${prefs.music}" data-set="music" data-k="s2"><span>Музика</span><i></i></button><h3 style="margin-top:8px">Позначки на карті</h3><div class="seg">${[['pins', 'Значки'], ['all', 'З назвами'], ['off', 'Лише дії']].map(([k, n]) => `<button class="${prefs.labels === k ? 'on' : ''}" data-set="lb-${k}" data-k="lb-${k}">${n}</button>`).join('')}</div></div><div class="c"><h3>Як грати</h3><p>Заселіть перший пташник, далі бригада працює сама: заселяє, годує й продає. Гроші самі не зменшуються, витрати беруть лише з виручки.</p><p>Ваша справа: вкладати прибуток у будівлі, рівні й розвиток, вирішувати події та продавати особисто, за це +10%.</p><p>Поки гра закрита, ферма заробляє далі, до ${8 + Sim.perk(S, 'night')} годин.</p><p>Карту можна тягнути, наближати колесом або двома пальцями. Поблизу з’являються назви будівель. Кнопка «До події» перемотує час, доки не з’явиться робота. Пробіл ставить паузу, клавіші 1, 2, 3 змінюють швидкість, 4 перемотує.</p><p>Гра зберігається в цьому браузері. Усі компанії та мережі вигадані.</p></div><div class="c"><h3>Нова гра</h3><p>Поточний прогрес буде стерто.</p><div class="row">${wipe ? '<button class="go bad" data-set="wipe2" data-k="w2">Так, стерти й почати</button><button class="alt" data-set="keep" data-k="w3">Залишити</button>' : '<button class="alt" data-set="wipe" data-k="w1">Почати спочатку</button>'}</div></div>`]
+  }, 'fin'],
+  goals: ['Цілі', () => { if (!['cups', 'day'].includes(tab)) tab = 'todo'; const todo = QUESTS.filter(q => !S.quests.includes(q.id)), n = ready();
+    return tabs([['todo', 'Завдання'], ['day', `Сьогодні${n ? ` <em>${n}</em>` : ''}`], ['cups', 'Медалі']]) + (tab === 'day' ? dayTab() : tab === 'cups' ? `<div class="medals">${ACHIEVEMENTS.map(a => { const v = Math.min(a.goal, Math.max(0, a.val(S))), ok = S.ach.includes(a.id); return `<div class="${ok ? 'ok' : ''}">${img('goals')}<b>${a.name}</b>${bar(v / a.goal, 'gold')}<small>${ok ? 'Отримано' : `${short(v)} / ${short(a.goal)} ${a.unit}`}</small></div>`; }).join('')}</div>` :
+      `<div class="c lvb"><div class="lvs">${img('star')}<b>${S.lvl}</b></div><div><b>Рівень ${S.lvl}</b>${bar(S.xp / Sim.xpNeed(S.lvl), 'gold')}<small>${fmt(S.xp)} / ${fmt(Sim.xpNeed(S.lvl))} XP</small></div></div><div class="c">${todo.slice(0, 4).map((q, i) => quest(q, !i)).join('') || '<p>Усі завдання виконано!</p>'}</div>${S.quests.length ? `<div class="c"><h3>Виконано ${S.quests.length} з ${QUESTS.length}</h3>${bar(S.quests.length / QUESTS.length)}<ul>${QUESTS.filter(q => S.quests.includes(q.id)).map(q => `<li>${ic(P.ok)}${q.name}</li>`).join('')}</ul></div>` : ''}`); }, 'goals'],
+  boost: ['Прискорення', boostPanel, 'bolt'],
+  set: ['Налаштування', () => `<div class="c"><button class="tg ${prefs.sound ? 'on' : ''}" role="switch" aria-checked="${prefs.sound}" data-set="sound" data-k="s1"><span>Звуки</span><i></i></button><button class="tg ${prefs.music ? 'on' : ''}" role="switch" aria-checked="${prefs.music}" data-set="music" data-k="s2"><span>Музика</span><i></i></button></div><div class="c"><h3>Позначки на карті</h3><div class="seg">${[['pins', 'Значки'], ['all', 'З назвами'], ['off', 'Лише дії']].map(([k, n]) => `<button class="${prefs.labels === k ? 'on' : ''}" data-set="lb-${k}" data-k="lb-${k}">${n}</button>`).join('')}</div></div><div class="c"><h3>Як грати</h3><p>Заселіть перший пташник, далі бригада працює сама: заселяє, годує й продає. Гроші самі не зменшуються, витрати беруть лише з виручки.</p><p>Ваша справа: вкладати прибуток у будівлі, рівні й розвиток, вирішувати події та продавати особисто, за це +10%.</p><p>Щодня чекають подарунок, три завдання й скриня. Золоті яйця з них вмикають прискорення.</p><p>Поки гра закрита, ферма заробляє далі, до ${8 + Sim.perk(S, 'night')} годин.</p><p>Карту можна тягнути, наближати колесом або двома пальцями. Поблизу з’являються назви будівель. Кнопка «До події» перемотує час, доки не з’явиться робота. Пробіл ставить паузу, клавіші 1, 2, 3 змінюють швидкість, 4 перемотує.</p><p>Гра зберігається в цьому браузері. Усі компанії та мережі вигадані.</p></div><div class="c"><h3>Нова гра</h3><p>Поточний прогрес буде стерто.</p><div class="row">${wipe ? '<button class="go bad" data-set="wipe2" data-k="w2">Так, стерти й почати</button><button class="alt" data-set="keep" data-k="w3">Залишити</button>' : '<button class="alt" data-set="wipe" data-k="w1">Почати спочатку</button>'}</div></div>`, 'gear']
 };
 let wipe = false, sure = false;
-const NAV = [['farm', 'Ферма', 'farm'], ['build', 'Будівлі', 'build'], ['market', 'Ринок', 'market'], ['lab', 'Наука', 'lab'], ['fin', 'Фінанси', 'fin'], ['goals', 'Цілі', 'goal']];
+const NAV = [['farm', 'Ферма', 'farm'], ['build', 'Будівлі', 'build'], ['market', 'Ринок', 'market'], ['lab', 'Наука', 'lab'], ['fin', 'Фінанси', 'fin'], ['goals', 'Цілі', 'goals']];
 /* лічильники в меню: де є що робити просто зараз */
 const BADGE = {
   farm: () => { const h = Object.keys(BUILD).map(k => Sim.hint(S, k)).filter(Boolean); return [h.length, h.some(a => a.bad)]; }, build: () => [Object.keys(BUILD).filter(k => S.b[k] < MAXLVL && !Sim.lock(S, k) && S.money >= Sim.upCost(S, k)).length + Object.keys(Sim.PERKS).filter(k => S.money >= Sim.perkCost(S, k) && !(Sim.PERKS[k].max <= Sim.perk(S, k))).length],
@@ -147,7 +193,7 @@ const BADGE = {
 };
 
 /* ---------- Малювання HUD ---------- */
-const lbs = {};
+const lbs = {}, CH = { heat: 'sun', frost: 'snow', feed: 'feed', tour: 'star', feeder: 'gear', crew: 'heart', check: 'doc', grain: 'grain', flu: 'cross', rival: 'tag', rush: 'truck' };
 function makeLabels() { for (const id in World.POS) { const d = document.createElement('div'); d.className = 'lb'; $('labels').append(d); lbs[id] = d; } }
 function drawLabels() {
   const cur = open && open.startsWith('b:') ? open.slice(2) : null;
@@ -172,33 +218,50 @@ function placeLabels() {
   }
 }
 /* вузький екран: чотири головні показники з короткими числами */
-const phone = matchMedia('(max-width:900px),(max-height:500px)');
+const phone = matchMedia('(max-width:900px),(max-height:500px)'), mid = matchMedia('(max-width:1420px)');
 const tiny = n => Math.abs(n) >= 1e6 ? dec2(n / 1e6) + ' млн' : Math.abs(n) >= 1e5 ? Math.round(n / 1e3) + ' тис' : fmt(n), dec2 = n => (Math.abs(n) < 100 ? n.toFixed(Math.abs(n) < 10 ? 2 : 1) : Math.round(n) + '').replace('.', ',');
 /* число на рахунку біжить до нового значення */
-let shown = null; const cashText = () => '₴ ' + (phone.matches ? tiny(shown) : fmt(shown));
+let shown = null; const cashText = () => '₴ ' + (mid.matches ? tiny(shown) : fmt(shown));
 function count(dt) { const d = S.money - shown; if (shown === null || Math.abs(d) < 1) { shown = S.money; return; } shown += Math.abs(d) < 40 ? d : d * Math.min(1, dt * 7); const b = $('res').querySelector('b'); if (b) b.textContent = cashText(); }
 function hud() {
   shown ??= S.money;
-  const sm = phone.matches;
+  const sm = phone.matches, md = mid.matches;
   const day = Math.max(0, Sim.daily(S)), days = S.feed / Math.max(.01, Sim.feedNeed(S) * DAY);
-  const R = [['money', 'fin', 'Рахунок', cashText(), S.run.length ? `+${tiny(day)}/день` : 'перша партія'], ['bird', 'farm', 'Птиця', sm ? tiny(Sim.birds(S)) : fmt(Sim.birds(S)), sm ? `з ${tiny(Sim.allCap(S))}` : S.chicks >= 1 ? `+${fmt(S.chicks)} курчат` : `місць ${fmt(Sim.allCap(S))}`], S.b.mill && ['feed', 'b:mill', 'Корм', dec(S.feed) + ' т', days > 99 ? 'досить' : `${sm ? '' : 'на '}${left(days * DAY)}`],
-    !sm && S.b.elev && ['grain', 'goods', 'Зерно', fmt(S.grain) + ' т', `з ${fmt(Sim.capGrain(S.b.elev))}`], !sm && (S.b.hatch || S.b.parent) && ['egg', 'b:hatch', 'Яйця', fmt(S.eggs), `+${fmt(Sim.eggRate(S) * DAY)}/день`], S.b.store && ['meat', 'market', 'Продукція', sm ? dec(S.meat / 1e3) + ' т' : fmt(S.meat) + ' кг', sm ? `з ${dec(Sim.storeCap(S) / 1e3)} т` : `з ${fmt(Sim.storeCap(S))}`, S.full]].filter(Boolean);
-  set($('res'), R.map(r => `<button class="r" data-open="${r[1]}" data-k="r-${r[0]}" aria-label="${r[2]}: ${r[3]}, ${r[4]}">${RI[r[0]]}<div><span>${r[2]}</span><b>${r[3]}</b><i class="${r[5] ? 'neg' : ''}">${r[4]}</i></div></button>`).join(''));
-  set($('lvl'), `<p><b>Рів<span class="x">ень</span> ${S.lvl}</b></p>${bar(S.xp / Sim.xpNeed(S.lvl), 'gold')}<p>${fmt(S.xp)} / ${fmt(Sim.xpNeed(S.lvl))} XP</p>`);
+  const R = [['money', 'fin', 'Рахунок', cashText(), S.run.length ? `+${tiny(day)}/день` : 'перша партія'], ['bird', 'farm', 'Птиця', md ? tiny(Sim.birds(S)) : fmt(Sim.birds(S)), md ? `з ${tiny(Sim.allCap(S))}` : S.chicks >= 1 ? `+${fmt(S.chicks)} курчат` : `місць ${fmt(Sim.allCap(S))}`], S.b.mill && ['feed', 'b:mill', 'Корм', dec(S.feed) + ' т', days > 99 ? 'досить' : `${sm ? '' : 'на '}${left(days * DAY)}`],
+    !sm && S.b.elev && ['grain', 'goods', 'Зерно', fmt(S.grain) + ' т', `з ${fmt(Sim.capGrain(S.b.elev))}`], !sm && (S.b.hatch || S.b.parent) && ['egg', 'b:hatch', 'Яйця', fmt(S.eggs), `+${fmt(Sim.eggRate(S) * DAY)}/день`], S.b.store && ['meat', 'market', 'Продукція', md ? dec(S.meat / 1e3) + ' т' : fmt(S.meat) + ' кг', md ? `з ${dec(Sim.storeCap(S) / 1e3)} т` : `з ${fmt(Sim.storeCap(S))}`, S.full]].filter(Boolean);
+  set($('res'), R.map(r => `<button class="r" data-open="${r[1]}" data-k="r-${r[0]}" aria-label="${r[2]}: ${r[3]}, ${r[4]}">${img(RI[r[0]])}<div><span>${r[2]}</span><b>${r[3]}</b><i class="${r[5] ? 'neg' : ''}">${r[4]}</i></div></button>`).join(''));
+  set($('lvl'), `<div class="lvs">${img('star')}<b>${S.lvl}</b></div><div class="lx"><span>Рівень ${S.lvl}</span>${bar(S.xp / Sim.xpNeed(S.lvl), 'gold')}</div>`);
+  const nd = new Date(); Sim.today(S, `${nd.getFullYear()}-${nd.getMonth() + 1}-${nd.getDate()}`); const n = ready(), bo = S.mods.find(m => m.boost);
+  $('gift').hidden = $('gold').hidden = !S.stats.fills; $('gift').className = n ? 'hot' : ''; set($('gift'), img('gift') + (n ? `<em>${n}</em>` : '')); $('gold').className = bo ? 'on' : ''; $('gold').ariaLabel = `Прискорення, золотих яєць: ${S.gold}`; set($('gold'), `${img('gold')}<b>${S.gold}</b>`);
   const h = S.t % DAY, night = h < 5 || h > 20, w = S.weather;
   set($('ck'), `<div class="w">${pic(night && w.k === 'sun' ? WX.moon : WX[w.k])}<b>${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}</b><span>День ${Math.floor(S.t / DAY) + 1}${sm ? '' : ', ' + SEASONS[Sim.season(S)].toLowerCase()}</span></div><span class="wt">${WNAME[w.k]}, ${w.temp > 0 ? '+' : ''}${w.temp}°C</span>`);
   set($('spd'), `${[0, 1, 3, 8].map(v => `<button class="${speed === v && !ff ? 'on' : ''}" data-spd="${v}" data-k="sp-${v}" aria-label="${v ? `Швидкість ${v}` : 'Пауза'}">${v ? v + '×' : ic(P.pause)}</button>`).join('')}<button class="ff${ff ? ' on' : ''}" data-ff data-k="sp-ff" aria-label="Перемотати до події">${ic(P.next)}<span>${ff ? 'Зупинити' : 'До події'}</span></button>`);
   set($('evl'), S.events.slice(0, 3).map(e => `<div class="ev">${EV[e.k]}<div>${e.title}<span>${e.text}</span></div></div>`).join(''));
   const ch = Sim.choiceView(S); $('choice').hidden = !ch;
-  if (ch) set($('choice'), `<h2>${ch.name}</h2><p>${ch.text}</p>${ch.opts.map((o, i) => `<button class="${i ? 'alt' : 'go'} up${o.cost > S.money ? ' off' : ''}" data-act="choose" data-arg="${i}" data-k="ch-${i}"><div>${o.label}<span>${o.note}</span></div>${o.cost ? `<b>₴ ${short(o.cost)}</b>` : ''}</button>`).join('')}`);
+  if (ch) set($('choice'), `${img(CH[ch.id] || 'star', 'hd')}<h2>${ch.name}</h2><p>${ch.text}</p>${ch.opts.map((o, i) => `<button class="${i ? 'alt' : 'go'} up${o.cost > S.money ? ' off' : ''}" data-act="choose" data-arg="${i}" data-k="ch-${i}"><span>${o.label}<small>${o.note}</small></span>${o.cost ? price(o.cost, o.cost <= S.money) : ''}</button>`).join('')}`);
   $('deals').hidden = !S.b.store || !!open; set($('dl'), S.contracts.map(dealRow).join(''));
-  const q = goalNow(); $('goal').hidden = !q || !!open || !!ch; if (q) { $('goal').dataset.open = q.open || 'goals'; set($('goal'), `${ic(P.goal)}<b>${q.name}${q.goal > 1 ? `, ${short(Math.min(q.goal, q.val(S)))} / ${short(q.goal)}` : ''}</b><span>${questTip(q) || (q.pay ? `Нагорода ₴ ${fmt(q.pay)}` : '')}</span>`); }
+  const q = goalNow(); $('goal').hidden = !q || !!open || !!ch; if (q) { $('goal').dataset.open = q.open || 'goals'; set($('goal'), `${img('goals')}<b>${q.name}</b><span>${q.goal > 1 ? `${short(Math.min(q.goal, q.val(S)))} / ${short(q.goal)}` : questTip(q) || `+${q.xp} XP`}</span>${q.pay ? `<i class="pz">${img('coin')}${short(q.pay)}</i>` : ''}`); }
   set($('news'), `<p>${S.news[Math.floor(performance.now() / 9000) % S.news.length]}</p>`);
-  set($('nav'), NAV.map(([k, n, i]) => { const [c, bad] = BADGE[k] ? BADGE[k]() : [0]; return `<button class="${open === k ? 'on' : ''}" data-open="${k}" data-k="n-${k}">${ic(P[i])}${n}${c ? `<em class="${bad ? 'bad' : ''}">${c}</em>` : ''}</button>`; }).join(''));
+  set($('nav'), NAV.map(([k, n, i]) => { const [c, bad] = BADGE[k] ? BADGE[k]() : [0]; return `<button class="${open === k ? 'on' : ''}" data-open="${k}" data-k="n-${k}">${img(i)}${n}${c ? `<em class="${bad ? 'bad' : ''}">${c}</em>` : ''}</button>`; }).join(''));
   drawLabels(); if (open) try { panel(); } catch (e) { console.error(e); set($('pb'), '<p>Це вікно не відкрилося. Закрийте його, гра триває.</p>'); }
 }
-function panel() { const b = open.startsWith('b:') ? open.slice(2) : null; $('pt').textContent = b ? S.b[b] ? 'Будівля' : 'Ділянка' : PANELS[open][0]; set($('pb'), b ? card(b) : PANELS[open][1]()); }
-function show(k) { if (k === 'goods') { tab = 'goods'; k = 'market'; } else if (k === 'market' && open !== k) tab = 'deals'; open = k; wipe = sure = false; $('panel').hidden = !open; $('pb').scrollTop = 0; World.mark(open && open.startsWith('b:') ? open.slice(2) : null); hud(); }
+function panel() {
+  const b = open.startsWith('b:') ? open.slice(2) : null, p = PANELS[open]; $('panel').dataset.s = b ? 'b' : open; set($('pt'), (b ? icon(b) : img(p[2])) + `<span>${b ? BUILD[b].name : p[0]}</span>`);
+  set($('pb'), b ? sheet(b) : p[1]());
+}
+/* вміст вікна з'являється наново: картки в'їжджають по черзі */
+function turn() { $('pb').replaceChildren(); $('pb')._h = null; $('pb').scrollTop = 0; }
+function show(k) { if (k === 'goods') { tab = 'goods'; k = 'market'; } else if (k === 'day') { tab = 'day'; k = 'goals'; } else if ((k === 'market' || k === 'goals') && open !== k) tab = ''; open = k; wipe = sure = false; $('panel').hidden = !open; turn(); World.mark(open && open.startsWith('b:') ? open.slice(2) : null); hud(); }
+/* ---------- Святкові вікна: новий рівень, подарунок, скриня. По одному за раз. ---------- */
+const pops = []; let lvq = null;
+function confetti() { if (still) return; const C = ['#ffca2e', '#ef4a35', '#3fb64b', '#35a7f5', '#9a62ee', '#fff']; for (let i = 0; i < 44; i++) { const c = document.createElement('s'), a = Math.random() * 6.3, v = 120 + Math.random() * 260; c.style.background = C[i % 6]; $('pop').append(c); c.animate([{ transform: 'translate(0,0) rotate(0) scale(.4)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v - 120}px) rotate(${a * 200}deg)`, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(${Math.cos(a) * v * 1.25}px,${innerHeight * .6}px) rotate(${a * 500}deg)`, opacity: 0 }], { duration: 1700 + Math.random() * 1200, easing: 'cubic-bezier(.1,.8,.4,1)' }).onfinish = () => c.remove(); } }
+function nextPop() { const f = pops[0]; $('pop').hidden = !f; if (!f) return; $('pop').innerHTML = `<div class="rays"></div><div class="box">${f()}</div>`; confetti(); $('pop').querySelector('.go')?.focus({ preventScroll: true }); }
+function pop(f) { pops.push(f); if (pops.length === 1) nextPop(); }
+const okBtn = t => `<div class="row"><button class="go" data-pop data-k="pp">${t}</button></div>`;
+function levelPop(d) {
+  const ids = d.open.map(n => Object.keys(BUILD).find(k => BUILD[k].name === n)); if (lvq) { lvq.lvl = d.lvl; lvq.ids.push(...ids); lvq.gold += 3; if (pops[0] === lvq.f) nextPop(); return; }
+  lvq = { lvl: d.lvl, ids, gold: 3 }; const q = lvq; q.f = () => `<div class="lvs">${img('star')}<b>${q.lvl}</b></div><h2>Рівень ${q.lvl}!</h2>${q.ids.length ? `<p>Відкрито нові будівлі</p><div class="new">${q.ids.map(k => `<div>${face(k, 1)}<small>${BUILD[k].name}</small></div>`).join('')}</div>` : '<p>Доступні нові рівні будівель</p>'}<div class="pzs">${prize({ gold: q.gold })}</div>${okBtn('Чудово!')}`; pop(q.f);
+}
 function openB(id) { if (id === 'gate') return show('market'); if (id === 'lab' && S.b.lab) return show('lab'); show('b:' + id); }
 /* монети летять від будівлі до рахунку */
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -223,12 +286,12 @@ const savePrefs = () => { try { localStorage.setItem('chubatka-prefs', JSON.stri
 /* ---------- Події вводу ---------- */
 document.addEventListener('pointerdown', e => { if (e.target.closest('button')) down = true; }); for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => setTimeout(() => down = false));
 document.addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b || (dragged && b.closest('#labels'))) return; const d = b.dataset;
+  const b = e.target.closest('button'); if (b && 'pop' in b.dataset) { const f = pops.shift(); if (lvq && f === lvq.f) lvq = null; beep(659, 880); nextPop(); return; } if (!b || (dragged && b.closest('#labels'))) return; const d = b.dataset;
   if (d.act) { if (ff) ff = null; const m0 = S.money, er = Sim.act(S, d.act, d.arg); if (er) { toast(er, 'bad'); beep(180, 140); } else { World.sync(); if (d.act === 'fill' || d.act === 'treat') World.bounce(d.arg); if (d.act === 'care') floatPay(d.arg, 'Ріст +3%'); if (d.act === 'rebirth') { ff = held = null; speed = 1; World.setState(S); World.home(); show(null); toast(`Нова ферма: усі ціни +${S.stars * 25}%`, 'ok'); } if (d.act === 'choose' && held !== null) { speed = speed || held; held = null; } beep(520, 660); if (S.money > m0 + 1000 && (d.act === 'deal' || d.act === 'live' || d.act.startsWith('sell'))) { const at = d.act === 'live' ? d.arg : 'store'; coins(at); floatPay(at, '+₴ ' + fmt(S.money - m0)); } } hud(); save(); }
-  else if (d.open) show(open === d.open ? null : d.open); else if (d.tab) { tab = d.tab; $('pb').scrollTop = 0; hud(); } else if (d.b) openB(d.b); else if (d.spd) { speed = +d.spd; ff = null; held = null; hud(); } else if ('ff' in d) forward(!ff); else if (d.z) World.zoom(+d.z); else if ('home' in d) World.home(); else if (b.id === 'px') show(null); else if ('back' in d) { $('back').hidden = true; beep(523, 659, 784); }
+  else if (d.open) show(open === d.open || d.open === 'day' && open === 'goals' && tab === 'day' ? null : d.open); else if (d.tab) { tab = d.tab; turn(); hud(); } else if (d.b) openB(d.b); else if (d.spd) { speed = +d.spd; ff = null; held = null; hud(); } else if ('ff' in d) forward(!ff); else if (d.z) World.zoom(+d.z); else if ('home' in d) World.home(); else if (b.id === 'px') show(null); else if ('back' in d) { $('back').hidden = true; beep(523, 659, 784); greet(); }
   else if (d.set) { if (d.set === 'sound') prefs.sound = !prefs.sound; if (d.set === 'music') prefs.music = !prefs.music; Music.set(prefs); if (d.set.startsWith('lb-')) prefs.labels = d.set.slice(3); savePrefs(); if (d.set === 'wipe') wipe = true; if (d.set === 'keep') wipe = sure = false; if (d.set === 'sure') sure = true; if (d.set === 'wipe2') { S = Sim.fresh(); ff = held = null; speed = 1; World.setState(S); save(); World.home(); return show(null); } hud(); }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') show(null); else if (e.code === 'Space' && !e.target.closest('button')) { speed = speed ? 0 : 1; ff = held = null; hud(); } else if (e.key === '4') forward(!ff); else if ('123'.includes(e.key)) { speed = [1, 3, 8][e.key - 1]; ff = held = null; hud(); } });
+document.addEventListener('keydown', e => { if (!$('pop').hidden) { if (e.key === 'Escape') $('pop').querySelector('[data-pop],[data-act]')?.click(); return; } if (e.key === 'Escape') show(null); else if (e.code === 'Space' && !e.target.closest('button')) { speed = speed ? 0 : 1; ff = held = null; hud(); } else if (e.key === '4') forward(!ff); else if ('123'.includes(e.key)) { speed = [1, 3, 8][e.key - 1]; ff = held = null; hud(); } });
 /* Тягнути карту можна з будь-якої точки, також із підпису будівлі. */
 addEventListener('pointerup', () => { if (dragged && pts.size <= 1) World.release(); }, true);
 const map = $('map'), pts = new Map(); let moved = 0, pinch = 0, onMap = false, dragged = false;
@@ -257,16 +320,20 @@ function load(hot) {
 function welcome(sec) {
   if (sec < 90 || !S.stats.fills) return; const top = 8 + Sim.perk(S, 'night'), h = Math.min(sec / 3600, top), a = Sim.away(S, h * 90); save();
   if (a.sum < 1000) return; const m = Math.round(h * 60);
-  $('back').innerHTML = `<h2>З поверненням!</h2><p>Вас не було ${sec / 3600 > top ? `понад ${top} год` : m < 60 ? `${m} хв` : `${Math.floor(m / 60)} год ${m % 60} хв`}. Ферма працювала сама.</p><div class="big pos">+₴ ${short(a.sum)}</div>${a.flocks ? kv('Вирощено партій', a.flocks) : ''}${a.deals ? kv('Виконано контрактів', a.deals) : ''}${a.lvls ? kv('Нових рівнів', a.lvls) : ''}<div class="row"><button class="go" data-back data-k="bk">Забрати</button></div>`; $('back').hidden = false;
+  $('back').innerHTML = `${img('coin', 'hd')}<h2>З поверненням!</h2><p>Вас не було ${sec / 3600 > top ? `понад ${top} год` : m < 60 ? `${m} хв` : `${Math.floor(m / 60)} год ${m % 60} хв`}. Ферма працювала сама.</p><div class="big pos">+₴ ${short(a.sum)}</div>${a.flocks ? kv('Вирощено партій', a.flocks) : ''}${a.deals ? kv('Виконано контрактів', a.deals) : ''}${a.lvls ? kv('Нових рівнів', a.lvls) : ''}<div class="row"><button class="go" data-back data-k="bk">Забрати</button></div>`; $('back').hidden = false;
 }
+/* подарунок дня показуємо сам один раз, коли перша партія вже заселена */
+let greeted = ''; function greet() { if (!S.stats.fills || !Sim.giftNow(S) || greeted === S.login.now || !$('back').hidden || S.choice) return; greeted = S.login.now; show('day'); }
 /* ---------- Запуск ---------- */
 const fit = () => { World.resize(innerWidth, innerHeight); };
 function start(hot) {
   if (S) return; S = load(hot);
-  Sim.onNote((k, d) => { if (k === 'bad') { beep(300, 220, 160); toast(d, 'bad'); } if (k === 'quest' && d) { toast(`${d.name}: виконано${d.pay ? `, +₴ ${fmt(d.pay)}` : ''}`, 'ok'); beep(523, 659, 784, 1046); } if (k === 'level') { toast(`Рівень ${d.lvl}${d.open.length ? '. Доступно: ' + d.open.join(', ') : ''}`, 'ok'); beep(440, 554, 659, 880); for (const id in BUILD) if (S.b[id]) { const p = World.POS[id]; FX.burst(p.x, 7, p.z, undefined, 14); } }
+  Sim.onNote((k, d) => { if (k === 'bad') { beep(300, 220, 160); toast(d, 'bad'); } if (k === 'quest' && d) { toast(`${d.name}${d.pay ? `: +₴ ${short(d.pay)}` : ''}`, 'ok', 'goals'); beep(523, 659, 784, 1046); } if (k === 'level') { levelPop(d); beep(440, 554, 659, 880); for (const id in BUILD) if (S.b[id]) { const p = World.POS[id]; FX.burst(p.x, 7, p.z, undefined, 14); } }
+    if (k === 'gift') { if (d.task) { toast(`Золоті яйця: +${d.gold}`, 'ok', 'gold'); $('gold').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.3)' }, { transform: 'scale(1)' }], 380); Music.coin(); return; } beep(523, 659, 784, 1046); return pop(() => `${img(d.chest ? 'chest2' : 'gift', 'hd')}<h2>${d.chest ? 'Скриня відкрита!' : 'Подарунок дня'}</h2><div class="pzs">${prize(d)}</div>${okBtn('Забрати')}`); }
+    if (k === 'boost') { toast(`${Sim.BOOSTS[d].name}: увімкнено`, 'ok', BO[d]); beep(440, 660, 880, 1100); return; }
     if (k === 'sold') { coins(d.id); return floatPay(d.id, '+₴ ' + short(d.sum)); } if (k === 'choice') { ff = null; held = speed; speed = 0; beep(587, 784); show(null); } if (k === 'outcome') toast(d.text, d.k === 'bad' ? 'bad' : 'ok');
     World.send[k] && World.send[k](d); });
-  $('gear').innerHTML = ic(P.gear);
+  $('gear').innerHTML = img('gear');
   try { World.init(map, S); } catch (e) { console.error(e); $('lt').textContent = 'Для гри потрібен WebGL. Увімкніть апаратне прискорення або відкрийте гру в іншому браузері.'; return; }
   const gone = S.seen ? (Date.now() - S.seen) / 1000 : 0; Sim.adopt(S);
   if (S.choice) { held = 1; speed = 0; }
@@ -274,8 +341,10 @@ function start(hot) {
   document.fonts?.load('900 40px "Exo 2"', 'Чубатка').then(() => World.relabel()).catch(() => {});
   let last = performance.now(), next = 0;
   const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; run(dt); count(dt); World.frame(now / 1000, dt, ff ? 8 : speed); placeLabels(); if (now > next && !down) { next = now + 250; World.sync(); hud(); const hr = S.t % DAY; Music.mood(hr < 5 || hr > 20, S.weather.k === 'rain'); if (now - saved > 5000) { saved = now; save(); } } };
-  welcome(gone); requestAnimationFrame(loop); addEventListener('pagehide', save); let hid = 0;
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); save(); } else if (hid) { const s = (Date.now() - hid) / 1000; hid = 0; welcome(s); World.sync(); hud(); } });
+  welcome(gone); greet(); requestAnimationFrame(loop);
+  /* картинки будівель підвантажуємо наперед, коли гра вже йде */
+  setTimeout(() => { for (const id in BUILD) if (id !== 'field') new Image().src = `assets/ui/b-${HOUSES.includes(id) ? 'house' : id}-${Math.min(MAXLVL, S.b[id] + 1)}.webp`; for (const n of ['chest', 'chest2', 'lock', 'heart', 'star', 'bolt', 'tag', 'ripe', 'truck', 'meat', 'chick', 'egg']) new Image().src = `assets/ui/${n}.webp`; }, 4000); addEventListener('pagehide', save); let hid = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); save(); } else if (hid) { const s = (Date.now() - hid) / 1000; hid = 0; welcome(s); World.sync(); hud(); greet(); } });
   window.claude?.hot?.snapshot?.(() => S); window.__game = { get S() { return S; }, World };
 }
 const hot = window.claude?.hot; if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});

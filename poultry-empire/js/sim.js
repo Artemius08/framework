@@ -124,7 +124,8 @@ function fresh() {
     price: { meat: 86, grain: 7500, egg: 4, chick: 21 }, old: { meat: 86, grain: 7500, egg: 4, chick: 21 }, glut: 0, weather: { k: 'sun', left: 20, temp: 14 },
     loan: 0, today: { inc: 0, exp: 0 }, hist: [], cats: {}, aid: 0,
     perks: { brand: 0, breed: 0, diet: 0, night: 0 }, stars: 0, tab: 0, op: 0, run: [], idle: {}, eco: 2, seen: 0,
-    stats: { earned: 0, fills: 0, deals: 0, harvests: 0, ships: 0, hatches: 0, exports: 0, kg: 0, cures: 0, chicks: 0, feedBought: 0, care: 0, choices: 0 },
+    stats: { earned: 0, fills: 0, deals: 0, harvests: 0, ships: 0, hatches: 0, exports: 0, kg: 0, cures: 0, chicks: 0, feedBought: 0, care: 0, choices: 0, ups: 0, own: 0 },
+    gold: 10, login: { n: 0, key: '' }, day: null,
     choice: null, evIn: 2.4 * DAY, evLog: [], mods: [], care: null, careIn: 8,
     quests: [], ach: [], events: [], news: ['Агрохолдинг «Чубатка» починає з одного пташника'], calm: 9 * DAY
   };
@@ -141,7 +142,7 @@ const feedCap = s => 40 + 15 * HOUSES.reduce((a, h) => a + s.b[h], 0) + 40 * s.b
 const weight = (s, p) => (.04 + 2.46 * Math.pow(p, 1.35)) * (has(s, 'gene') ? 1.1 : 1);
 const perk = (s, k) => s.perks[k] || 0, perkCost = (s, k) => Math.round(PERKS[k].cost * Math.pow(PERKS[k].k, perk(s, k)) / 1e3) * 1e3;
 /* множник усіх цін продажу */
-const boost = s => (1 + .06 * perk(s, 'brand')) * (1 + .25 * s.stars) * (has(s, 'cold') ? 1.05 : 1);
+const boost = s => (1 + .06 * perk(s, 'brand')) * (1 + .25 * s.stars) * (has(s, 'cold') ? 1.05 : 1) * mod(s, 'price');
 const fee = s => has(s, 'solar') ? .06 : .1;
 const starsFor = s => Math.floor(Math.sqrt(s.stats.earned / 30e6));
 /* скільки годин бригада чекає на гравця, перш ніж зробити все сама */
@@ -203,13 +204,13 @@ function gainXp(s, n) {
   while (s.xp >= xpNeed(s.lvl)) {
     s.xp -= xpNeed(s.lvl); s.lvl++;
     const open = Object.keys(BUILD).filter(k => !s.b[k] && BUILD[k].need === s.lvl).map(k => BUILD[k].name);
-    event(s, 'star', `Рівень ${s.lvl}`, open.length ? `Доступно: ${open.join(', ')}` : 'Нові покращення'); note('level', { lvl: s.lvl, open });
+    s.gold += 3; event(s, 'star', `Рівень ${s.lvl}`, open.length ? `Доступно: ${open.join(', ')}` : 'Нові покращення'); note('level', { lvl: s.lvl, open });
   }
 }
 function newContract(s, who, wait = 0) {
   const b = BUYERS[who], base = Math.max(allCap(s), 8000) * 1.83;
   const kg = clamp(Math.round(base * rnd(...b.size) / 100) * 100, 500, Math.floor(storeCap(s) * .8 / 100) * 100);
-  return { id: s.cid++, who, kg, price: Math.round(s.price.meat * boost(s) * b.mul * rnd(.97, 1.05) * (1 + Math.min(s.rep[who], 10) * .008)), left: rnd(5, 9) * DAY, wait };
+  return { id: s.cid++, who, kg, price: Math.round(s.price.meat * boost(s) / mod(s, 'price') * b.mul * rnd(.97, 1.05) * (1 + Math.min(s.rep[who], 10) * .008)), left: rnd(5, 9) * DAY, wait };
 }
 /* великий обсяг за раз збиває ринкову ціну, за кілька днів вона відновлюється */
 function press(s, kg) { const add = kg / (6000 + allCap(s) * .9) * .1, g = s.glut; s.glut = Math.min(.4, g + add); return (g + s.glut) / 2; }
@@ -220,7 +221,7 @@ const ACT = {
   build(s, id) {
     if (s.b[id] >= MAXLVL) return 'Це найвищий рівень';
     const e = lock(s, id) || pay(s, 'Будівництво', upCost(s, id)); if (e) return e;
-    s.b[id]++; gainXp(s, 50 + 40 * s.b[id]); note('built', id);
+    s.b[id]++; s.stats.ups++; gainXp(s, 50 + 40 * s.b[id]); note('built', id);
     event(s, 'build', BUILD[id].name, s.b[id] === 1 ? 'Збудовано' : `Покращено до рівня ${s.b[id]}`);
   },
   sow(s) {
@@ -244,13 +245,13 @@ const ACT = {
   ship(s, id) {
     const h = s.houses[id];
     if (!s.b.kill) return 'Спершу побудуйте забійний комплекс'; if (!h.n) return 'Пташник порожній'; if (h.sick) return 'Спершу вилікуйте птицю'; if (h.p < .6) return 'Птиця ще замала';
-    s.kill.n += h.n; s.kill.kg += h.n * weight(s, h.p) * .76; s.tab += h.debt || 0; empty(s, id); note('ship', id);
+    s.kill.n += h.n; s.kill.kg += h.n * weight(s, h.p) * .76; s.tab += h.debt || 0; empty(s, id); if (hand) s.stats.own++; note('ship', id);
   },
   live(s, id) {
     const h = s.houses[id];
     if (!h.n) return 'Пташник порожній'; if (h.sick) return 'Хвору птицю продавати не можна'; if (h.p < .6) return 'Птиця ще замала';
     const kg = h.n * weight(s, h.p), was = s.glut; press(s, kg * .5); const now = s.glut; s.glut = (was + now) / 2; const sum = liveWorth(s, h); s.glut = now;
-    const got = income(s, 'Жива птиця', sum * (hand ? 1.1 : 1), haul(s, kg), h.debt); s.stats.kg += kg; gainXp(s, 20 + kg / 90); empty(s, id); event(s, 'truck', hand ? 'Продано з бонусом +10%' : 'Птицю продано', `+₴ ${fmt(got)}`); note('live', id); if (!hand) note('sold', { id, sum: got });
+    const got = income(s, 'Жива птиця', sum * (hand ? 1.1 : 1), haul(s, kg), h.debt); s.stats.kg += kg; gainXp(s, 20 + kg / 90); empty(s, id); event(s, 'truck', hand ? 'Продано з бонусом +10%' : 'Птицю продано', `+₴ ${fmt(got)}`); note('live', id); if (hand) s.stats.own++; if (!hand) note('sold', { id, sum: got });
   },
   treat(s, id) {
     const h = s.houses[id]; if (!h.sick) return 'Птиця здорова';
@@ -260,8 +261,8 @@ const ACT = {
   deal(s, id) {
     const i = s.contracts.findIndex(c => c.id == id), c = s.contracts[i];
     if (!c || c.wait > 0) return 'Пропозиції ще немає'; if (s.meat < c.kg) return `Бракує ${fmt(c.kg - s.meat)} кг продукції`;
-    s.meat -= c.kg; const got = income(s, 'Контракти', c.kg * c.price * (hand ? 1.1 : 1), haul(s, c.kg)); if (!hand) note('sold', { id: 'store', sum: got });
-    s.rep[c.who]++; s.stats.deals++; s.stats.kg += c.kg; if (c.who === 'nord') s.stats.exports++;
+    s.meat -= c.kg; const got = income(s, 'Контракти', dealPay(s, c) * (hand ? 1.1 : 1), haul(s, c.kg)); if (!hand) note('sold', { id: 'store', sum: got });
+    s.rep[c.who]++; s.stats.deals++; if (hand) s.stats.own++; s.stats.kg += c.kg; if (c.who === 'nord') s.stats.exports++;
     if (c.rush) s.contracts.splice(i, 1); else s.contracts[i] = newContract(s, c.who, rnd(10, 30)); gainXp(s, 40 + c.kg / 40);
     event(s, 'truck', 'Відвантаження', `${BUYERS[c.who].name}: ${fmt(c.kg)} кг`); note('deal', c);
   },
@@ -288,13 +289,23 @@ const ACT = {
     s.choice = null; s.stats.choices++; gainXp(s, 15); const [k, text] = o.run(s); event(s, k, EVENTS[c.id].name, text); note('outcome', { k, text });
   },
   recipe(s, r) { s.recipe = r; },
-  perk(s, k) { if (PERKS[k].max && perk(s, k) >= PERKS[k].max) return 'Це найвищий рівень'; const e = pay(s, 'Розвиток', perkCost(s, k)); if (e) return e; s.perks[k] = perk(s, k) + 1; gainXp(s, 40); event(s, 'build', PERKS[k].name, `Рівень ${s.perks[k]}`); },
+  perk(s, k) { if (PERKS[k].max && perk(s, k) >= PERKS[k].max) return 'Це найвищий рівень'; const e = pay(s, 'Розвиток', perkCost(s, k)); if (e) return e; s.perks[k] = perk(s, k) + 1; s.stats.ups++; gainXp(s, 40); event(s, 'build', PERKS[k].name, `Рівень ${s.perks[k]}`); },
   /* нова ферма: усе спочатку, але зірки назавжди множать ціни */
   rebirth(s) {
-    const n = starsFor(s); if (n < 1) return 'Потрібно більше виручки'; const f = fresh(), stars = s.stars + n;
-    for (const k in s) delete s[k]; Object.assign(s, f, { stars, money: f.money * (1 + stars * .5) }); event(s, 'star', 'Нова ферма', `Усі ціни +${stars * 25}%`);
+    const n = starsFor(s); if (n < 1) return 'Потрібно більше виручки'; const f = fresh(), stars = s.stars + n, { gold, login, day } = s, had = day ? day.list.map(q => taskVal(s, q)) : [];
+    for (const k in s) delete s[k]; Object.assign(s, f, { stars, gold: gold + 20, login, day, money: f.money * (1 + stars * .5) }); had.forEach((v, i) => { const q = day.list[i]; q.from = TASKS[q.id].val(s) - v; }); event(s, 'star', 'Нова ферма', `Усі ціни +${stars * 25}%`);
   },
   auto(s, k) { s.auto[k] = !s.auto[k]; },
+  /* подарунок дня: календар на 7 кроків, пропущений день нічого не забирає */
+  gift(s) { const g = giftNow(s); if (!g) return 'Наступний подарунок завтра'; s.login = { n: s.login.n + 1, key: s.login.now, now: s.login.now }; award(s, g); note('gift', g); },
+  task(s, id) { const q = s.day && s.day.list.find(q => q.id === id); if (!q || q.ok) return 'Нагороду вже отримано'; if (taskVal(s, q) < q.n) return 'Завдання ще не виконано'; q.ok = true; award(s, { gold: q.gold }); note('gift', { gold: q.gold, task: 1 }); },
+  chest(s) { const d = s.day; if (!d || d.open) return 'Скриню вже відкрито'; if (d.list.some(q => !q.ok)) return 'Спершу заберіть нагороди за всі завдання'; d.open = true; const g = { gold: 12, cash: bonus(s) * 3 }; award(s, g); note('gift', { ...g, chest: 1 }); },
+  boost(s, k) {
+    const b = BOOSTS[k]; if (s.gold < b.gold) return `Бракує золотих яєць: ${b.gold - s.gold}`;
+    if (k === 'ripe') { const ids = HOUSES.filter(id => { const h = s.houses[id]; return h.n && !h.sick && h.p < .97; }); if (!ids.length) return 'Немає птиці, яку можна підростити'; const all = flockFeed(s); for (const id of ids) { const h = s.houses[id]; h.debt = (h.debt || 0) + all * feedPrice(s) * (h.n * (1 - h.p)) / ids.reduce((a, i) => a + s.houses[i].n * (1 - s.houses[i].p), 0); h.p = 1; } }
+    else { const m = s.mods.find(m => m.boost === k && m.until > s.t); if (m) m.until += b.days * DAY; else s.mods.push({ k: b.k, f: b.f, until: s.t + b.days * DAY, name: b.name, boost: k }); }
+    s.gold -= b.gold; note('boost', k);
+  },
   study(s, id) {
     const r = RESEARCH[id]; if (!s.b.lab) return 'Спершу побудуйте лабораторію'; if (s.research.cur) return 'Лабораторія вже зайнята'; if (has(s, id)) return 'Вже досліджено'; if (s.lvl < (r.need || 1)) return `Потрібен рівень ${r.need}`;
     const e = pay(s, 'Дослідження', r.cost); if (e) return e; s.research.cur = id; s.research.p = 0;
@@ -302,6 +313,36 @@ const ACT = {
   loan(s) { if (s.loan) return 'Спершу поверніть попередній кредит'; const n = 150e3 + 100e3 * s.lvl; cash(s, 'Кредит', n); s.loan = Math.round(n * 1.15); },
   repay(s) { if (!s.loan) return 'Кредиту немає'; const e = pay(s, 'Кредит', s.loan); if (e) return e; s.loan = 0; },
 };
+
+/* ---------- Золоті яйця: подарунки дня, завдання дня, прискорення. Купити їх за гроші не можна, лише заробити грою. ---------- */
+const BOOSTS = {
+  turbo: { name: 'Турборіст', note: 'Птиця росте вдвічі швидше', k: 'grow', f: 2, days: 3, gold: 8 },
+  sale: { name: 'Святковий попит', note: 'Усі продажі дають +50%', k: 'price', f: 1.5, days: 3, gold: 10 },
+  ripe: { name: 'Миттєва вага', note: 'Уся здорова птиця одразу набирає повну вагу', gold: 12 }
+};
+/* грошова нагорода росте разом із фермою */
+const bonus = s => Math.round(clamp(daily(s) * .4, 20e3, 5e6) / 5e3) * 5e3;
+const award = (s, g) => { if (g.gold) s.gold += g.gold; if (g.cash) cash(s, 'Нагороди', g.cash); };
+const GIFTS = [{ cash: 1 }, { gold: 4 }, { cash: 2 }, { gold: 6 }, { cash: 3 }, { gold: 8 }, { gold: 20, cash: 5 }];
+const gifts = s => GIFTS.map(g => ({ ...g, cash: g.cash ? g.cash * bonus(s) : 0 }));
+const giftNow = s => s.login.now && s.login.now !== s.login.key ? gifts(s)[s.login.n % 7] : null;
+const TASKS = {
+  ships: { icon: 'bird', name: n => `Виростити й продати партій: ${n}`, val: s => s.stats.ships, n: s => 2 + HOUSES.filter(h => s.b[h]).length, gold: 4 },
+  own:   { icon: 'coin', name: n => `Продати особисто: ${n}`, val: s => s.stats.own, n: () => 2, gold: 4 },
+  deals: { icon: 'truck', name: n => `Виконати контрактів: ${n}`, val: s => s.stats.deals, n: () => 3, gold: 5, when: s => s.b.store && s.b.kill },
+  ups:   { icon: 'build', name: n => `Зробити покращень: ${n}`, val: s => s.stats.ups, n: s => s.lvl < 4 ? 1 : 2, gold: 5 },
+  care:  { icon: 'chick', name: n => `Доглянути птицю разів: ${n}`, val: s => s.stats.care, n: () => 3, gold: 4, when: s => !has(s, 'auto') && s.lvl < 4 },
+  event: { icon: 'star', name: () => 'Вирішити подію', val: s => s.stats.choices, n: () => 1, gold: 3 },
+  earn:  { icon: 'fin', name: n => `Отримати виручки ₴ ${n >= 1e6 ? dec(n / 1e6) + '\u00a0млн' : fmt(n)}`, val: s => s.stats.earned, n: s => Math.round(Math.max(1.2e6 * s.b.h1, daily(s) * 9) / 1e5) * 1e5, gold: 4 }
+};
+const taskVal = (s, q) => clamp(TASKS[q.id].val(s) - q.from, 0, q.n);
+/* key — календарна дата гравця. Повертає true, якщо настав новий день. */
+function today(s, key) {
+  s.login.now = key; if (s.day && s.day.key === key) return false;
+  if (s.day) for (const q of s.day.list) if (!q.ok && taskVal(s, q) >= q.n) { q.ok = true; award(s, { gold: q.gold }); }   // виконане, але не забране, не згорає
+  const ids = Object.keys(TASKS).filter(k => !TASKS[k].when || TASKS[k].when(s)), list = []; while (list.length < 3) { const id = ids.splice(Math.floor(Math.random() * ids.length), 1)[0], q = TASKS[id]; list.push({ id, n: q.n(s), from: q.val(s), gold: q.gold, ok: false }); }
+  s.day = { key, list, open: false }; return true;
+}
 
 /* ---------- Події з вибором. Останній варіант безкоштовний: він настає сам, якщо не відповісти за добу. ---------- */
 const CARES = ['Підстелити', 'Долити води', 'Провітрити'];
@@ -353,12 +394,13 @@ const EVENTS = {
   },
   rush: {
     name: 'Термінове замовлення', when: s => s.b.kill && s.contracts.length && !s.contracts.some(c => c.rush) && nearMeat(s) > 1500,
-    make: s => { const who = pick(buyers(s)); return { who, kg: Math.max(500, Math.floor(Math.min(nearMeat(s) * .7, storeCap(s) * .6) / 100) * 100), price: Math.round(s.price.meat * boost(s) * BUYERS[who].mul * 1.25) }; },
+    make: s => { const who = pick(buyers(s)); return { who, kg: Math.max(500, Math.floor(Math.min(nearMeat(s) * .7, storeCap(s) * .6) / 100) * 100), price: Math.round(s.price.meat * boost(s) / mod(s, 'price') * BUYERS[who].mul * 1.25) }; },
     text: (s, d) => `«${BUYERS[d.who].name}» терміново просить ${fmt(d.kg)} кг по ₴ ${d.price} за кг. На виконання 3 дні.`,
     opts: (s, d) => [{ label: 'Взяти замовлення', note: 'Не встигнете: довіра −2', run: () => { s.contracts.unshift({ id: s.cid++, who: d.who, kg: d.kg, price: d.price, left: 3 * DAY, wait: 0, rush: true }); return ['truck', 'Замовлення чекає в контрактах']; } }, { label: 'Відмовитися', note: 'Без наслідків', run: () => ['ok', 'Замовлення віддали іншим'] }]
   }
 };
 /* м'ясо, яке реально отримати за найближчі дні */
+const dealPay = (s, c) => c.kg * c.price * mod(s, 'price');
 const nearMeat = s => s.meat + s.kill.kg + HOUSES.reduce((a, id) => { const h = s.houses[id]; return a + (h.p > .7 && !h.sick ? h.n * weight(s, h.p) * .76 : 0); }, 0);
 const choiceView = s => { const c = s.choice, e = c && EVENTS[c.id]; return e && { id: c.id, name: e.name, text: e.text(s, c.d), left: c.left, opts: e.opts(s, c.d).map(({ label, note, cost }) => ({ label, note, cost })) }; };
 function dilemma(s, dt) {
@@ -400,7 +442,7 @@ function hint(s, id) {
 
 function check(s) {
   for (const q of QUESTS) if (!s.quests.includes(q.id) && q.val(s) >= q.goal) { s.quests.push(q.id); if (q.pay) cash(s, 'Нагороди', q.pay); gainXp(s, q.xp); note('quest', q); }
-  for (const a of ACHIEVEMENTS) if (!s.ach.includes(a.id) && a.val(s) >= a.goal) { s.ach.push(a.id); gainXp(s, 300); event(s, 'star', 'Досягнення', a.name); note('quest', a); }
+  for (const a of ACHIEVEMENTS) if (!s.ach.includes(a.id) && a.val(s) >= a.goal) { s.ach.push(a.id); s.gold += 10; gainXp(s, 300); event(s, 'star', 'Досягнення', a.name); note('quest', a); }
   if (s.b.store) for (const k of buyers(s)) if (!s.contracts.some(c => c.who === k && !c.rush)) { s.contracts.push(newContract(s, k)); event(s, 'truck', 'Новий партнер', BUYERS[k].name); }
 }
 
@@ -500,7 +542,7 @@ function adopt(s) {
 function advance(s, dt) { while (dt > 0) { const d = Math.min(dt, .5); step(s, d); dt -= d; } }
 
 root.Sim = { DAY, SEASONS, HOLDING, BUYERS, BUILD, MAXLVL, HOUSES, RECIPES, RESEARCH, QUESTS, ACHIEVEMENTS,
-  EVENTS, choiceView, fresh, advance, act, hint, has, birds, allCap, season, storeCap, feedCap, weight, growRate, feedNeed, eggRate, PERKS, perk, perkCost, boost, fee, daily, starsFor, away, adopt, upCost, upNeed, lock, haul, xpNeed,
+  EVENTS, BOOSTS, TASKS, taskVal, today, gifts, giftNow, bonus, mod, dealPay, choiceView, fresh, advance, act, hint, has, birds, allCap, season, storeCap, feedCap, weight, growRate, feedNeed, eggRate, PERKS, perk, perkCost, boost, fee, daily, starsFor, away, adopt, upCost, upNeed, lock, haul, xpNeed,
   yieldT, sowCost, treatCost, feedPrice, flockFeed, spot, livePrice, liveWorth, liveNet, fillPlan, risk, capGrain, millRate, hectares, hens, hatchCap, houseCap, killRate, storeBase, fmt, dec, clamp,
   onNote: f => { sink = f; } };
 })(typeof window === 'undefined' ? module.exports : window);

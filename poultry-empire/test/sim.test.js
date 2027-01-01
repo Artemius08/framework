@@ -71,3 +71,13 @@ for (const id in Sim.EVENTS) for (const pick of [0, 1, 'wait']) {
 }
 // збереження без нових полів має відкриватися: їх додає load() в ui.js
 console.log('OK');
+// подарунки й завдання дня: один раз на добу, виконане не згорає, контракти не запам'ятовують прискорення
+{
+  const s = Sim.fresh(); assert(Sim.act(s, 'gift')); assert(Sim.today(s, 'a')); assert(!Sim.today(s, 'a')); const m = s.money; assert(!Sim.act(s, 'gift') && s.money > m); assert(Sim.act(s, 'gift')); Sim.today(s, 'b'); const g = s.gold; assert(!Sim.act(s, 'gift') && s.gold === g + 4);
+  assert(s.day.list.length === 3 && new Set(s.day.list.map(q => q.id)).size === 3); assert(Sim.act(s, 'chest')); for (const q of s.day.list) { assert(Sim.act(s, 'task', q.id)); q.from -= q.n; assert(!Sim.act(s, 'task', q.id)); assert(Sim.act(s, 'task', q.id)); } assert(!Sim.act(s, 'chest') && Sim.act(s, 'chest'));
+  Sim.today(s, 'c'); const q = s.day.list[0], g2 = s.gold; q.from -= q.n; Sim.today(s, 'd'); assert(s.gold === g2 + q.gold);
+  s.gold = 30; Sim.act(s, 'fill', 'h1'); const r = Sim.growRate(s), b = Sim.boost(s); assert(!Sim.act(s, 'boost', 'turbo') && Sim.growRate(s) === r * 2); assert(!Sim.act(s, 'boost', 'sale') && Sim.boost(s) === b * 1.5); const d = s.houses.h1.debt; assert(!Sim.act(s, 'boost', 'ripe') && s.houses.h1.p === 1 && s.houses.h1.debt > d && s.gold === 0); assert(Sim.act(s, 'boost', 'sale'));
+  Sim.advance(s, 24 * 4); assert(Sim.boost(s) === b);
+  s.stats.earned = 12e7; s.gold = 7; Sim.act(s, 'rebirth'); assert(s.gold === 27 && s.login.n === 2 && s.day.list.every(q => Sim.taskVal(s, q) >= 0)); for (const k of ['ups', 'own']) assert(s.stats[k] === 0);
+}
+console.log('подарунки й прискорення OK');

@@ -1,0 +1,15 @@
+<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@900&display=swap"><base href="../"><body>
+<script src="vendor/three.min.js"></script><script src="js/sim.js"></script><script src="js/assets.js"></script><script src="js/models.js"></script>
+<script>
+const T = THREE, W = 300, H = 240, r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(W * 2, H * 2); r.setClearAlpha(0); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+const out = document.createElement('canvas'); out.width = W; out.height = H; const g = out.getContext('2d'); g.imageSmoothingQuality = 'high';
+window.shot = async (n, l) => {
+  let a; for (let q = 0; q < 200 && !(a = Assets.get(n, l)); q++) await new Promise(f => setTimeout(f, 50));
+  const s = new T.Scene(); s.add(new T.HemisphereLight('#e8f4ff', '#b3a98a', 1.6)); const d = new T.DirectionalLight('#fff2d8', 2.3); d.position.set(-10, 40, 34); d.castShadow = true; d.shadow.mapSize.set(2048, 2048); Object.assign(d.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26 }); d.shadow.bias = -.0006; s.add(d);
+  const k = new Models.Kit(); Models.TOP[n](k, l, n === 'house' ? 'h1' : n); for (const q of a.glass) k.glass(...q.slice(0, 6)); const m = k.mesh(); m.add(a.mesh); s.add(m);
+  const c = new T.OrthographicCamera(-1, 1, 1, -1, -200, 300); c.position.set(40, 44.8, 40); c.lookAt(0, 0, 0); c.updateMatrixWorld(); const v = new T.Vector3(), P = a.mesh.geometry.attributes.position, I = a.mesh.geometry.index; let x0 = 99, x1 = -99, y0 = 99, y1 = -99;
+  for (let i = 0; i < I.count; i++) { v.fromBufferAttribute(P, I.getX(i)).applyMatrix4(c.matrixWorldInverse); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+  const z = Math.max((x1 - x0) / 2, (y1 - y0) / 2 * W / H) * 1.02, X = (x0 + x1) / 2, Y = (y0 + y1) / 2; Object.assign(c, { left: X - z, right: X + z, top: Y + z * H / W, bottom: Y - z * H / W }); c.updateProjectionMatrix(); r.render(s, c);
+  g.clearRect(0, 0, W, H); g.drawImage(r.domElement, 0, 0, W, H); return out.toDataURL('image/webp', .86);
+};
+</script>
