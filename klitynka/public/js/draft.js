@@ -11,6 +11,8 @@ export function draftOf(user, id) {
     drop() { try { localStorage.removeItem(key); } catch { /* сховище вимкнено */ } },
   };
 }
+/** Інші правильні варіанти: у збереженій вправі це перелік, а в полі конструктора й у чернетці вже текст, по одному в рядку. */
+export const rowsOf = (v) => (Array.isArray(v) ? v.join('\n') : v ?? '');
 /** Смужка вгорі конструктора, якщо минулого разу щось лишилося незбереженим. */
 export function draftBar(draft, onrestore) {
   const d = draft.read();

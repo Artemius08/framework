@@ -1,6 +1,6 @@
 // Гра навколо вправи: живий 3D-герой біжить перед намальованим світом. Де пристрій не встигає, лишається смужка з картинок. Сюжет однаковий, оцінка від нього не залежить.
 import { h, picture } from './ui.js';
-import { isMine, bgUrl, thumbStyle, BOSSES, TASTE, cook, secretOf, residentOf } from './looks.js';
+import { isMine, bgUrl, BOSSES, TASTE, cook, secretOf, residentOf } from './looks.js';
 import { CHARS, ITEMS, PETS } from './heroes.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

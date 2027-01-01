@@ -1,7 +1,7 @@
 // Той самий зміст в іншому виді вправи: учитель склав вікторину — і вже має кросворд, картки й анаграми.
 /** Те саме, що Object.groupBy, якого ще немає в браузерах, випущених до осені 2023 року. */
 export const groupBy = (list, key) => list.reduce((all, x) => { (all[key(x)] ??= []).push(x); return all; }, {});
-import { PICS, picName, isLone, isPic, isOwn, hasOwn, bare, textOf, isText } from './pics.js';
+import { PICS, picName, isLone, isOwn, hasOwn, bare, textOf, isText } from './pics.js';
 const GAP = /\[([^[\]]+)\]/g, HOLE = /_{2,}|…{1}(?=\s*$)/;
 const PAIRED = ['match', 'twins', 'flash', 'typing', 'anagram', 'guess', 'crossword'];
 /** Тут відповідей мало, а завдань на кожну багато. */

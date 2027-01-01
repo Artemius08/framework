@@ -1,6 +1,6 @@
 // Шкільні шаблони, що займають усе поле: колесо, картки, кросворд, пошук слів.
 import { $ } from './i18n.js';
-import { h, s, btn, picture, rich, packed, toast } from './ui.js';
+import { h, s, btn, rich, packed, toast } from './ui.js';
 import { named } from './pics.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;

@@ -1,6 +1,6 @@
 // Інструменти для уроку: колесо імен, поділ на групи, таймер, кубики. Реєстрація не потрібна.
 import { $ } from './i18n.js';
-import { h, s, get, btn, field, toast, picture, pl, clock, onLeave, here, link } from './ui.js';
+import { h, s, get, btn, field, toast, picture, clock, onLeave, here, link } from './ui.js';
 import { TOOLS, toolPath } from './types.js';
 import { dressed, WHEEL_BOX } from './boards.js';
 import { stageOf, toggleZen, effect } from './stage.js';

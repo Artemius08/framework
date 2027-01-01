@@ -1,8 +1,8 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy } from './ui.js';
 import { whatsNew } from './whatsnew.js';
 import { startPage } from './start.js';
-import { draftOf, draftBar } from './draft.js';
+import { draftOf, draftBar, rowsOf } from './draft.js';
 import { player } from './player.js';
 import { typeList } from './templates.js';
 import { levelOf, PICKY, OPTS, RULED } from './levels.js';
@@ -12,7 +12,7 @@ import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js'
 import { effect } from './stage.js';
 import { practice } from './library.js';
 import { scale, gapView } from './scale.js';
-import { PICS, PICS_EN, nameOf, learnNames, picsSpeak, isPic, isOwn, isText, textOf, textPic, TEXT_MAX, splitPic, joinPic, isLone, hasOwn } from './pics.js';
+import { PICS, PICS_EN, nameOf, learnNames, picsSpeak, isOwn, isText, textOf, textPic, TEXT_MAX, splitPic, joinPic, isLone, hasOwn } from './pics.js';
 import { heroPic } from './game.js';
 import { shareDialog } from './share.js';
 import { liveDialog } from './live.js';
@@ -182,7 +182,7 @@ export async function editor(id, user, query) {
   // Пари спільні для трьох шаблонів, тож при зміні шаблону введене не губиться.
   const fresh = (from) => lift({ questions: [blank.quiz()], statements: [blank.statement()], pairs: [blank.pair(), blank.pair(), blank.pair()], groups: [blank.group(), blank.group()], mix: false, ranks: [blank.rank()], choices: [blank.multi()], text: '', find: [], marks: [], pic: null,
     counts: [blank.count()], compares: [blank.compare()], cards: [blank.card()], rows: [blank.row()], shadows: [], words: [],
-    glyphs: [], sums: [blank.sum()], orders: [blank.order()], mazes: [blank.maze()], puzzles: [blank.puzzle()], dots: [blank.dot()], scenes: [blank.scene()], peeks: [blank.peek()], memory: [], baskets: [blank.basket(), blank.basket()], links: [blank.link(), blank.link(), blank.link()], q: '', ...from, phrases: from.phrases?.map((x) => ({ q: '', ...x, also: (x.also ?? []).join('\n') })) ?? [blank.phrase()] });
+    glyphs: [], sums: [blank.sum()], orders: [blank.order()], mazes: [blank.maze()], puzzles: [blank.puzzle()], dots: [blank.dot()], scenes: [blank.scene()], peeks: [blank.peek()], memory: [], baskets: [blank.basket(), blank.basket()], links: [blank.link(), blank.link(), blank.link()], q: '', ...from, phrases: from.phrases?.map((x) => ({ q: '', ...x, also: rowsOf(x.also) })) ?? [blank.phrase()] });
   /** Запитання, що складається лише з фото, у редакторі лежить як картинка з порожнім текстом. */
   const lift = (v) => { for (const k of ['questions', 'choices', 'statements', 'ranks', 'phrases']) for (const x of v[k]) if (!x.pic && (isLone(x.q) || hasOwn(x.q))) { const { text, pic } = splitPic(x.q); x.q = text; x.pic = pic; } return v; };
   // Рівні складності: у кожного свій вміст, решта вправи спільна.
@@ -679,10 +679,12 @@ export async function editor(id, user, query) {
   }
   function keep() { if (draft.keep({ title: title.value, subject: subject.value, type, lang: speech, look, levels, voices })) kept.textContent = $('Чернетку збережено на цьому пристрої'); }
   function restore(d) {
+    // Спершу складаємо весь вміст: якщо чернетка зіпсована, відкрита вправа лишається цілою.
+    const parts = Object.entries(d.levels).map(([l, v]) => [l, fresh(v)]); if (!d.levels.base) throw new Error($('Чернетку не вдалося відновити'));
     title.value = d.title; subject.value = d.subject; type = d.type; look = cleanLook(d.look, isKid(type)); styled = dirty = true; speech = tongue.value = d.lang; picsSpeak(speech);
     for (const k of Object.keys(voices)) delete voices[k]; Object.assign(voices, d.voices);
     for (const l of Object.keys(levels)) { delete levels[l]; delete made[l]; }
-    for (const [l, v] of Object.entries(d.levels)) levels[l] = fresh(v);
+    for (const [l, v] of parts) levels[l] = v;
     at = 'base'; c = levels.base; known(); drawTypes(); syncLevel(); drawLevels(); draw(); drawLook(); openStep(1); show();
   }
   const form = h('div', { class: 'maker-form', oninput: () => { dirty = true; later(); }, onchange: later }, h('div', { class: 'tabs', role: 'tablist', 'aria-label': $('Кроки') }, tabs), panes);

@@ -68,10 +68,12 @@ export function saveCsv(name, rows) {
 }
 /** act — кнопка в повідомленні: {label, fn}. З нею воно тримається довше. */
 export function toast(m, act) {
-  const t = document.getElementById('toast'), hide = () => { t.className = ''; t.replaceChildren(); };
-  t.replaceChildren(h('span', null, m), act ? h('button', { type: 'button', onclick: () => { hide(); act.fn().catch((e) => toast(e.message)); } }, act.label) : ''); t.className = act ? 'on act' : 'on';
-  clearTimeout(timer); timer = setTimeout(hide, act ? 9000 : 3500);
+  const t = document.getElementById('toast');
+  t.replaceChildren(h('span', null, m), act ? h('button', { type: 'button', onclick: () => { untoast(); act.fn().catch((e) => toast(e.message)); } }, act.label) : ''); t.className = act ? 'on act' : 'on';
+  clearTimeout(timer); timer = setTimeout(untoast, act ? 9000 : 3500);
 }
+/** Прибрати повідомлення зараз: після виходу з кабінету «Відновити» вже нічого не відновить. */
+export function untoast() { const t = document.getElementById('toast'); t.className = ''; t.replaceChildren(); }
 /** Кнопка, що блокується на час запиту й показує помилку. */
 export const btn = (label, fn, cls = '', props = {}) => h('button', {
   type: 'button', class: `btn ${cls}`, ...props,

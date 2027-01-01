@@ -1,6 +1,6 @@
 // Налаштування кабінету: дані, мова, шкала, пароль, пошта, свої дані, видалення.
 import { $, LANGS, lang, setLang } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, toast, go, head, pl, day } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, toast, go, head, day } from './ui.js';
 import { SCALES } from './scale.js';
 import { installPart } from './install.js';
 import { easyButton } from './read.js';

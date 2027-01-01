@@ -1,5 +1,5 @@
 // Світи: з чого зроблена земля, що на ній росте, що літає в повітрі й через що стрибає герой.
-import { T, put, weld, move, puff, sph, cyl, cone, cap, ring, box, flat, star, blob, lathe, dice } from './kit.js';
+import { T, put, weld, move, puff, sph, cyl, cone, cap, ring, box, flat, star, blob, lathe } from './kit.js';
 import { BUILDS } from './lands.js';
 import { HOMES } from './homes.js';
 
@@ -16,7 +16,6 @@ const tulip = (c) => weld(put(cyl(1, 1, 6), G, [0, 0.24, 0], [0.025, 0.5, 0.025]
 const shroom = (c) => weld(put(cyl(0.75, 1), '#fff3e0', [0, 0.22, 0], [0.17, 0.45, 0.17]), put(new T.SphereGeometry(1, 18, 10, 0, 7, 0, 1.6), c, [0, 0.4, 0], [0.45, 0.38, 0.45]), put(cyl(), '#ffe9cf', [0, 0.4, 0], [0.42, 0.03, 0.42]), spin(5, (a, i) => put(sph(8, 6), '#ffffff', [Math.cos(a) * 0.29, 0.62 - (i % 2) * 0.05, Math.sin(a) * 0.29], [0.07, 0.05, 0.07])));
 const rock = (c = '#a9b4c6', k = 1) => weld(put(blob(0.42, 3, 0.17), c, [0, 0.2, 0], [1, 0.75, 0.9]), put(blob(0.25, 5, 0.15), c, [0.42 * k, 0.1, 0.12], [1, 0.75, 1]));
 const cloud = (c = '#ffffff') => puff([[0, 0, 0, 0.62], [-0.62, -0.12, 0.05, 0.44], [0.62, -0.1, 0.05, 0.48], [0.28, 0.24, -0.1, 0.48], [-0.3, 0.16, 0.12, 0.44], [-1.02, -0.24, 0, 0.27], [1.06, -0.22, 0, 0.29], [0.2, -0.16, 0.36, 0.36], [-0.34, -0.2, 0.34, 0.32]].map(([x, y, z, r]) => put(sph(14, 10), c, [x, y, z], [r, r * 0.92, r])), 0.35);
-const blades = (cols) => { const g = [-0.13, 0, 0.13].map((x, i) => { const b = new T.PlaneGeometry(0.07, 0.34, 1, 2).translate(0, 0.17, 0), p = b.attributes.position; for (let k = 0; k < p.count; k++) p.setX(k, p.getX(k) * (1 - p.getY(k) / 0.36)); b.attributes.normal.array.fill(0); for (let k = 0; k < p.count; k++) b.attributes.normal.setY(k, 1); return put(b, cols[i % cols.length], [x, 0, (i - 1) * 0.05], 1, [0, i, (1 - i) * 0.35]); }); return weld(g); };
 const fence = (c = '#ffffff') => weld([-0.8, -0.4, 0, 0.4, 0.8].map((x) => [put(box(0.17, 0.8, 0.07, 0.03), c, [x, 0.4, 0]), put(cone(4), c, [x, 0.84, 0], [0.12, 0.14, 0.05], [0, 0.785, 0])]), [0.25, 0.56].map((y) => put(box(2.02, 0.09, 0.05, 0.02), c, [0, y, -0.05])));
 const roofed = (wall, roof, o = {}) => weld(put(box(2.4, 1.7, 2, 0.05), wall, [0, 0.85, 0]), put(flat([[-1.5, 0], [1.5, 0], [0, 1.15]], 2.3, 0.05), roof, [0, 1.68, 0]), put(box(0.5, 0.95, 0.1, 0.04), o.door ?? '#7d4a2c', [-0.5, 0.48, 1.01]), put(box(0.62, 0.56, 0.08, 0.03), '#ffffff', [0.5, 0.98, 1]), put(box(0.5, 0.44, 0.1, 0.02), o.pane ?? '#8fd3ff', [0.5, 0.98, 1.01]), put(box(0.3, 0.7, 0.3, 0.03), '#b4583e', [0.75, 2.5, -0.3]));
 const log = () => weld(put(cyl(1, 1, 14), '#9a6240', [0, 0.27, 0], [0.27, 1.5, 0.27], [1.57, 0, 0]), [-1, 1].map((k) => [put(cyl(1, 1, 14), '#f1cf9d', [0, 0.27, k * 0.75], [0.235, 0.02, 0.235], [1.57, 0, 0]), put(ring(0.09), '#c9935c', [0, 0.27, k * 0.765], [0.13, 0.13, 0.13])]), put(sph(8, 6), '#6fbf4a', [0, 0.5, 0.3], [0.18, 0.07, 0.2]));

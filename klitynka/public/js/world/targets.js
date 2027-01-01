@@ -196,7 +196,7 @@ const pads = (w, c) => {
 /** Цирк: гармата вистрілює героєм в обруч. */
 const circus = (w, c) => {
   const barrel = group(shiny(put(cyl(0.9, 1, 26), '#e5383b', [0, 0.42, 0], [0.4, 1.05, 0.4]), [0.02, 0.88].map((y) => put(ring(0.12), '#ffd84a', [0, y, 0], [0.4, 0.4, 0.5], [1.571, 0, 0])), put(cyl(1, 1, 24), '#2a1a22', [0, 0.95, 0], [0.32, 0.02, 0.32]), put(star(0.2, 0.08), '#ffd84a', [0, 0.45, 0.38]))), base = solid(pair((k) => [put(cyl(1, 1, 26), '#ffd84a', [k * 0.46, 0.34, 0], [0.34, 0.1, 0.34], [0, 0, 1.571]), put(cyl(1, 1, 20), '#e5383b', [k * 0.5, 0.34, 0], [0.2, 0.1, 0.2], [0, 0, 1.571])])), gun = group(base, at(barrel, 0, 0.36, 0)); w.scene.add(gun); let set = null;
-  const AIM = 1.05, load = (s) => { set = s; at(gun, c.mid(s) + s.home, 0, HOME - 0.15); gun.visible = true; barrel.rotation.set(-0.5, 0, 0); };
+  const load = (s) => { set = s; at(gun, c.mid(s) + s.home, 0, HOME - 0.15); gun.visible = true; barrel.rotation.set(-0.5, 0, 0); };
   return {
     high: 1.95, calm: true, set: load, gone: () => { gun.visible = false; }, homeward: 0.95,
     make: (t) => { const wheel = at(group(shiny(put(ring(0.11), t, [0, 0, 0], [0.66, 0.66, 0.8]), spin(12, (a, i) => put(sph(10, 8), i % 2 ? '#ffd84a' : '#ffffff', [Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0.07], 0.07)))), 0, 1.14, 0), paper = at(mesh(shade(weld(put(cyl(1, 1, 30), '#fff6e0', [0, 0, 0], [0.6, 0.02, 0.6], [1.571, 0, 0]), put(star(0.4, 0.04), t, [0, 0, 0.02])), 0.4), MAT.solid), 0, 1.14, 0); return Object.assign(group(solid(put(cyl(0.9, 1, 28), t, [0, 0.17, 0], [0.56, 0.32, 0.46]), put(ring(0.08), '#ffd84a', [0, 0.32, 0], [0.5, 0.42, 0.6], [1.571, 0, 0]), put(cyl(1, 1, 10), '#8a94b8', [0, 0.4, 0], [0.06, 0.3, 0.06])), wheel, paper), { wheel, paper }); },

@@ -1,5 +1,5 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, more, get, post, go, toast, ask, head, kindOf, typeName, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf, isKid, lazy } from './ui.js';
+import { h, link, btn, more, get, post, go, toast, head, kindOf, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf, isKid, lazy } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './types.js';

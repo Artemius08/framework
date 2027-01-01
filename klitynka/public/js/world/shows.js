@@ -5,7 +5,7 @@ import { makeHero } from './hero.js';
 import { pals, banner, jelly, balloons } from './plots.js';
 import { TASTE, secretOf } from '../looks.js';
 
-const e3 = new T.Object3D(), row = (n, f) => Array.from({ length: n }, (_, i) => f(i)), both = (f) => [f(-1), f(1)], RAINBOW = ['#ff5d73', '#ff9f43', '#ffd84a', '#4cc38a', '#4aa8ff', '#9b7bf0'];
+const row = (n, f) => Array.from({ length: n }, (_, i) => f(i)), both = (f) => [f(-1), f(1)], RAINBOW = ['#ff5d73', '#ff9f43', '#ffd84a', '#4cc38a', '#4aa8ff', '#9b7bf0'];
 
 // ── Інструменти: стоять або висять перед музикантом. hold — що роблять руки. ──
 const strings = (n, x, y0, y1, z, c = '#fff8e6') => row(n, (i) => put(box(0.008, y1 - y0, 0.008, 0.002), c, [x + (i - (n - 1) / 2) * 0.022, (y0 + y1) / 2, z]));
@@ -135,7 +135,7 @@ export const SHOWS = {
 
   /** Політ: кожна правильна відповідь піднімає ракету на поверх вище, від хмар до місяця. */
   flight() {
-    const h = this.hero, n = this.total, H = 4, Y = (n + 1) * H, R = dice(9), low = this.low, at1 = (k) => k * H, side = [];
+    const h = this.hero, n = this.total, H = 4, Y = (n + 1) * H, R = dice(9), at1 = (k) => k * H, side = [];
     const add = (o, x, y, z, tick) => { this.scene.add(at(o, x, y, z)); side.push({ o, x, y, z, tick, a: R(0, 6) }); return o; }, bare = (g) => mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, fog: false }), false);
     const puffs = [0, 1].map((s) => shade(this.bg === 'sea' ? jelly() : M.cloud(this.th.stars ? ['#8f86e8', '#b6a4ff'][s] : ['#ffffff', this.bg === 'sea' ? '#bdf0ff' : '#fff3fa'][s]), 0.8, '#8fa8ff', '#ffffff'));
     // Поверх власного малюнка вчителя хмар і планет не розвішуємо.

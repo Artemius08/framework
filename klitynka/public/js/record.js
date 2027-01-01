@@ -1,6 +1,6 @@
 // Запис голосу вчителя: мікрофон або готовий файл перетворюється на короткий моно WAV, який відтворює кожен браузер.
 import { $ } from './i18n.js';
-import { h, s, api, ask, toast, picture } from './ui.js';
+import { h, s, ask, toast, picture } from './ui.js';
 import { decode, playClip, stopClip, stopMusic } from './audio.js';
 import { voiceUrl, forget } from './voice.js';
 import { RATE, polish, wav } from './record-wav.js';

@@ -1,7 +1,7 @@
 import { $, lang, setLang, LANGS } from './i18n.js';
 import { setScale } from './scale.js';
 import { picsSpeak } from './pics.js';
-import { h, s, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell, sweep, pl, lazy } from './ui.js';
+import { h, s, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell, toast, untoast, sweep, pl, lazy } from './ui.js';
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
@@ -34,7 +34,7 @@ tidy();
 document.body.classList.toggle('embed', window.parent !== window);
 let user = null, turn = 0, shown = here();
 /** Мову зберігає кабінет: на будь-якому пристрої людина бачить свою. */
-const setUser = (u) => { if (u?.id !== user?.id && user) forget(); user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
+const setUser = (u) => { if (u?.id !== user?.id && user) { forget(); untoast(); } user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
 
 const about = document.querySelector('meta[name=description]');
 /** Заголовок і опис, які сервер склав саме для цієї адреси. Пошуковики виконують скрипти, тож загальні слова не мають їх замінити. */

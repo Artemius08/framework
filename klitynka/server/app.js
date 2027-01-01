@@ -992,7 +992,6 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (!body) { res.writeHead(204, { 'Cache-Control': 'no-cache' }).end(); return; }
     res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': body.length, 'Cache-Control': 'public, max-age=604800' }); res.end(body);
   }
-  const served = new Map();
   /** Адреса сайту для посилань у коді сторінки: із налаштувань, а коли їх немає, то та, за якою відкрили. */
   const originOf = (req) => base ?? `${secure(req) ? 'https' : 'http'}://${/^[\w.:[\]-]{1,255}$/.test(req.headers.host ?? '') ? req.headers.host : 'localhost'}`;
   const byKit = (code) => { const f = db.get('SELECT f.* FROM folders f JOIN users u ON u.id = f.teacher_id WHERE f.code = ? AND u.blocked = 0', code), items = f && kitItems(f); return f && { title: f.name, n: items.length, bg: items[0] && lookOf(items[0]).bg }; };

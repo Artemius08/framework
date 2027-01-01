@@ -1,6 +1,6 @@
 // Список класу: учитель вставляє прізвища, сайт створює облікові записи й готує картки з логінами для друку.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, modal, field, go, toast, head, empty, pl, setGuard } from './ui.js';
+import { h, link, btn, get, post, modal, field, go, head, empty, pl, setGuard } from './ui.js';
 import { ROSTER, parseNames } from './roster.js';
 import { siteBase, isLocal, localNote } from './share.js';
 import { qr } from './qr.js';

@@ -104,7 +104,7 @@ export const built = (k) => weld(BUILDS[k]());
 // ── Живі світи. Поля ті самі, що й у THEMES ──
 /** Те саме з меншою кількістю граней: у живому світі таких моделей багато. */
 const lite = (f, k = 0.68) => { const q = Q.k; Q.k = q * k; try { return f(); } finally { Q.k = q; } };
-const FAR = [-34, -13], MID = [-12, -5], G3 = ['#4f9a3c', '#86c65a', '#5fae46'], avoid = { avoid: 1 };
+const FAR = [-34, -13], MID = [-12, -5], avoid = { avoid: 1 };
 const bed = (f, cols, n, a = 0.7, b = 1.05) => cols.map((c) => [lite(() => f(c)), n / cols.length, -4.4, 2.6, a, b, 'wind', avoid]);
 export const LANDS = {
   jungle: () => ({ tex: 'grass', sky: ['#4fc3b4', '#c5f3d6', '#f6fbd2'], sun: ['#fff0b0', 2.8], hemi: ['#d2f5df', '#6fae5a', 1.7], ground: ['#4a9f3f', '#62b94c', '#d3b474'], beams: 0.2, hills: 2.8, far: ['#5fb487', '#86cda2'], fog: 0.8, clouds: '#f4fff6', air: ['fire', '#fff6a0', 50], critters: ['bird', 4, ['#ff5d4a', '#ffb52e', '#3f8cff', '#38c98f']], obstacle: [M.log(), idol(), hibiscus()], build: 'temple', grass: ['#3f9a3c', '#7fce5c', '#5cb84a'],

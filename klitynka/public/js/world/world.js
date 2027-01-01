@@ -1,8 +1,8 @@
 // Світ навколо вправи: земля, рослини, повітря, камера й один із сюжетів гри.
-import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, heroU, lerp, clamp, ease, bounce, dice, TAU, grainU, BUMP } from './kit.js';
+import { T, put, weld, move, shade, studio, rimU, sph, cyl, cone, cap, ring, box, star, mesh, group, at, MAT, clockU, heroU, lerp, clamp, ease, bounce, dice, TAU, grainU, BUMP } from './kit.js';
 import { THEMES, MODELS, blueprint } from './themes.js';
 import { LANDS } from './lands.js';
-import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
+import { makeHero, makeRide, quality, KIND_NAMES } from './hero.js';
 import { makePet } from './pets.js';
 import { makeBoss } from './boss.js';
 import { PLOTS, STRIDE } from './plots.js';
@@ -14,7 +14,7 @@ export { quality };
 /** Розгін, гальмування й дуга стрибка, як під дією тяжіння. */
 const START = (p) => p ** 1.55, STOP = (p) => 1 - (1 - p) ** 1.75, ARC = (h) => (p) => 4 * p * (1 - p) * h;
 const FOV = 30, STEP = 7, FEET = 0.42;
-const v3 = new T.Vector3(), q4 = new T.Quaternion(), e3 = new T.Object3D();
+const v3 = new T.Vector3(), e3 = new T.Object3D();
 const NOISE = 'float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}';
 
 /** Рельєф землі: хвильки піску, кратери й реголіт, трав’яні купинки. Стежка всюди трохи зерниста. */

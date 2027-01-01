@@ -1,6 +1,6 @@
 // Сторінка власника сайту: скільки людей, скарги, користувачі, тариф, резервні копії, голос.
 import { $ } from './i18n.js';
-import { h, btn, link, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more, empty } from './ui.js';
+import { h, btn, link, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more } from './ui.js';
 import { siteBase } from './share.js';
 
 const mb = (n) => $`${fmt(n / 1048576)} МБ`;

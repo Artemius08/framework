@@ -82,6 +82,15 @@ test('модулі сайту не чекають на мережу самі, л
     assert.doesNotThrow(() => new Script(code), f);
   }
 });
+// Забутий імпорт не видно одразу: код падає лише тоді, коли до нього доходить. Так мовчало «Інтернет повільний».
+test('кожен файл сайту імпортує спільні функції, якими користується', () => {
+  const at = new URL('../public/js/', import.meta.url), read = (f) => readFileSync(new URL(f, at), 'utf8'), names = [...read('ui.js').matchAll(/^export (?:async )?(?:const|function|let) ([\w$]+)/gm)].map((m) => m[1]);
+  assert.ok(names.includes('toast') && names.length > 40);
+  for (const f of readdirSync(at).filter((x) => x.endsWith('.js') && x !== 'ui.js')) {
+    const src = read(f), code = src.replace(/^import .*$/gm, ''), known = (src.match(/^import .*$/gm) ?? []).join('\n');
+    for (const n of names) if (new RegExp(`(?<![.\\w$'"\`\\-])${n}\\(`).test(code) && !new RegExp(`\\b${n}\\b`).test(known)) assert.match(code, new RegExp(`(?:const|let|function|[,({\\[]) *${n}(?= *[=,()}\\]:])|(?<![.\\w$])${n} =>`), `${f}: ${n}`);
+  }
+});
 test('готові вправи: англійські без кирилиці, у кожної мови є дошкільні й шкільні', () => {
   const text = (a) => JSON.stringify([a.title, a.subject, itemsOf(a.type, a.content), viewOf(a.type, a.content, 1)]);
   const en = LIBRARY.filter((a) => a.content.lang === 'en'), uk = LIBRARY.filter((a) => a.content.lang !== 'en');

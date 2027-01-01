@@ -348,3 +348,11 @@ test('папку можна надрукувати робочим зошитом
   assert.equal((await other('GET', `/api/folders/${f}/print`)).status, 404); assert.equal((await s('GET', `/api/folders/${f}/print`)).status, 403);
   assert.equal((await fetch(`${base}/folders/${f}/print`)).status, 200);
 });
+
+test('чернетка вправи повертає той самий вміст', async () => {
+  const kept = new Map(); globalThis.localStorage ??= { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
+  const { draftOf, rowsOf } = await import('../public/js/draft.js'), d = draftOf(7, null);
+  assert.equal(rowsOf(['так', 'авжеж']), 'так\nавжеж'); assert.equal(rowsOf(rowsOf(['так', 'авжеж'])), 'так\nавжеж', 'у чернетці варіанти вже записані текстом'); assert.equal(rowsOf(undefined), '');
+  assert.equal(d.read(), null); d.keep({ title: 'Проба', levels: { base: { phrases: [{ q: '', text: 'Мама мила раму', also: 'Раму мила мама' }] } } });
+  assert.equal(d.read().levels.base.phrases[0].also, 'Раму мила мама'); assert.equal(draftOf(8, null).read(), null, 'чернетка іншого вчителя не видна'); d.drop(); assert.equal(d.read(), null);
+});

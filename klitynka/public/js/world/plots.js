@@ -1,5 +1,5 @@
 // Ще три сюжети гри: підйом на вершину, сад і потяг друзів. Кожна функція працює всередині World.
-import { T, TAU, put, weld, move, shade, sph, cyl, cone, cap, ring, box, flat, star, blob, lathe, smooth, puff, mesh, group, at, MAT, lerp, clamp, ease, bounce, dice, waterMaterial } from './kit.js';
+import { T, TAU, put, weld, move, shade, sph, cyl, cone, cap, ring, box, flat, star, blob, lathe, smooth, mesh, group, at, MAT, lerp, clamp, ease, bounce, dice, waterMaterial } from './kit.js';
 import { MODELS as M, blueprint } from './themes.js';
 import { NEW as N } from './lands.js';
 import { makeHero, KIND_NAMES } from './hero.js';

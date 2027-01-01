@@ -1,6 +1,6 @@
 // Вгадати слово по літерах: кожна літера, якої немає, відпускає кульку. І пари на перевернутих картках зі словами.
 import { $ } from './i18n.js';
-import { h, picture, rich, packed, listen } from './ui.js';
+import { h, picture, packed, listen } from './ui.js';
 import { isPic, isOwn, bare, named } from './pics.js';
 import { seal, BALLOONS } from './seal.js';
 import { memoCols } from './kidplay.js';

@@ -1,6 +1,6 @@
 // «Шаблони»: усі види вправ одним переліком, без поділу на навички. Звідси починають нову вправу.
 import { $ } from './i18n.js';
-import { h, head, link, picture, TYPES, KID_TYPES } from './ui.js';
+import { h, head, picture, TYPES, KID_TYPES } from './ui.js';
 
 /** Спершу найуживаніші, далі за абеткою немає сенсу: сусідні види схожі на вигляд. */
 const FIRST = ['quiz', 'pics', 'anagram', 'maze', 'match', 'memory', 'crossword', 'letter', 'wordsearch', 'puzzle', 'groups', 'count', 'gaps', 'dots', 'wheel', 'diff', 'truefalse', 'shadow', 'guess', 'links'];

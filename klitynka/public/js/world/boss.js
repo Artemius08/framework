@@ -1,5 +1,5 @@
 // Чудовиська: у кожного світу своє. Усі сердяться лише про людське око й наприкінці стають друзями.
-import { T, TAU, put, weld, move, shade, puff, sph, cyl, cone, cap, ring, box, flat, star, lathe, blob, mesh, group, at, MAT } from './kit.js';
+import { T, TAU, put, weld, move, shade, puff, sph, cyl, cone, cap, ring, box, flat, lathe, blob, mesh, group, at, MAT } from './kit.js';
 import { plush } from './hero.js';
 
 const both = (f) => [f(-1), f(1)], around = (n, f, from = 0, to = TAU) => Array.from({ length: n }, (_, i) => f(from + (i / n) * (to - from), i));

@@ -2500,6 +2500,7 @@ export default {
   "Чернетка вправи від ШІ за однією темою": "A draft exercise from AI based on a single topic",
   "Чернетка готова. Перевірте факти й відповіді, перш ніж зберегти.": "The draft is ready. Check the facts and answers before you save.",
   "Чернетки від ШІ вмикає власник сайту. Без них працює все інше, зокрема «Імпорт списком»: вставте готові запитання текстом.": "AI drafts are switched on by the site owner. Everything else works without them, including import from a list: paste ready questions as text.",
+  "Чернетку не вдалося відновити": "The draft could not be restored",
   "Чернетку збережено на цьому пристрої": "Draft saved on this device",
   "Чи є на сайті реклама?": "Are there ads on the site?",
   "Чи можна без реєстрації учнів?": "Can students take part without signing up?",

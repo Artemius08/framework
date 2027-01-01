@@ -1,6 +1,6 @@
 /** Таблиця «Хто в чому помилився»: учні в рядках, запитання в стовпцях. */
 import { $ } from './i18n.js';
-import { h, modal, mark, rich, pl } from './ui.js';
+import { h, modal, mark, rich } from './ui.js';
 import { LEVELS } from './assign.js';
 
 const state = (a) => (!a ? ['–', 'none', $('без відповіді')] : a[0] ? ['✓', 'good', $('правильно')] : ['✗', 'bad', $('неправильно')]);

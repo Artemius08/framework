@@ -82,7 +82,6 @@ export async function host(code) {
   const close = async () => { await api('DELETE', `/live/${code}`).catch(() => {}); go('/activities'); };
   // Посеред гри кнопка стоїть поруч із «Показати відповідь»: випадковий дотик не має обривати гру всьому класу.
   const quit = () => btn($('Завершити гру'), () => (/^(ask|reveal)/.test(phase) ? sure($('Завершити гру зараз?'), $('Гра закриється в усіх учнів, а бали не збережуться.'), $('Завершити гру'), close) : close()), 'quiet');
-  const code_ = () => h('b', { class: 'l-code' }, `${code.slice(0, 3)} ${code.slice(3)}`);
   connect(`/api/live/${code}/host`, (g, timers) => {
     learnNames(g.names);
     if (!bg) { bg = backdrop(root, g.look) ?? h('i'); root.prepend(bg); playMusic(g.look.music); }
