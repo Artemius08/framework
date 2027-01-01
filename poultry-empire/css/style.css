@@ -61,6 +61,7 @@ svg.i{width:1.5em;height:1.5em;fill:none;stroke:currentColor;stroke-width:1.9;st
 .pay{position:absolute;left:0;top:0;font:700 19px "Exo 2",Rubik,sans-serif;color:#eaffef;text-shadow:0 1px 3px #062,0 0 6px #052;pointer-events:none}
 
 /* подія з вибором */
+#back{position:fixed;z-index:15;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px));background:#0b1e2c;border:1px solid var(--go);border-radius:16px;padding:20px;box-shadow:0 10px 40px #0009}#back h2{font-size:22px}#back p{color:var(--dim);margin-top:6px}#back .big{margin:14px 0 6px;font-size:32px}
 #choice{position:fixed;z-index:12;left:50%;bottom:calc(20px + var(--sb));transform:translateX(-50%);width:min(440px,calc(100vw - 24px));max-height:calc(100vh - 90px);overflow-y:auto;background:#0b1e2c;border:1px solid var(--gold);border-radius:14px;padding:16px;box-shadow:0 10px 30px #0007}
 #choice h2{font-size:20px}#choice p{color:var(--dim);margin-top:5px;line-height:1.45}#choice .up{min-height:54px}
 mark{background:var(--gold);color:#2b1c00;border-radius:4px;padding:1px 6px;font-size:13px;font-weight:600}
