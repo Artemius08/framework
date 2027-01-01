@@ -1,6 +1,7 @@
 // «Розфарбуй за відповідями»: малюнок на полотні, фарби з відповідями й пензель.
 import { $ } from './i18n.js';
 import { h, s, rich, listen } from './ui.js';
+import { unbroken } from './stage.js';
 import { bare, named, hasOwn } from './pics.js';
 import { ARTS, PAINTS, artFor } from './arts.js';
 
@@ -82,7 +83,7 @@ export function paint(view, { send, results, after, tap }) {
     if (step && now) { e.preventDefault(); const rest = left(); choose(rest.at((rest.indexOf(now) + step + rest.length) % rest.length)); } else if (n > 0 && n <= pots.length) { e.preventDefault(); use(n - 1); }
   };
   const root = h('div', { class: `pt n${groups.length} ${view.mix ? 'mixed' : ''} ${groups.some(hasOwn) ? 'shots' : ''} ${groups.some((g) => bare(g).length > 6) ? 'wordy' : groups.length > 4 && groups.some((g) => bare(g).length > 3) ? 'mid' : ''}` }, h('div', { class: 'pt-paper' }, c.svg), h('div', { class: 'pt-side' }, ask, h('div', { class: 'pt-pots', role: 'group', 'aria-label': $('Фарби з відповідями') }, pots)), brush);
-  listen(root, 'keydown', keys, window);
+  listen(root, 'keydown', keys, window); unbroken(root, '.pt-pot b');
   for (const x of items) if (results.has(x.i)) settle(x, results.get(x.i));
   choose(left()[0] ?? null); done(); return h('div', { class: 'pt-box' }, root);
 }

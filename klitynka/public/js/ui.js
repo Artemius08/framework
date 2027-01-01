@@ -136,7 +136,7 @@ export function notebook(a, { href: to, note, actions } = {}) {
 }
 /** Меню «Ще» для другорядних дій. */
 export const more = (label, ...items) => {
-  const d = h('details', { class: 'more', onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; } }, h('summary', { class: 'btn quiet', 'aria-label': label }, $('Ще')), h('div', { class: 'pop' }, items));
+  const d = h('details', { class: 'more', onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; } }, h('summary', { class: 'btn quiet', 'aria-label': `${$('Ще')}. ${label}` }, $('Ще')), h('div', { class: 'pop' }, items));
   return d;
 };
 

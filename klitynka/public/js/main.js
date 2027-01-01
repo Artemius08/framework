@@ -1,7 +1,7 @@
 import { $, lang, setLang, LANGS } from './i18n.js';
 import { setScale } from './scale.js';
 import { picsSpeak } from './pics.js';
-import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell, sweep } from './ui.js';
+import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell, sweep, pl } from './ui.js';
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
@@ -64,7 +64,7 @@ const NAV = {
 };
 
 const tune = () => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: 'M4 7h9m5 0h2M4 17h2m5 0h9' }), s('circle', { cx: 15.5, cy: 7, r: 2.5 }), s('circle', { cx: 8.5, cy: 17, r: 2.5 }));
-const otherLang = () => { const to = lang() === 'uk' ? 'en' : 'uk'; return h('button', { type: 'button', class: 'btn quiet lang', lang: to, 'aria-label': LANGS[to], onclick: () => { if (leaving()) setLang(to); } }, to === 'en' ? 'EN' : 'УКР'); };
+const otherLang = () => { const to = lang() === 'uk' ? 'en' : 'uk'; return h('button', { type: 'button', class: 'btn quiet lang', lang: to, 'aria-label': `${to === 'en' ? 'EN' : 'УКР'}, ${LANGS[to]}`, onclick: () => { if (leaving()) setLang(to); } }, to === 'en' ? 'EN' : 'УКР'); };
 function header(path) {
   const role = user?.role ?? 'guest', nav = user?.owner ? [...NAV.teacher, ['/site', $('Сайт'), '🏠']] : NAV[role];
   const at = (p) => (p === '/' ? path === '/' || /^\/(play|repeat|mistakes|warmup)/.test(path) : p === '/training' ? /^\/(training|try|adventure)/.test(path) : p === '/activities' ? /^\/(activities|folders)/.test(path) : path.startsWith(p));
@@ -72,7 +72,7 @@ function header(path) {
   top.replaceChildren(h('div', { class: 'bar' },
     h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
     h('nav', { 'aria-label': $('Розділи') }, nav.map(([p, t, icon, short]) => h('a', { href: p, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
-    h('div', { class: 'who' }, user ? [role === 'teacher' && h('a', { class: 'me-help', href: '/tools', 'aria-current': path.startsWith('/tools') ? 'page' : null }, $('Для уроку')), role === 'teacher' && h('a', { class: 'me-help', href: '/help', 'aria-current': path === '/help' ? 'page' : null }, $('Довідка')), user.hero ? h('a', { class: 'me', href: '/hero', 'aria-label': $`${user.name}. Мій герой` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
+    h('div', { class: 'who' }, user ? [role === 'teacher' && h('a', { class: 'me-help', href: '/tools', 'aria-current': path.startsWith('/tools') ? 'page' : null }, $('Для уроку')), role === 'teacher' && h('a', { class: 'me-help', href: '/help', 'aria-current': path === '/help' ? 'page' : null }, $('Довідка')), user.hero ? h('a', { class: 'me', href: '/hero', 'aria-label': `${$`${user.name}. Мій герой`}, ${pl(user.coins, $('монета'), $('монети'), $('монет'))}` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
 }
 
 // Натиснули на клітинку – її світ розростається до цілої вправи.
