@@ -32,6 +32,9 @@ const millRate = l => [0, 12, 22, 36, 56, 84][l] / DAY;
 const hectares = l => [0, 8, 14, 22, 32, 45][l];
 const hatchCap = l => [0, 5000, 9000, 16000, 28000, 42000][l];
 const hens = l => [0, 2500, 5000, 9000, 16000, 26000][l];
+/* друга ділянка: переробка й роздріб, кг на годину */
+const procRate = l => [0, 260, 460, 760, 1150, 1700][l], procCap = l => [0, 12000, 20000, 34000, 52000, 78000][l];
+const shopRate = l => [0, 110, 200, 330, 520, 800][l], cafeRate = l => [0, 55, 100, 165, 250, 370][l];
 
 /* cost — ціна будівництва, need — рівень гравця */
 const BUILD = {
@@ -49,8 +52,20 @@ const BUILD = {
   pump:   { name: 'Насосна станція', cost: 420e3, need: 6, eff: l => `ріст птиці +${l * 4}%`, why: 'Чиста вода пришвидшує ріст птиці' },
   h3:     { name: 'Пташник №3', cost: 850e3, need: 7, eff: l => `${fmt(houseCap(l))} голів`, why: 'Більше птиці для великих контрактів' },
   fuel:   { name: 'Паливна станція', cost: 520e3, need: 7, eff: l => `доставка дешевша на ${l * 12}%`, why: 'Дешевша логістика' },
-  h4:     { name: 'Пташник №4', cost: 1500e3, need: 9, eff: l => `${fmt(houseCap(l))} голів`, why: 'Повна потужність птахофабрики' }
+  h4:     { name: 'Пташник №4', cost: 1500e3, need: 9, eff: l => `${fmt(houseCap(l))} голів`, why: 'Повна потужність птахофабрики' },
+  proc:   { name: 'Цех переробки', cost: 2400e3, need: 8, land: 1, eff: l => `до ${dec(procRate(l) * DAY / 1000)} т м’яса на день`, why: 'Нагетси, ковбаски й паштет коштують дорожче за м’ясо' },
+  shop:   { name: 'Фірмовий магазин', cost: 1700e3, need: 9, land: 1, after: 'proc', eff: l => `продає ${dec(shopRate(l) * DAY / 1000)} т на день`, why: 'Роздрібна ціна на 20% вища за гуртову' },
+  cafe:   { name: 'Кафе «Квочка»', cost: 2100e3, need: 10, land: 1, after: 'proc', eff: l => `готує ${dec(cafeRate(l) * DAY / 1000)} т на день`, why: 'Готові страви коштують у півтора раза дорожче' }
 };
+const LAND = { name: 'Ділянка за річкою', cost: 2500e3, need: 8, why: 'Нова вулиця для цеху переробки, фірмового магазину й кафе' };
+/* що робить цех: дорожчий продукт готується повільніше */
+const GOODS = {
+  nug:  { name: 'Нагетси', mul: 1.6, speed: 1, note: 'Найшвидше. Добре, коли м’яса багато' },
+  saus: { name: 'Ковбаски', mul: 1.95, speed: .68, note: 'Золота середина' },
+  pate: { name: 'Паштет', mul: 2.4, speed: .4, note: 'Найдорожчий. Добре, коли м’яса мало' }
+};
+/* каса наповнюється, поки точка торгує; за TILL годин роботи її можна забрати */
+const RETAIL = { cafe: { rate: cafeRate, k: 1.5 }, shop: { rate: shopRate, k: 1.2 } }, TILL = 30;
 const MAXLVL = 5, HOUSES = ['h1', 'h2', 'h3', 'h4'];
 
 const RECIPES = {
@@ -96,6 +111,10 @@ const QUESTS = [
   { id: 'par', name: 'Завести батьківське стадо', goal: 1, val: built('parent'), xp: 300, pay: 100e3, open: 'build' },
   { id: 'b30', name: 'Тримати 30\u00a0000 голів птиці', goal: 30000, val: s => birds(s), xp: 500, pay: 200e3 },
   { id: 'exp', name: 'Виконати контракт на експорт', goal: 1, val: s => s.stats.exports, xp: 600, pay: 250e3 },
+  { id: 'land', name: 'Купити ділянку за річкою', goal: 1, val: s => s.land ? 1 : 0, xp: 600, pay: 250e3, open: 'build', tip: 'За мостом є місце для цеху, магазину й кафе.' },
+  { id: 'proc', name: 'Побудувати цех переробки', goal: 1, val: built('proc'), xp: 500, pay: 250e3, open: 'build', tip: 'Із м’яса вийдуть нагетси, ковбаски та паштет.' },
+  { id: 'shop', name: 'Відкрити фірмовий магазин', goal: 1, val: built('shop'), xp: 500, pay: 250e3, open: 'build' },
+  { id: 'cafe', name: 'Відкрити кафе «Квочка»', goal: 1, val: built('cafe'), xp: 600, pay: 300e3, open: 'build' },
   { id: 'b60', name: 'Тримати 60\u00a0000 голів птиці', goal: 60000, val: s => birds(s), xp: 900, pay: 400e3 },
   { id: 'max', name: 'Довести будь-яку будівлю до рівня 5', goal: 5, val: s => Math.max(...Object.values(s.b)), xp: 900, pay: 400e3 },
   { id: 'b100', name: 'Досягти 100\u00a0000 голів птиці', goal: 100000, val: s => birds(s), xp: 2500, pay: 1e6 }
@@ -109,6 +128,7 @@ const ACHIEVEMENTS = [
   { id: 'a6', name: 'Квочка року', goal: 2e5, val: s => s.stats.chicks, unit: 'курчат' },
   { id: 'a7', name: 'Академік', goal: 8, val: s => s.research.done.length, unit: 'досліджень' },
   { id: 'a8', name: 'Чотири пори року', goal: 40, val: s => Math.floor(s.t / DAY), unit: 'днів' },
+  { id: 'a10', name: 'Шеф-кухар', goal: 3e5, val: s => s.stats.goods, unit: 'кг страв' },
   { id: 'a9', name: 'Без боргів', goal: 10e6, val: s => s.loan ? 0 : s.money, unit: '₴ на рахунку' }
 ];
 
@@ -117,14 +137,14 @@ function fresh() {
     v: 2, t: 8, money: 300e3, grain: 0, feed: 0, eggs: 0, chicks: 0, meat: 0, xp: 0, lvl: 1,
     b: Object.fromEntries(Object.keys(BUILD).map(k => [k, k === 'h1' ? 1 : 0])),
     houses: Object.fromEntries(HOUSES.map(h => [h, { n: 0, p: 0, sick: false, rest: 0 }])),
-    field: { g: 0, cut: 0, sown: false }, hatch: { n: 0, p: 0 }, kill: { n: 0, kg: 0 },
-    recipe: 'grower', auto: { trade: true, harvest: true, hatch: true, fill: true, ship: true },
+    field: { g: 0, cut: 0, sown: false }, hatch: { n: 0, p: 0 }, kill: { n: 0, kg: 0 }, land: false, goods: { kg: 0, mul: 1.6 }, product: 'nug', tills: { shop: { sum: 0, h: 0 }, cafe: { sum: 0, h: 0 } },
+    recipe: 'grower', auto: { first: false, trade: true, harvest: true, hatch: true, fill: true, ship: true },
     research: { done: [], cur: null, p: 0 },
     contracts: [], rep: { torb: 0, poly: 0, gurt: 0, nord: 0 }, cid: 1,
     price: { meat: 86, grain: 7500, egg: 4, chick: 21 }, old: { meat: 86, grain: 7500, egg: 4, chick: 21 }, glut: 0, weather: { k: 'sun', left: 20, temp: 14 },
     loan: 0, today: { inc: 0, exp: 0 }, hist: [], cats: {}, aid: 0,
     perks: { brand: 0, breed: 0, diet: 0, night: 0 }, stars: 0, tab: 0, op: 0, run: [], idle: {}, eco: 2, seen: 0,
-    stats: { earned: 0, fills: 0, deals: 0, harvests: 0, ships: 0, hatches: 0, exports: 0, kg: 0, cures: 0, chicks: 0, feedBought: 0, care: 0, choices: 0, ups: 0, own: 0 },
+    stats: { earned: 0, fills: 0, deals: 0, harvests: 0, ships: 0, hatches: 0, exports: 0, kg: 0, cures: 0, chicks: 0, feedBought: 0, care: 0, choices: 0, ups: 0, own: 0, goods: 0, tills: 0 },
     gold: 10, login: { n: 0, key: '' }, day: null,
     choice: null, evIn: 2.4 * DAY, evLog: [], mods: [], care: null, careIn: 8,
     quests: [], ach: [], events: [], news: ['Агрохолдинг «Чубатка» починає з одного пташника'], calm: 9 * DAY
@@ -157,9 +177,9 @@ const parentFeed = s => hens(s.b.parent) * .13 / DAY / 1000;
 const feedNeed = s => parentFeed(s) + HOUSES.reduce((a, h) => a + feedUse(s, s.houses[h]), 0);
 const eggRate = s => hens(s.b.parent) * .85 / DAY;
 const upCost = (s, id) => Math.round(BUILD[id].cost * (s.b[id] ? 1.15 * Math.pow(1.85, s.b[id] - 1) : 1) / 1e3) * 1e3;
-const upNeed = (s, id) => s.b[id] ? s.b[id] * 2 + 1 : (BUILD[id].need || 1);
+const upNeed = (s, id) => s.b[id] ? BUILD[id].land ? BUILD[id].need + s.b[id] * 2 - 1 : s.b[id] * 2 + 1 : (BUILD[id].need || 1);
 /* чого бракує для будівництва, крім грошей */
-const lock = (s, id) => s.lvl < upNeed(s, id) ? `Потрібен рівень ${upNeed(s, id)}` : !s.b[id] && BUILD[id].after && !s.b[BUILD[id].after] ? `Спершу: ${BUILD[BUILD[id].after].name.toLowerCase()}` : '';
+const lock = (s, id) => BUILD[id].land && !s.land ? 'Спершу: ділянка за річкою' : s.lvl < upNeed(s, id) ? `Потрібен рівень ${upNeed(s, id)}` : !s.b[id] && BUILD[id].after && !s.b[BUILD[id].after] ? `Спершу: ${BUILD[BUILD[id].after].name.toLowerCase()}` : '';
 const haul = (s, kg) => Math.round((3000 + kg * 1.6) * (1 - .12 * s.b.fuel));
 const xpNeed = l => Math.round(200 * Math.pow(l, 1.55) / 10) * 10;
 const yieldT = s => hectares(s.b.field) * 5.5 * (has(s, 'agro') ? 1.25 : 1);
@@ -169,6 +189,11 @@ const feedPrice = s => s.price.grain + 6000;
 const spot = s => s.price.meat * (1 - s.glut) * boost(s);
 const livePrice = s => s.price.meat * .68 * (1 - s.glut * .6) * boost(s);
 const liveWorth = (s, h) => h.n * weight(s, h.p) * livePrice(s);
+/* ціна готового продукту за кг: гуртом, а в магазині чи кафе ще дорожче. У сонячний день кафе повне, у негоду порожніє. */
+const goodsPrice = (s, k = 1) => s.price.meat * s.goods.mul * k * boost(s);
+const guests = (s, id) => id === 'cafe' ? { sun: 1.25, cloud: 1, rain: .7, snow: .8 }[s.weather.k] : 1;
+/* м'ясо, яке цех не чіпає: стільки треба на найменший відкритий контракт, тож контракти виконуються по черзі, а цех не простоює */
+const reserve = s => { const k = s.auto.first ? s.contracts.filter(c => !(c.wait > 0)).map(c => c.kg) : []; return k.length ? Math.min(...k) : 0; };
 const risk = s => clamp((1 - .15 * s.b.vet) * (has(s, 'vent') ? .5 : 1) * recipe(s).risk * (season(s) === 3 ? 1.5 : 1) * mod(s, 'risk'), 0, 5);
 /* Курчат і корм постачальник дає наперед: їхня вартість (h.debt, s.tab) вираховується з виручки, тож рахунок сам не меншає. */
 const fillPlan = (s, id) => { const cap = houseCap(s.b[id]), own = Math.min(cap, Math.floor(s.chicks)), buy = cap - own; return { n: cap, own, buy, cost: Math.round(buy * s.price.chick * (s.stats.fills ? 1 : 1.8)) }; };
@@ -203,8 +228,8 @@ function gainXp(s, n) {
   s.xp += Math.round(n);
   while (s.xp >= xpNeed(s.lvl)) {
     s.xp -= xpNeed(s.lvl); s.lvl++;
-    const open = Object.keys(BUILD).filter(k => !s.b[k] && BUILD[k].need === s.lvl).map(k => BUILD[k].name);
-    s.gold += 3; event(s, 'star', `Рівень ${s.lvl}`, open.length ? `Доступно: ${open.join(', ')}` : 'Нові покращення'); note('level', { lvl: s.lvl, open });
+    const open = Object.keys(BUILD).filter(k => !s.b[k] && BUILD[k].need === s.lvl && (!BUILD[k].land || s.land)).map(k => BUILD[k].name);
+    s.gold += 3; event(s, 'star', `Рівень ${s.lvl}`, open.length ? `Доступно: ${open.join(', ')}` : 'Нові покращення'); note('level', { lvl: s.lvl, open, land: s.lvl === LAND.need && !s.land });
   }
 }
 function newContract(s, who, wait = 0) {
@@ -223,6 +248,19 @@ const ACT = {
     const e = lock(s, id) || pay(s, 'Будівництво', upCost(s, id)); if (e) return e;
     s.b[id]++; s.stats.ups++; gainXp(s, 50 + 40 * s.b[id]); note('built', id);
     event(s, 'build', BUILD[id].name, s.b[id] === 1 ? 'Збудовано' : `Покращено до рівня ${s.b[id]}`);
+  },
+  land(s) {
+    if (s.land) return 'Ділянка вже ваша'; if (s.lvl < LAND.need) return `Потрібен рівень ${LAND.need}`;
+    const e = pay(s, 'Будівництво', LAND.cost); if (e) return e; s.land = true; s.stats.ups++; gainXp(s, 300); event(s, 'build', LAND.name, 'За мостом почалося будівництво'); note('land');
+  },
+  product(s, k) { s.product = k; },
+  till(s, id) {
+    const t = s.tills[id]; if (!t || t.sum < 1) return 'Каса порожня';
+    const got = income(s, id === 'cafe' ? 'Кафе' : 'Магазин', t.sum * (hand ? 1.1 : 1)); s.tills[id] = { sum: 0, h: 0 }; s.stats.tills++; if (hand) s.stats.own++; gainXp(s, 30); if (!hand) note('sold', { id, sum: got });
+  },
+  sellGoods(s, part) {
+    const kg = Math.floor(s.goods.kg * +part); if (kg < 100) return 'Готової продукції майже немає';
+    press(s, kg * .3); const sum = kg * goodsPrice(s) * (1 - s.glut * .5); s.goods.kg -= kg; s.stats.kg += kg; s.stats.goods += kg; const got = income(s, 'Готова продукція', sum, haul(s, kg)); gainXp(s, kg / 90); if (!hand) note('sold', { id: 'proc', sum: got }); note('sell');
   },
   sow(s) {
     if (!s.b.field) return 'Поля ще не освоєні'; if (s.field.sown) return 'Поле вже засіяне';
@@ -332,6 +370,7 @@ const TASKS = {
   deals: { icon: 'truck', name: n => `Виконати контрактів: ${n}`, val: s => s.stats.deals, n: () => 3, gold: 5, when: s => s.b.store && s.b.kill },
   ups:   { icon: 'build', name: n => `Зробити покращень: ${n}`, val: s => s.stats.ups, n: s => s.lvl < 4 ? 1 : 2, gold: 5 },
   care:  { icon: 'chick', name: n => `Доглянути птицю разів: ${n}`, val: s => s.stats.care, n: () => 3, gold: 4, when: s => !has(s, 'auto') && s.lvl < 4 },
+  till:  { icon: 'bag', name: n => `Забрати касу разів: ${n}`, val: s => s.stats.tills, n: () => 3, gold: 4, when: s => s.b.shop || s.b.cafe },
   event: { icon: 'star', name: () => 'Вирішити подію', val: s => s.stats.choices, n: () => 1, gold: 3 },
   earn:  { icon: 'fin', name: n => `Отримати виручки ₴ ${n >= 1e6 ? dec(n / 1e6) + '\u00a0млн' : fmt(n)}`, val: s => s.stats.earned, n: s => Math.round(Math.max(1.2e6 * s.b.h1, daily(s) * 9) / 1e5) * 1e5, gold: 4 }
 };
@@ -436,6 +475,7 @@ function hint(s, id) {
     return null;
   }
   if (id === 'field') return s.field.cut ? null : !s.field.sown ? { act: 'sow', label: 'Засіяти' } : s.field.g >= 1 ? { act: 'harvest', label: 'Зібрати' } : null;
+  if (RETAIL[id]) return s.tills[id].h >= TILL ? { act: 'till', arg: id, label: 'Забрати касу' } : null;
   if (id === 'hatch' && !s.hatch.n && s.eggs >= Math.min(2000, hatchCap(s.b.hatch) * .4)) return { act: 'hatch', label: 'Запустити' };
   return null;
 }
@@ -499,6 +539,14 @@ function step(s, dt) {
     s.kill.n -= n; s.kill.kg -= n * kgE; s.meat += n * kgE; s.tab += n * 6; if (s.kill.n < .5) s.kill = { n: 0, kg: 0 };
     const full = n < .01 && s.kill.n > 0; if (full && !s.full) { event(s, 'bad', 'Склад переповнений', 'Забій зупинено'); note('bad', 'Склад переповнений, забій зупинено'); } s.full = full;
   } else s.full = false;
+  // переробка: цех бере м'ясо понад запас для контрактів, кафе й магазин продають готове
+  if (s.b.proc) {
+    const g = GOODS[s.product], o = s.goods, n = Math.max(0, Math.min(procRate(s.b.proc) * g.speed * dt, s.meat - reserve(s), procCap(s.b.proc) - o.kg)); s.working = n > 0;
+    if (n > 0) { s.meat -= n; o.mul = (o.kg * o.mul + n * g.mul) / (o.kg + n); o.kg += n; s.tab += n * 6; }
+    for (const id in RETAIL) if (s.b[id] && o.kg > 0) {
+      const r = RETAIL[id], k = Math.min(o.kg, r.rate(s.b[id]) * guests(s, id) * dt), t = s.tills[id]; o.kg -= k; s.stats.kg += k; s.stats.goods += k; t.sum += k * goodsPrice(s, r.k); t.h += dt;
+    }
+  }
   // дослідження
   const r = s.research;
   if (r.cur && (r.p += dt / DAY / RESEARCH[r.cur].days * (1 + (s.b.lab - 1) * .25)) >= 1) { r.done.push(r.cur); event(s, 'lab', 'Дослідження завершено', RESEARCH[r.cur].name); note('quest'); r.cur = null; r.p = 0; gainXp(s, 250); }
@@ -518,6 +566,8 @@ function step(s, dt) {
     if (a.trade) {
       if (due('trade', s.contracts.some(c => !(c.wait > 0) && s.meat >= c.kg))) { for (const c of [...s.contracts]) if (!(c.wait > 0) && s.meat >= c.kg) ACT.deal(s, c.id); }
       if (due('bulk', s.meat > storeCap(s) * .8)) ACT.sellMeat(s, .5);
+      if (due('goods', s.b.proc && s.goods.kg > procCap(s.b.proc) * .8)) ACT.sellGoods(s, .6);
+      for (const id in RETAIL) if (due('till' + id, s.b[id] && s.tills[id].h >= TILL)) ACT.till(s, id);
     }
     for (const id of HOUSES) if (s.b[id]) {
       const h = s.houses[id];
@@ -539,10 +589,43 @@ function adopt(s) {
   if (s.eco === 2) return; s.eco = 2; Object.assign(s.auto, { trade: true, harvest: true, hatch: true, fill: true, ship: true });
   if (s.money < 150e3) { s.money = 150e3; s.loan = 0; event(s, 'ok', 'Борги списано', 'Тепер ферма сама не йде в мінус'); }
 }
+/* ---------- Збереження: доповнення старих і перевірка чужих ---------- */
+const MERGED = ['b', 'perks', 'houses', 'auto', 'rep', 'stats', 'research', 'price', 'old', 'tills', 'goods'];
+function merge(d) {
+  const f = fresh(); if (!d || d.v !== 2) return f;
+  f.eco = 1; for (const k of MERGED) d[k] = { ...f[k], ...d[k] }; return { ...f, ...d };
+}
+/* Код перенесення могла надіслати будь-яка людина, тож віримо лише даним очікуваної форми: жодної розмітки в рядках, відомі назви, скінченні числа. Повертає збереження або null. */
+function vet(raw) {
+  const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  try {
+    if (!raw || raw.v !== 2 || typeof raw !== 'object') return null;
+    const clean = (o, n) => { if (n > 7) return false; if (o === null || typeof o === 'boolean') return true; if (typeof o === 'number') return Number.isFinite(o) && Math.abs(o) < 1e18; if (typeof o === 'string') return o.length < 300 && !/[<>"&`\\]/.test(o); if (typeof o !== 'object') return false; const e = Object.entries(o); return e.length < 200 && e.every(([k, v]) => /^[\p{L}\p{N} ’'_-]{1,40}$/u.test(k) && k !== '__proto__' && clean(v, n + 1)); };
+    if (!clean(raw, 0) || MERGED.some(k => k in raw && (!raw[k] || typeof raw[k] !== 'object' || Array.isArray(raw[k])))) return null;
+    const s = merge(JSON.parse(JSON.stringify(raw))), f = fresh(), same = (a, b) => b === null || Object.keys(b).every(k => b[k] === null || Array.isArray(b[k]) ? Array.isArray(b[k]) ? Array.isArray(a[k]) : true : typeof b[k] === 'object' ? a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) && same(a[k], b[k]) : k === 'product' || k === 'recipe' ? true : typeof a[k] === typeof b[k]);
+    if (!same(s, f)) return null;
+    for (const k in s.b) if (!own(BUILD, k) || !Number.isInteger(s.b[k]) || s.b[k] < 0 || s.b[k] > MAXLVL) return null;
+    for (const k in s.perks) if (!own(PERKS, k) || !Number.isInteger(s.perks[k]) || s.perks[k] < 0) return null;
+    if (!Number.isInteger(s.lvl) || s.lvl < 1 || s.lvl > 500 || s.t < 0 || s.xp < 0 || s.gold < 0 || s.stars < 0 || s.meat < 0 || s.goods.kg < 0 || s.feed < 0 || s.grain < 0 || s.eggs < 0) return null;
+    if (!own(GOODS, s.product) || !own(RECIPES, s.recipe) || !['sun', 'cloud', 'rain', 'snow'].includes(s.weather.k)) return null;
+    for (const h of HOUSES) { const q = s.houses[h]; if (q.n < 0 || q.n > 40000 || q.p < 0 || q.p > 1) return null; }
+    if (s.research.cur !== null && !own(RESEARCH, s.research.cur) || s.research.done.some(k => !own(RESEARCH, k))) return null;
+    if (s.contracts.length > 9 || s.contracts.some(c => !c || !own(BUYERS, c.who) || ![c.id, c.kg, c.price, c.left, c.wait].every(Number.isFinite))) return null;
+    if (s.events.some(e => !e || !['bad', 'ok', 'truck', 'lab', 'star', 'egg', 'build'].includes(e.k)) || s.news.some(n => typeof n !== 'string') || !s.news.length) return null;
+    if (s.hist.some(d => !d || !Number.isFinite(d.inc) || !Number.isFinite(d.exp)) || s.run.some(n => !Number.isFinite(n)) || Object.values(s.cats).some(n => !Number.isFinite(n))) return null;
+    if (s.mods.some(m => !m || !['grow', 'price', 'risk'].includes(m.k) || !(m.f > 0 && m.f < 10) || !Number.isFinite(m.until) || typeof m.name !== 'string')) return null;
+    if (s.quests.some(k => !QUESTS.some(q => q.id === k)) || s.ach.some(k => !ACHIEVEMENTS.some(a => a.id === k)) || s.evLog.some(k => !own(EVENTS, k))) return null;
+    if (s.day && (typeof s.day.key !== 'string' || !Array.isArray(s.day.list) || s.day.list.length !== 3 || s.day.list.some(q => !q || !own(TASKS, q.id) || ![q.n, q.from, q.gold].every(Number.isFinite)))) return null;
+    if (s.care && (!HOUSES.includes(s.care.h) || !CARES[s.care.k])) s.care = null; if (s.choice && (!own(EVENTS, s.choice.id) || !s.choice.d || !Number.isFinite(s.choice.left))) s.choice = null;
+    /* пробний запуск: зламане збереження має впасти тут, а не в грі */
+    const c = JSON.parse(JSON.stringify(s)), q = quiet; quiet = true; try { choiceView(c); advance(c, 30); } finally { quiet = q; }
+    if (!Number.isFinite(c.money + c.meat + c.feed + c.goods.kg + c.tab)) return null; return s;
+  } catch (e) { return null; }
+}
 function advance(s, dt) { while (dt > 0) { const d = Math.min(dt, .5); step(s, d); dt -= d; } }
 
 root.Sim = { DAY, SEASONS, HOLDING, BUYERS, BUILD, MAXLVL, HOUSES, RECIPES, RESEARCH, QUESTS, ACHIEVEMENTS,
-  EVENTS, BOOSTS, TASKS, taskVal, today, gifts, giftNow, bonus, mod, dealPay, choiceView, fresh, advance, act, hint, has, birds, allCap, season, storeCap, feedCap, weight, growRate, feedNeed, eggRate, PERKS, perk, perkCost, boost, fee, daily, starsFor, away, adopt, upCost, upNeed, lock, haul, xpNeed,
+  LAND, GOODS, RETAIL, TILL, goodsPrice, guests, reserve, procRate, procCap, merge, vet, EVENTS, BOOSTS, TASKS, taskVal, today, gifts, giftNow, bonus, mod, dealPay, choiceView, fresh, advance, act, hint, has, birds, allCap, season, storeCap, feedCap, weight, growRate, feedNeed, eggRate, PERKS, perk, perkCost, boost, fee, daily, starsFor, away, adopt, upCost, upNeed, lock, haul, xpNeed,
   yieldT, sowCost, treatCost, feedPrice, flockFeed, spot, livePrice, liveWorth, liveNet, fillPlan, risk, capGrain, millRate, hectares, hens, hatchCap, houseCap, killRate, storeBase, fmt, dec, clamp,
   onNote: f => { sink = f; } };
 })(typeof window === 'undefined' ? module.exports : window);

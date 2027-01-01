@@ -183,7 +183,32 @@ def heart():
 def doc():
     box('#b5651d', 0, .06, -.05, 1.35, .14, 1.8, .08); box('#fffaf0', 0, -.05, -.1, 1.12, .1, 1.5, .03); box('#9fb1bd', 0, -.1, .8, .56, .2, .24, .06, metal=.5)
     for i in range(3): box(GREEN, -.36, -.12, .36 - i * .42, .2, .06, .2, .03); box('#c9b795', .14, -.11, .36 - i * .42, .6, .04, .1, .02)
-ALL = {f.__name__: f for f in (coin, gold, egg, bird, chick, feed, grain, meat, star, farm, build, market, lab, fin, goals, gift, chest, chest2, bolt, tag, ripe, gear, truck, lock, cross, drop, fuel, moon, sun, snow, fan, dna, heart, doc)}
+def nug():
+    for x, y, z, r, a in ((-.5, .1, -.3, .56, 20), (.5, .15, -.28, .58, -25), (0, -.35, .3, .6, 8)):
+        o = ball('#e89a2e', x, y, z, r, (1.12, .62, .86), (0, a, 0), rough=.55)
+        for i, v in enumerate(o.data.vertices): v.co *= 1 + .05 * math.sin(v.co.x * 17 + i % 3) * math.cos(v.co.z * 15)
+        for i in range(7): q = i * 2.4; ball('#ffc765', x + math.cos(q) * r * .62, y - r * .5, z + math.sin(q) * r * .48, .05, rough=.5)
+def saus():
+    for z, c in ((.34, '#d8492c'), (-.34, '#e2603a')):
+        P = [(-.78 + i * .13, 0, z + .16 * math.cos(i * math.pi / 6 + math.pi)) for i in range(13)]
+        for p in P: ball(c, *p, .33, rough=.22)
+        for s in (0, -1): ball('#8c2b18', P[s][0] + (.34 if s else -.34), 0, P[s][2] + .02, .1)
+        for i in (3, 6, 9): box('#ffb27a', P[i][0], -.32, P[i][2], .07, .06, .34, .02, (0, 30, 0))
+def pate():
+    cyl('#d3a24a', 0, 0, -.3, .95, .75, .06, metal=.5, rough=.25); cyl('#c8412e', 0, 0, -.3, .965, .42, .01); cyl('#f0cf8a', 0, 0, .09, .86, .1, .03, metal=.4, rough=.25); cyl('#c98d6a', 0, 0, .15, .76, .1, .04, rough=.6)
+    ball('#4fae3c', .1, -.1, .3, .26, (1.3, .6, .5), (0, 20, 0)); ball('#6cc653', -.2, -.15, .32, .24, (1.3, .6, .5), (0, -25, 0)); ball('#fffdf3', -.27, -.94, -.3, .24, (1, .15, 1.15))
+def bag():
+    o = box('#e2b06a', 0, 0, -.25, 1.3, .75, 1.5, .05, rough=.6); cyl(RED, 0, -.38, -.3, .42, .06, .02, (90, 0, 0)); ball('#fffdf3', 0, -.42, -.3, .24, (1, .2, 1.1))
+    for y in (-.25, .25): torus('#a5672c', 0, y, .55, .3, .05, (90, 0, 0))
+    ball('#4fae3c', .35, .05, .6, .25); ball('#e0382c', -.38, 0, .58, .24)
+def cup():
+    lathe('#fffaf0', [(.05, -.7), (.5, -.68), (.62, -.5), (.78, .35), (.7, .35), (.55, -.4), (.05, -.5)], rough=.15); cyl('#7b4523', 0, 0, .22, .7, .04, .01, rough=.2); torus('#fffaf0', .88, 0, -.1, .3, .09, (90, 0, 0), rough=.15); cyl('#e2503b', 0, 0, -.78, 1.05, .12, .05, rough=.2)
+    for x in (-.25, .15): ball('#ffffff', x, 0, .68, .1, (.7, .7, 2.2), (0, 14, 0), rough=.6)
+def land():
+    cyl('#63b53f', 0, 0, -.45, 1.15, .34, .1, rough=.6); cyl('#a5713f', 0, 0, -.68, 1.1, .2, .06, rough=.7); box('#45b4e8', -.45, -.1, -.28, .42, 2, .06, .02, (0, 0, 24), rough=.1)
+    cyl('#8a5a34', .35, .1, .2, .07, 1.3, .02); box('#fff4d6', .35, -.02, .58, 1.15, .14, .66, .06); coin_ = cyl(GOLD, .35, -.12, .58, .24, .08, .02, (90, 0, 0), metal=.4, rough=.2)
+    ball('#3f9a35', -.05, .55, .05, .36); ball('#4fae3c', .85, -.35, -.12, .22)
+ALL = {f.__name__: f for f in (coin, gold, egg, bird, chick, feed, grain, meat, star, farm, build, market, lab, fin, goals, gift, chest, chest2, bolt, tag, ripe, gear, truck, lock, cross, drop, fuel, moon, sun, snow, fan, dna, heart, doc, nug, saus, pate, bag, cup, land)}
 
 def render(name):
     bpy.ops.wm.read_factory_settings(use_empty=True); M.clear(); sc = bpy.context.scene; ALL[name]()

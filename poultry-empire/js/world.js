@@ -14,7 +14,8 @@ const POS = {
   h1: { x: 0, z: -6.6, w: 25, d: 10.5, h: 6, lx: -7 }, h2: { x: 0, z: 6.6, w: 25, d: 10.5, h: 6, lx: 7 },
   h3: { x: 30, z: -36.6, w: 25, d: 10.5, h: 6, lx: -7 }, h4: { x: 30, z: -23.4, w: 25, d: 10.5, h: 6, lx: 7 },
   kill: { x: 0, z: 30, w: 25, d: 24, h: 9 }, store: { x: 30, z: 0, w: 25, d: 24, h: 8, lx: 4, lz: 4 },
-  vet: { x: 0, z: 60, w: 24, d: 22, h: 6 }, fuel: { x: 60, z: 0, w: 24, d: 24, h: 6 }, lab: { x: -30, z: 60, w: 24, d: 22, h: 7, lx: 5, lz: 6 }, gate: { x: 22, z: 55, w: 8, d: 7, h: 5 }
+  vet: { x: 0, z: 60, w: 24, d: 22, h: 6 }, fuel: { x: 60, z: 0, w: 24, d: 24, h: 6 }, lab: { x: -30, z: 60, w: 24, d: 22, h: 7, lx: 5, lz: 6 }, gate: { x: 22, z: 55, w: 8, d: 7, h: 5 },
+  cafe: { x: 31.5, z: 90, w: 24, d: 22, h: 8, lx: 2 }, shop: { x: 60, z: 90, w: 24, d: 22, h: 8 }, proc: { x: 30, z: 120, w: 25, d: 24, h: 9 }, land: { x: 45, z: 104, w: 58, d: 56, h: 1 }
 };
 /* ---------- Сцена ---------- */
 let S, renderer, scene, cam, sun, sky, tiles, hens, rain, snow, combine, ring, smoke = [], clouds = [], cars = [], flags = [], ducks = [];
@@ -33,18 +34,19 @@ function init(canvas, state) {
   sky = new T.HemisphereLight('#dcefff', '#7a8a4a', 1.5); scene.add(sky);
   sun = new T.DirectionalLight('#fff1d2', 2.6); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
   Object.assign(sun.shadow.camera, { left: -105, right: 105, top: 95, bottom: -95, near: 10, far: 420 }); scene.add(sun, sun.target);
-  ground(); river(); roads(); patches(); forest(); pond(); decor(); fields(); poultry(); weather();
-  for (const id in POS) if (id !== 'field') { groups[id] = new T.Group(); groups[id].position.set(POS[id].x, 0, POS[id].z); scene.add(groups[id]); }
+  ground(); river(); roads(); patches(); beyond(); forest(); pond(); decor(); fields(); poultry(); weather();
+  for (const id in POS) if (id !== 'field' && id !== 'land') { groups[id] = new T.Group(); groups[id].position.set(POS[id].x, 0, POS[id].z); scene.add(groups[id]); }
   ring = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: .34, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .22; ring.visible = false; scene.add(ring);
-  FX.init({ scene, LITE, calm, MILLS, RP, tilt: DIR.y, BOAT: [RP.findIndex(p => p.z > 8), RP.findIndex(p => p.x < 27)] });
+  FX.init({ town: () => owned, scene, LITE, calm, MILLS, RP, tilt: DIR.y, BOAT: [RP.findIndex(p => p.z > 8), RP.findIndex(p => p.x < 27)] });
   traffic(); sync();
 }
 function relabel() { Models.label.reset(); for (const k in lvls) delete lvls[k]; sync(true); }
 
 /* перебудувати будівлі, рівень яких змінився */
 function sync(quiet) {
+  const own = !!S.land; if (own !== owned) { const was = owned; owned = own; town.visible = own; wild.visible = !own; FX.lamps('land', own ? townLamps : []); renderer.shadowMap.needsUpdate = true; if (was === false && own && !quiet && !calm) for (let i = 0; i < 26; i++) puff(rr(18, 74), 1, rr(80, 134), '#d8c7a0', 3); }
   for (const id in groups) {
-    const l = id === 'gate' ? 1 : S.b[id] || (Sim.lock(S, id) ? -1 : 0); if (lvls[id] === l) continue;   // −1: луг, ділянка ще закрита
+    const l = away(id) ? -2 : id === 'gate' ? 1 : S.b[id] || (Sim.lock(S, id) ? -1 : 0); if (lvls[id] === l) continue;   // −1: луг, ділянка ще закрита
     const name = HOUSES.includes(id) ? 'house' : id; let art = null;
     if (Assets.has(name) && l > 0 && !Assets.failed(name, l)) {
       art = Assets.get(name, l);
@@ -52,7 +54,7 @@ function sync(quiet) {
     }
     const first = pend[id]; delete pend[id];
     const g = groups[id]; g.traverse(o => o.geometry && o.geometry.dispose()); g.clear();
-    const k = new Kit(); (art ? TOP[name] : l > 0 ? MAKE[HOUSES.includes(id) ? 'house' : id] : l ? MAKE.meadow : MAKE.lot)(k, l, id); if (art) for (const q of art.glass) k.glass(...q.slice(0, 6)); const mesh = k.mesh(); if (art) mesh.add(art.mesh); mesh.scale.setScalar(PLOT); g.add(mesh); if (l > 0) g.add(shade(POS[id].w * PLOT, POS[id].d * PLOT));
+    const k = new Kit(); (art ? TOP[name] : l > 0 ? MAKE[HOUSES.includes(id) ? 'house' : id] || MAKE.lot : l === -2 ? () => {} : l ? MAKE.meadow : MAKE.lot)(k, l, id); if (art) for (const q of art.glass) k.glass(...q.slice(0, 6)); const mesh = k.mesh(); if (art) mesh.add(art.mesh); mesh.scale.setScalar(PLOT); g.add(mesh); if (l > 0) g.add(shade(POS[id].w * PLOT, POS[id].d * PLOT));
     FX.lamps(id, l > 0 ? [...k.lamps.map(([x, z]) => [POS[id].x + x * PLOT, POS[id].z + z * PLOT, 2.9, 8]), [POS[id].x, POS[id].z, 0, POS[id].w * 1.5, POS[id].d * 1.6]] : []);
     if (lvls[id] !== undefined && l > 0 && !quiet && !calm && !first) { pop[id] = { t: 0, big: true }; g.scale.y = .02; FX.burst(POS[id].x, 5, POS[id].z, undefined, 46); for (let i = 0; i < 10; i++) puff(POS[id].x + rr(-9, 9), 1, POS[id].z + rr(-7, 7), '#d8c7a0', 2.6); }
     lvls[id] = l; if (Assets.has(name)) { warm = true; }
@@ -82,23 +84,50 @@ let shTex; function shade(w, d) {
 }
 /* [вісь, стала координата, від, до] */
 const ROADS = [['z', -45, -45, 45], ['z', -15, -45, 45], ['z', 15, -45, 260], ['z', 45, -45, 45], ['x', -45, -45, 45], ['x', -15, -45, 260], ['x', 15, -45, 45], ['x', 45, -45, 45]], NODES = [-45, -15, 15, 45];
-function roads() {
-  const k = new Kit();
-  for (const [a, c, p, q] of ROADS) {
+/* вулиці другої ділянки з'являються після купівлі */
+const TOWN = [['x', 105, 15, 75], ['x', 135, 15, 75], ['z', 45, 105, 135], ['z', 75, 105, 135]], XN = [...NODES, 75], ZN = [...NODES, 105, 135];
+const cross = (L, a, c, u) => L.some(([b, k, p, q]) => b !== a && k === u && c >= p && c <= q);
+let town, wild, owned = null; const townLamps = [], away = id => !S.land && !!Sim.BUILD[id]?.land;
+function roads() { scene.add(streets(ROADS, [])); }
+function streets(L, old) {
+  const G = new T.Group(), k = new Kit(), all = [...L, ...old];
+  for (const [a, c, p, q] of L) { const NN = (a === 'x' ? XN : ZN).filter(u => cross(all, a, c, u));
     const L = q - p, m = (p + q) / 2, o = a === 'x' ? .004 : 0, X = (w, h, d, u, y, v, col) => a === 'x' ? k.box(w, h, d, u, y, v, col) : k.box(d, h, w, v, y, u, col);
     k.m('pave'); X(L + 7.6, .05 + o, 7.6, m, 0, c, '#cfccc0'); k.m(); X(L + 6, .075 + o, 6, m, 0, c, '#efede3'); k.m('asphalt'); X(L + 5.4, .1 + o, 5.4, m, 0, c, '#6a7074'); k.m();
     for (const s of [-1, 1]) for (let u = p; u < q; u += 30) X(20, .115, .09, Math.min(u + 15, q - 10), 0, c + s * 2.35, '#dcdacf');
-    for (let u = p + 1; u < q; u += 3) if (!NODES.some(n => Math.abs(u - n) < 7.2) || u > 52.5) X(1.5, .12, .15, u, 0, c, '#fbf9ee');
-    for (const n of NODES) for (const s of [-1, 1]) { const u = n + s * 5.9; if (n < p || n > q || u < p || u > q) continue; for (let i = -2.1; i <= 2.2; i += .84) X(1.7, .12, .44, u, 0, c + i, '#fbf9ee'); X(.28, .12, 2.5, n + s * 7.2, 0, c - s * 1.3 * (a === 'x' ? 1 : -1), '#fbf9ee'); }
+    for (let u = p + 1; u < q; u += 3) if (!NN.some(n => Math.abs(u - n) < 7.2)) X(1.5, .12, .15, u, 0, c, '#fbf9ee');
+    for (const n of NN) for (const s of [-1, 1]) { const u = n + s * 5.9; if (n < p || n > q || u < p || u > q) continue; for (let i = -2.1; i <= 2.2; i += .84) X(1.7, .12, .44, u, 0, c + i, '#fbf9ee'); X(.28, .12, 2.5, n + s * 7.2, 0, c - s * 1.3 * (a === 'x' ? 1 : -1), '#fbf9ee'); }
   }
-  scene.add(k.mesh());
+  G.add(k.mesh());
   // заокруглені кути перехресть
   const arc = (r, y, col, mt) => { const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(2.2, 0); s.absarc(2.2, 2.2, r, -Math.PI / 2, -Math.PI, true); s.lineTo(0, 0); const K = new Kit().m(mt); return (x, z, sx, sz) => { const g = new T.ShapeGeometry(s, 8), P = g.attributes.position.array, I = g.index.array; for (let i = 0; i < P.length; i += 3) { const u = P[i], v = P[i + 1]; P[i] = x + sx * (2.7 + u); P[i + 1] = y; P[i + 2] = z + sz * (2.7 + v); } if (sx * sz > 0) for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } const N = g.attributes.normal.array; for (let i = 0; i < N.length; i += 3) { N[i] = 0; N[i + 1] = 1; N[i + 2] = 0; } K.add(g, 0, 0, 0, col); return K; }; };
   const curb = arc(1.9, .108, '#efede3'), tar = arc(2.2, .112, '#6a7074', 'asphalt'); let A, B;
-  const arm = (x, z, dx, dz) => ROADS.some(([a, c, p, q]) => dx ? a === 'x' && c === z && x + dx * 5 >= p && x + dx * 5 <= q : a === 'z' && c === x && z + dz * 5 >= p && z + dz * 5 <= q);
-  for (const x of NODES) for (const z of NODES) for (const sx of [1, -1]) for (const sz of [1, -1]) if (arm(x, z, sx, 0) && arm(x, z, 0, sz)) { A = curb(x, z, sx, sz); B = tar(x, z, sx, sz); }
-  scene.add(A.mesh(), B.mesh());
+  const arm = (x, z, dx, dz) => all.some(([a, c, p, q]) => dx ? a === 'x' && c === z && x + dx * 5 >= p && x + dx * 5 <= q : a === 'z' && c === x && z + dz * 5 >= p && z + dz * 5 <= q);
+  for (const x of XN) for (const z of ZN) if (!old.length || z > 50) for (const sx of [1, -1]) for (const sz of [1, -1]) if (arm(x, z, sx, 0) && arm(x, z, 0, sz)) { A = curb(x, z, sx, sz); B = tar(x, z, sx, sz); }
+  G.add(A.mesh(), B.mesh()); return G;
 }
+/* ---------- За річкою: до купівлі дикий луг із вивіскою, потім вулиці й ярмаркова площа ---------- */
+function beyond() {
+  town = new T.Group(); wild = new T.Group(); town.visible = false; scene.add(town, wild); town.add(streets(TOWN, [['z', 15, -45, 260]]));
+  const k = new Kit(), X = 60, Z = 120; k.box(24, .1, 23, X, 0, Z, '#d8d6cb').m('pave').box(23.4, .14, 22.4, X, 0, Z, '#dccfb2').m();
+  // кругла клумба з водограєм-глечиком, ятки по колу, гірлянди
+  k.m('grass').cyl(4.2, 4.2, .3, X, 0, Z, '#84b84a', 32).m('pave').cyl(2, 2.1, .6, X, .1, Z, '#e8e4d8', 24).m().cyl(1.7, 1.7, .62, X, .1, Z, '#5fb9d2', 24).cyl(.5, .3, 1.5, X, .6, Z, '#e8e4d8', 14).ball(.55, X, 2.5, Z, '#ffc24a', 14);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; k.ball(.36, X + Math.cos(a) * 3.2, .5, Z + Math.sin(a) * 3.2, ['#e2543d', '#ffd24a', '#fff', '#e58ab5'][i % 4], 6); }
+  const stall = (x, z, c, goods) => { for (const a of [-1.4, 1.4]) for (const b of [-.95, .95]) k.box(.13, 2.5, .13, x + a, .1, z + b, '#fff8ec'); k.m('wood').box(3, .95, 1.1, x, .1, z + .5, '#b98a55').m(); for (let i = 0; i < 8; i++) k.box(.41, .1, 2.7, x - 1.44 + i * .41, 2.55, z, i % 2 ? c : '#fff8ec').box(.41, .36, .06, x - 1.44 + i * .41, 2.25, z + 1.35, i % 2 ? c : '#fff8ec'); for (let i = 0; i < 6; i++) k.ball(.22, x - 1.1 + i * .44, 1.18, z + .5, goods[i % goods.length], 7); };
+  stall(51.5, 112.5, '#e2503b', ['#e0382c', '#f2b632']); stall(56.3, 111.3, '#f0a928', ['#fff3df', '#e9c79a']); stall(63.7, 111.3, '#3f9a4a', ['#7ab84f', '#e58a2c']); stall(68.5, 112.5, '#2f7fd0', ['#8f6fd6', '#e58ab5']);
+  for (const [x, z] of [[51, 119], [51, 124.5], [69, 119], [69, 124.5]]) k.bed(x, z, 2.4, 3.2);
+  for (const [x, z] of [[55, 127], [60, 128], [65, 127]]) k.m('wood').box(2.2, .12, .65, x, .5, z, '#b98a55').box(2.2, .5, .1, x, .7, z + .3, '#b98a55').m().box(.1, .45, .5, x - .8, .1, z, '#46525a').box(.1, .45, .5, x + .8, .1, z, '#46525a');
+  const P = [[53.5, 116], [66.5, 116], [66.5, 126], [53.5, 126]]; P.forEach(([x, z], i) => { k.cyl(.07, .1, 4.4, x, 0, z, '#46525a', 7).ball(.16, x, 4.45, z, '#ffc24a', 8); townLamps.push([x, z, 4.2, 9]); const [u, v] = P[(i + 1) % 4]; let a = [x, 4.3, z]; for (let j = 1; j <= 10; j++) { const t = j / 10, y = 4.3 - Math.sin(t * Math.PI) * 1, b = [x + (u - x) * t, y, z + (v - z) * t]; k.rod(...a, ...b, .025, '#46525a').ball(.15, b[0], b[1] - .16, b[2], ['#ffd24a', '#ff7a59', '#7fd0ff'][j % 3], 6); a = b; } });
+  // набережна: доріжка, ліхтарі, лавки, очерет лишається при воді
+  k.m('wood').box(5, .2, 2.4, 46, .2, 68.5, '#b98a55').box(2.2, .2, 9, 46, .2, 64.6, '#b98a55').m(); for (const z of [61, 64.5, 68]) for (const x of [45, 47]) k.cyl(.12, .12, 1.3, x, -.2, z, '#7a5a38', 6);
+  k.m('gravel').box(2, .08, 8.6, 46, 0, 73.6, '#dccfb2').box(52, .08, 2, 46, .004, 77.4, '#dccfb2').m();
+  for (const [x, z, t] of [[26, 105, 0], [56, 105, 0], [68, 105, 0], [26, 135, 0], [58, 135, 0], [45, 114, 1], [45, 127, 1], [75, 113, 1], [75, 127, 1]]) { const a = t ? x + 3.3 : x, b = t ? z : z + 3.3; k.cyl(.07, .12, 4.8, a, 0, b, '#46525a', 7).cyl(.18, .22, .4, a, 0, b, '#46525a', 8).rod(a, 4.7, b, a - .9, 5, b, .05, '#46525a').box(.8, .1, .26, a - 1.2, 4.98, b, '#46525a').glass(.6, .07, .2, a - 1.2, 4.92, b); townLamps.push([a - 1.2, b, 4.95, 11]); }
+  town.add(k.mesh(), shadeAt(X, Z, 24, 23));
+  // дикий луг
+  const w = new Kit(); for (let i = 0; i < 90; i++) { const x = rr(20, 74), z = rr(80, 134); w.add(new T.IcosahedronGeometry(rr(.25, .7), 0), x, .15, z, ['#8fbf4e', '#a9c95c', '#7aab40'][i % 3]); if (i % 2) w.ball(.18, x + .6, .45, z + .3, ['#fff', '#ffd24a', '#e58ab5'][i % 3], 5); if (i % 9 === 0) w.add(new T.IcosahedronGeometry(rr(.4, .9), 0), x + 1, .2, z - 1, '#a8aca3', R(), R()); }
+  for (const x of [20.6, 31.4]) w.m('wood').box(.45, 6.6, .45, x, 0, 96, '#8a5a34'); w.box(12.6, 4.6, .3, 26, 2.8, 96.2, '#fff4d6').box(13, .3, .4, 26, 7.4, 96.2, '#e9a21f').box(13, .3, .4, 26, 2.6, 96.2, '#e9a21f').m().sign('Ділянка продається', 12, 2, 26, 5.95, 96.38, 'z', { color: '#24508c', size: 74 }).sign(Sim.HOLDING, 8, 1.6, 26, 4, 96.38, 'z', { hen: '#e9a21f', color: '#24508c' }); wild.add(w.mesh());
+}
+const shadeAt = (x, z, w, d) => { const m = shade(w * .9, d * .9); m.position.x = x; m.position.z = z; return m; };
 /* ---------- Річка з двома мостами ---------- */
 const RIVER = new T.CatmullRomCurve3([[150, -150], [136, -70], [118, -15], [98, 14], [80, 34], [60, 50], [38, 64], [15, 81], [-12, 95], [-44, 122], [-70, 170]].map(([x, z]) => new T.Vector3(x, 0, z))), RP = RIVER.getSpacedPoints(150);
 const nearRiver = (x, z, d) => RP.some(p => Math.abs(p.x - x) < d && Math.hypot(p.x - x, p.z - z) < d);
@@ -125,6 +154,7 @@ function patches() {
 }
 const inZone = (x, z, m = 1.5) => {
   for (const id in POS) { const p = POS[id]; if (Math.abs(x - p.x) < p.w / 2 + m && Math.abs(z - p.z) < p.d / 2 + m) return true; }
+  if (x > 17 && x < 80 && z > 73 && z < 140 || Math.abs(x - 46) < 4 && z > 58 && z < 80) return true;
   if (Math.abs(x + 60) < 14.5 && z > -45 && z < 45) return true;
   if (MILLS.some(([a, b]) => Math.hypot(x - a, z - b) < 5)) return true;
   if (Math.hypot((x - 31) / 1.25, z + 61) < 11.5) return true;
@@ -133,7 +163,7 @@ const inZone = (x, z, m = 1.5) => {
   if (PATCH.some(([a, b, c, d]) => Math.abs(x - a) < c / 2 + m && Math.abs(z - b) < d / 2 + m) || nearRiver(x, z, 7) || Math.abs(x - 57) < 9 && z > 38 && z < 50) return true;
   return ROADS.some(([a, c, p, q]) => { const u = a === 'x' ? x : z, v = a === 'x' ? z : x; return Math.abs(v - c) < 4.4 && u > p - 5 && u < q + 5; });
 };
-let leafy;
+const leafy = [];
 function forest() {
   const o = new Kit().cyl(.18, .28, 1.4, 0, 0, 0, '#71502f', 6);
   const blob = (r, x, y, z, c) => o.add(new T.IcosahedronGeometry(r, 1), x, y, z, c);
@@ -143,26 +173,31 @@ function forest() {
   const t3 = new Kit().cyl(.13, .2, 1.4, 0, 0, 0, '#e6e3da', 6); for (const [r, y, c] of [[.75, 1.9, '#b4b4b4'], [.95, 2.8, '#cfcfcf'], [.85, 3.8, '#e4e4e4'], [.6, 4.8, '#fff']]) t3.add(new T.IcosahedronGeometry(r, 1).scale(1, 1.15, 1), 0, y, 0, c);
   const b4 = new Kit(); for (const [r, x, z, c] of [[.6, 0, 0, '#e8e8e8'], [.45, .55, .2, '#cfcfcf'], [.42, -.45, .3, '#bdbdbd'], [.35, .1, -.5, '#fff']]) b4.add(new T.IcosahedronGeometry(r, 1), x, r * .7, z, c);
   const at = [[], [], [], []];
-  for (let i = 0; i < 9000 && at[0].length + at[1].length + at[2].length < (LITE ? 560 : 1100); i++) {
-    const x = rr(-150, 150), z = rr(-150, 150); if (inZone(x, z)) continue;
+  for (let i = 0; i < 9000 && at[0].length + at[1].length + at[2].length < (LITE ? 660 : 1350); i++) {
+    const x = rr(-150, 190), z = rr(-150, 210); if (inZone(x, z)) continue;
     const u = (x - z) / 1.414, v = (x + z) / 1.414, core = Math.abs(x) < 76 && Math.abs(z) < 76;
-    if (Math.abs(u) > 125 || Math.abs(v) > 130) continue; if (core && R() < .5) continue;
+    if (Math.abs(u) > 125 || v < -130 || v > 205) continue; if (core && R() < .5) continue;
     const q = R(); at[q < .34 ? 1 : q < .5 ? 2 : 0].push([x, z, rr(.75, 1.3)]); for (let j = 0; j < 2; j++) { const bx = x + rr(-3, 3), bz = z + rr(-3, 3); if (R() < .5 && !inZone(bx, bz)) at[3].push([bx, bz, rr(.7, 1.3)]); }
   }
   /* алеї вздовж вулиць: липи й тополі в рівному кроці */
   for (const c of NODES) for (const s of [-4.4, 4.4]) for (let u = -40; u <= 40; u += 5) { if (NODES.some(n => Math.abs(u - n) < 7)) continue; for (const [x, z] of [[c + s, u], [u, c + s]]) if (Math.abs(x) < 50 && Math.abs(z) < 50 && x > -48 && R() < .5 && !(z > 48 && x > 12)) at[R() < .3 ? 2 : 0].push([x, z, rr(.42, .56)]); }
-  [o, p, t3, b4].forEach((k, i) => {
+  /* дерева, які вирубують під нову вулицю: окремий шар, що зникає разом із лугом */
+  const cut = [[], [], [], []]; for (let i = 0; i < 64; i++) { const x = rr(19, 76), z = rr(80, 136), q = R(); if (x < 40 && z > 92 && z < 110) continue; cut[q < .3 ? 1 : q < .45 ? 2 : q < .7 ? 3 : 0].push([x, z, rr(.75, 1.25)]); }
+  const plant = (at, to) => [o, p, t3, b4].forEach((k, i) => {
+    if (!at[i].length) return;
     const m = new T.InstancedMesh(k.geo(), MAT.leaf, at[i].length), M = new T.Object3D(); m.castShadow = true;
     m.userData.tone = at[i].map(() => R());
     at[i].forEach(([x, z, s], j) => { M.position.set(x, 0, z); M.scale.set(s, s * rr(.9, 1.15), s); M.rotation.y = R() * 6; M.updateMatrix(); m.setMatrixAt(j, M.matrix); m.setColorAt(j, _c.set('#fff')); });
-    scene.add(m); i ? leafy.push(m) : (leafy = [m]);
-  });
+    to.add(m); leafy.push(Object.assign(m, { kind: i }));
+  }); /* ліс ділянками: чого немає в кадрі, те й не малюється */
+  const cell = ([x, z]) => (x + z < -50 ? 0 : x + z < 95 ? 1 : 2) * 3 + (x - z < -45 ? 0 : x - z < 45 ? 1 : 2);
+  for (let c = 0; c < 9; c++) plant(at.map(l => l.filter(q => cell(q) === c)), scene); plant(cut, wild);
 }
 let paintedSeason = -1;
 function season(s) {
   if (s === paintedSeason) return; paintedSeason = s;
   const pal = [['#6fae3c', '#8cc152'], ['#4f9136', '#6faa3f'], ['#d98a2b', '#c4552d'], ['#c9d3d2', '#aebcb8']][s], pin = [['#3f7f45', '#2f6b3f'], ['#3a7a42', '#2c653a'], ['#3a7040', '#2f5f38'], ['#8fb0a4', '#6f978a']][s];
-  leafy.forEach((m, i) => { const [a, b] = (i === 1 ? pin : pal).map(c => new T.Color(c)); m.userData.tone.forEach((t, j) => m.setColorAt(j, _c.copy(a).lerp(b, t))); m.instanceColor.needsUpdate = true; });
+  leafy.forEach(m => { const [a, b] = (m.kind === 1 ? pin : pal).map(c => new T.Color(c)); m.userData.tone.forEach((t, j) => m.setColorAt(j, _c.copy(a).lerp(b, t))); m.instanceColor.needsUpdate = true; });
 }
 function pond() {
   const P = r => { const s = new T.Shape(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, q = r * (1 + .1 * Math.sin(a * 3 + 1) + .05 * Math.sin(a * 5)); s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q * 1.25, Math.sin(a) * q); } return s; };
@@ -279,21 +314,25 @@ function traffic() {
   drive(own(), [[-15, 15], [-15, -15], [-15, -45], [15, -45], [15, -15], [15, 15], [-15, 15]], 6, { loop: true, need: 'elev' });
   drive(truck('#e9a21f', 'КОРМ', '#f4efe0', '#8a5a10'), [[15, -45], [45, -45], [45, -15], [15, -15], [-15, -15], [-15, -45], [15, -45]], 5.4, { loop: true, need: 'mill' });
   drive(own(), [[45, 15], [45, 45], [15, 45], [-15, 45], [-15, 15], [15, 15], [45, 15]], 5.6, { loop: true, need: 'store' });
+  drive(own(), [[15, 105], [15, 135], [45, 135], [45, 105], [15, 105]], 5.2, { loop: true, need: 'proc' });
   const car = (c, p, v) => drive(new Kit().car(0, 0, c).mesh(), p, v, { loop: true, small: true });
   car('#d8402f', [[-45, -15], [-45, 15], [-45, 45], [-15, 45], [-15, 15], [-15, -15], [-45, -15]], 8); car('#f1f1ec', [[15, 45], [45, 45], [45, 15], [45, -15], [15, -15], [15, 15], [15, 45]], 7.6); car('#3f73e6', [[-15, -45], [-45, -45], [-45, -15], [-15, -15], [-15, -45]], 7);
+  car('#e9a21f', [[75, 105], [75, 135], [45, 135], [45, 105], [75, 105]], 7.2); cars[cars.length - 1].need = 'land'; car('#3fa867', [[15, 15], [15, 105], [45, 105], [75, 105], [75, 135], [45, 135], [15, 135], [15, 105], [15, 15]], 8); cars[cars.length - 1].need = 'land';
 }
 const send = {
-  deal(c) { const b = Sim.BUYERS[c.who]; drive(truck(b.color, b.name.toUpperCase(), '#fbfbf9', b.color), [[33, 15], [15, 15], [15, 45], [15, 170]], 9); },
+  deal(c) { const b = Sim.BUYERS[c.who]; drive(truck(b.color, b.name.toUpperCase(), '#fbfbf9', b.color), [[33, 15], [15, 15], [15, 45], [15, 250]], 9); },
   grain() { drive(truck('#5b8c33', 'ЗЕРНО', '#f1dfae', '#6d5312'), [[170, -15], [45, -15], [15, -15], [-15, -15], [-15, -30]], 13); },
   feed() { drive(truck('#c77f1a', 'КОРМ', '#f4efe0', '#8a5a10'), [[15, 170], [15, 45], [15, 15], [15, 2]], 13); },
   ship(id) { const p = POS[id]; drive(truck('#d8402f', Sim.HOLDING.toUpperCase(), '#f6f7f7', '#d8402f'), p.x ? [[45, p.z], [45, -15], [45, 15], [4, 15]] : [[15, p.z], [15, 15], [4, 15]], 7); },
-  live(id) { const p = POS[id]; drive(truck('#3c7a4a', 'ПТИЦЯ', '#f6f7f7', '#3c7a4a'), p.x ? [[45, p.z], [45, -15], [15, -15], [15, 15], [15, 45], [15, 170]] : [[15, p.z], [15, 15], [15, 45], [15, 170]], 9); },
+  live(id) { const p = POS[id]; drive(truck('#3c7a4a', 'ПТИЦЯ', '#f6f7f7', '#3c7a4a'), p.x ? [[45, p.z], [45, -15], [15, -15], [15, 15], [15, 45], [15, 250]] : [[15, p.z], [15, 15], [15, 45], [15, 250]], 9); },
   fill(id) { const p = POS[id]; drive(truck('#1f6fb5', 'КУРЧАТА', '#fff4c9', '#b07a08'), p.x ? [[170, -15], [45, -15], [45, p.z]] : [[170, -15], [45, -15], [15, -15], [15, p.z]], 14); }
 };
-send.sell = () => drive(truck('#5a6670', 'ГУРТ', '#eceff0', '#30383f'), [[33, 15], [15, 15], [15, 45], [15, 170]], 9);
+/* готова продукція їде з цеху за межі мапи */
+send.goods = () => drive(truck('#c8412e', 'СМАКОТА', '#fff4d6', '#c8412e'), [[40, 105], [15, 105], [15, 250]], 9);
+send.sell = () => drive(truck('#5a6670', 'ГУРТ', '#eceff0', '#30383f'), [[33, 15], [15, 15], [15, 45], [15, 250]], 9);
 function moveCars(dt) {
   for (let n = cars.length; n--;) {
-    const c = cars[n], b = c.p[c.i + 1]; if (c.need && !(c.m.visible = S.b[c.need] > 0)) continue; if (!b) { if (c.loop) { c.i = 0; continue; } scene.remove(c.m); cars.splice(n, 1); continue; }
+    const c = cars[n], b = c.p[c.i + 1]; if (c.need && !(c.m.visible = c.need === 'land' ? !!S.land : S.b[c.need] > 0)) continue; if (!b) { if (c.loop) { c.i = 0; continue; } scene.remove(c.m); cars.splice(n, 1); continue; }
     const p = c.m.position, dx = b.x - p.x, dz = b.y - p.z, L = Math.hypot(dx, dz);
     let go = Math.min(L, c.v * dt * 1.0);
     /* не в'їжджати в авто попереду */
@@ -318,7 +357,7 @@ const NIGHT = new T.Color('#5872b8'), NOON = new T.Color('#fff1d2'), DUSK = new 
 function frame(t, dt, run) {
   const h = S.t % 24, sunH = Math.sin((h - 5) / 15 * Math.PI) * (h > 5 && h < 20 ? 1 : 0), day = Math.min(1, Math.max(0, sunH * 2.6)), w = S.weather.k, dull = w === 'sun' ? 1 : w === 'cloud' ? .78 : .62;
   dayMul += (day - dayMul) * Math.min(1, dt * 2);
-  const a = (h - 12.5) / 15; sun.position.set(-40 - 70 * a, 95, 40 + 50 * a + 20).normalize().multiplyScalar(200);
+  const a = (h - 12.5) / 15; const far = view.x + view.z > 92 ? 1 : 0; sun.target.position.set(34 * far, 0, 72 * far); sun.position.set(-40 - 70 * a, 95, 40 + 50 * a + 20).normalize().multiplyScalar(200).add(sun.target.position);
   sun.color.copy(NIGHT).lerp(dayMul < .75 ? DUSK : NOON, Math.min(1, dayMul * 1.4)); sun.intensity = (.62 + 2.02 * dayMul) * dull;
   sky.intensity = .62 + 1.08 * dayMul; sky.color.set('#7f97e0').lerp(_c.set('#e4f1ff'), dayMul); MAT.glow.emissiveIntensity = (1 - dayMul) * 1.55; wind.value += ((w === 'rain' ? 2 : w === 'cloud' ? 1.4 : 1) - wind.value) * Math.min(1, dt);
   const s = Sim.season(S); season(s); snow.material.opacity += ((s === 3 ? .8 : 0) - snow.material.opacity) * Math.min(1, dt); frost.value = snow.material.opacity / .8;
@@ -330,10 +369,11 @@ function frame(t, dt, run) {
     clouds.forEach(c => { c.position.x += dt * 1.1; c.position.z -= dt * .5; if (c.position.x > 110) { c.position.x = -110; c.position.z = Math.random() * 180 - 60; } c.material.opacity = (w === 'sun' ? .4 : .75) * (.4 + .6 * dayMul); });
     if (run && S.b.mill && Math.random() < dt * 2.4 && S.grain > 1) puff(-9.2, 14, -64.9, '#eef0f0', 1.7);
     for (let i = smoke.length; i--;) { const p = smoke[i]; p.t += dt * .45; p.m.position.y += dt * 1.8; p.m.position.x += dt * .9; p.m.scale.setScalar(.3 + p.t * p.r); p.m.material.opacity = .55 * (1 - p.t); if (p.t >= 1) { scene.remove(p.m); p.m.material.dispose(); smoke.splice(i, 1); } }
-    rain.visible = w === 'rain'; if (rain.visible) { const P = rain.geometry.attributes.position, A = P.array, v = 75; for (let i = 0; i < A.length; i += 6) { let y = A[i + 1] - dt * v; if (y < 0) y += 60; A[i + 1] = y; A[i + 4] = y + 1.7; } P.needsUpdate = true; }
+    rain.position.set(view.x, 0, view.z); rain.visible = w === 'rain'; if (rain.visible) { const P = rain.geometry.attributes.position, A = P.array, v = 75; for (let i = 0; i < A.length; i += 6) { let y = A[i + 1] - dt * v; if (y < 0) y += 60; A[i + 1] = y; A[i + 4] = y + 1.7; } P.needsUpdate = true; }
   }
   // нова будівля пружно виростає, після продажу будівля легко підстрибує
   for (const id in pop) { const q = pop[id], g = groups[id]; q.t += dt; const k = q.big ? 1 - Math.exp(-5.5 * q.t) * Math.cos(11 * q.t) : 1 + Math.exp(-6 * q.t) * Math.sin(16 * q.t) * .09; g.scale.set(2 - k > 1.25 ? 1 : 1 + (1 - k) * .35, Math.max(.02, k), 2 - k > 1.25 ? 1 : 1 + (1 - k) * .35); if (q.t > 1.3) { g.scale.setScalar(1); delete pop[id]; } }
+  if (goal) { const q = Math.min(1, dt * 3.2); view.x += (goal.x - view.x) * q; view.z += (goal.z - view.z) * q; if (Math.hypot(goal.x - view.x, goal.z - view.z) < .3) goal = null; }
   if (glide) { pan(vx * dt, vy * dt); const q = Math.exp(-dt * 4.5); vx *= q; vy *= q; if (Math.hypot(vx, vy) < 12) glide = 0; }
   if (intro > 0) intro -= dt; view.zoom += (view.tz - view.zoom) * Math.min(1, dt * (intro > 0 ? 2.4 : 10)); aim();
   const hh = base / view.zoom; FX.frame(time.value, dt, { day: dayMul, h, w, season: s, run, x: view.x, z: view.z, hh, hw: hh * W / H, px: H * renderer.getPixelRatio() / (2 * hh) }); if (frames % (LITE ? 4 : 2) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
@@ -351,13 +391,13 @@ function resize(w, h) {
 const _v = new T.Vector3();
 function project(x, y, z) { _v.set(x, y, z).project(cam); return [(_v.x + 1) / 2 * W, (1 - _v.y) / 2 * H]; }
 /* точка над дахом будівлі або над серединою вільної ділянки */
-const ROOF = { elev: 9, mill: 13, parent: 6, pump: 6, hatch: 11.5, kill: 9, store: 8.5, vet: 7.5, fuel: 7, lab: 10, gate: 5, field: 2 };
-function labelAt(id) { const p = POS[id]; return project(p.x, id !== 'gate' && !S.b[id] ? 1 : HOUSES.includes(id) ? 6 : ROOF[id], p.z); }
+const ROOF = { elev: 9, mill: 13, parent: 6, pump: 6, hatch: 11.5, kill: 9, store: 8.5, vet: 7.5, fuel: 7, lab: 10, gate: 5, field: 2, proc: 10, shop: 9.5, cafe: 10, land: 1 };
+function labelAt(id) { const p = POS[id]; return project(p.x, id !== 'gate' && !S.b[id] ? id === 'land' ? 3 : 1 : HOUSES.includes(id) ? 6 : ROOF[id], p.z); }
 /* після швидкого руху пальцем карта ще трохи ковзає */
-let lastPan = 0; function drag(dx, dy) { const n = performance.now(), dt = Math.max(8, n - lastPan) / 1000; lastPan = n; glide = 0; if (dt > .12) vx = vy = 0; else { vx += (dx / dt - vx) * .35; vy += (dy / dt - vy) * .35; } pan(dx, dy); }
+let lastPan = 0; function drag(dx, dy) { const n = performance.now(), dt = Math.max(8, n - lastPan) / 1000; lastPan = n; glide = 0; goal = null; if (dt > .12) vx = vy = 0; else { vx += (dx / dt - vx) * .35; vy += (dy / dt - vy) * .35; } pan(dx, dy); }
 function release() { glide = !calm && performance.now() - lastPan < 60 && Math.hypot(vx, vy) > 120 ? 1 : 0; }
 function bounce(id) { if (groups[id] && !pop[id] && !calm) pop[id] = { t: 0 }; }
-function pan(dx, dy) { const u = 2 * base / view.zoom / H, k = DIR.y; const r = -dx * u / 1.41421, f = -dy * u / k / 1.41421; view.x = Sim.clamp(view.x + r + f, -72, 72); view.z = Sim.clamp(view.z - r + f, -72, 72); }
+function pan(dx, dy) { const u = 2 * base / view.zoom / H, k = DIR.y; const r = -dx * u / 1.41421, f = -dy * u / k / 1.41421; view.x = Sim.clamp(view.x + r + f, -72, 82); view.z = Sim.clamp(view.z - r + f, -72, 126); }
 function zoom(f, x, y) {
   const o = view.tz; view.tz = Sim.clamp(o * f, .8, 4); if (x === undefined) return;
   const k = 1 - o / view.tz; pan(-(x - W / 2) * k, -(y - H / 2) * k);
@@ -365,12 +405,15 @@ function zoom(f, x, y) {
 const ray = new T.Raycaster(), box = new T.Box3(), hitV = new T.Vector3();
 function pickAt(x, y) {
   ray.setFromCamera(new T.Vector2(x / W * 2 - 1, 1 - y / H * 2), cam); let best, bd = 1e9;
-  for (const id in POS) { const p = POS[id], h = id !== 'gate' && id !== 'field' && !S.b[id] ? 1 : p.h * .75; box.min.set(p.x - p.w / 2, 0, p.z - p.d / 2); box.max.set(p.x + p.w / 2, h, p.z + p.d / 2); if (id === 'field') { box.min.z = -43; } if (ray.ray.intersectBox(box, hitV)) { const d = hitV.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = id; } } }
+  for (const id in POS) { if (id === 'land' ? S.land : away(id)) continue; const p = POS[id], h = id !== 'gate' && id !== 'field' && !S.b[id] ? 1 : p.h * .75; box.min.set(p.x - p.w / 2, 0, p.z - p.d / 2); box.max.set(p.x + p.w / 2, h, p.z + p.d / 2); if (id === 'field') { box.min.z = -43; } if (ray.ray.intersectBox(box, hitV)) { const d = hitV.distanceTo(ray.ray.origin); if (d < bd) { bd = d; best = id; } } }
   return best;
 }
 function mark(id) { ring.visible = !!id; if (id) { const p = POS[id]; ring.position.x = p.x; ring.position.z = id === 'field' ? 0 : p.z; ring.scale.set(p.w + 1, id === 'field' ? 87 : p.d + 1, 1); } }
+/* плавний переліт камери; кнопка «Уся карта» по черзі показує ферму й ділянку за річкою */
+let goal = null; function fly(x, z, k) { if (calm) { view.x = x; view.z = z; } else goal = { x, z }; view.tz = k; glide = 0; }
+function tour() { const near = view.x + view.z > 92; if (S.land && !near) return fly(W > 900 ? 41 : 42.5, W > 900 ? 110 : 105.5, W > 900 ? 1.25 : Sim.clamp(W / 620, .62, 1)); const v = { ...view }; home(); const { x, z, tz } = view; Object.assign(view, { x: v.x, z: v.z, tz: v.tz }); fly(x, z, tz); }
 function focus(id, z = 1.7) { const p = POS[id]; view.x = p.x; view.z = p.z; view.tz = Math.max(view.tz, z); }
-function home() { const o = W > 900 ? 3.4 : 0, u = W > 900 ? 5 : 0; view.x = 3 - o - u; view.z = 3 + o - u; view.tz = W > 900 ? .93 : 1; }
+function home() { const o = W > 900 ? 3.4 : 0, u = W > 900 ? 5 : 0; goal = null; view.x = 3 - o - u; view.z = 3 + o - u; view.tz = W > 900 ? .93 : 1; }
 
-window.World = { info: () => renderer.info.render, init, frame, resize, labelAt, project, pan, drag, release, bounce, zoom, pickAt, mark, focus, home, sync, relabel, send, POS, view, setState: s => { S = s; fieldKey = ''; sync(true); } };
+window.World = { info: () => renderer.info.render, init, frame, resize, labelAt, project, pan, drag, release, bounce, zoom, pickAt, mark, focus, home, tour, sync, relabel, send, POS, view, setState: s => { S = s; fieldKey = ''; sync(true); } };
 })();

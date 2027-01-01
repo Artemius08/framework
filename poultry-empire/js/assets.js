@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 const T = THREE, geo = {}, tex = {}, wait = {}, tries = {}, bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const NAMES = ['house', 'store', 'kill', 'elev', 'mill', 'parent', 'pump', 'hatch', 'vet', 'fuel', 'lab', 'gate'], SMALL = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+const NAMES = ['house', 'store', 'kill', 'elev', 'mill', 'parent', 'pump', 'hatch', 'vet', 'fuel', 'lab', 'gate', 'proc', 'shop', 'cafe'], SMALL = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
 function fetchJs(key) {
   if (wait[key] || tries[key] > 2) return; wait[key] = true; tries[key] = (tries[key] || 0) + 1;
   const s = document.createElement('script'); s.src = `assets/${key}.js`; s.onload = () => s.remove(); s.onerror = () => { s.remove(); setTimeout(() => { wait[key] = false; }, 1500); }; document.head.append(s);

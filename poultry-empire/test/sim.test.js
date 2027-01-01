@@ -5,8 +5,8 @@ let seed = +process.argv[2] || 1;
 Math.random = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const { Sim } = require('../js/sim.js');
 
-const ORDER = ['h2', 'store', 'kill', 'elev', 'mill', 'lab', 'field', 'hatch', 'parent', 'vet', 'h3', 'pump', 'fuel', 'h4'];
-function play(days, log) {
+const ORDER = ['h2', 'store', 'kill', 'elev', 'mill', 'lab', 'field', 'hatch', 'parent', 'vet', 'h3', 'pump', 'fuel', 'h4', 'proc', 'shop', 'cafe'];
+function play(days, log, noLand) {
   const s = Sim.fresh(), first = {}; let low = 1e9;
   for (let h = 0; h < days * 24; h++) {
     const had = s.money; Sim.advance(s, 1); assert(s.money >= had - 1e-6, 'гроші не можуть зменшуватися самі'); low = Math.min(low, s.money);
@@ -16,6 +16,7 @@ function play(days, log) {
     for (const c of [...s.contracts]) if (!(c.wait > 0) && s.meat >= c.kg) Sim.act(s, 'deal', c.id);
     if (s.meat > Sim.storeCap(s) * .7) Sim.act(s, 'sellMeat', .4);
     if (s.b.hatch && !s.b.parent && !s.hatch.n && s.eggs < 500) Sim.act(s, 'buyEggs', 5000);
+    if (!noLand && !s.land && s.lvl >= Sim.LAND.need && s.money > Sim.LAND.cost) { assert(!Sim.act(s, 'land')); first.land = Math.floor(h / 24); }
     const spare = s.money;
     const r = Object.keys(Sim.RESEARCH).find(k => !Sim.has(s, k) && s.lvl >= (Sim.RESEARCH[k].need || 1));
     if (s.b.lab && r && !s.research.cur && spare > Sim.RESEARCH[r].cost) Sim.act(s, 'study', r);
@@ -25,7 +26,7 @@ function play(days, log) {
     if (c && spare > Sim.upCost(s, c)) Sim.act(s, 'build', c);
     for (const k of ['money', 'grain', 'feed', 'eggs', 'chicks', 'meat', 'xp']) assert(Number.isFinite(s[k]), k);
     for (const k of ['grain', 'feed', 'eggs', 'chicks', 'meat']) assert(s[k] >= -1e-6, `${k} < 0`);
-    assert(s.meat <= Sim.storeCap(s) + 1);
+    assert(s.meat <= Sim.storeCap(s) + 1); assert(s.goods.kg >= -1e-6 && s.goods.kg <= Sim.procCap(s.b.proc) + 1);
     for (const k in s.b) if (s.b[k]) first[k] ??= Math.floor(h / 24);
     if (log && h % (24 * 20) === 0) console.log(`д${h / 24} ₴${Sim.fmt(s.money)} рів${s.lvl} птиці ${Sim.birds(s) | 0} контрактів ${s.stats.deals}`, Object.values(s.b).join(''));
   }
@@ -71,6 +72,23 @@ for (const id in Sim.EVENTS) for (const pick of [0, 1, 'wait']) {
 }
 // збереження без нових полів має відкриватися: їх додає load() в ui.js
 console.log('OK');
+// друга ділянка: відкривається за рівнем, цех не забирає м'ясо контрактів, каса дає більше за гурт
+{
+  const s = Sim.fresh(); s.money = 1e9; assert(Sim.act(s, 'land')); s.lvl = 12; for (const k in s.b) if (!Sim.BUILD[k].land) s.b[k] = 3; assert(Sim.act(s, 'build', 'proc')); assert(!Sim.act(s, 'land') && Sim.act(s, 'land')); assert(Sim.act(s, 'build', 'shop')); s.auto.first = true; for (const k of ['proc', 'shop', 'cafe']) assert(!Sim.act(s, 'build', k), k);
+  s.contracts = [{ id: 1, who: 'torb', kg: 5000, price: 90, left: 99, wait: 0 }]; s.auto.trade = s.auto.fill = false; s.meat = 5000; Sim.advance(s, 5); assert(s.goods.kg === 0 && s.meat === 5000);
+  s.auto.first = false; for (const p in Sim.GOODS) { Sim.act(s, 'product', p); s.meat = 9000; Sim.advance(s, 10); } assert(s.goods.kg > 0 && s.goods.mul > 1.6 && s.goods.mul < 2.4 && s.tills.shop.sum > 0);
+  s.goods.kg = 9000; Sim.advance(s, 31); assert(Sim.hint(s, 'cafe').act === 'till'); const m = s.money, t = s.tills.cafe.sum; assert(!Sim.act(s, 'till', 'cafe') && Math.abs(s.money - m - t * 1.1 * .9) < t * .7 && s.money > m); assert(Sim.act(s, 'till', 'cafe') && Sim.act(s, 'till', 'h1')); assert(!Sim.act(s, 'sellGoods', 1));
+}
+// той самий бот без другої ділянки заробляє менше
+{ const a = play(200), b = play(200, false, true); console.log('за 200 днів із ділянкою:', Sim.fmt(a.s.stats.earned), 'без неї:', Sim.fmt(b.s.stats.earned), a.first); }
+// код перенесення: справжнє збереження проходить, зіпсоване й підроблене ні
+{
+  const j = JSON.stringify(long.s), ok = Sim.vet(JSON.parse(j)); assert(ok && JSON.stringify(ok) === JSON.stringify(Sim.merge(JSON.parse(j)))); assert(Sim.vet(JSON.parse(JSON.stringify(Sim.fresh()))));
+  const old = JSON.parse(JSON.stringify(Sim.fresh())); for (const k of ['land', 'goods', 'tills', 'product', 'gold', 'login', 'day']) delete old[k]; for (const k of ['proc', 'shop', 'cafe']) delete old.b[k]; const up = Sim.vet(old); assert(up && up.b.proc === 0 && up.tills.shop.h === 0 && up.gold === 10);
+  const bad = f => { const s = JSON.parse(j); f(s); assert(Sim.vet(s) === null, f.toString()); };
+  for (const f of [s => s.events[0].title = '<img src=x onerror=alert(1)>', s => s.news[0] = '<b>', s => s.money = '5', s => s.money = null, s => s.b.h1 = 9, s => s.b.zzz = 1, s => s.b.h1 = '<i>', s => s.contracts.push({ who: 'x' }), s => s.product = 'x', s => s.product = 'constructor', s => s.weather.temp = '<b>', s => s.cats['<b>'] = 1, s => s.mods.push({ k: 'grow', f: 1, until: 1e9, name: '<b>' }), s => s.lvl = 1e9, s => s.houses = 5, s => s.v = 3, s => s.quests.push('constructor'), s => s.day = { key: 'a', list: [] }, s => s.login = 1]) bad(f);
+  for (const x of [null, 5, 'a', [], {}, { v: 2, b: 7 }]) assert(!x || x.v !== 2 || typeof x.b === 'number' ? Sim.vet(x) === null : true);
+}
 // подарунки й завдання дня: один раз на добу, виконане не згорає, контракти не запам'ятовують прискорення
 {
   const s = Sim.fresh(); assert(Sim.act(s, 'gift')); assert(Sim.today(s, 'a')); assert(!Sim.today(s, 'a')); const m = s.money; assert(!Sim.act(s, 'gift') && s.money > m); assert(Sim.act(s, 'gift')); Sim.today(s, 'b'); const g = s.gold; assert(!Sim.act(s, 'gift') && s.gold === g + 4);

@@ -30,7 +30,7 @@ function air() {
 }
 
 /* ---------- Нічне світло ---------- */
-const POOLS = 180;
+const POOLS = 240;
 function lights() {
   const t = glowTex(); pools = add(new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: t, color: '#ffb45a', transparent: true, blending: T.AdditiveBlending, depthWrite: false }), POOLS)); pools.renderOrder = 3; pools.count = 0;
   halos = points(POOLS, { aS: fill(POOLS, () => 0) }, new T.ShaderMaterial({ uniforms: { ...U, map: { value: t } }, transparent: true, blending: T.AdditiveBlending, depthWrite: false, vertexShader: 'attribute float aS;uniform float uPx;void main(){gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);gl_Position.z-=.004;gl_PointSize=aS*uPx;}', fragmentShader: 'uniform sampler2D map;uniform float uNight;void main(){gl_FragColor=vec4(vec3(1.,.8,.5)*texture2D(map,gl_PointCoord).a*uNight*.85,1.);}' }));
@@ -48,15 +48,15 @@ function headlights(mesh, front) { const m = new T.Mesh(new T.PlaneGeometry(9, 4
 
 /* ---------- Люди на тротуарах ---------- */
 function crowd() {
-  const n = o.LITE ? 26 : 44, a = new Kit().add(new T.CylinderGeometry(.16, .24, .62, 7), 0, .78, 0, '#fff').box(.1, .5, .12, 0, .55, .25, '#eee').box(.1, .5, .12, 0, .55, -.25, '#eee'), b = new Kit().ball(.19, 0, 1.3, 0, '#f0c39b', 8).add(new T.SphereGeometry(.205, 8, 4, 0, TAU, 0, 1.5), -.02, 1.33, 0, '#5b3b24').box(.15, .5, .14, 0, 0, .09, '#33475c').box(.15, .5, .14, 0, 0, -.09, '#33475c');
+  const base = o.LITE ? 26 : 44, n = base + 12, a = new Kit().add(new T.CylinderGeometry(.16, .24, .62, 7), 0, .78, 0, '#fff').box(.1, .5, .12, 0, .55, .25, '#eee').box(.1, .5, .12, 0, .55, -.25, '#eee'), b = new Kit().ball(.19, 0, 1.3, 0, '#f0c39b', 8).add(new T.SphereGeometry(.205, 8, 4, 0, TAU, 0, 1.5), -.02, 1.33, 0, '#5b3b24').box(.15, .5, .14, 0, 0, .09, '#33475c').box(.15, .5, .14, 0, 0, -.09, '#33475c');
   people = new T.InstancedMesh(a.geo(), MAT.solid, n); heads = new T.InstancedMesh(b.geo(), MAT.solid, n); people.castShadow = heads.castShadow = true; add(people); add(heads);
-  for (let i = 0; i < n; i++) { walkers.push({ x: [-30, 0, 30][i % 3], z: [-30, 0, 30][(i / 3 | 0) % 3], s: R() * 94, v: rr(.9, 1.6) * (R() < .5 ? 1 : -1), h: rr(1.1, 1.35), r: rr(11.55, 11.95) }); people.setColorAt(i, _c.set(['#e2543d', '#2f7fd0', '#f2b632', '#3fa867', '#f4f1e6', '#8a63c9', '#ff8f5a'][i % 7])); }
+  for (let i = 0; i < n; i++) { const far = i >= base; walkers.push({ far, x: far ? [30, 60][i % 2] : [-30, 0, 30][i % 3], z: far ? 120 : [-30, 0, 30][(i / 3 | 0) % 3], s: R() * 94, v: rr(.9, 1.6) * (R() < .5 ? 1 : -1), h: rr(1.1, 1.35), r: rr(11.55, 11.95) }); people.setColorAt(i, _c.set(['#e2543d', '#2f7fd0', '#f2b632', '#3fa867', '#f4f1e6', '#8a63c9', '#ff8f5a'][i % 7])); }
 }
 function walk(t, dt, run) {
   walkers.forEach((w, i) => {
     const q = w.r, L = q * 8; w.s = (w.s + w.v * dt * run + L) % L; const k = Math.floor(w.s / (q * 2)), u = w.s % (q * 2) - q, d = w.v > 0 ? 0 : Math.PI;
     O.position.set(w.x + [u, q, -u, -q][k], .06 + (run ? Math.abs(Math.sin(t * 7 + i)) * .09 : 0), w.z + [-q, u, q, -u][k]); O.rotation.set(0, -k * Math.PI / 2 + d, run ? Math.sin(t * 7 + i) * .06 : 0);
-    O.scale.setScalar(U.uNight.value > .6 && i % 3 ? 0 : w.h); O.updateMatrix(); people.setMatrixAt(i, O.matrix); heads.setMatrixAt(i, O.matrix);
+    O.scale.setScalar(w.far && !o.town() || U.uNight.value > .6 && i % 3 ? 0 : w.h); O.updateMatrix(); people.setMatrixAt(i, O.matrix); heads.setMatrixAt(i, O.matrix);
   }); O.rotation.set(0, 0, 0); people.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
 }
 
