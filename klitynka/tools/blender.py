@@ -103,6 +103,7 @@ def texture(k, q, pos, col):
     if w in ('candy', 'zoshyt') or tag in ('skin', 'wool', 'straw', 'plain'): wood = rock = 0.0
     if tag == 'wall': wood = 0.0
     if tag == 'stone': wood, rock = 0.0, flip(mul(ramp(val, .8, .9), flip(ramp(sat, .2, .3))))
+    if tag == 'stone' and w == 'dino': rock = mul(rock, flip(ramp(val, .5, .62))) # Дим над вулканом — не камінь.
     along = squash(1.4, 22, 22) if w == 'sea' or tag == 'log' else squash(20, 20, 1.5); grain = k.math('PINGPONG', mul(noise(1.0, 5.0, along, .6), 5.0), 1.0); fine = noise(3.0, 3.0, along)
     lump, pits = noise(2.6, 8.0, r=.65), noise(17.0, 5.0); crack = ramp(k.add('TexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=k.add('VectorMath', {'operation': 'ADD'}, i0=pos, i1=k.add('VectorMath', {'operation': 'SCALE'}, i0=k.add('TexNoise', Vector=pos, Scale=2.0).outputs[1], Scale=.7).outputs[0]).outputs[0], Scale=1.3).outputs[0], .0, .06)
     weave = noise(32.0, 4.0); soft = flip(k.math('MINIMUM', add(wood, rock), 1.0))
