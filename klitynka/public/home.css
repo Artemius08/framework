@@ -97,4 +97,5 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
 .sch-exam{display:flex;align-items:center;gap:18px;padding:16px 24px;border-radius:20px;background:var(--sun);color:var(--ink);text-decoration:none;transition:translate .2s}.sch-exam:hover,.sch-exam:focus-visible{translate:0 -3px}.sch-exam .pic{width:56px;height:56px;flex:none}.sch-exam span{display:grid;gap:2px;min-width:0}.sch-exam b{font-size:1.35rem;font-weight:800;letter-spacing:-.02em}.sch-exam small{font-size:1rem}.sch-exam i{margin-left:auto;font-style:normal;font-weight:700;white-space:nowrap}
 .sch-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr));gap:16px}.sch-exam.feast{background:#cfe6ff}.sch-exam.tots{background:#c9f0a8}.sch-subjects .every{background:var(--pen);border-color:var(--pen);color:#fff}.sch-subjects .every b{color:#fff}.sch-subjects .every:hover{background:var(--ink)}
 @media(max-width:560px){.sch-exam{gap:12px;padding:14px}.sch-exam .pic{width:44px;height:44px}.sch-exam b{font-size:1.12rem}.sch-exam small{font-size:.88rem}}
-
+@media(max-width:360px){.sch-exam{flex-wrap:wrap}.sch-exam span{flex:1 1 60%}.sch-exam i{margin-left:56px}}
+@media(max-width:350px){.sch-subjects a{padding:9px 10px;font-size:.84rem}.sch-subjects .pic{display:none}}

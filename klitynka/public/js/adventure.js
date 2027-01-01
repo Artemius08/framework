@@ -16,6 +16,8 @@ async function save(user, id, n) {
   if (user?.role === 'student') { await post('/my/steps', { id, stars: n }); return; }
   const v = local(), got = v.got ?? {}; keep({ ...v, got: { ...got, [id]: Math.max(got[id] ?? 0, n) } });
 }
+/** На мапі «Зимові свята» не повторюємо «Зимові свята:» на кожному острові. */
+const bare = (t, shelf) => { const s = t.startsWith(`${shelf}: `) ? t.slice(shelf.length + 2) : t; return s[0].toUpperCase() + s.slice(1); };
 const path = (x, k) => `/adventure/${x.slug}?m=${k + 1}`;
 /** Добірка за адресою: спершу мовою сайту, потім іншими. */
 async function find(slug) { for (const l of [lang(), ...Object.keys(LANGS).filter((x) => x !== lang())]) { const x = shelves(await get(`/library?lang=${l}`), l).find((y) => y.slug === slug); if (x) return x; } return null; }
@@ -48,7 +50,7 @@ export async function adventure([slug, id], user) {
   const hero = user?.hero ?? { kind: 'fox', wear: [] }, where = Math.min(st.now, m.stops.length - 1);
   const line = (cls, w, a) => s('svg', { class: cls, viewBox: `0 0 100 ${w}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, ['way', 'been'].map((c) => { const pts = a.slice(0, c === 'way' ? a.length : st.now + 1); return pts.length > 1 && s('path', { class: c, d: pts.map(([px, py], i) => { if (!i) return `M${px} ${py}`; const [qx, qy] = pts[i - 1]; return cls === 'wide' ? `C${(qx + px) / 2} ${qy} ${(qx + px) / 2} ${py} ${px} ${py}` : `C${qx} ${(qy + py) / 2} ${px} ${(qy + py) / 2} ${px} ${py}`; }).join('') }); }));
   const stop = (a, i) => {
-    const n = got[a.id] ?? 0, open = i <= st.now || n > 0, bg = lookAt(a).bg ?? 'meadow', short = x.kind === 'grade' ? a.title.replace(/,? \d+(?:[–-]\d+)? клас$/, '') : a.title, name = a.boss ? $`Бос: ${short}` : short;
+    const n = got[a.id] ?? 0, open = i <= st.now || n > 0, bg = lookAt(a).bg ?? 'meadow', short = x.kind === 'grade' ? a.title.replace(/,? \d+(?:[–-]\d+)? клас$/, '') : bare(a.title, shelfName(x)), name = a.boss ? $`Бос: ${short}` : short;
     const inside = [h('span', { class: 'isle' }, cell(bg, a.boss ? null : a.pic ?? kindOf(a.type)[2]), a.boss && bossPic(bg, 'isle-boss'), !open && h('i', { class: 'lock', 'aria-hidden': 'true' }), i === where && h('span', { class: 'isle-hero' }, petPic(hero), heroPic(hero))), h('b', null, name),
       n > 0 ? h('span', { class: 'stars', role: 'img', 'aria-label': pl(n, $('зірка'), $('зірки'), $('зірок')) }, [1, 2, 3].map((q) => picture('⭐', q > n ? 'off' : '', ''))) : open && h('span', { class: 'isle-go' }, a.boss ? $('До боса') : i ? $('Далі') : $('Почати'))];
     return h('li', { class: `${n ? 'done' : i === st.now ? 'now' : 'shut'} ${a.boss ? 'boss' : ''}`, style: `--x:${at[i].x.toFixed(1)}%;--y:${at[i].y}%;--mx:${at[i].mx}%;--my:${at[i].my.toFixed(1)}%` }, open ? h('a', { href: href(`/adventure/${slug}/${a.id}`) }, inside) : h('div', { title: $('Спершу пройди попередній острів') }, inside, h('span', { class: 'sr' }, $('Ще закрито: спершу пройди попередній острів'))));

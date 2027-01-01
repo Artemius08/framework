@@ -48,7 +48,7 @@ export function createLive(fail) {
     players: list.map((p) => ({ name: p.name, score: p.score, marks: g.log.map((_, k) => (p.log[k] === undefined ? null : p.log[k] ? { v: p.log[k].v, ok: p.log[k].correct } : { ok: false })) })),
   });
   const deal = (g) => { g.view = liveView(g.type, g.content, randomInt(1e6), g.limit); g.at = -1; g.phase = 'lobby'; g.log = []; };
-  const forPlayer = (g, p, base = common(g), list = table(g)) => ({ ...base, name: p.name, score: p.score, streak: p.streak, place: list.indexOf(p) + 1, players: g.players.size,
+  const forPlayer = (g, p, base = common(g), list = table(g)) => ({ ...base, name: p.name, score: p.score, streak: p.streak, place: 1 + list.filter((x) => x.score > p.score).length, players: g.players.size,
     given: p.answer?.v ?? null, ...(g.phase === 'reveal' && { correct: !!p.answer?.correct, gain: p.answer?.gain ?? 0 }) });
   // Запис у вже закрите з’єднання (планшет заснув) не має зупиняти сервер.
   const write = (out, v) => { if (!out.writableEnded && !out.destroyed) out.write(`data: ${JSON.stringify(v)}\n\n`); };

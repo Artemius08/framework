@@ -499,6 +499,7 @@ export default {
   "Грати інакше": "Play another way",
   "Графіка в іграх": "Game graphics",
   "Гри з таким кодом немає. Перевірте код на екрані": "There is no game with this code. Check the code on the screen",
+  "Гру зіграно": "Game finished",
   "Гру завершено": "The game is over",
   "Гру не знайдено": "Game not found",
   "Група {0}": "Group {0}",

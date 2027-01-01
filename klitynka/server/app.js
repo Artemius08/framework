@@ -101,8 +101,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   };
   /** Дитині набрати довгий пароль важко, а кабінет учителя відкриває дані цілого класу, тож вимоги різні. */
   const password = (p, { role, login }) => {
+    if (role === 'teacher' && !(p?.length >= 8)) fail(400, $('Пароль учителя: щонайменше 8 символів'));
     if (typeof p !== 'string' || p.length < 6 || p.length > 100) fail(400, $('Пароль: від 6 до 100 символів'));
-    if (role === 'teacher' && p.length < 8) fail(400, $('Пароль учителя: щонайменше 8 символів'));
     if (role === 'teacher' ? isWeak(p, login) : p === DEMO_PASS) fail(400, $('Цей пароль надто легко вгадати. Придумайте інший'));
     return p;
   };

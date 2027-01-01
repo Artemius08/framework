@@ -284,7 +284,7 @@ button.l-opt{cursor:pointer;box-shadow:0 6px 0 #0003}button.l-opt:active{transla
 @media(max-width:640px){.fixes{flex-wrap:wrap}.fixes .btn{width:100%}}
 /* Таймер, життя, бали й «На весь екран» разом мають уміститися навіть на вузькому телефоні */
 @media(max-width:430px){.hud.busy .pbar{gap:6px}.hud.busy .pbar>.cells{padding:7px 8px}.hud.busy .tools{gap:4px}.hud.busy .hearts{font-size:17px;gap:1px}.hud.busy .tools>*:not(.tool):not(:empty):not([hidden]):not(.ring){padding:6px 8px}}
-@media(max-width:350px){.hud.busy .pbar{zoom:.88}}
+@media(max-width:350px){.hud.busy .pbar{zoom:.8}}
 @media(max-width:430px){.hud.kid .cells i{width:20px;height:20px;line-height:18px;font-size:12px}}
 
 /* ── Вправа на весь екран під шапкою ── */
@@ -706,3 +706,11 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 .tiles .tile{touch-action:none}.tiles .tile.dragging.dragging{transition:none;z-index:9;position:relative}
 /* Слово, про яке питають */
 .askrow .key{display:inline-block;font-size:1.45em;line-height:1.1;font-weight:850;color:#b3261e;background:#fff0b3;border-radius:.3em;padding:.02em .28em .08em;margin:.06em 0;letter-spacing:.02em}
+
+.settled .l-digits b,.settled .l-who li:not(:last-child) button{animation:none}
+/* Кнопки ведучого завжди на екрані: із 30 учнями «Почати гру» ховалася під низом. */
+.live-host .l-bar{position:sticky;bottom:12px;z-index:4}
+.live-host{overflow:clip}
+/* Герої внизу сцени: пояснення відповіді не має їх закривати. */
+@media(min-width:701px){.stage.scenic.landed{padding-bottom:158px}}@media(min-width:900px) and (min-height:640px){.stage.scenic.landed{padding-bottom:178px}}@media(min-width:900px) and (min-height:860px){.stage.scenic.landed{padding-bottom:222px}}@media(min-width:1500px) and (min-height:1000px){.stage.scenic.landed{padding-bottom:264px}}
+@media(max-width:700px){.stage.scenic.landed:has(.why){padding-bottom:128px}}

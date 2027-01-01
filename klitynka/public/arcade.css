@@ -286,3 +286,6 @@
 /* Коли дій багато, перемикачі переходять під назву, а не стискають її. */
 @media(max-width:1500px){.page.slim.lib:has(>.switches){grid-template-columns:auto minmax(0,1fr)!important}.page.slim.lib>.back+.head+.switches{grid-column:1/-1!important;grid-row:2;margin-bottom:12px}.page.slim.lib>.switches~*{grid-row:auto}.page.slim.lib>.back+.head+.switches .kinds .way-list{left:0;right:auto}}
 .stage:has(.f-field) .qpic .pic,.stage:has(.f-field) .qpic.shot .pic{max-height:clamp(96px,20vh,230px);min-height:0}.stage:has(.f-field) .qpic{margin-bottom:10px}.stage:has(.f-field) .q .photo{max-height:16vh}
+/* Вправа вчителя на планшеті: кнопки виду йдуть під назву, бо поруч їй лишалося 50 px. */
+@media(max-width:1280px){.page.slim.mine:has(>.switches){grid-template-columns:auto minmax(0,1fr)!important}.page.slim.mine>.back+.head+.switches{grid-column:1/-1!important;grid-row:2;margin-bottom:12px}.page.slim.mine>.switches~*{grid-row:auto}.page.slim.mine>.back+.head+.switches .kinds .way-list{left:0;right:auto}}
+@media(orientation:landscape) and (max-height:500px){.page:not(.slim)>.switches{flex-wrap:nowrap}.page:not(.slim)>.switches>.playways:not(.kinds){flex:1 1 0;min-width:0;margin-bottom:6px}.page.slim.mine>.back+.head+.switches{flex-wrap:nowrap;margin-bottom:6px}.page.page.slim.mine>.switches>.playways:not(.kinds){flex:1 1 0;min-width:0}}
