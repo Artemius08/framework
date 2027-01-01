@@ -40,7 +40,10 @@ bar.addEventListener('click', async (e) => {
   else { const send = (u, v) => call(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) }); await send('/api/logout', {}); if (who) await send('/api/login', { login: who, password: who === 'vlasnyk' ? 'Proba-saitu-2027' : 'demo123' }); }
   history.replaceState(null, '', '/'); location.reload();
 });
-try {
-  await start(window.PROBA); await (await import('../../public/js/begin.js')).begun;
-  const me = await call('/api/me').then((r) => r.json()); for (const b of bar.querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === (me?.login ?? '')));
-} catch (e) { console.error(e); const m = document.getElementById('main'); m.textContent = `Не вдалося запустити пробу: ${e?.message ?? e}`; }
+// Чекаємо всередині функції, а не просто в модулі: якщо піти зі сторінки саме під час такого очікування, Safari зависає назавжди.
+(async () => {
+  try {
+    await start(window.PROBA); await (await import('../../public/js/begin.js')).begun;
+    const me = await call('/api/me').then((r) => r.json()); for (const b of bar.querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === (me?.login ?? '')));
+  } catch (e) { console.error(e); const m = document.getElementById('main'); m.textContent = `Не вдалося запустити пробу: ${e?.message ?? e}`; }
+})();

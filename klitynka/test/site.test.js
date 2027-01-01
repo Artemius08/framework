@@ -74,9 +74,10 @@ test('англійський словник повний, зайвих рядк�
   const vars = (s) => (s.match(/\{\d+\}/g) ?? []).sort().join();
   for (const [k, v] of Object.entries(EN)) { assert.equal(vars(v), vars(k), k); assert.ok(!/[а-яіїєґ]/i.test(v), v); }
 });
-test('модулі сайту не чекають на мережу самі: у Safari такі модулі ламаються, якщо розділ просять двічі', () => {
+// Safari віддає такі модулі недоробленими, коли розділ просять двічі, і зависає, коли зі сторінки йдуть під час очікування.
+test('модулі сайту не чекають на мережу самі, лише всередині функцій', () => {
   const at = (d) => readdirSync(new URL(d, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => d + f);
-  for (const f of [...at('../public/js/'), ...at('../public/js/world/')]) {
+  for (const f of [...at('../public/js/'), ...at('../public/js/world/'), ...at('../tools/proba/')]) {
     const code = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/^(?:import|export)\b[^;'"(=]*?from '[^']+';|^import '[^']+';/gm, '').replace(/^export (default )?/gm, (_, x) => (x ? 'void ' : '')).replace(/^(?:void )?\{[^}]*\};$/gm, '').replace(/import\.meta/g, '({})');
     assert.doesNotThrow(() => new Script(code), f);
   }

@@ -1,5 +1,5 @@
 /* Ігрові способи відповідати: кульки, рибки, політ, схованки, скриньки. Розміри залежать від ширини аркуша, тож і в перегляді конструктора все на місці. */
-.enter:has(>.arc){container-type:inline-size}
+.enter:has(>.arc){container-type:inline-size;width:var(--in,auto)}
 .arc{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:16px;--w:196px;--p:150px;margin-top:4px}
 .arc.n4{--w:calc(25% - 13px)}.arc.n5,.arc.n6{--w:calc(33.3% - 14px)}.arc.n2,.arc.n3{--w:230px;--p:182px}.arc.long{--w:calc(50% - 10px)}.arc.long .aop,.arc.wordy .aop{font-size:1.06rem;font-weight:600}.arc.long .lab{width:100%}.arc.bulky .aop{font-size:1rem}.arc.bulky .lab{padding-inline:10px;gap:7px;letter-spacing:-.01em}.arc.long,.arc.n5,.arc.n6{--p:132px;row-gap:12px}
 .aop{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:0 1 var(--w);min-width:0;padding:0;border:0;background:none;box-shadow:none;color:var(--ink);font-family:inherit;font-size:1.3rem;font-weight:650;line-height:1.28;text-align:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -133,7 +133,7 @@
 .a-feed,.a-feed:is(.n2,.n3){--p:112px}.a-feed:is(.n5,.n6),.a-feed.long{--p:84px}.a-feed .prop{filter:drop-shadow(0 10px 8px #0b153a40);animation:a-bob 4s calc(var(--i)*-1.2s) ease-in-out infinite}.a-feed .lab{margin-top:-2px}.a-feed .aop.hit{z-index:6}
 .a-feed.act .aop.hit .prop{animation:a-gulp .64s cubic-bezier(.4,.1,.6,1) forwards}@keyframes a-gulp{0%{transform:none}40%{transform:translate(calc(var(--x)*.45),-34px) scale(1.06) rotate(60deg)}92%{transform:translate(var(--x),var(--y)) scale(.42) rotate(200deg);opacity:1}100%{transform:translate(var(--x),var(--y)) scale(.2) rotate(210deg);opacity:0}}
 .a-feed.act .aop.hit.n .prop{animation:a-spit .8s .3s cubic-bezier(.2,.7,.4,1) both}@keyframes a-spit{0%{transform:translate(var(--x),var(--y)) scale(.3) rotate(220deg);opacity:0}12%{opacity:1}50%{transform:translate(calc(var(--x)*.4),-40px) scale(1.08) rotate(40deg)}100%{transform:none;opacity:1}}
-.a-yum{position:relative;width:206px;height:172px;margin-top:6px;pointer-events:none;filter:drop-shadow(0 12px 9px #0b153a40)}.a-yum img{position:absolute;left:0;bottom:-18px;width:100%;transform-origin:50% 92%}.a-yum .boil{animation:a-boil 1.4s ease-in-out infinite}.a-yum .ok,.a-yum .bad{opacity:0}.a-feed.act:not(:has(.hit.y,.hit.n)) .boil{animation:a-gape .64s ease-in}@keyframes a-gape{70%{transform:scale(1.1,1.12)}100%{transform:scale(1.04,.96)}}
+.a-yum{position:relative;width:206px;height:172px;margin-top:6px;pointer-events:none}.a-yum img{filter:drop-shadow(0 12px 9px #0b153a40);position:absolute;left:0;bottom:-18px;width:100%;transform-origin:50% 92%}.a-yum .boil{animation:a-boil 1.4s ease-in-out infinite}.a-yum .ok,.a-yum .bad{opacity:0}.a-feed.act:not(:has(.hit.y,.hit.n)) .boil{animation:a-gape .64s ease-in}@keyframes a-gape{70%{transform:scale(1.1,1.12)}100%{transform:scale(1.04,.96)}}
 .a-feed:is(:has(.hit.y),:has(.hit.n)) .boil{opacity:0}.a-feed:has(.hit.y) .ok{opacity:1;animation:a-chew .42s 4 ease-in-out}@keyframes a-chew{50%{transform:scale(1.06,.93)}}.a-feed:has(.hit.n) .bad{opacity:1;animation:nope .5s 2}
 
 /* Гонитва: лабіринт із куточками-відповідями */
@@ -152,7 +152,7 @@
 /* Зілля: пляшечка летить до казана й перехиляється */
 .a-potion,.a-potion:is(.n2,.n3){--p:112px}.a-potion:is(.n5,.n6),.a-potion.long{--p:84px}.a-potion .prop{filter:drop-shadow(0 10px 8px #0b153a40);animation:a-bob 4s calc(var(--i)*-1.2s) ease-in-out infinite}.a-potion .lab{margin-top:-4px}
 .a-potion .aop.hit{z-index:6}.a-potion.act .aop.hit .prop{animation:a-pour 1.5s cubic-bezier(.4,0,.3,1) both}@keyframes a-pour{0%{transform:none}32%{transform:translate(var(--x),calc(var(--y) - 52px)) rotate(0) scale(.86)}48%,72%{transform:translate(var(--x),calc(var(--y) - 46px)) rotate(var(--tilt)) scale(.86)}100%{transform:none}}
-.brew{position:relative;width:150px;height:128px;margin-top:14px;pointer-events:none;filter:drop-shadow(0 12px 9px #0b153a40)}.brew img{position:absolute;left:0;bottom:-10px;width:100%}.brew .boil{animation:a-boil 1.1s ease-in-out infinite;transform-origin:50% 100%}@keyframes a-boil{50%{transform:scale(1.025,.975)}}.brew .ok,.brew .bad{opacity:0}
+.brew{position:relative;width:150px;height:128px;margin-top:14px;pointer-events:none}.brew img{filter:drop-shadow(0 12px 9px #0b153a40);position:absolute;left:0;bottom:-10px;width:100%}.brew .boil{animation:a-boil 1.1s ease-in-out infinite;transform-origin:50% 100%}@keyframes a-boil{50%{transform:scale(1.025,.975)}}.brew .ok,.brew .bad{opacity:0}
 .a-potion:has(.hit.y) .boil,.a-potion:has(.hit.n) .boil{opacity:0}.a-potion:has(.hit.y) .ok,.a-potion:has(.hit.n) .bad{opacity:1;transform-origin:50% 90%;animation:a-open .6s cubic-bezier(.3,1.7,.5,1)}.a-potion:has(.hit.y) .brew:before{content:"";position:absolute;inset:-70% -50% 10%;background:radial-gradient(closest-side,#fff6b8,#ff9ad680 45%,#ff9ad600);animation:a-glow 1.6s ease-in-out infinite}
 
 .arc.n3:is(.a-goal,.a-rocks,.a-potion,.a-claw,.a-feed):not(.long){--w:calc(33.3% - 10px)}@container (min-width:561px) and (max-width:780px){.arc.bulky.n4:not(.long){--w:calc(50% - 10px)}.arc.n3:not(.long,.a-plane,.bulky){--w:calc(33.3% - 12px)}}
@@ -168,7 +168,7 @@
   .a-plane,.arc.long.a-plane{grid-template-columns:86px minmax(0,1fr);gap:6px}.a-plane .sky{gap:8px}.a-plane .aop,.a-plane.n2 .aop,.a-plane.n3 .aop{flex-basis:100%;min-height:66px;padding:10px 26px;translate:none!important}.a-plane .aop .lab .pic{width:60px;height:60px;font-size:60px}.kid .a-plane.n4 .aop{flex-basis:calc(50% - 4px);padding:14px 10px}.kid .a-plane.n2 .aop{flex-basis:100%;min-height:120px;padding:20px 26px}.kid .a-plane.n3 .aop{flex-basis:100%;min-height:84px;padding:10px 26px}.kid .a-plane.n3 .sky{padding-bottom:0}.a-plane .aop .lab.many .pic{width:34px;height:34px;font-size:34px}.a-plane .aop .lab.many{max-width:152px}
   .arc.long.a-plane .aop{justify-content:center}.arc.long.a-plane .aop .prop{width:auto}.arc.long.a-plane .aop .lab{flex:none;max-width:100%}
 }
-@media(max-width:620px) and (max-height:900px){.a-potion:is(.n2,.n4){--p:66px}.brew{width:92px;height:76px;margin-top:10px}.a-road .rd,.a-road>.view{max-height:30svh}}
+@media(max-width:620px) and (max-height:900px){.a-potion:is(.n2,.n4){--p:66px}.brew{width:92px;height:76px;margin-top:10px}.a-road .rd,.a-road>.view{max-height:calc(30*var(--svh))}}
 @media(prefers-reduced-motion:reduce){.a-balloons .aop.hit.y .prop img,.a-balloons .aop.n .prop{opacity:.25}}
 
 /* Баскетбол, латаття, боулінг, цирк, паровозик: герой діє сам, а знизу видно, звідки він починає */
@@ -261,8 +261,8 @@
 
 /* ── Відповіді рухаються: дощ, тир, збирання, розріж, змійка ── */
 .stage.stage.stage:has(.f-field){padding-bottom:18px}.stage:has(.f-field) .play{align-self:start}
-.arc.a-field{display:block;width:100%;margin-top:10px}.f-field{position:relative;width:100%;height:clamp(330px,calc(100dvh - 400px),620px);border-radius:28px;overflow:hidden;background:linear-gradient(#ffffff3d,#ffffff14 60%,#ffffff4d);box-shadow:inset 0 0 0 3px #ffffffb3,0 14px 30px #0b153a26;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;isolation:isolate}
-.zen .f-field{height:clamp(300px,calc(100dvh - 330px),1100px)}.maker .f-field{height:340px}
+.arc.a-field{display:block;width:100%;margin-top:10px}.f-field{position:relative;width:100%;height:clamp(330px,calc(100*var(--dvh) - 400px),620px);border-radius:28px;overflow:hidden;background:linear-gradient(#ffffff3d,#ffffff14 60%,#ffffff4d);box-shadow:inset 0 0 0 3px #ffffffb3,0 14px 30px #0b153a26;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer;isolation:isolate}
+.zen .f-field{height:clamp(300px,calc(100*var(--dvh) - 330px),1100px)}.maker .f-field{height:340px}
 .stage.plain .f-field{background:linear-gradient(#dcebff,#f5f9ff 70%,#e2f2d2)}
 .a-field:not(.still) .aop{position:absolute;left:0;top:0;z-index:2;width:max-content;max-width:min(280px,46%);flex:none;animation:none!important;will-change:transform;touch-action:none}.a-field.wordy:not(.still) .aop{max-width:min(330px,62%);font-size:1.02rem}
 .a-field .aop.gone-opt{display:none}.a-field .prop{width:var(--p);display:none}.a-field:is(.a-catch,.a-shoot) .prop{display:block}.a-field .aop .lab{min-height:52px;min-width:72px;padding:8px 14px}.a-field .aop .lab .pic{width:78px;height:78px;font-size:78px}.a-field .aop .lab .photo{height:104px;width:auto;max-width:190px}.a-field .aop .lab.many{max-width:190px}.a-field .aop .lab.many .pic{width:36px;height:36px;font-size:36px}
@@ -285,4 +285,15 @@
 
 /* Коли дій багато, перемикачі переходять під назву, а не стискають її. */
 @media(max-width:1500px){.page.slim.lib:has(>.switches){grid-template-columns:auto minmax(0,1fr)!important}.page.slim.lib>.back+.head+.switches{grid-column:1/-1!important;grid-row:2;margin-bottom:12px}.page.slim.lib>.switches~*{grid-row:auto}.page.slim.lib>.back+.head+.switches .kinds .way-list{left:0;right:auto}}
-.stage:has(.f-field) .qpic .pic,.stage:has(.f-field) .qpic.shot .pic{max-height:clamp(96px,20vh,230px);min-height:0}.stage:has(.f-field) .qpic{margin-bottom:10px}.stage:has(.f-field) .q .photo{max-height:16vh}
+.stage:has(.f-field) .qpic .pic,.stage:has(.f-field) .qpic.shot .pic{max-height:clamp(96px,20*var(--vh),230px);min-height:0}.stage:has(.f-field) .qpic{margin-bottom:10px}.stage:has(.f-field) .q .photo{max-height:calc(16*var(--vh))}
+/* Вправа вчителя на планшеті: кнопки виду йдуть під назву, бо поруч їй лишалося 50 px. */
+@media(max-width:1280px){.page.slim.mine:has(>.switches){grid-template-columns:auto minmax(0,1fr)!important}.page.slim.mine>.back+.head+.switches{grid-column:1/-1!important;grid-row:2;margin-bottom:12px}.page.slim.mine>.switches~*{grid-row:auto}.page.slim.mine>.back+.head+.switches .kinds .way-list{left:0;right:auto}}
+@media(orientation:landscape) and (max-height:500px){.page:not(.slim)>.switches{flex-wrap:nowrap}.page:not(.slim)>.switches>.playways:not(.kinds){flex:1 1 0;min-width:0;margin-bottom:6px}.page.slim.mine>.back+.head+.switches{flex-wrap:nowrap;margin-bottom:6px}.page.page.slim.mine>.switches>.playways:not(.kinds){flex:1 1 0;min-width:0}}
+/* Слово з шести-дев’яти літер у таблички на чверть поля лишається цілим. */
+@container (min-width:561px) and (max-width:860px){.arc.broad .aop{font-size:1.1rem}.arc.broad .aop .lab{padding-inline:10px;gap:7px;letter-spacing:-.01em}.arc.a-goal.broad .aop{font-size:1rem}.arc.a-goal.broad .aop .lab{padding-inline:8px;gap:6px}.arc.a-goal.broad .aop kbd{width:26px;height:26px;line-height:26px}}
+@container (min-width:561px) and (max-width:680px){.arc.broad .aop{font-size:1rem}.arc.broad .aop .lab{padding-inline:8px;gap:6px}.arc.broad .aop kbd{width:26px;height:26px;line-height:26px}.arc.a-goal.broad .aop{font-size:.92rem}}
+@container (min-width:561px) and (max-width:860px){.arc.a-plane:is(.broad,.bulky):not(.long){grid-template-columns:150px minmax(0,1fr)}.arc.a-plane:is(.broad,.bulky):not(.long) .aop{padding-inline:14px}}
+/* Найвужчі телефони: номер і поля таблички менші, тож «Неправда» й «Кобилянська» не розриваються. */
+@container (max-width:330px){.arc .aop .lab.lab{padding-inline:7px;gap:5px}.arc .aop kbd{width:22px;height:22px;line-height:22px;font-size:.8rem;border-radius:7px}.a-field.bulky:not(.still) .aop{max-width:58%}.arc.a-claw.n2{padding-inline:6px}.arc.a-claw .aop .lab.lab{padding-inline:4px;letter-spacing:-.01em}.arc.wordy.n3:not(.long) .aop .lab{font-size:.84rem}.arc.a-goal:is(.n2,.broad) .aop .lab{font-size:.88rem}.arc.n3:is(.broad,.bulky):not(.long,.a-plane){--w:calc(50% - 10px)}}
+/* Висока контрастність Windows: картки й кошики мають рамку, значки на кнопках видно */
+@media(forced-colors:active){.stage :is(.opt,.tile,.lab,.face,.slots .p,.slot,.basket,.group,.l-opt,.pt-pot b){outline:2px solid CanvasText;outline-offset:-2px}.stage .tool svg,.stage .btn svg{color:ButtonText;stroke:currentColor}.tool svg [fill]:not([fill=none]){fill:ButtonText}}
