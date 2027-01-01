@@ -38,12 +38,22 @@ export function timer(left, seconds, out) {
   return el;
 }
 function connect(url, draw, lost) {
-  const es = new EventSource(`${url}?lang=${lang()}`), timers = [];
+  const timers = []; let es, slept = 0;
   const clear = () => { timers.splice(0).forEach(clearInterval); };
-  es.onmessage = (e) => { clear(); draw(JSON.parse(e.data), timers); };
-  // Коротку втрату мережі браузер виправить сам; закрите з’єднання означає, що гри вже немає.
-  es.onerror = () => { if (es.readyState === EventSource.CLOSED) { clear(); lost(); } };
-  const stop = () => { clear(); es.close(); };
+  const open = () => {
+    es?.close(); es = new EventSource(`${url}?lang=${lang()}`);
+    es.onmessage = (e) => { clear(); draw(JSON.parse(e.data), timers); };
+    // Коротку втрату мережі браузер виправить сам; закрите з’єднання означає, що гри вже немає.
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED) { clear(); lost(); } };
+  };
+  // Після сну телефона з’єднання буває мертвим, хоч і вважається відкритим: нове одразу показує, що зараз у грі.
+  const seen = () => {
+    if (document.hidden) { slept = Date.now(); return; }
+    if (slept && Date.now() - slept > 2000 && es.readyState !== EventSource.CLOSED) open();
+    slept = 0;
+  };
+  document.addEventListener('visibilitychange', seen); open();
+  const stop = () => { document.removeEventListener('visibilitychange', seen); clear(); es.close(); };
   onLeave(() => { stop(); stopMusic(); });
   return stop;
 }
