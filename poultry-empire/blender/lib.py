@@ -57,6 +57,10 @@ def material(key):
         b = N.t.nodes.new('ShaderNodeTexBrick'); N.t.links.new(uv, b.inputs['Vector']); b.offset = 0
         for k, val in {'Color1': (*(x * 1.08 for x in col), 1), 'Color2': (*(x * .9 for x in col), 1), 'Mortar': (*(x * .6 for x in col), 1), 'Scale': 1., 'Mortar Size': .025, 'Mortar Smooth': .4, 'Brick Width': 1.1, 'Row Height': 1.1}.items(): b.inputs[k].default_value = val
         c = N.mix(N.smooth(N.noise(pos, .9), .52, .7, 0, .35), b.outputs[0], tuple(x * .6 for x in col))
+    elif kind == 'tile':     # черепиця: кожен ряд темніє під наступним
+        b = N.t.nodes.new('ShaderNodeTexBrick'); N.t.links.new(uv, b.inputs['Vector'])
+        for k, val in {'Color1': (*(x * 1.2 for x in col), 1), 'Color2': (*(x * .74 for x in col), 1), 'Mortar': (*(x * .42 for x in col), 1), 'Scale': 1., 'Mortar Size': .018, 'Mortar Smooth': .5, 'Brick Width': .42, 'Row Height': .36}.items(): b.inputs[k].default_value = val
+        c = b.outputs[0]; amount = N.math('MULTIPLY', amount, N.smooth(N.math('FRACT', N.math('DIVIDE', v, .36)), 0, 1, 1.16, .84))
     elif kind == 'rib':      # профнастил
         w = N.n('Math', {0: N.math('MULTIPLY', u, math.tau / .36)}, operation='SINE'); amount = N.math('MULTIPLY', amount, N.smooth(w, -.9, .9, .8, 1.1)); amount = N.math('MULTIPLY', amount, N.math('SUBTRACT', 1, N.math('MULTIPLY', line(v, 2.4, .05), .25)))
     elif kind == 'seam':     # фальцева покрівля
@@ -86,7 +90,7 @@ def material(key):
     elif kind == 'grille': amount = N.math('MULTIPLY', amount, N.smooth(N.math('PINGPONG', v, .07), 0, .05, .45, 1.1))
     elif kind == 'ring':     # гофрований силос
         w = N.n('Math', {0: N.math('MULTIPLY', v, math.tau / .24)}, operation='SINE'); amount = N.math('MULTIPLY', amount, N.smooth(w, -.9, .9, .82, 1.08)); amount = N.math('MULTIPLY', amount, N.math('SUBTRACT', 1, N.math('MULTIPLY', line(v, 1.2, .03), .28)))
-    if kind in ('brick', 'rib', 'panel', 'plank', 'door', 'plain'):   # бруд біля землі й патьоки
+    if kind in ('brick', 'rib', 'panel', 'plank', 'door', 'plain', 'ring'):   # бруд біля землі й патьоки
         streak = N.smooth(N.noise(N.scale(uv, (2.2, .16, 1)), 2), .5, .8, 1, .86); amount = N.math('MULTIPLY', amount, streak); amount = N.math('MULTIPLY', amount, N.smooth(N.math('ADD', up, N.math('MULTIPLY', N.noise(pos, 1.6), -.9)), -.35, .7, .74, 1))
     # світлий кант на ребрах
     bv = N.n('Bevel', {'Radius': .055}, samples=6); d = N.n('VectorMath', {0: bv, 1: geo.outputs['True Normal']}, out=1, operation='DOT_PRODUCT')
@@ -254,6 +258,47 @@ class Model:
         s.cyl('#aeb8bd', r, r * .2, leg * .75, x, leg * .35, z, 24); y = leg * 1.1; s.cyl(('ring', '#d5dcdf'), r, r, h, x, y, z, 28)
         for i in range(8): a = i * math.tau / 8; s.box('#b3bdc2', .09, h, .09, x + math.sin(a) * r, y, z + math.cos(a) * r, ry=a)
         s.cyl(band, r * 1.03, r * 1.03, .28, x, y + h - .35, z, 28).cyl('#e4e9ea', r * .2, r * 1.1, r * .62, x, y + h, z, 28).cyl(band, .2, .24, .2, x, y + h + r * .6, z, 14); s.ladder(x + r + .18, .3, z, y + h - .3, 'x', '#d9ad25'); return s
+    def gable(s, mat, w, d, x, y0, z, P, wall=None, O=.5, E=.55, trim='#f7f4ea', under='#8a5046'):
+        """двосхилий дах уздовж x: w, d — стіни, P — висота гребеня, wall — матеріал фронтону"""
+        h = d / 2; a = math.atan2(P, h); ex = w / 2 + E; h2 = h + O; ye = y0 - O * P / h; L = math.hypot(h2, y0 + P - ye); uv = [(0, 0), (2 * ex, 0), (2 * ex, L), (0, L)]
+        for q in (1, -1):
+            A, B, C, D = (x - ex, ye, z + q * h2), (x + ex, ye, z + q * h2), (x + ex, y0 + P, z), (x - ex, y0 + P, z)
+            s.poly(mat, [A, B, C, D] if q > 0 else [B, A, D, C], uv); s.poly(under, [D, C, B, A] if q > 0 else [C, D, A, B]); s.box(trim, 2 * ex, .22, .13, x, ye - .15, z + q * h2)
+            for e in (1, -1): s.box(trim, .16, .28, L + .05, x + e * ex, (ye + y0 + P) / 2 - .19, z + q * h2 / 2, rx=q * a)
+        s.box(('plain', mat[1]), 2 * ex + .1, .15, .5, x, y0 + P - .06, z); s.rod('#e8e6dc', (x - ex, ye - .08, z + h2 + .13), (x + ex, ye - .08, z + h2 + .13), .11, 10)
+        if wall: s.poly(wall, [(x + w / 2, y0, z + h), (x + w / 2, y0, z - h), (x + w / 2, y0 + P - .04, z)])
+        return s
+    def grain(s, x, z, r, h, band='#2f6fae', ladder=True):
+        """великий зерновий силос на бетонній основі"""
+        s.cyl(('plain', '#b9b6ac'), r * 1.12, r * 1.16, .5, x, .15, z, 40).cyl(('ring', '#d5dcdf'), r, r, h, x, .65, z, 44); y = .65 + h
+        for i in range(16): a = i * math.tau / 16; s.box('#b3bdc2', .1, h, .1, x + math.sin(a) * r, .65, z + math.cos(a) * r, ry=a)
+        s.cyl(band, r * 1.015, r * 1.015, .42, x, y - .75, z, 44).cyl('#aab4b9', r * 1.06, r * 1.06, .14, x, y, z, 44).cyl(('plain', '#e4e9ea'), .42, r * 1.06, r * .56, x, y + .14, z, 40)
+        for i in range(16): a = i * math.tau / 16; s.rod('#c3ccd0', (x + math.sin(a) * r * 1.04, y + .17, z + math.cos(a) * r * 1.04), (x + math.sin(a) * .42, y + .17 + r * .56, z + math.cos(a) * .42), .045, 6)
+        s.cyl('#8c979f', .42, .42, .45, x, y + .12 + r * .56, z, 16).cyl(band, .12, .55, .25, x, y + .57 + r * .56, z, 16)
+        if ladder:
+            s.ladder(x + r + .22, .3, z, h + .6)
+            s.box('#e2b325', .05, h - 1.4, .05, x + r + .7, 1.8, z)
+            for i in range(1, int(h / .9)): s.box('#e2b325', .5, .05, .05, x + r + .45, .9 + i * .9, z - .3).box('#e2b325', .5, .05, .05, x + r + .45, .9 + i * .9, z + .3).box('#e2b325', .05, .05, .65, x + r + .7, .9 + i * .9, z)
+        s.box('#6f7c85', .1, 1.6, .9, x + r * .71, .65, z + r * .73, ry=.78).cyl('#59646b', .3, .3, .5, x + r * .98, .7, z + r * .45, 12); return s
+    def tank(s, x, z, r, h, c='#e3ebee', band='#2f7fc0', rail=True):
+        """резервуар для води чи пального"""
+        s.cyl(('plain', '#b9b6ac'), r * 1.13, r * 1.18, .4, x, .12, z, 36).cyl(('ring', c), r, r, h, x, .5, z, 40).cyl(band, r * 1.012, r * 1.012, h * .2, x, .5 + h * .62, z, 40).cyl('#b6c0c5', r * 1.04, r * 1.04, .14, x, .5 + h, z, 40).cyl(('plain', '#eef3f4'), .3, r * 1.02, r * .3, x, .64 + h, z, 36)
+        s.cyl('#8c979f', .28, .28, .3, x, .6 + h + r * .3, z, 14)
+        if rail:
+            for i in range(14):
+                a, b = i * math.tau / 14, (i + 1) * math.tau / 14; A, B = [(x + math.sin(t) * r * .98, z + math.cos(t) * r * .98) for t in (a, b)]; s.box('#e2b325', .06, .8, .06, A[0], .6 + h, A[1])
+                for q in (1, 1.38): s.rod('#e2b325', (A[0], h + q, A[1]), (B[0], h + q, B[1]), .035, 5)
+        s.ladder(x + r + .2, .3, z, h + .5); return s
+    def tree(s, x, z, k=1, c='#4f8d2f'):
+        s.cyl(('wood', '#7a5836'), .13 * k, .2 * k, 1.5 * k, x, .2, z, 10)
+        for q, dx, y, dz in ((1, 0, 2.1, 0), (.72, .55, 1.8, .45), (.7, -.5, 1.9, .4), (.7, .1, 2.8, .05)): s.ball(('leaf', c), q * k, x + dx * k, .2 + y * k, z + dz * k, .95, 12, .1)
+        return s
+    def panels(s, x, y0, z, d, P, n, o=1.85, w=1.86, step=2.):
+        """сонячні панелі на схилі, повернутому до глядача"""
+        a = math.atan2(P, d / 2)
+        for i in range(n):
+            px = x + (i - (n - 1) / 2) * step; y = y0 + P - o * P / (d / 2); s.box('#dfe5e8', w, .08, 2.3, px, y + .1, z + o + .08, rx=a); s.box(('cells', '#123a80'), w - .12, .05, 2.18, px, y + .15, z + o + .12, rx=a)
+        return s
     def yard(s, w=25, d=24, c='#8b8e8b', kind='asphalt'): s.box('#cfccc0', w, .16, d, 0, 0, 0); s.box((kind, c), w - .5, .02, d - .5, 0, .155, 0); return s
     def lawn(s, w, d, x, z): s.box('#cfccc0', w + .3, .24, d + .3, x, 0, z); s.box(('grass', '#7fae45'), w, .03, d, x, .235, z); return s
 
@@ -310,17 +355,19 @@ def export(model, name, levels=(1, 2, 3, 4, 5), size=SIZE, samples=12, outdir=No
             a, b = (a - lo[0]) * k + 2, (b - lo[1]) * k + 2; q.append(((X + (b if rot else a)) / size, (Y + (a if rot else b)) / size))
         uvs.append(q)
     # геометрія: групи за діапазоном рівнів
+    unit = 2000 if max(abs(c) for f in F for p in f[0][0] for c in p) < 16 else 1200   # високі споруди не вміщаються в int16 за кроку .5 мм
     V, idx, groups = {}, [], []
     for rng in sorted({f[3] for f in F}):
         st = len(idx)
         for (f, mk, ci, lv), q in zip(F, uvs):
             if lv != rng: continue
-            ids = [V.setdefault((*(round(c * 2000) for c in p), *(round(c * 127) for c in n), round(a * 65535), round(b * 65535)), len(V)) for p, n, (a, b) in zip(f[0], f[1], q)]
+            ids = [V.setdefault((*(round(c * unit) for c in p), *(round(c * 127) for c in n), round(a * 65535), round(b * 65535)), len(V)) for p, n, (a, b) in zip(f[0], f[1], q)]
             for i in range(1, len(ids) - 1): idx += [ids[0], ids[i], ids[i + 1]]
         groups.append([st, len(idx) - st, *rng])
+    data_unit = {'s': unit} if unit != 2000 else {}
     va = np.array(list(V.keys()), dtype=np.int64); b64 = lambda a: base64.b64encode(a.tobytes()).decode()
-    out = outdir or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'); os.makedirs(out, exist_ok=True)
-    data = {'p': b64(va[:, :3].astype('<i2')), 'n': b64(va[:, 3:6].astype('i1')), 'u': b64(va[:, 6:].astype('<u2')), 'i': b64(np.array(idx, dtype='<u4' if len(V) > 65535 else '<u2')), 'big': len(V) > 65535, 'g': groups, 'glass': model.glass}
+    out = outdir or os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets'); os.makedirs(out, exist_ok=True)
+    data = {'p': b64(va[:, :3].astype('<i2')), 'n': b64(va[:, 3:6].astype('i1')), 'u': b64(va[:, 6:].astype('<u2')), 'i': b64(np.array(idx, dtype='<u4' if len(V) > 65535 else '<u2')), 'big': len(V) > 65535, 'g': groups, 'glass': model.glass, **data_unit}
     with open(os.path.join(out, name + '.js'), 'w') as fh: fh.write(f"Assets.add('{name}',{json.dumps(data, separators=(',', ':'))});\n")
     print(f'{name}: трикутників {len(idx) // 3}, вершин {len(V)}, {k:.1f} px/м, фрагментів {len(model.charts)}', flush=True)
     sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples; sc.cycles.use_denoising = False; sc.render.bake.margin = 2; sc.render.bake.margin_type = 'EXTEND'
