@@ -1,4 +1,4 @@
-"""Об'ємні іконки меню -> assets/ui/*.webp
+"""Об'ємні іконки меню -> ui/*.webp, далі node pack.js
 
 .venv/bin/python icons.py            # усі
 .venv/bin/python icons.py coin egg   # вибрані
@@ -6,7 +6,7 @@
 import bpy, math, os, sys
 from mathutils import Vector
 SIZE = 192
-OUT = os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'ui')
+OUT = os.environ.get('OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ui')
 FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'   # потрібен знак ₴
 D = math.radians
 lin = lambda h: tuple((c / 12.92) if c <= .04045 else ((c + .055) / 1.055) ** 2.4 for c in (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))

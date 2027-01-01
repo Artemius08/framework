@@ -14,7 +14,7 @@
 - `js/fx.js` — світло, вітер, частинки, люди, птахи, вітряки, човен
 - `js/music.js` — власна мелодія, голоси природи й ефекти через Web Audio, без аудіофайлів
 - `js/ui.js`, `css/style.css` — інтерфейс, керування, збереження в браузері
-- `assets/ui/` — об'ємні іконки меню (`blender/icons.py`) і портрети будівель (`blender/thumbs.js`)
+- `assets/icons.js`, `assets/faces.js` — об'ємні іконки меню й портрети будівель; роблять їх `blender/icons.py`, `blender/thumbs.js` і `blender/pack.js`
 - `vendor/three.min.js` — Three.js r160 (MIT)
 
 Перевірка економіки: `node test/sim.test.js` (інші випадкові числа: `node test/sim.test.js 7`)

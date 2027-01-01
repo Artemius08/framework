@@ -13,3 +13,4 @@ python3.13 -m venv .venv && .venv/bin/pip install bpy==5.2.6
 - решта `*.py` — самі будівлі (назва файлу = назва моделі; у `gate.py` один рівень); `m.at(3, 5)` означає «деталь є на рівнях 3–5»
 - `icons.py` — іконки меню: `.venv/bin/python icons.py` або лише вибрані, `icons.py coin egg`
 - `thumbs.js` — портрети готових будівель для карток: `node thumbs.js` (потрібен Playwright), запускати після зміни моделей
+- `pack.js` — збирає картинки з `ui/` у `../assets/icons.js` і `../assets/faces.js`: `node pack.js`

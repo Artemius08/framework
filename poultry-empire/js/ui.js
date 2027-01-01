@@ -5,10 +5,13 @@ const $ = id => document.getElementById(id), KEY = 'chubatka-save-2', HPS = .6; 
 let S, speed = 1, ff = null, held = null, open = null, down = false, tab = 'deals', prefs = { sound: true, music: true, labels: 'pins' };
 try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem('chubatka-prefs')) }; } catch (e) { /* типові налаштування */ }
 
-/* ---------- Іконки: об'ємні картинки з Blender (assets/ui) і кілька лінійних знаків ---------- */
+/* ---------- Іконки: об'ємні картинки з Blender і кілька лінійних знаків ---------- */
+/* картинки лежать у скриптах (assets/icons.js, assets/faces.js), тож працюють і з диска, і з будь-якого хостингу */
+const PICS = {}, unpack = () => { for (const o of window.UI_PICS.splice(0)) for (const k in o) PICS[k] = URL.createObjectURL(new Blob([Uint8Array.from(atob(o[k]), c => c.charCodeAt(0))], { type: 'image/webp' })); };
+unpack(); for (const k of ['coin', 'heart']) document.documentElement.style.setProperty('--' + k, `url(${PICS[k]})`);
 const ic = (d, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const P = { plus: '<path d="M12 5v14M5 12h14"/>', pause: '<path d="M9 5v14M15 5v14"/>', next: '<path d="M4 5l7 7-7 7zM13 5l7 7-7 7z"/>', ok: '<path d="M5 13l5 5L20 7"/>' };
-const img = (n, c = '') => `<img class="im ${c}" src="assets/ui/${n}.webp" alt="" draggable="false" decoding="sync">`;
+const img = (n, c = '') => `<img class="im ${c}" src="${PICS[n] || PICS.farm}" alt="" draggable="false" decoding="sync">`;
 /* портрет будівлі на потрібному рівні */
 const face = (id, l = S.b[id]) => id === 'field' ? img('grain', 'sm') : id === 'gate' ? img('truck', 'sm') : img(`b-${HOUSES.includes(id) ? 'house' : id}-${Sim.clamp(l, 1, MAXLVL)}`);
 const pic = d => `<svg viewBox="0 0 32 32" aria-hidden="true">${d}</svg>`;
@@ -342,8 +345,8 @@ function start(hot) {
   let last = performance.now(), next = 0;
   const loop = now => { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; run(dt); count(dt); World.frame(now / 1000, dt, ff ? 8 : speed); placeLabels(); if (now > next && !down) { next = now + 250; World.sync(); hud(); const hr = S.t % DAY; Music.mood(hr < 5 || hr > 20, S.weather.k === 'rain'); if (now - saved > 5000) { saved = now; save(); } } };
   welcome(gone); greet(); requestAnimationFrame(loop);
-  /* картинки будівель підвантажуємо наперед, коли гра вже йде */
-  setTimeout(() => { for (const id in BUILD) if (id !== 'field') new Image().src = `assets/ui/b-${HOUSES.includes(id) ? 'house' : id}-${Math.min(MAXLVL, S.b[id] + 1)}.webp`; for (const n of ['chest', 'chest2', 'lock', 'heart', 'star', 'bolt', 'tag', 'ripe', 'truck', 'meat', 'chick', 'egg']) new Image().src = `assets/ui/${n}.webp`; }, 4000); addEventListener('pagehide', save); let hid = 0;
+  /* портрети будівель вантажимо тлом, коли гра вже йде; доти на картках стоїть іконка ферми */
+  const fc = document.createElement('script'); fc.src = 'assets/faces.js'; fc.onload = () => { unpack(); hud(); }; document.head.append(fc); addEventListener('pagehide', save); let hid = 0;
   document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); save(); } else if (hid) { const s = (Date.now() - hid) / 1000; hid = 0; welcome(s); World.sync(); hud(); greet(); } });
   window.claude?.hot?.snapshot?.(() => S); window.__game = { get S() { return S; }, World };
 }
