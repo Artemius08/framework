@@ -1,5 +1,5 @@
 import { $, quoted } from './i18n.js';
-import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText } from './ui.js';
+import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText, listen } from './ui.js';
 import { scale, levelOfGrade } from './scale.js';
 import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
@@ -301,11 +301,11 @@ export function player(view, { check, finish, hint = null, left = null, answered
   if (!view.kid && !quiet && view.voices) setTimeout(() => { if (root.isConnected) prepare(tongue, view.items.map((x) => x.prompt).filter((t) => t && hasVoice(tongue, t)).slice(0, 12)); }, 600);
   if (view.kid && !quiet) setTimeout(() => { if (root.isConnected) prepare(tongue, [...view.items.slice(0, 4).map((x) => x.prompt), ...LINES[tongue].yes, ...LINES[tongue].no]); }, 1200);
   const onKey = (e) => {
-    if (!root.isConnected) return document.removeEventListener('keydown', onKey);
+    if (!root.isConnected) return;
     if (e.target.matches?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     if (/^[1-8]$/.test(e.key)) root.querySelectorAll('.opt,.aop,.tick')[e.key - 1]?.click();
   };
-  document.addEventListener('keydown', onKey);
+  listen(root, 'keydown', onKey);
 
   function anagram(item, answer) {
     const picked = [];

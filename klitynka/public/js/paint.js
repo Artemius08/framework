@@ -1,6 +1,6 @@
 // «Розфарбуй за відповідями»: малюнок на полотні, фарби з відповідями й пензель.
 import { $ } from './i18n.js';
-import { h, s, rich } from './ui.js';
+import { h, s, rich, listen } from './ui.js';
 import { bare, named, hasOwn } from './pics.js';
 import { ARTS, PAINTS, artFor } from './arts.js';
 
@@ -77,11 +77,11 @@ export function paint(view, { send, results, after, tap }) {
   }
   // З клавіатури: стрілки обирають частину, цифри — фарбу.
   const keys = (e) => {
-    if (e.target.matches?.('input,textarea,select') || document.querySelector('dialog[open]')) return; if (!root.isConnected) { removeEventListener('keydown', keys); return; }
+    if (e.target.matches?.('input,textarea,select') || document.querySelector('dialog[open]')) return; if (!root.isConnected) return;
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], n = Number(e.key);
     if (step && now) { e.preventDefault(); const rest = left(); choose(rest.at((rest.indexOf(now) + step + rest.length) % rest.length)); } else if (n > 0 && n <= pots.length) { e.preventDefault(); use(n - 1); }
   };
-  addEventListener('keydown', keys);
+  listen(root, 'keydown', keys, window);
   const root = h('div', { class: `pt n${groups.length} ${view.mix ? 'mixed' : ''} ${groups.some(hasOwn) ? 'shots' : ''} ${groups.some((g) => bare(g).length > 6) ? 'wordy' : groups.length > 4 && groups.some((g) => bare(g).length > 3) ? 'mid' : ''}` }, h('div', { class: 'pt-paper' }, c.svg), h('div', { class: 'pt-side' }, ask, h('div', { class: 'pt-pots', role: 'group', 'aria-label': $('Фарби з відповідями') }, pots)), brush);
   for (const x of items) if (results.has(x.i)) settle(x, results.get(x.i));
   choose(left()[0] ?? null); done(); return h('div', { class: 'pt-box' }, root);

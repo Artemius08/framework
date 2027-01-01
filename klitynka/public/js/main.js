@@ -1,7 +1,7 @@
 import { $, lang, setLang, LANGS } from './i18n.js';
 import { setScale } from './scale.js';
 import { picsSpeak } from './pics.js';
-import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell } from './ui.js';
+import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell, sweep } from './ui.js';
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
@@ -116,7 +116,7 @@ async function render() {
   }
   ready();
   if (!alive()) return;
-  await dive(view);
+  await dive(view); sweep();
   if (!view.querySelector('.stage')) leaveZen();
   // Світ за сторінками учня й добіркою вправ. Під час вправи його немає: там своя сцена.
   const world = (user?.role === 'student' || /^\/(training|adventure)/.test(path)) && user?.role !== 'teacher' && !view.querySelector('.stage,.gate') && !view.matches('.live-pad');

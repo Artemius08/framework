@@ -46,7 +46,7 @@ export async function kitDialog(f) {
 }
 export async function kitRuns(id) {
   const r = await get(`/folders/${id}/runs`), share = () => kitDialog(r), when = (x) => dateTime(x.started);
-  const csv = () => saveCsv($`Добірка ${r.name}`, [[$('Ім’я'), $('Коли'), $('Зроблено'), ...r.items.map((a) => a.title)], ...r.rows.map((x) => [x.name, when(x), `${x.done}/${r.items.length}`, ...x.cells.map((c) => (c?.state === 'done' ? gradeText(c.grade) : ''))])]);
+  const csv = () => saveCsv($`Добірка ${r.name}`, [[$('Ім’я'), $('Коли'), $('Зроблено'), ...r.items.map((a) => a.title)], ...r.rows.map((x) => [x.name, when(x), $`${x.done} з ${r.items.length}`, ...x.cells.map((c) => (c?.state === 'done' ? gradeText(c.grade) : ''))])]);
   return h('div', { class: 'page' }, link($('До вправ'), '/activities', 'back'), head($`Добірка «${r.name}»`, $('Хто пройшов вправи за посиланням'), r.rows.length > 0 && btn($('Завантажити CSV'), csv), btn(r.code ? $('Посилання й QR-код') : $('Відкрити доступ'), share, 'main')),
     !r.rows.length ? vacant('mountains', '🎯', $('Ще ніхто не проходив'), $('Надішліть посилання учням або покажіть QR-код на екрані. Результати з’являться тут самі.'), btn($('Показати QR-код'), share, 'main big'))
       : h('section', { class: 'sheet' }, h('p', { class: 'soft small' }, $('У клітинці найкращий результат учня. Імена учні пишуть самі.')), h('div', { class: 'scroll' }, h('table', { class: 'k-table' },

@@ -1,6 +1,6 @@
 // Вгадати слово по літерах: кожна літера, якої немає, відпускає кульку. І пари на перевернутих картках зі словами.
 import { $ } from './i18n.js';
-import { h, picture, rich, packed } from './ui.js';
+import { h, picture, rich, packed, listen } from './ui.js';
 import { isPic, isOwn, bare, named } from './pics.js';
 import { seal, BALLOONS } from './seal.js';
 import { memoCols } from './kidplay.js';
@@ -36,12 +36,11 @@ export function guess(item, answer, cue = () => {}) {
     draw(); if (over) finish(); else if (focus) keys.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
   };
   const typed = (e) => {
-    if (!keys.isConnected) { if (started) document.removeEventListener('keydown', typed); return; }
-    started = true;
+    if (!keys.isConnected) return;
     if (e.target.matches?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
     const c = e.key.toLowerCase(); if ([...c].length === 1 && item.abc.includes(c)) { e.preventDefault(); press(c); }
   };
-  let started = false; document.addEventListener('keydown', typed);
+  listen(keys, 'keydown', typed);
   keys.append(...[...item.abc].map((c) => h('button', { type: 'button', 'data-c': c, onclick: () => press(c) }, c.toUpperCase())));
   draw();
   const box = h('div', { class: 'guess' }, air, word, said, keys, again); box.lock = lock;

@@ -181,7 +181,7 @@ export function waterMaterial(hue, deep = 0.62) {
 /** М’яке студійне середовище з кольорів неба й землі: від нього відблиски на очах, монетах і машинах. */
 export function studio(r, sky, ground, glow = '#ffffff') {
   const s = new T.Scene(), m = new T.ShaderMaterial({ side: T.BackSide, uniforms: { a: { value: new T.Color(sky) }, b: { value: new T.Color(ground) }, c: { value: new T.Color(glow) } }, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform vec3 a,b,c;varying vec3 d;void main(){vec3 n=normalize(d);vec3 k=mix(b*.55,mix(vec3(1.),a,.55),smoothstep(-.25,.45,n.y));k+=c*5.*smoothstep(.93,.985,dot(n,normalize(vec3(-.55,.65,.55))));k+=c*1.6*smoothstep(.9,.98,dot(n,normalize(vec3(.8,.35,.35))));gl_FragColor=vec4(k,1.);}' });
-  s.add(new T.Mesh(new T.SphereGeometry(10, 24, 16), m)); const g = new T.PMREMGenerator(r), t = g.fromScene(s, 0.02, 0.1, 40, { size: 128 }); g.dispose(); m.dispose(); return t;
+  const ball = new T.SphereGeometry(10, 24, 16); s.add(new T.Mesh(ball, m)); const g = new T.PMREMGenerator(r), t = g.fromScene(s, 0.02, 0.1, 40, { size: 128 }); g.dispose(); m.dispose(); ball.dispose(); return t;
 }
 export const mesh = (geo, m = MAT.solid, shadow = true) => { const x = new T.Mesh(geo, m); x.castShadow = shadow; x.receiveShadow = shadow; return x; };
 export const group = (...k) => { const g = new T.Group(); const list = k.flat(5).filter(Boolean); if (list.length) g.add(...list); return g; };

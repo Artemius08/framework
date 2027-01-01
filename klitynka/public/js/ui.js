@@ -40,9 +40,11 @@ export const get = (p) => api('GET', p);
 export const post = (p, b) => api('POST', p, b);
 
 let timer;
+/** «3/4», «1:2» чи «1.5» Excel перетворив би на дату або час. Нерозривний пробіл спереду лишає їх текстом. */
+const DATEY = () => (lang() === 'uk' ? /^-?\d{1,4}[./:-]\d{1,4}([./:-]\d{1,4})?$/ : /^-?\d{1,4}[/:-]\d{1,4}([/:-]\d{1,4})?$/);
 /** Таблиця для Excel: крапка з комою, мітка UTF-8, а клітинка, схожа на формулу, стає текстом. */
 export function saveCsv(name, rows) {
-  const cell = (v) => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = `'${x}`; return `"${x.replace(/"/g, '""')}"`; };
+  const date = DATEY(), cell = (v) => { let x = String(v ?? ''); if (date.test(x)) x = `\u00a0${x}`; else if (/^[=+\-@\t\r]/.test(x) && !/^-\d+(,\d+)?$/.test(x)) x = `'${x}`; return `"${x.replace(/"/g, '""')}"`; };
   const url = URL.createObjectURL(new Blob([`\ufeff${rows.map((x) => x.map(cell).join(';')).join('\r\n')}`], { type: 'text/csv' }));
   h('a', { href: url, download: `${name}.csv` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -177,6 +179,10 @@ export const ask = (title, text, ok, fn) => modal(title, h('p', null, text), { o
 let leave = null;
 /** Що зробити, коли сторінку закриють: розірвати з’єднання, зупинити таймер. */
 export const onLeave = (fn) => { leave = fn; };
+/** Слухач на документі живе, доки його елемент на сторінці: інакше в пам’яті лишалися б усі пройдені вправи. */
+const holds = new Set();
+export const listen = (el, type, fn, on = document) => { on.addEventListener(type, fn); holds.add({ el, off: () => on.removeEventListener(type, fn) }); };
+export const sweep = () => { for (const x of holds) if (!x.el.isConnected) { x.off(); holds.delete(x); } };
 export const runLeave = () => { const f = leave; leave = null; f?.(); };
 let guard = null;
 /** Сторінка з формою передає функцію, що каже, чи є незбережені зміни: true або своє запитання перед виходом. */
