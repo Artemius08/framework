@@ -67,7 +67,10 @@ function fit(root) {
     const zen = document.documentElement.classList.contains('zen'), live = !!root.closest('.live,.demo');
     // Сцена займає рівно те, що лишилося під шапкою: героя видно без гортання.
     // Телефон набік: сцена нижча за звичайну, зате вся на екрані.
-    const flat = innerHeight < 500 && innerWidth > innerHeight, room = Math.max(flat ? 280 : 440, innerHeight - (root.getBoundingClientRect().top + scrollY) - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - (flat ? 8 : 16));
+    const flat = innerHeight < 500 && innerWidth > innerHeight, free = innerHeight - (root.getBoundingClientRect().top + scrollY) - (parseFloat(getComputedStyle(document.body).paddingBottom) || 0) - (flat ? 8 : 16);
+    // Панель 4K у класі: екран удвічі більший за звичайний, тож більшими стають і завдання, і лічильник. Сцена при цьому не витягується в стовп.
+    const huge = Math.max(1, Math.min(innerWidth / 1920, innerHeight / 1080)), room = Math.max(flat ? 280 : 440, huge > 1 ? Math.min(free, root.clientWidth * 0.72) : free), hud = root.querySelector(':scope > .hud');
+    if (hud) hud.style.zoom = zen && huge > 1.1 ? String(Math.floor(huge * 100) / 100) : '';
     if (!live) root.style.minHeight = zen ? '' : `${Math.round(room)}px`;
     const key = `${zen}|${root.clientWidth}|${zen ? innerHeight : Math.round(room / 40)}`;
     if (key !== was) { was = key; zoom = 9; since = performance.now(); }
@@ -78,7 +81,7 @@ function fit(root) {
     // Поле, де ловлять і збивають відповіді, саме росте на все вільне місце. Після відповіді воно вже не змінюється: лишаємо запас на «Далі».
     const field = !live && paper.querySelector('.a-field:not(.still) .f-field');
     if (field) {
-      const z = w < 620 ? 1 : Math.min(1.5, Math.max(flat ? 0.6 : 0.85, Math.min(H / 640, w / 900))), kin = [...(field.closest('.enter') ?? field).parentElement.parentElement.querySelectorAll('.fb')].reduce((a, x) => a + x.offsetHeight, 0);
+      const z = w < 620 ? 1 : Math.min(1.5 * huge, Math.max(flat ? 0.6 : 0.85, Math.min(H / 640, w / 900))), kin = [...(field.closest('.enter') ?? field).parentElement.parentElement.querySelectorAll('.fb')].reduce((a, x) => a + x.offsetHeight, 0);
       paper.style.zoom = String(Math.floor(z * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); size(paper, w < 620 ? 0 : Math.min(1240, Math.floor(w / z)));
       if (!field.closest('.done')) { const rest = paper.offsetHeight - field.offsetHeight - kin, tall = Math.round(Math.max(flat ? 200 : 280, Math.min(w < 620 ? 560 : 900, H / z - rest - 56))); if (Math.abs(tall - field.offsetHeight) > 6) field.style.height = `${tall}px`; }
       return;
@@ -91,7 +94,7 @@ function fit(root) {
     let base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
     if (list) for (const z of [1, 0.9, 0.8, 0.72, 0.64].filter((z) => z <= zoom)) { base = Math.min(960, Math.floor(w / z)); paper.style.width = `${base}px`; if (paper.offsetHeight * z <= H) break; }
     const natural = paper.offsetHeight;
-    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? (low ? 0.46 : 0.56) : root.classList.contains('for-kid') ? (low ? 0.5 : 0.7) : low ? 0.64 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.4)));
+    zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? (low ? 0.46 : 0.56) : root.classList.contains('for-kid') ? (low ? 0.5 : 0.7) : low ? 0.64 : 0.8, Math.min(w / base, H / natural, (zen ? 1.75 : 1.4) * huge)));
     paper.style.zoom = String(Math.floor(zoom * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); size(paper, base);
   };
   const watch = new ResizeObserver(() => requestAnimationFrame(apply));
