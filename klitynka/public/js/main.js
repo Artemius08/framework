@@ -150,6 +150,11 @@ document.addEventListener('click', (e) => {
 window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 document.querySelector('.skip').textContent = $('До вмісту');
 startOffline(refresh);
+// Картинка не завантажилася через поганий зв’язок: просимо її ще двічі, а не лишаємо порожню рамку.
+document.addEventListener('error', (e) => {
+  const i = e.target, n = Number(i?.dataset?.again ?? 0); if (i?.tagName !== 'IMG' || n > 1 || !/^https?:/.test(i.src)) return;
+  i.dataset.again = n + 1; setTimeout(() => { if (!i.isConnected) return; const u = new URL(i.src); u.searchParams.set('again', n + 1); i.src = u.href; }, 800 * (n + 1));
+}, true);
 get('/me').then(setUser).catch(() => {}).then(() => flush()).catch(() => {}).finally(render);
 /** Після здачі роботи монет стає більше: оновлюємо гаманець у шапці. */
 window.addEventListener('klitynka-coins', async () => { setUser(await get('/me')); header(here().split('?')[0]); });

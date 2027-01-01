@@ -1,6 +1,6 @@
 // Вгадати слово по літерах: кожна літера, якої немає, відпускає кульку. І пари на перевернутих картках зі словами.
 import { $ } from './i18n.js';
-import { h, picture, rich } from './ui.js';
+import { h, picture, rich, packed } from './ui.js';
 import { isPic, isOwn, bare, named } from './pics.js';
 import { seal, BALLOONS } from './seal.js';
 import { memoCols } from './kidplay.js';
@@ -61,7 +61,7 @@ export function twins(view, { send, results, after, tap }) {
     const [p, q] = open.map((o) => view.cards[o]);
     if (p.i === q.i) { const r = await send(p.i, (p.b ? p : q).t); if (r) { found.add(p.i); after(r); } } else await new Promise((ok) => setTimeout(ok, 1300));
     open = []; busy = false; draw();
-  } }, h('span', { class: 'back-side' }), h('span', { class: `face ${size(x.t)}` }, isPic(x.t) || isOwn(x.t) ? picture(x.t, '', '') : h('b', null, rich(x.t)))));
+  } }, h('span', { class: 'back-side' }), h('span', { class: `face ${size(x.t)}` }, isPic(x.t) || isOwn(x.t) ? picture(x.t, '', '') : h('b', null, packed(x.t)))));
   const draw = () => cards.forEach((b, k) => {
     const x = view.cards[k], up = open.includes(k) || found.has(x.i); b.classList.toggle('up', up); b.classList.toggle('got', found.has(x.i));
     b.setAttribute('aria-label', up ? named(x.t) : x.b ? $`Жовта картка ${k + 1}` : $`Синя картка ${k + 1}`);

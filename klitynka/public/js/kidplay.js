@@ -5,7 +5,7 @@ import { nameOf, isOwn, picUrl } from './pics.js';
 import { SCENE, gapsOf } from './scenes-by.js';
 
 /** Перетягування для миші й пальця. Короткий дотик залишається звичайним натисканням. */
-function draggable(el, { pick, drop }) {
+export function draggable(el, { pick, drop, miss }) {
   let from = null, moved = false, z = 1;
   el.addEventListener('pointerdown', (e) => { if (e.button || el.disabled) return; z = el.getBoundingClientRect().width / el.offsetWidth || 1; from = [e.clientX, e.clientY]; moved = false; el.setPointerCapture(e.pointerId); });
   el.addEventListener('pointermove', (e) => {
@@ -22,7 +22,7 @@ function draggable(el, { pick, drop }) {
     el.style.pointerEvents = 'none';
     const at = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]');
     el.style.pointerEvents = '';
-    if (at) drop(at.dataset.drop);
+    if (at) drop(at.dataset.drop); else miss?.();
   };
   el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
   // Після перетягування браузер ще надсилає click: він не має змінити вибір.

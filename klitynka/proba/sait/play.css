@@ -563,7 +563,7 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 @keyframes pt-now{to{fill:#ffd04d}}
 .pt-side{display:grid;gap:clamp(12px,2vh,22px)}
 .pt-ask{display:flex;align-items:center;gap:14px;min-height:76px;background:#fff;border-radius:22px;padding:12px 20px;box-shadow:0 7px 0 #c9d5ee,0 18px 26px #0b153a3d;font-size:clamp(1.25rem,2.4vw,1.8rem);font-weight:750;overflow-wrap:anywhere}
-.pt-n{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#ffd04d;border:3px solid #2447d8;font-size:1.2rem;font-weight:800}
+
 .pt-pots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pt.n2 .pt-pots,.pt.n4 .pt-pots{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pt-pot{position:relative;display:grid;justify-items:center;gap:0;border:0;background:none;padding:0;cursor:pointer;font:inherit;color:var(--ink);transition:translate .18s}
 .pt-pot img{width:clamp(72px,8.4vw,112px);height:auto;filter:drop-shadow(0 8px 7px #0b153a4d)}
@@ -572,7 +572,7 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 .pt-brush{position:absolute;left:0;top:0;z-index:3;pointer-events:none;opacity:0;width:0;height:0}.pt-brush img{position:absolute;width:96px;height:auto;left:-14px;bottom:-14px;max-width:none;filter:drop-shadow(0 8px 6px #0b153a59)}
 .pt.done .pt-paper{animation:pt-joy 1s cubic-bezier(.3,1.5,.5,1)}@keyframes pt-joy{0%{transform:none}35%{transform:scale(1.035) rotate(-1.2deg)}70%{transform:scale(1.02) rotate(.9deg)}}
 .pt-box{container-type:inline-size;width:100%}.enter:has(>.pt-box){width:min(1180px,100%);justify-self:center}
-@container (max-width:700px){.pt{grid-template-columns:minmax(0,1fr);gap:12px}.pt-side{gap:10px}.pt-paper{justify-self:center;width:min(100%,58vh)}.pt-ask{min-height:56px;padding:7px 14px;justify-content:center;border-radius:18px}.pt-n{width:38px;height:38px}.pt.pt .pt-pots{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}.pt.wordy .pt-pots{grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:6px 8px}.pt.wordy .pt-pot{grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start}.pt.pt.wordy .pt-pot img{width:52px}.pt.wordy .pt-pot b{margin:0 0 0 -12px;font-size:1rem}.pt-pot img{width:clamp(52px,15cqw,84px)}.pt-pot b{min-width:46px;padding:4px 9px 5px;margin-top:-11px;font-size:1.05rem}}
+@container (max-width:700px){.pt{grid-template-columns:minmax(0,1fr);gap:12px}.pt-side{gap:10px}.pt-paper{justify-self:center;width:min(100%,58vh)}.pt-ask{min-height:56px;padding:7px 14px;justify-content:center;border-radius:18px}.pt.pt .pt-pots{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}.pt.wordy .pt-pots{grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:6px 8px}.pt.wordy .pt-pot{grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start}.pt.pt.wordy .pt-pot img{width:52px}.pt.wordy .pt-pot b{margin:0 0 0 -12px;font-size:1rem}.pt-pot img{width:clamp(52px,15cqw,84px)}.pt-pot b{min-width:46px;padding:4px 9px 5px;margin-top:-11px;font-size:1.05rem}}
 @media(max-width:640px){.airy:has(.pt) .q{display:none}}
 @media(prefers-reduced-motion:reduce){.pt-blob,.pt-edge{transition:none}.pt-part.now .pt-base,.pt.done .pt-paper{animation:none}.pt-brush{display:none}}
 
@@ -649,8 +649,8 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 .pictured .opts .opt:has(>kbd)>.pic,.pictured .opt.opt:has(>kbd)>.pic{max-width:calc(100% - 56px);object-fit:contain}
 .pickscroll{max-height:min(420px,calc(100dvh - 400px))!important}
 /* Номер на фарбі той самий, що в завдання й на малюнку. Коли вчитель перемішав номери, його немає. */
-.pt:not(.mixed) .pt-pot::before{content:attr(data-n);position:absolute;z-index:1;top:-4px;left:max(0px,calc(50% - 58px));display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:#ffd04d;border:2.5px solid #2447d8;color:#14204a;font-size:1rem;font-weight:800;line-height:1}
-@container (max-width:700px){.pt:not(.mixed) .pt-pot::before{left:max(-2px,calc(50% - 36px));width:24px;height:24px;font-size:.82rem;border-width:2px}.pt.wordy:not(.mixed) .pt-pot::before{left:-4px}}
+
+@container (max-width:700px){}
 .pt.wordy .pt-pot.pt-pot b{font-size:clamp(.84rem,1.2vw,1.05rem);padding-inline:9px}
 @media(max-width:480px){.page.page.slim:has(.stage)>.head h1{font-size:.92rem;line-height:1.25}}
 /* Відповіді у світі: таблички висять над дверима, тож кнопки лишаються справжніми кнопками. */
@@ -694,3 +694,15 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
   .stage .twinbox .memo.words{--n:6!important}.stage .twinbox .flip.word{aspect-ratio:1.5}.stage .twinbox .moves{margin:0}.stage .wheelbox{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:24px}.airy.airy .wheel{width:min(46vw,370px)}
   .gates.gates.gates .opt{min-height:44px;padding:4px 12px 4px 7px;gap:7px;font-size:.92rem;line-height:1.12}.gates.gates .opt kbd{width:24px;height:24px;font-size:.82rem}.gates.kid.gates.gates .opt{font-size:1.3rem;min-height:46px;padding:4px 14px}.gates.imaged.gates.gates .opt .pic{height:42px}.gates.imaged.gates.gates .opt{padding:4px 9px}
 }
+
+/* Кілька однакових картинок на картці: рівні ряди під текстом */
+.packed{display:grid;justify-items:center;align-content:center;gap:.3em;max-width:100%;font-weight:inherit}.packed em{font-style:normal;overflow-wrap:normal;hyphens:none}
+.packed .pics{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:.2em;width:100%;max-width:calc(var(--c)*var(--pic,2.6em));justify-items:center}
+.packed.packed .pics .pic{width:100%;height:auto;aspect-ratio:1;object-fit:contain;margin:0;vertical-align:top}
+.flip.word .face:has(.packed){padding:9px}.flip.word .face .packed{width:100%}.flip.word .packed em{font-size:.82em;letter-spacing:0}
+.flashcard .packed{width:100%;--pic:min(2.2em,64px)}
+.slots .p .packed{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.slots .p .packed .pics{width:auto;grid-template-columns:repeat(var(--c),22px);max-width:none}
+/* Картку тягнуть пальцем, тож сторінка під нею не гортається */
+.tiles .tile{touch-action:none}.tiles .tile.dragging.dragging{transition:none;z-index:9;position:relative}
+/* Слово, про яке питають */
+.askrow .key{display:inline-block;font-size:1.45em;line-height:1.1;font-weight:850;color:#b3261e;background:#fff0b3;border-radius:.3em;padding:.02em .28em .08em;margin:.06em 0;letter-spacing:.02em}

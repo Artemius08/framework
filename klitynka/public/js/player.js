@@ -1,5 +1,5 @@
 import { $, quoted } from './i18n.js';
-import { h, s, btn, toast, clock, pl, picture, rich, stars, starsOf, gradeText } from './ui.js';
+import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText } from './ui.js';
 import { scale, levelOfGrade } from './scale.js';
 import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
@@ -15,7 +15,7 @@ import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { rank, phrase, ticks } from './arrange.js';
 import { guess, twins } from './guess.js';
 import { paint } from './paint.js';
-import { trace, maze, puzzle, dots, spot, peek, order, memory, sortBoard, linkBoard } from './kidplay.js';
+import { draggable, trace, maze, puzzle, dots, spot, peek, order, memory, sortBoard, linkBoard } from './kidplay.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** Замість відповіді, коли час на пункт вийшов. */
@@ -116,7 +116,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
   /** Групи як кошики у світі: таблички з назвами. Повертає null, коли світу немає і кошики треба малювати на сторінці. */
   const shelves = (names, place, redraw) => {
     if (!gate?.stay) return null;
-    const buttons = names.map((g, n) => h('button', { type: 'button', class: 'opt', 'data-drop': g, 'aria-label': $`Група ${named(g)}`, onclick: () => place(g), ondragover: (e) => e.preventDefault(), ondrop: (e) => { e.preventDefault(); place(g); } }, !view.kid && h('kbd', null, String(n + 1)), isLone(g) ? picture(g) : h('span', null, rich(g))));
+    const buttons = names.map((g, n) => h('button', { type: 'button', class: 'opt', 'data-drop': g, 'aria-label': $`Група ${named(g)}`, onclick: () => place(g) }, !view.kid && h('kbd', null, String(n + 1)), isLone(g) ? picture(g) : h('span', null, rich(g))));
     if (!plot?.hang) return null;
     signs.replaceChildren(h('div', { class: 'opts' }, buttons)); plot.hang(signs, buttons); unhang = () => queueMicrotask(redraw);
     return { on: () => !!plot?.hang, pick: (g) => plot?.pick?.(names.indexOf(g)), back: () => plot?.back?.(), draw: (ready, all) => { signs.classList.toggle('armed', ready); buttons.forEach((b) => { b.disabled = all; }); } };
@@ -248,7 +248,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
     if (kind === 'typing' && root.isConnected) area.querySelector('input').focus();
   }
   const sayBtn = (t) => h('button', { type: 'button', class: 'say', 'aria-label': $('Послухати завдання'), onclick: () => speak(t, { lang: tongue, asked: true }) }, picture('🔊', '', ''));
-  const askRow = (t) => h('div', { class: 'askrow' }, bare(t) && sayBtn(t), h('p', { class: 'q' }, rich(t)));
+  const askRow = (t) => h('div', { class: 'askrow' }, bare(t) && sayBtn(t), h('p', { class: 'q' }, keyed(t)));
   const scene = (x) => x && (x.sum ? sumScene(x.sum) : pictureScene(x));
   // Предмети стоять рівними рядами: шість — це три й три, а не п’ять та один самотній.
   const even = (n, alone) => ({ style: `--k:${n > 5 ? Math.ceil(n / 2) : alone ? n : n === 5 ? 3 : n === 4 ? 2 : n};--n:${n}` });
@@ -351,32 +351,32 @@ export function player(view, { check, finish, hint = null, left = null, answered
       picked = null; last = isGroups ? `${bare(tile.text) ? quoted(bare(tile.text)) : $('Фото')}: ` : ''; settle(r); draw(r);
     };
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
-    const over_ = { ondragover: (e) => { e.preventDefault(); } };
     const slot = (i) => {
       const r = results.get(i);
-      if (!r) return h('button', { type: 'button', class: 'slot', 'aria-label': $('Порожнє місце'), onclick: () => place(i), ...over_, ondrop: (e) => { e.preventDefault(); place(i); } });
+      if (!r) return h('button', { type: 'button', class: 'slot', 'aria-label': $('Порожнє місце'), 'data-drop': i, onclick: () => place(i) });
       return h('button', { type: 'button', class: `slot ${r.saved ? 's' : r.correct ? 'y' : 'n'}`, disabled: true },
         r.saved ? rich(r.given) : r.correct ? ['✓ ', rich(r.given)] : ['✗ ', h('s', null, rich(r.given)), r.answer && [' ', h('b', null, rich(r.answer))]]);
     };
     function draw(r) {
       drawCells();
-      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.slice(0, isGroups && world?.on() ? (innerWidth < 620 ? 3 : 6) : pool.length).map((t) => h('button', {
-        type: 'button', class: 'tile', draggable: 'true', 'aria-pressed': String(picked === t),
+      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.slice(0, isGroups && world?.on() ? (innerWidth < 620 ? 3 : 6) : pool.length).map((t) => { const b = h('button', {
+        type: 'button', class: 'tile', 'aria-pressed': String(picked === t),
         onclick: () => { picked = picked === t ? null : t; draw(r); body.querySelector('.tile[aria-pressed=true]')?.focus(); },
-        ondragstart: (e) => { picked = t; e.dataTransfer.setData('text/plain', t.text); field.classList.add('armed'); }, 'aria-label': hasOwn(t.text) ? named(t.text) : null,
-      }, rich(t.text))));
+        'aria-label': hasOwn(t.text) ? named(t.text) : null,
+      }, rich(t.text));
+        // Тягнути можна й пальцем: вбудоване перетягування браузера на телефонах не працює.
+        draggable(b, { pick: () => { picked = t; for (const x of tiles.children) x.setAttribute('aria-pressed', String(x === b)); field.classList.add('armed'); world?.draw(true, false); }, drop: (at) => place(isGroups ? at : Number(at)), miss: () => draw(r) }); return b; }));
       // У світі картки виходять потроху, щоб кошики лишалися на екрані.
       if (tiles.childElementCount < pool.length) tiles.append(h('span', { class: 'more-tiles' }, `+${pool.length - tiles.childElementCount}`));
       const field = isLabels
         ? h('div', { class: 'labelled' }, h('div', { class: 'on-pic' }, picture(view.pic), view.items.map((x, k) => {
           const g = results.get(x.i);
-          return h('button', { type: 'button', class: `pin ${g ? (g.saved ? 's' : g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${named(g.answer ?? g.given)}` : $`${x.prompt}, порожня`, onclick: () => place(x.i), ...over_, ondrop: (e) => { e.preventDefault(); place(x.i); } }, g ? rich(g.answer ?? g.given) : String(k + 1));
+          return h('button', { type: 'button', class: `pin ${g ? (g.saved ? 's' : g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${named(g.answer ?? g.given)}` : $`${x.prompt}, порожня`, 'data-drop': g ? null : x.i, onclick: () => place(x.i) }, g ? rich(g.answer ?? g.given) : String(k + 1));
         })))
         : view.type === 'match'
-        ? h('ul', { class: 'slots' }, view.items.map((x) => h('li', null, h('span', { class: 'p' }, rich(x.prompt)), slot(x.i))))
+        ? h('ul', { class: 'slots' }, view.items.map((x) => h('li', null, h('span', { class: 'p' }, packed(x.prompt)), slot(x.i))))
         : isGroups ? h('div', { class: 'groups' }, view.groups.map((g) => h('div', {
-          class: 'group', role: 'button', tabindex: 0, 'aria-label': $`Група ${named(g)}`, onclick: () => place(g), ...over_,
-          ondrop: (e) => { e.preventDefault(); place(g); },
+          class: 'group', role: 'button', tabindex: 0, 'aria-label': $`Група ${named(g)}`, 'data-drop': g, onclick: () => place(g),
           onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); place(g); } },
         }, h('h3', null, rich(g)), view.items.filter((x) => results.get(x.i)?.given === g).map((x) => {
           const ok = results.get(x.i).correct;

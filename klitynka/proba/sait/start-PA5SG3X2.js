@@ -1,0 +1,1 @@
+import{a,b}from"./chunk-SMJWIKI6.js";import"./chunk-3TYWRD6V.js";import"./chunk-MFH36QHP.js";import"./chunk-FTRRVQEW.js";import"./chunk-R2JRY3P6.js";import"./chunk-5UADKTCD.js";import"./chunk-L3C4VP4A.js";import"./chunk-3ZUPCRZW.js";import"./chunk-LPAUA6IA.js";import"./chunk-Z5LKJGEZ.js";import"./chunk-WOT6VMZA.js";export{a as give,b as startPage};

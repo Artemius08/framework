@@ -1,6 +1,6 @@
 // Шкільні шаблони, що займають усе поле: колесо, картки, кросворд, пошук слів.
 import { $ } from './i18n.js';
-import { h, s, btn, picture, rich, toast } from './ui.js';
+import { h, s, btn, picture, rich, packed, toast } from './ui.js';
 import { named } from './pics.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -37,7 +37,7 @@ export function wheel(left, onpick, tick) {
 export function flash(item, answer, tap) {
   let up = false;
   const card = h('button', { type: 'button', class: 'flashcard', onclick: () => { up = !up; card.classList.toggle('up', up); tap(); draw(); } },
-    h('span', { class: 'f1' }, rich(item.prompt)), h('span', { class: 'f2' }, rich(item.back)));
+    h('span', { class: 'f1' }, packed(item.prompt)), h('span', { class: 'f2' }, packed(item.back)));
   const row = h('div', { class: 'row mid' });
   const draw = () => {
     card.setAttribute('aria-label', up ? $`Відповідь: ${named(item.back)}` : $`${named(item.prompt)}. Перевернути картку`);

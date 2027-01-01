@@ -107,6 +107,17 @@ const PIC_RX = new RegExp(`(my:[a-f0-9]{32}|txt:(?:(?!txt:|my:)[^ \\p{Extended_P
 export const picsIn = (t) => [...new Set(String(t).match(new RegExp(PIC_RX.source, 'gu')) ?? [])].map((x) => x.replace('\uFE0F', '')).filter((x) => isPic(x) || isOwn(x)).map(picUrl);
 export const rich = (t) => { const all = String(t).split(PIC_RX).filter((x) => x && x.trim() !== ''); const lone = all.length === 1; return String(t).split(PIC_RX).map((x) => (isOwn(x) ? picture(x, `inline photo ${lone ? 'solo' : ''}`) : isPic(x) ? picture(x, 'inline') : x)).filter(Boolean); };
 
+/** «Скільки? 🐟🐟🐟🐟🐟» на картці: предмети стоять рівними рядами під текстом і не вилазять за край. */
+export function packed(t) {
+  const parts = rich(t), pics = parts.filter((x) => x.tagName); if (pics.length < 2 || pics.some((x) => x.matches('.photo'))) return parts;
+  const out = []; let row = null;
+  for (const x of parts) { if (!x.tagName) { if (x.trim()) { row = null; out.push(h('em', null, x.trim())); } } else { if (!row) out.push(row = h('i', { class: 'pics' })); row.append(x); } }
+  for (const x of out) if (x.matches('.pics')) { const n = x.childElementCount; x.style.cssText = `--c:${n < 4 ? n : Math.ceil(n / (n > 10 ? 3 : 2))}`; }
+  return [h('b', { class: 'packed' }, out)];
+}
+/** Слово, про яке питають малечу («зайчик»), більше й кольорове: одразу видно, на що дивитися. */
+export const keyed = (t) => String(t).split(/(«[^»]+»|“[^”]+”)/).filter(Boolean).flatMap((x) => (/^[«“]/.test(x) ? [h('b', { class: 'key' }, rich(x.slice(1, -1)))] : rich(x)));
+
 /** Дошкільнята отримують зірочки, а не бали. */
 export const starsOf = (g) => (g >= 10 ? 3 : g >= 6 ? 2 : 1);
 export const stars = (g, cls = '') => h('span', { class: `stars ${cls}`, role: 'img', 'aria-label': pl(starsOf(g), $('зірка'), $('зірки'), $('зірок')) },
