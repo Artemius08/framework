@@ -1,0 +1,11 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { sha1 } from '@noble/hashes/legacy.js';
+import { scryptAsync } from '@noble/hashes/scrypt.js';
+import { Buffer } from './buffer.js';
+const utf = (v) => (typeof v === 'string' ? new TextEncoder().encode(v) : v);
+export const randomBytes = (n) => Buffer.from(crypto.getRandomValues(new Uint8Array(n)));
+export const randomInt = (a, b) => { const [from, to] = b === undefined ? [0, a] : [a, b]; return from + Math.floor((crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32) * (to - from)); };
+export const randomUUID = () => crypto.randomUUID();
+export const timingSafeEqual = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+export const createHash = (name) => { const h = { sha1, sha256 }[name].create(); return { update(v) { h.update(utf(v)); return this; }, digest(how) { const b = Buffer.from(h.digest()); return how ? b.toString(how) : b; } }; };
+export const scrypt = (p, salt, n, done) => { scryptAsync(utf(p), salt, { N: 16384, r: 8, p: 1, dkLen: n }).then((v) => done(null, Buffer.from(v)), done); };
