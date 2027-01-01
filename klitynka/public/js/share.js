@@ -1,6 +1,6 @@
 // Вправа за посиланням: спершу ім’я, потім гра. Облікового запису не потрібно.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, go, refresh, field, modal, toast, api, picture, pl, clock, mark, stars, isKid, head, vacant, dateTime, rich } from './ui.js';
+import { h, link, btn, get, post, go, refresh, field, modal, ask, toast, api, picture, pl, clock, mark, stars, isKid, head, vacant, dateTime, rich } from './ui.js';
 import { player, resultView } from './player.js';
 import { airOf } from './stage.js';
 import { bgStyle } from './looks.js';
@@ -94,7 +94,7 @@ export async function shareDialog(a) {
     !isLocal(base) && sendLinks(url, a.title),
     !kid && h('label', { class: 'check' }, table, h('span', null, $('Показувати учням таблицю результатів'), h('small', { class: 'soft', style: 'display:block' }, $('Після вправи учень побачить своє місце. Імена скорочено: Софія Б.')))),
     isLocal(base) ? localNote() : h('details', { class: 'small' }, h('summary', null, $('Вставити на сайт школи або блог')), h('div', { class: 'stack', style: 'margin-top:10px' }, code, h('div', null, btn($('Скопіювати код'), () => copy(code, code.value, $('Код скопійовано')))))),
-    btn($('Закрити доступ за посиланням'), async () => { await post(`/activities/${a.id}/share`, { on: false }); d.close(); toast($('Посилання більше не діє')); }, 'quiet danger'))), { ok: $('Готово'), cancel: null });
+    btn($('Закрити доступ за посиланням'), () => ask($('Закрити доступ?'), $('Посилання, яке ви вже надіслали, перестане працювати. Якщо відкриєте доступ знову, адреса буде інша. Результати учнів залишаться.'), $('Закрити доступ'), async () => { await post(`/activities/${a.id}/share`, { on: false }); d.close(); toast($('Посилання більше не діє')); }), 'quiet danger'))), { ok: $('Готово'), cancel: null });
   d.classList.add('wide-dialog');
 }
 export async function runs(id) {

@@ -1,6 +1,6 @@
 // Добірка: уся папка вправ одним посиланням. Учень пише ім’я один раз і проходить вправи одну за одною.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, toast, refresh, picture, pl, mark, stars, isKid, head, empty, vacant, dateTime, cell, gradeText, kindOf, saveCsv } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, refresh, picture, pl, mark, stars, isKid, head, empty, vacant, dateTime, cell, gradeText, kindOf, saveCsv } from './ui.js';
 import { gate, nameField, dataNote, remember, siteBase, isLocal, localNote, sendLinks, copy, startKit, visitIn, forgetVisit } from './share.js';
 import { qr } from './qr.js';
 import { setScale } from './scale.js';
@@ -41,7 +41,7 @@ export async function kitDialog(f) {
     h('div', { class: 'row' }, btn($('Скопіювати'), () => copy(input, url, $('Посилання скопійовано')), 'main'), h('a', { class: 'btn', href: `/folders/${f.id}/runs`, onclick: () => d.close() }, $('Хто пройшов'))),
     isLocal(base) ? localNote() : sendLinks(url, f.name),
     items.length > 1 && h('details', null, h('summary', null, $('Порядок вправ')), list),
-    btn($('Закрити доступ за посиланням'), async () => { await post(`/folders/${f.id}/share`, { on: false }); d.close(); toast($('Посилання більше не діє')); }, 'quiet danger'))), { ok: $('Готово'), cancel: null });
+    btn($('Закрити доступ за посиланням'), () => ask($('Закрити доступ?'), $('Посилання, яке ви вже надіслали, перестане працювати. Якщо відкриєте доступ знову, адреса буде інша. Результати учнів залишаться.'), $('Закрити доступ'), async () => { await post(`/folders/${f.id}/share`, { on: false }); d.close(); toast($('Посилання більше не діє')); }), 'quiet danger'))), { ok: $('Готово'), cancel: null });
   d.classList.add('wide-dialog');
 }
 export async function kitRuns(id) {

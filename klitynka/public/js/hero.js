@@ -11,20 +11,26 @@ export const coins = (n, cls = '') => h('span', { class: `coins ${cls}`, role: '
 export async function heroPage(user, onchange) {
   Object.assign(user, await get('/me'));
   const show = h('div', { class: 'hero-show' }), shop = h('section', { class: 'sheet hero-shop' }), purse = h('div'), look = { bg: 'rainbow', game: 'show', hero: 'none', motion: 'on' };
-  let tab = 'hero';
+  let tab = 'hero', last = null;
   const has = (id, price) => !price || user.owned.includes(id);
   const stand = () => {
     setMine(user.hero);
     if (has3d(look)) live(show, { look, total: 1, fall: flat }); else flat();
   };
   const flat = () => { show.classList.remove('w3', 'w3-soon'); show.replaceChildren(heroPic(user.hero), petPic(user.hero) ?? ''); };
-  const wear = async (hero) => { user.hero = (await post('/my/hero', hero)).hero; onchange(); draw(); stand(); };
+  const wear = async (hero) => { user.hero = (await post('/my/hero', hero)).hero; onchange(); draw(); stand(); shop.querySelector(`[data-id="${last}"] .btn`)?.focus({ preventScroll: true }); };
   const put = (id) => { const w = user.hero.wear, slot = ITEMS[id][2]; return wear({ ...user.hero, wear: w.includes(id) ? w.filter((x) => x !== id) : [...w.filter((x) => ITEMS[x][2] !== slot), id] }); };
   const buy = async (id, use) => { Object.assign(user, await post('/my/hero/buy', { id })); sfx('boost'); await use(); toast($`Відкрито: ${goods(id)[0]}`); };
+  // Покупка у два дотики: випадковий дотик не витрачає монет.
+  const sure = (e, id, name, price, use) => {
+    const b = e.currentTarget; if (b.classList.contains('sure')) return buy(id, use);
+    const was = [...b.childNodes], label = b.getAttribute('aria-label'); b.classList.add('sure'); b.replaceChildren($('Відкрити?')); b.setAttribute('aria-label', $`${name}: натисни ще раз, щоб відкрити за ${pl(price, $('монету'), $('монети'), $('монет'))}`);
+    setTimeout(() => { if (b.isConnected && !b.disabled) { b.classList.remove('sure'); b.replaceChildren(...was); b.setAttribute('aria-label', label); } }, 4000);
+  };
   const card = (id, name, price, art, on, use) => {
     const mine = has(id, price), poor = !mine && user.coins < price;
-    return h('li', { class: on ? 'on' : mine ? 'mine' : poor ? 'poor' : 'shut' }, h('span', { class: 's-art' }, art), h('b', null, name),
-      btn(on ? (CHARS[id] ? $('Обрано') : PETS[id] ? $('Відпустити') : $('Зняти')) : mine ? (CHARS[id] ? $('Обрати') : PETS[id] ? $('Покликати') : $('Вдягти')) : [h('img', { src: '/game/coin.webp', alt: '' }), String(price)], () => (mine ? use() : buy(id, use)), on ? 'quiet' : mine ? '' : 'buy', { disabled: poor || (on && !!CHARS[id]), 'aria-label': `${name}: ${on ? (CHARS[id] ? $('обрано') : PETS[id] ? $('відпустити') : $('зняти')) : mine ? $('обрати') : poor ? $`бракує ${pl(price - user.coins, $('монети'), $('монет'), $('монет'))}` : $`відкрити за ${pl(price, $('монету'), $('монети'), $('монет'))}`}` }),
+    return h('li', { class: on ? 'on' : mine ? 'mine' : poor ? 'poor' : 'shut', 'data-id': id }, h('span', { class: 's-art' }, art), h('b', null, name),
+      btn(on ? (CHARS[id] ? $('Обрано') : PETS[id] ? $('Відпустити') : $('Зняти')) : mine ? (CHARS[id] ? $('Обрати') : PETS[id] ? $('Покликати') : $('Вдягти')) : [h('img', { src: '/game/coin.webp', alt: '' }), String(price)], (e) => { last = id; return mine ? use() : sure(e, id, name, price, use); }, on ? 'quiet' : mine ? '' : 'buy', { disabled: poor || (on && !!CHARS[id]), 'aria-label': `${name}: ${on ? (CHARS[id] ? $('обрано') : PETS[id] ? $('відпустити') : $('зняти')) : mine ? $('обрати') : poor ? $`бракує ${pl(price - user.coins, $('монети'), $('монет'), $('монет'))}` : $`відкрити за ${pl(price, $('монету'), $('монети'), $('монет'))}`}` }),
       poor && h('span', { class: 's-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(user.coins / price) * 100}%` })));
   };
   const draw = () => {

@@ -16,7 +16,7 @@ export function rosterDialog(cls, students) {
   const draw = () => {
     const names = parseNames(input.value), same = names.filter((n, i) => have.has(n.toLowerCase()) || names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) !== i);
     info.replaceChildren(names.length ? h('b', null, $`Буде додано: ${pl(names.length, $('учень'), $('учні'), $('учнів'))}.`) : '', names.length > ROSTER.once ? $` За один раз можна не більше ${ROSTER.once}.` : '',
-      same.length ? h('span', { class: 'tag warn', style: 'margin-left:8px' }, $`Повторюється: ${same.slice(0, 3).join(', ')}${same.length > 3 ? $(' та інші') : ''}`) : '');
+      same.length ? ' ' : '', same.length ? h('span', { class: 'tag warn', style: 'margin-left:8px' }, $`Повторюється: ${same.slice(0, 3).join(', ')}${same.length > 3 ? $(' та інші') : ''}`) : '');
   };
   modal($('Додати учнів списком'), h('div', { class: 'stack' }, field($('Прізвище та ім’я, кожен учень з нового рядка'), input, $('Можна вставити стовпчик з Excel або Word. Номери приберуться самі.')), info,
     h('p', { class: 'small soft' }, $('Сайт придумає кожному логін і пароль та підготує картки для друку. Учням не треба реєструватися.')),
