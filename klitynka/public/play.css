@@ -284,7 +284,6 @@ button.l-opt{cursor:pointer;box-shadow:0 6px 0 #0003}button.l-opt:active{transla
 @media(max-width:640px){.fixes{flex-wrap:wrap}.fixes .btn{width:100%}}
 /* Таймер, життя, бали й «На весь екран» разом мають уміститися навіть на вузькому телефоні */
 @media(max-width:430px){.hud.busy .pbar{gap:6px}.hud.busy .pbar>.cells{padding:7px 8px}.hud.busy .tools{gap:4px}.hud.busy .hearts{font-size:17px;gap:1px}.hud.busy .tools>*:not(.tool):not(:empty):not([hidden]):not(.ring){padding:6px 8px}}
-@media(max-width:350px){.hud.busy .pbar{zoom:.8}}
 @media(max-width:430px){.hud.kid .cells i{width:20px;height:20px;line-height:18px;font-size:12px}}
 
 /* ── Вправа на весь екран під шапкою ── */
@@ -431,7 +430,7 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 .wt-box{margin-bottom:20px}.wt-box h3{margin:18px 0 8px}
 @media(min-width:1000px){.teacher .cat-top input+select:not(:last-child){flex-basis:176px}.teacher .cat-top select:last-child{flex-basis:196px}.teacher .cat-top input{flex-basis:120px}.teacher .cat-top{gap:10px}.teacher .cat-top .seg button{padding-inline:13px}}
 .lib-row{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:center;margin-bottom:20px}.lib-row .lib-tabs,.lib-row .langrow{margin:0}@media(max-width:700px){.lib-row .langrow{width:100%;gap:6px}}
-.pz-box{container-type:inline-size;width:100%}.pz-in{--s:min(calc(96cqi / var(--c)),calc(400px / var(--r)),calc(450px / var(--c)));display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:22px 40px}
+.pz-box{container-type:inline-size;width:var(--in,100%)}.pz-in{--s:min(calc(96cqi / var(--c)),calc(400px / var(--r)),calc(450px / var(--c)));display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:22px 40px}
 .pz-board{position:relative;width:calc(var(--s) * var(--c));height:calc(var(--s) * var(--r));background:#fff;border-radius:18px;box-shadow:0 0 0 9px #fff,0 9px 0 9px #14204a24,0 20px 34px #0b153a40}.pz-ghost{position:absolute;inset:0;width:100%;height:100%;border-radius:12px;opacity:.26;filter:saturate(.5)}
 .pz-slots{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--c),1fr)}.pz-slot{position:relative;border:0;padding:0;background:none;cursor:pointer;height:var(--s);outline-offset:-6px}.pz-slot:not(.full){box-shadow:inset 0 0 0 1.5px #14204a30}.armed .pz-slot:not(.full){box-shadow:inset 0 0 0 3px #2447d8a8;background:#ffffff40}.armed .pz-slot:not(.full):hover{background:#ffffff90}
 .pz-part{display:block;overflow:visible;pointer-events:none}.pz-line{fill:none;stroke:#fff;stroke-width:3;stroke-linejoin:round;transition:opacity .4s}.pz-shade{fill:#0b153a;opacity:.22}.pz-slot .pz-part{position:absolute;inset:-22%;width:144%;height:144%;animation:pz-snap .3s cubic-bezier(.3,1.5,.5,1)}
@@ -457,7 +456,7 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 @media(prefers-reduced-motion:reduce){.dt.next .dt-dot,.dt.next .dt-hit,.dt.miss,.dt-box.ok .dt-art,.dt-box.ok .dt-fill{animation:none}}
 
 /* Знайди відмінності: дві картинки в рамках, зелене коло замикається навколо знайденого */
-.df-box{container-type:inline-size;width:100%;display:grid;justify-items:center;gap:16px}.df-two{display:grid;grid-template-columns:repeat(2,minmax(0,clamp(210px,calc((100svh - 190px)*1.33),500px)));gap:26px;justify-content:center;width:100%;box-sizing:border-box;padding:7px}
+.df-box{container-type:inline-size;width:var(--in,100%);display:grid;justify-items:center;gap:16px}.df-two{display:grid;grid-template-columns:repeat(2,minmax(0,clamp(210px,calc((100svh - 190px)*1.33),500px)));gap:26px;justify-content:center;width:100%;box-sizing:border-box;padding:7px}
 .df-one{width:100%;aspect-ratio:4/3;border-radius:24px;background:#fff;box-shadow:0 0 0 7px #fff,0 9px 0 7px #14204a24,0 22px 34px #0b153a47;touch-action:manipulation;overflow:hidden}.df-bg{filter:blur(2.6px) saturate(.72) brightness(1.1);opacity:.72}
 .df-it{cursor:pointer;outline:none}.df-hit{fill:#0000}.df-shade{fill:#0b153a;opacity:.2}.df-pic{filter:drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 2px 1.5px #0b153a59)}
 .df-ring{fill:none;stroke:#17904b;stroke-width:5.5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;opacity:0;rotate:-90deg}.df-it.found{cursor:default}.df-it.found .df-ring{opacity:1;stroke-dashoffset:0;transition:stroke-dashoffset .5s ease-out}.df-it.found .df-hit{fill:#ffffff38;animation:df-pop .5s}
@@ -571,7 +570,7 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 .pt-pot:hover:not(:disabled){translate:0 -5px}.pt-pot:active:not(:disabled){translate:0 2px}.pt-pot:disabled{cursor:default}.pt.done .pt-pot{opacity:.55}
 .pt-brush{position:absolute;left:0;top:0;z-index:3;pointer-events:none;opacity:0;width:0;height:0}.pt-brush img{position:absolute;width:96px;height:auto;left:-14px;bottom:-14px;max-width:none;filter:drop-shadow(0 8px 6px #0b153a59)}
 .pt.done .pt-paper{animation:pt-joy 1s cubic-bezier(.3,1.5,.5,1)}@keyframes pt-joy{0%{transform:none}35%{transform:scale(1.035) rotate(-1.2deg)}70%{transform:scale(1.02) rotate(.9deg)}}
-.pt-box{container-type:inline-size;width:100%}.enter:has(>.pt-box){width:min(1180px,100%);justify-self:center}
+.pt-box{container-type:inline-size;width:var(--in,100%)}.enter:has(>.pt-box){width:min(1180px,100%);justify-self:center}
 @container (max-width:700px){.pt{grid-template-columns:minmax(0,1fr);gap:12px}.pt-side{gap:10px}.pt-paper{justify-self:center;width:min(100%,58vh)}.pt-ask{min-height:56px;padding:7px 14px;justify-content:center;border-radius:18px}.pt.pt .pt-pots{grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}.pt.wordy .pt-pots{grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:6px 8px}.pt.wordy .pt-pot{grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start}.pt.pt.wordy .pt-pot img{width:52px}.pt.wordy .pt-pot b{margin:0 0 0 -12px;font-size:1rem}.pt-pot img{width:clamp(52px,15cqw,84px)}.pt-pot b{min-width:46px;padding:4px 9px 5px;margin-top:-11px;font-size:1.05rem}}
 @media(max-width:640px){.airy:has(.pt) .q{display:none}}
 @media(prefers-reduced-motion:reduce){.pt-blob,.pt-edge{transition:none}.pt-part.now .pt-base,.pt.done .pt-paper{animation:none}.pt-brush{display:none}}

@@ -103,6 +103,9 @@ export function player(view, { check, finish, hint = null, left = null, answered
 
   // Лічильник і кнопки стоять угорі екрана, окремо від завдання.
   const hud = h('div', { class: `hud airy ${view.kid ? 'kid' : ''} ${total > 12 ? 'many' : ''} ${total > 7 || scored || perItem || game.lives !== null || left !== null ? 'busy' : ''}` }, h('div', { class: 'pbar' }, way ?? cells, h('div', { class: 'tools' }, place, ring, game.lives !== null && hearts, scored ? purse : flame, timeEl, !view.kid && easyTool(), loud && mute, full)));
+  // Таймер, п’ять життів і бали разом ширші за вузький телефон: тоді вся панель трохи меншає, і «На весь екран» не тікає за край.
+  const bar = hud.firstChild, slim = () => { bar.style.zoom = ''; const need = bar.scrollWidth, has = bar.clientWidth; if (need > has + 1) bar.style.zoom = String(Math.max(0.6, Math.floor((has / need) * 100) / 100)); };
+  const eye = new ResizeObserver(slim); eye.observe(hud); eye.observe(bar.lastChild);
   const paper = h('div', { class: `book play airy t-${view.type} ${view.kid ? 'kid' : ''}` }, way && h('div', { class: 'sr' }, cells), body);
   const root = stageOf(look, view.kid, hud, paper);
   if (!quiet) { playMusic(look.music); if (loud && look.game !== 'none') playAmbience(look.bg); }
