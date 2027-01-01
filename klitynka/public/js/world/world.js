@@ -21,9 +21,18 @@ const NOISE = 'float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.
 const RELIEF = {
   sand: 'float sw=texture2D(gr,vW.xz*.07).r,rp=sin(vW.z*8.5+sw*16.+vW.x*.5),on=smoothstep(.32,.6,texture2D(gr,vW.xz*.045+.5).r);hi=rp*.026*on+gx.b*.008;g*=.88+.1*rp*on+.22*gx.b;',
   moon: 'float cr=crat(vW.xz*.8,.62)*1.1+crat(vW.xz*2.1+5.,.66)*.4;hi=cr*.02+gx.r*.1+gx.b*.008;g*=.62+.5*gx.r+.2*cr+.18*gx.b;',
+  // Сніг: м’які замети й крупинки, що зблискують. Хмаринки, цукор і килимок — того ж роду, але кожен зі своїм зерном.
+  snow: 'vec4 gy=texture2D(gr,vW.xz*.17);hi=gy.r*.16+gx.b*.01;g*=.84+.2*gy.r+.08*gx.b;g+=vec3(.5)*step(.93,texture2D(gr,vW.xz*1.9).b)*(1.-p);',
+  puff: 'vec4 gy=texture2D(gr,vW.xz*.15);hi=gy.r*.2;g*=.86+.24*gy.r;',
+  sugar: 'hi=gx.b*.012*(1.-p)+gx.r*.07;g*=mix(.86+.2*gx.b+.06*gx.r,.72+.5*gx.r,p);g+=vec3(.35)*step(.92,texture2D(gr,vW.xz*1.7).b)*(1.-p);',
+  mat: 'vec4 gy=texture2D(gr,vW.xz*1.6);hi=gy.b*.016;g*=.84+.3*gy.b;',
+  desk: 'vec4 gy=texture2D(gr,vW.xz*vec2(.06,.9));float wl=abs(fract(gy.r*6.)*2.-1.);hi=(gy.r*.03+wl*.008)*(1.-p);g*=mix(.74+.34*gy.r+.12*wl,.97+.05*gx.b,p);',
+  // Бруківка на стежці, газон обабіч.
+  pave: 'vec4 gy=texture2D(gr,vW.xz*vec2(1.3,.42)),gc=texture2D(gr,vW.xz*.16);float cb=smoothstep(.04,.34,gc.g);hi=(gy.r*.09+gx.b*.012)*(1.-p)+p*(cb*.05+gx.b*.008);g*=mix(.55+.68*gy.r+.18*gx.b,.62+.34*cb+.16*gx.r+.1*gx.b,p);',
   grass: 'vec4 gy=texture2D(gr,vW.xz*vec2(1.3,.42));hi=(gy.r*.09+gx.b*.012)*(1.-p)+p*(gx.r*.05+gx.b*.01);g*=mix(.55+.68*gy.r+.18*gx.b,.72+.34*gx.r+.2*gx.b,p);',
 };
 function groundMaterial(th, race, tex = '') {
+  if (race && tex === 'pave') tex = 'grass';
   const m = new T.MeshStandardMaterial({ roughness: 0.92, transparent: !!th.paint }), c = (x) => ({ value: new T.Color(x) });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { time: clockU, ga: c(th.ground[0]), gb: c(th.ground[1]), gp: c(race ? '#6b7690' : th.ground[2]) }); if (tex) s.uniforms.gr = grainU;
@@ -93,7 +102,7 @@ export class World {
   constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null, paint = null, gate = null }) {
     const th = World.theme(bg, paint), moving = game === 'quest' || game === 'race' || game === 'gates' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
     Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, gate, chain: Promise.resolve(), cues: () => {} });
-    this.tex = low || this.th.desk ? '' : th.tex ?? ''; this.moving = moving; this.rise = 0; this.L = moving ? (gate?.stay ? 1 : total) * (game === 'gates' ? GAP : STRIDE[game] ?? STEP) : 0;
+    this.tex = low ? '' : th.tex ?? ''; /* Солодощі, хмари й іграшки гладенькі: камінь і дошки там недоречні. */ this.raw = this.tex && !['sugar', 'mat', 'desk', 'puff'].includes(this.tex); this.moving = moving; this.rise = 0; this.L = moving ? (gate?.stay ? 1 : total) * (game === 'gates' ? GAP : STRIDE[game] ?? STEP) : 0;
     const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
     this.cam = new T.PerspectiveCamera(FOV, 1, 0.5, 140);
     if (th.paint) this.canvas(th.paint);
@@ -113,7 +122,7 @@ export class World {
     if (hero) { const h = makeHero(game === 'cake' ? cook(hero) : hero); const on = { race: ride ?? 'kart', train: 'train', flight: 'craft', climb: null, garden: null, band: null, dig: null, cake: null, art: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
       if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { const up = this.hero.ride === 'craft'; p.scale.setScalar(0.74); p.rotation.y = up ? 0.2 : 1.15; at(p, ...this.hero.petAt); if (up && p.air) p.position.y += 0.6; this.hero.body.add(p); } else scene.add(p); } }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
-    (this[`plot_${game}`] ?? { gates }[game] ?? PLOTS[game] ?? SHOWS[game])?.call(this); if (this.tex) this.coarsen();
+    (this[`plot_${game}`] ?? { gates }[game] ?? PLOTS[game] ?? SHOWS[game])?.call(this); if (this.raw) this.coarsen();
   }
   /** Дерево, камінь і дошки отримують фактуру. Герої, улюбленці й усе живе лишаються гладенькими. */
   coarsen(o = this.scene) { for (const x of o.children) { if (x.tick || x.pose) continue; if (x.material === MAT.solid) x.material = x.geometry.userData.wood ? MAT.wood : MAT.rough; this.coarsen(x); } }
@@ -173,7 +182,7 @@ export class World {
         if (!far && m !== 'grass' && !o.lift) { geo.boundingBox ?? geo.computeBoundingBox(); const b = geo.boundingBox; spots.push([x, this.height(x, z), z, s * Math.max(0.12, Math.min(1.25, (b.max.x - b.min.x) * 0.55))]); }
         const k = Math.floor(x / C); bins.set(k, [...(bins.get(k) ?? []), e3.matrix.clone()]);
       }
-      for (const mats of bins.values()) { const im = new T.InstancedMesh(geo, MAT[(this.tex && { solid: 'rough', wind: 'leafy' }[m]) || m], mats.length); mats.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = m !== 'grass' && !far; im.receiveShadow = !far; im.computeBoundingSphere(); this.scene.add(im); }
+      for (const mats of bins.values()) { const im = new T.InstancedMesh(geo, MAT[(this.raw && { solid: 'rough', wind: 'leafy' }[m]) || m], mats.length); mats.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = m !== 'grass' && !far; im.receiveShadow = !far; im.computeBoundingSphere(); this.scene.add(im); }
     }
     this.stain(spots);
   }

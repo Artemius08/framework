@@ -157,7 +157,7 @@ const coarse = (m, kind) => { const f = m.onBeforeCompile, key = m.customProgram
     vec3 cc=diffuseColor.rgb;float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sa=(mx-mn)/max(mx,.001);
     ${kind === 2 ? `float lf=step(cc.r,cc.g)*step(cc.b,cc.g);vec3 q=vS*1.9+vS.yzx*.35;vec4 x=texture2D(gr,q.xy+q.z*vec2(.83,.71));float lg=smoothstep(.0,.9,x.g)*.6+x.r*.5+x.b*.3;hi=lf*lg*.03;diffuseColor.rgb*=mix(1.,.52+.62*lg,lf);` : `
     float wd=${kind === 1 ? '1.' : 'step(cc.g,cc.r)*step(cc.b,cc.g)*smoothstep(.5,.62,sa)*(1.-smoothstep(.925,.95,sa))*smoothstep(.2,.27,cc.g/max(cc.r,.001))*(1.-smoothstep(.72,.85,cc.r))'};
-    float st=(1.-wd)*max(1.-smoothstep(.4,.55,sa),step(cc.r,cc.b)*step(cc.g,cc.b)*(1.-smoothstep(.7,.9,cc.b)));
+    float st=(1.-wd)*max(1.-smoothstep(.4,.55,sa),step(cc.r,cc.b)*step(cc.g,cc.b)*(1.-smoothstep(.7,.9,cc.b)))*(1.-smoothstep(.74,.86,mn));
     ${kind === 1 ? 'vec4 x=vec4(.5);' : 'vec3 q=vS*.62;vec4 x=texture2D(gr,q.xy+q.z*vec2(.83,.71));'}
     vec2 gq=vec2(vS.x+vS.z*.8,vS.y);float g1=texture2D(gr,gq*vec2(1.5,.09)).r,g2=${kind === 1 ? 'texture2D(gr,gq*vec2(.55,.05)+.3).r' : 'g1'},wl=abs(fract(g2*7.)*2.-1.);
     hi=wd*(g1*.05+wl*.008)+st*(x.r*.075+x.b*.008+x.g*.014)+(1.-wd-st)*x.b*.004;
