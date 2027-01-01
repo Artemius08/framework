@@ -18,7 +18,9 @@ window.Assets = {
     // телефон отримує вдвічі менші текстури, щоб не вичерпати пам'ять
     const blob = new Blob([bytes(b64)], { type: 'image/webp' });
     (SMALL ? createImageBitmap(blob, { resizeWidth: 1024, resizeHeight: 1024, resizeQuality: 'high' }).catch(() => createImageBitmap(blob)) : createImageBitmap(blob)).then(img => {
-      const t = new T.Texture(img); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; tex[key] = new T.MeshLambertMaterial({ map: t });
+      const t = new T.Texture(img); t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; const m = tex[key] = new T.MeshLambertMaterial({ map: t });
+      // узимку дахи й двори вкриває сніг
+      m.onBeforeCompile = s => { s.uniforms.uSn = Models.frost; s.vertexShader = 'varying float vUp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp=normal.y;'); s.fragmentShader = 'uniform float uSn;varying float vUp;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.94,1.),uSn*.92*smoothstep(.35,.8,vUp));'); };
     }).catch(e => { console.warn(key, e); tries[key] = 9; });
   },
   has: name => NAMES.includes(name),

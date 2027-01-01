@@ -6,14 +6,18 @@ let seed = 11; const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147
 
 /* ---------- Матеріали: візерунок малює шейдер за номером поверхні ---------- */
 const M = { plain: 0, panel: 1, brick: 2, rib: 3, tile: 4, pave: 5, asphalt: 6, wood: 7, gravel: 8, grass: 9 };
-const time = { value: 0 };
+const time = { value: 0 }, wind = { value: 1 }, frost = { value: 0 };
+/* кольорокорекція просто в матеріалах: соковитіші барви, м'який контраст, теплі світла й прохолодні тіні без окремого проходу */
+T.ShaderChunk.colorspace_fragment += `
+{vec3 c=clamp(gl_FragColor.rgb,0.,1.);c=mix(c,c*c*(3.-2.*c),.3);float l=dot(c,vec3(.3,.59,.11));float s=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+c=mix(vec3(l),c,1.+.17*(1.-s));c+=(vec3(.035,.012,-.03)*smoothstep(.45,1.,l)+vec3(-.008,.0,.028)*(1.-smoothstep(0.,.4,l))*smoothstep(0.,.08,l));gl_FragColor.rgb=clamp(c,0.,1.);}`;
 const NOISE = `float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 float ln(float x,float w){float d=.5-abs(fract(x)-.5),a=fwidth(x);return (1.-smoothstep(w,w+a*1.4,d))*(1.-smoothstep(.25,.7,a));}`;
-function patch(m, glass) {
+function patch(m, glass, sway) {
   m.onBeforeCompile = s => {
-    s.vertexShader = `attribute float mt;varying float vMt;varying vec3 vQ;varying vec3 vO;\n` + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMt=mt;vQ=position;vO=normal;');
-    s.fragmentShader = `varying float vMt;varying vec3 vQ;varying vec3 vO;\n${NOISE}\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.uniforms.uSn = frost; s.vertexShader = `attribute float mt;varying float vMt;varying vec3 vQ;varying vec3 vO;\n` + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMt=mt;vQ=position;vO=normal;' + (sway ? SWAY : '')); if (sway) { s.uniforms.uT = time; s.uniforms.uW = wind; s.vertexShader = 'uniform float uT,uW;\n' + s.vertexShader; }
+    s.fragmentShader = `uniform float uSn;varying float vMt;varying vec3 vQ;varying vec3 vO;\n${NOISE}\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       vec3 an=abs(vO);bool top=an.y>.35;vec2 q=top?vQ.xz:(an.x>an.z?vQ.zy:vQ.xy);float f=1.;` + (glass ? `
       float st=fract((q.x+q.y*.8)*.23+vMt*3.);diffuseColor.rgb=mix(diffuseColor.rgb*.8,vec3(.62,.82,.93),smoothstep(.0,3.2,q.y)*.28+(smoothstep(.62,.64,st)-smoothstep(.8,.82,st))*.28);` : `
       int k=int(vMt+.5);
@@ -26,13 +30,18 @@ function patch(m, glass) {
       else if(k==7){f+=(hs(vec2(floor(q.y/.35),1.))-.5)*.16;f-=.22*ln(q.y/.35,.04);}
       else if(k==8){f+=(ns(q*5.)-.5)*.2+(ns(q*.5)-.5)*.12;f-=.07*ln(q.x/3.,.01);}
       else if(k==9){f+=(ns(q*6.)-.5)*.28+(ns(q*.6)-.5)*.2;}
-      diffuseColor.rgb*=f;`));
+      diffuseColor.rgb*=f;
+      if(uSn>.01&&vO.y>.3){float c=(k==6?.5:k==5?.62:.95)*smoothstep(.3,.75,vO.y);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.9,.94,1.),uSn*c*smoothstep(.0,.35,ns(vQ.xz*1.3)+.28));}`));
     if (glass) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=vMt<.28?.05:vMt*1.15;');
   };
-  return m;
+  if (sway) m.customProgramCacheKey = () => 'sway'; return m;
 }
+/* крони гойдаються тим сильніше, що вище від землі */
+const SWAY = `
+{vec3 ip=instanceMatrix[3].xyz;float h=max(0.,position.y-.6);float g=sin(uT*.7+ip.x*.06+ip.z*.05)*.5+.8;transformed.xz+=vec2(sin(uT*1.9+ip.x*.4+position.y*.5),cos(uT*1.5+ip.z*.4+position.y*.4))*h*.034*g*uW;transformed+=normal*sin(uT*4.+position.x*3.+position.z*4.+ip.x)*.022*min(h,1.)*uW;}`;
 const MAT = {
   solid: patch(new T.MeshLambertMaterial({ vertexColors: true })),
+  leaf: patch(new T.MeshLambertMaterial({ vertexColors: true }), false, true),
   glow: patch(new T.MeshLambertMaterial({ color: '#35698c', emissive: '#ffc262', emissiveIntensity: 0 }), true)
 };
 function water(color, deep) {
@@ -40,14 +49,15 @@ function water(color, deep) {
   m.onBeforeCompile = s => {
     s.uniforms.uT = time; s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = `uniform float uT;varying vec3 vW;\n${NOISE}\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float a=ns(vW.xz*.55+vec2(uT*.25,uT*.12)),b=ns(vW.xz*.8-vec2(uT*.18,uT*.3)),r=1.-abs(a-b)*7.;diffuseColor.rgb*=.92+.18*a;diffuseColor.rgb+=vec3(.35,.45,.45)*smoothstep(.55,1.,r)*${deep ? '.35' : '.5'};`);
+      float a=ns(vW.xz*.55+vec2(uT*.25,uT*.12)),b=ns(vW.xz*.8-vec2(uT*.18,uT*.3)),r=1.-abs(a-b)*7.;diffuseColor.rgb*=.92+.18*a;diffuseColor.rgb+=vec3(.35,.45,.45)*smoothstep(.55,1.,r)*${deep ? '.35' : '.5'};
+      vec2 sc=vW.xz*1.7;float sh=hs(floor(sc));diffuseColor.rgb+=vec3(1.,.97,.85)*smoothstep(.3,.02,length(fract(sc)-.5))*step(.9,sh)*pow(max(0.,sin(uT*1.6+sh*900.)),10.)*.9;`);
   };
   return m;
 }
 
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _c = new T.Color(), ONE = new T.Vector3(1, 1, 1);
 class Kit {
-  constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.w = []; this.wn = []; this.wt = []; this.extra = []; this.mt = 0; this.fr = '#f4f3ee'; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.t = []; this.w = []; this.wn = []; this.wt = []; this.extra = []; this.lamps = []; this.mt = 0; this.fr = '#f4f3ee'; }
   m(name) { this.mt = M[name || 'plain']; return this; }
   add(g, x, y, z, col, rx = 0, ry = 0, rz = 0, glow) {
     if (g.index) g = g.toNonIndexed();
@@ -135,7 +145,7 @@ class Kit {
       this.box(.06, .5, .06, px, y, pz - D * .35, '#8c979f');
     } return this;
   }
-  lamp(x, z) { return this.cyl(.06, .09, 3, x, 0, z, '#46525a', 6).glass(.34, .4, .34, x, 3, z).cyl(.05, .32, .2, x, 3.4, z, '#46525a', 8); }
+  lamp(x, z) { this.lamps.push([x, z]); return this.cyl(.06, .09, 3, x, 0, z, '#46525a', 6).glass(.34, .4, .34, x, 3, z).cyl(.05, .32, .2, x, 3.4, z, '#46525a', 8); }
   pallet(x, z, c = '#c59a62', n = 2) { this.m('wood').box(1.3, .18, 1.1, x, .16, z, '#a67c4c').m(); for (let i = 0; i < n; i++) this.box(1.15, .55, .95, x, .34 + i * .57, z, c).box(1.17, .08, .97, x, .58 + i * .57, z, '#efe3c8'); return this; }
   car(x, z, c, turn) { const q = (w, h, d, dx, y, dz, col) => turn ? this.box(d, h, w, x + dz, y, z + dx, col) : this.box(w, h, d, x + dx, y, z + dz, col), g = (w, h, d, dx, y, dz) => turn ? this.glass(d, h, w, x + dz, y, z + dx) : this.glass(w, h, d, x + dx, y, z + dz); q(3, .5, 1.5, 0, .38, 0, c); q(2.7, .22, 1.4, 0, .86, 0, c); g(1.55, .5, 1.28, -.15, 1.06, 0); q(1.4, .1, 1.3, -.15, 1.54, 0, c); for (const s of [-.5, .5]) q(.2, .16, .3, 1.42, .62, s, '#fff6d8'), q(.1, .16, .3, -1.48, .62, s, '#b3261a'); for (const a of [-.92, .92]) for (const b of [-.72, .72]) { this.add(new T.CylinderGeometry(.34, .34, .2, 12), x + (turn ? b : a), .34, z + (turn ? a : b), '#20262a', turn ? 0 : Math.PI / 2, 0, turn ? Math.PI / 2 : 0).add(new T.CylinderGeometry(.17, .17, .22, 8), x + (turn ? b : a), .34, z + (turn ? a : b), '#c9d0d4', turn ? 0 : Math.PI / 2, 0, turn ? Math.PI / 2 : 0); } return this; }
   geo() { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setAttribute('mt', new T.Float32BufferAttribute(this.t, 1)); return g; }
@@ -354,5 +364,5 @@ const TOP = {
   store(k) { k.sign(HOLDING.toUpperCase(), 9.2, 2, -5, 7.45, 1.48, 'z', { hen: '#e9a21f', color: '#24508c' }); k.sign('', 3, 3, 6.6, 3.3, -8, 'x', { hen: '#24508c' }); k.lamp(-11.6, 7.6).lamp(11.7, 4.4); },
   kill(k) { k.sign('', 3.1, 3.1, 4.72, 5, -2.2, 'x', { hen: '#c0402d' }); k.sign('ВІДВАНТАЖЕННЯ', 6.4, .55, .4, 4.33, 5.98, 'z', { color: '#fff' }); k.car(-.4, 10.4, '#f7f7f4').lamp(-3.6, 8.2).lamp(11.6, 10.8); }
 };
-window.Models = { Kit, MAT, MAKE, TOP, label, water, time };
+window.Models = { frost, wind, Kit, MAT, MAKE, TOP, label, water, time };
 })();

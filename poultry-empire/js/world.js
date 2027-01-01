@@ -1,7 +1,7 @@
 /* 3D-світ: усі будівлі, техніка й тварини складені з примітивів у коді, без зовнішніх моделей. */
 (function () {
 'use strict';
-const T = THREE, { HOUSES } = Sim, { Kit, MAT, MAKE, TOP, water, time } = Models, _c = new T.Color(), PLOT = .9; // PLOT: будівлі трохи менші за ділянку, щоб вмістився тротуар
+const T = THREE, { HOUSES } = Sim, { Kit, MAT, MAKE, TOP, water, time, wind, frost } = Models, _c = new T.Color(), PLOT = .9; // PLOT: будівлі трохи менші за ділянку, щоб вмістився тротуар
 let seed = 7; const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const rr = (a, b) => a + R() * (b - a);
 const LITE = matchMedia('(max-width: 900px), (pointer: coarse)').matches; // телефон: рідший ліс і рідші тіні
@@ -18,7 +18,9 @@ const POS = {
 };
 /* ---------- Сцена ---------- */
 let S, renderer, scene, cam, sun, sky, tiles, hens, rain, snow, combine, ring, smoke = [], clouds = [], cars = [], flags = [], ducks = [];
-let warm = true; const pend = {}, groups = {}, lvls = {}, view = { x: 6, z: 6, zoom: 1, tz: 1 };
+let warm = true, intro = 2.2, glide = 0, vx = 0, vy = 0; const pop = {};
+const MILLS = [[60, -53, 14], [-66, 62, 12], [-88, 0, 17]];
+const pend = {}, groups = {}, lvls = {}, view = { x: 6, z: 6, zoom: 1, tz: 1 };
 let W = 1, H = 1, base = 60, dayMul = 1;
 const DIR = new T.Vector3(1, 1.12, 1).normalize();
 
@@ -34,6 +36,7 @@ function init(canvas, state) {
   ground(); river(); roads(); patches(); forest(); pond(); decor(); fields(); poultry(); weather();
   for (const id in POS) if (id !== 'field') { groups[id] = new T.Group(); groups[id].position.set(POS[id].x, 0, POS[id].z); scene.add(groups[id]); }
   ring = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: '#ffe27a', transparent: true, opacity: .34, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = .22; ring.visible = false; scene.add(ring);
+  FX.init({ scene, LITE, calm, MILLS, RP, tilt: DIR.y, BOAT: [RP.findIndex(p => p.z > 8), RP.findIndex(p => p.x < 27)] });
   traffic(); sync();
 }
 function relabel() { Models.label.reset(); for (const k in lvls) delete lvls[k]; sync(true); }
@@ -50,7 +53,8 @@ function sync(quiet) {
     const first = pend[id]; delete pend[id];
     const g = groups[id]; g.traverse(o => o.geometry && o.geometry.dispose()); g.clear();
     const k = new Kit(); (art ? TOP[name] : l > 0 ? MAKE[HOUSES.includes(id) ? 'house' : id] : l ? MAKE.meadow : MAKE.lot)(k, l, id); if (art) for (const q of art.glass) k.glass(...q.slice(0, 6)); const mesh = k.mesh(); if (art) mesh.add(art.mesh); mesh.scale.setScalar(PLOT); g.add(mesh); if (l > 0) g.add(shade(POS[id].w * PLOT, POS[id].d * PLOT));
-    if (lvls[id] !== undefined && l > 0 && !quiet && !calm && !first) { g.scale.y = .02; for (let i = 0; i < 10; i++) puff(POS[id].x + rr(-9, 9), 1, POS[id].z + rr(-7, 7), '#d8c7a0', 2.6); }
+    FX.lamps(id, l > 0 ? [...k.lamps.map(([x, z]) => [POS[id].x + x * PLOT, POS[id].z + z * PLOT, 2.9, 8]), [POS[id].x, POS[id].z, 0, POS[id].w * 1.5, POS[id].d * 1.6]] : []);
+    if (lvls[id] !== undefined && l > 0 && !quiet && !calm && !first) { pop[id] = { t: 0, big: true }; g.scale.y = .02; FX.burst(POS[id].x, 5, POS[id].z, undefined, 46); for (let i = 0; i < 10; i++) puff(POS[id].x + rr(-9, 9), 1, POS[id].z + rr(-7, 7), '#d8c7a0', 2.6); }
     lvls[id] = l; if (Assets.has(name)) { warm = true; }
   }
   if (warm) {   // наступний рівень вантажимо заздалегідь, щоб покращення з'являлося одразу
@@ -110,7 +114,7 @@ function river() {
 /* ---------- Сад, соняшники, лаванда ---------- */
 const PATCH = [[-30, -61, 24, 22], [62, -30, 24, 22], [60, 28, 22, 18]];
 function patches() {
-  const k = new Kit(), D = new T.Object3D(), put = (kit, at) => { const m = new T.InstancedMesh(kit.geo(), MAT.solid, at.length); m.castShadow = m.receiveShadow = true; at.forEach(([x, z, s], i) => { D.position.set(x, .1, z); D.rotation.set(0, R() * 6, 0); D.scale.setScalar(s); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); scene.add(m); };
+  const k = new Kit(), D = new T.Object3D(), put = (kit, at) => { const m = new T.InstancedMesh(kit.geo(), MAT.leaf, at.length); m.castShadow = m.receiveShadow = true; at.forEach(([x, z, s], i) => { D.position.set(x, .1, z); D.rotation.set(0, R() * 6, 0); D.scale.setScalar(s); D.updateMatrix(); m.setMatrixAt(i, D.matrix); }); scene.add(m); };
   const grid = ([x, z, w, d], sx, sz, j) => { const a = []; for (let u = -w / 2 + 1.3; u < w / 2 - 1; u += sx) for (let v = -d / 2 + 1.3; v < d / 2 - 1; v += sz) a.push([x + u + rr(-j, j), z + v + rr(-j, j), rr(.85, 1.15)]); return a; };
   PATCH.forEach(([x, z, w, d], i) => { k.m('grass').box(w, .09, d, x, 0, z, ['#94bf55', '#8a6b42', '#9a8456'][i]).m(); if (i) for (let v = -d / 2 + 1.3; v < d / 2 - 1; v += i > 1 ? 1.9 : 1.6) k.m('gravel').box(w - 1.4, .16, .7, x, 0, z + v, '#7c5e3a').m(); k.fence(x - w / 2, z + d / 2, x + w / 2, z + d / 2, i ? '#b08a5a' : '#f1eee2').fence(x + w / 2, z - d / 2, x + w / 2, z + d / 2, i ? '#b08a5a' : '#f1eee2'); });
   const apple = new Kit().cyl(.14, .22, 1.2, 0, 0, 0, '#7a5a38', 6); for (const [r, x, y, z, c] of [[1.1, 0, 1.9, 0, '#5c9a3a'], [.8, .6, 1.7, .4, '#6cab45'], [.8, -.5, 1.8, .5, '#549035'], [.75, .1, 2.6, 0, '#7ab84f']]) apple.add(new T.IcosahedronGeometry(r, 1), x, y, z, c); for (let i = 0; i < 14; i++) { const a = R() * 6.28, b = rr(-.5, 1); apple.ball(.13, Math.cos(a) * 1.12 * Math.sqrt(1 - b * b), 1.95 + b * .95, Math.sin(a) * 1.12 * Math.sqrt(1 - b * b) + .15, '#e0382c', 4); } put(apple, grid(PATCH[0], 4.1, 3.9, .1));
@@ -122,6 +126,7 @@ function patches() {
 const inZone = (x, z, m = 1.5) => {
   for (const id in POS) { const p = POS[id]; if (Math.abs(x - p.x) < p.w / 2 + m && Math.abs(z - p.z) < p.d / 2 + m) return true; }
   if (Math.abs(x + 60) < 14.5 && z > -45 && z < 45) return true;
+  if (MILLS.some(([a, b]) => Math.hypot(x - a, z - b) < 5)) return true;
   if (Math.hypot((x - 31) / 1.25, z + 61) < 11.5) return true;
   if (x > 17 && x < 43 && z > 17 && z < 43) return true;
   if (x > 17 && x < 33 && z > 50 && z < 68) return true;
@@ -147,7 +152,7 @@ function forest() {
   /* алеї вздовж вулиць: липи й тополі в рівному кроці */
   for (const c of NODES) for (const s of [-4.4, 4.4]) for (let u = -40; u <= 40; u += 5) { if (NODES.some(n => Math.abs(u - n) < 7)) continue; for (const [x, z] of [[c + s, u], [u, c + s]]) if (Math.abs(x) < 50 && Math.abs(z) < 50 && x > -48 && R() < .5 && !(z > 48 && x > 12)) at[R() < .3 ? 2 : 0].push([x, z, rr(.42, .56)]); }
   [o, p, t3, b4].forEach((k, i) => {
-    const m = new T.InstancedMesh(k.geo(), MAT.solid, at[i].length), M = new T.Object3D(); m.castShadow = true;
+    const m = new T.InstancedMesh(k.geo(), MAT.leaf, at[i].length), M = new T.Object3D(); m.castShadow = true;
     m.userData.tone = at[i].map(() => R());
     at[i].forEach(([x, z, s], j) => { M.position.set(x, 0, z); M.scale.set(s, s * rr(.9, 1.15), s); M.rotation.y = R() * 6; M.updateMatrix(); m.setMatrixAt(j, M.matrix); m.setColorAt(j, _c.set('#fff')); });
     scene.add(m); i ? leafy.push(m) : (leafy = [m]);
@@ -184,10 +189,10 @@ function decor() {
   for (const x of [10.6, 19.4]) k.m('brick').box(1.3, 5.4, 1.3, x, 0, 52.4, '#c98262').m().box(1.6, .3, 1.6, x, 5.4, 52.4, '#efe8d6').box(1.5, .5, 1.5, x, 0, 52.4, '#efe8d6');
   k.box(9.4, 1.5, .6, 15, 5.7, 52.4, '#24508c').box(9.7, .18, .8, 15, 7.2, 52.4, '#efe8d6').box(9.7, .18, .8, 15, 5.6, 52.4, '#efe8d6').sign(Sim.HOLDING.toUpperCase(), 6.4, 1.3, 15, 6.45, 52.74, 'z', { hen: '#ffc24a', color: '#fff' });
   // вуличні ліхтарі
-  for (const c of NODES) for (const u of [-30, 0, 30]) for (const [x, z] of [[c + 3.3, u + 7.6], [u - 7.6, c + 3.3]]) { k.cyl(.07, .12, 4.8, x, 0, z, '#46525a', 7).cyl(.18, .22, .4, x, 0, z, '#46525a', 8).rod(x, 4.7, z, x - .9, 5, z, .05, '#46525a').box(.8, .1, .26, x - 1.2, 4.98, z, '#46525a').glass(.6, .07, .2, x - 1.2, 4.92, z); }
+  for (const c of NODES) for (const u of [-30, 0, 30]) for (const [x, z] of [[c + 3.3, u + 7.6], [u - 7.6, c + 3.3]]) { FX.lamps(null, [[x - 1.2, z, 4.95, 11]]); k.cyl(.07, .12, 4.8, x, 0, z, '#46525a', 7).cyl(.18, .22, .4, x, 0, z, '#46525a', 8).rod(x, 4.7, z, x - .9, 5, z, .05, '#46525a').box(.8, .1, .26, x - 1.2, 4.98, z, '#46525a').glass(.6, .07, .2, x - 1.2, 4.92, z); }
   // польова стежка й тюки
   for (let i = 0; i < 9; i++) k.add(new T.CylinderGeometry(.8, .8, 1.3, 14), -50 - (i % 2) * 1.7, .8, -47 + i * .1 + (i >> 1) * 1.9, '#dcb14e', 0, 0, Math.PI / 2);
-  scene.add(k.mesh());
+  FX.lamps(null, k.lamps.map(([x, z]) => [x, z, 3.2, 8])); scene.add(k.mesh());
   // білборд вигаданого холдингу
   const b = new Kit().box(.4, 4, .4, -3, 0, 0, '#59656d').box(.4, 4, .4, 3, 0, 0, '#59656d').box(10, 5, .4, 0, 3.6, 0, '#e8ecee').sign(Sim.HOLDING, 9.4, 3, 0, 6.8, .24, 'z', { hen: '#e9a21f', color: '#24508c', bg: '#fff' }).sign('Курка з характером', 9.4, 1.3, 0, 4.5, .24, 'z', { color: '#fff', bg: '#24508c', size: 74 }).mesh();
   b.position.set(57, 0, 42); b.rotation.y = .5; scene.add(b);
@@ -207,29 +212,35 @@ function decor() {
 }
 
 /* ---------- Поле: 24×56 плиток колосся, комбайн іде смугами ---------- */
-let soilMesh, fieldLot; const FX = 6, FZ = 21, TS = 4;
+let soilMesh, fieldLot; const NX = 6, FZ = 21, TS = 4;
 function fields() {
   const soil = new Kit(); soil.m('gravel').box(25, .1, 86, -61.3, 0, 0, '#94704a').m(); for (let i = 0; i < 24; i++) soil.box(.35, .14, 85, -73 + i, 0, 0, '#7a5a37'); soilMesh = soil.mesh(); scene.add(soilMesh);
   const lot = new Kit(); for (let i = 0; i < 60; i++) { const x = rr(-72, -50), z = rr(-41, 41); lot.add(new T.IcosahedronGeometry(rr(.25, .6), 0), x, .2, z, ['#8fbf4e', '#a9c95c', '#7aab40'][i % 3]); if (i % 3 === 0) lot.ball(.16, x + .6, .5, z, ['#fff', '#ffd24a', '#e58ab5'][i % 9 / 3 | 0], 5); } lot.fence(-49.6, -42, -49.6, 42, '#b08a5a'); fieldLot = lot.mesh(); scene.add(fieldLot);
   const k = new Kit(); k.box(TS, .74, TS, 0, 0, 0, '#dcdcdc');
   for (let i = 0; i < 85; i++) k.add(new T.ConeGeometry(.17, rr(.55, .85), 3, 1, true), rr(-2, 2), .92, rr(-2, 2), ['#fff', '#f0f0f0', '#dedede'][i % 3], rr(-.22, .22), 0, rr(-.22, .22));
-  tiles = new T.InstancedMesh(k.geo(), new T.MeshLambertMaterial({ vertexColors: true }), FX * FZ); tiles.castShadow = tiles.receiveShadow = true; tiles.frustumCulled = false; scene.add(tiles);
+  const wheat = new T.MeshLambertMaterial({ vertexColors: true });
+  wheat.onBeforeCompile = s => {   // хвилі вітру біжать полем: колосся хилиться, гребінь світлішає
+    s.uniforms.uT = time; s.uniforms.uW = wind; s.vertexShader = 'uniform float uT,uW;varying float vV;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+{vec3 w=(instanceMatrix*vec4(position,1.)).xyz;float a=sin(w.x*.16+w.z*.11-uT*1.5)*.6+sin(w.x*.07-w.z*.2-uT*.9)*.4;vV=a*clamp(w.y-.3,0.,1.);transformed.xz+=vec2(.3,.16)*(a+.3)*smoothstep(.5,1.2,position.y)*uW;transformed.y-=max(a,0.)*.07*step(.7,position.y);}`);
+    s.fragmentShader = 'varying float vV;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=1.+vV*.3;');
+  };
+  tiles = new T.InstancedMesh(k.geo(), wheat, NX * FZ); tiles.castShadow = tiles.receiveShadow = true; tiles.frustumCulled = false; scene.add(tiles);
   const c = new Kit().box(2.2, 1.5, 3.4, 0, .9, -.3, '#3f9a3a').box(1.9, 1.3, 1.3, 0, 2.2, .7, '#2d3f4a').box(2, .16, 1.5, 0, 3.4, .7, '#3f9a3a').box(1.6, .7, 1.8, 0, 2.4, -1, '#f2c230').box(4.2, .5, .9, 0, .35, 2.5, '#e9a21f').rod(.8, 2.8, -1, 3.2, 3.2, -1, .15, '#3f9a3a');
   for (const x of [-1.25, 1.25]) c.add(new T.CylinderGeometry(.85, .85, .5, 14), x, .85, .9, '#23292e', 0, 0, Math.PI / 2).add(new T.CylinderGeometry(.5, .5, .4, 12), x, .5, -1.6, '#23292e', 0, 0, Math.PI / 2).add(new T.CylinderGeometry(.4, .4, .54, 10), x, .85, .9, '#f2c230', 0, 0, Math.PI / 2);
   combine = c.mesh(); scene.add(combine);
 }
 const tO = new T.Object3D(), GREEN = new T.Color('#6fb83a'), GOLD = new T.Color('#ffc94a'); let fieldKey = '';
 function drawField() {
-  const f = S.field, cutN = f.cut * FX * FZ, key = f.g.toFixed(3) + '|' + cutN.toFixed(1); if (key !== fieldKey) {
+  const f = S.field, cutN = f.cut * NX * FZ, key = f.g.toFixed(3) + '|' + cutN.toFixed(1); if (key !== fieldKey) {
     fieldKey = key;
-    for (let i = 0; i < FX; i++) for (let j = 0; j < FZ; j++) {
+    for (let i = 0; i < NX; i++) for (let j = 0; j < FZ; j++) {
       const n = i * FZ + (i % 2 ? FZ - 1 - j : j), g = f.cut && n < cutN ? 0 : f.g, corn = j < 6;
       tO.position.set(-71.4 + i * TS, .1, -40 + j * TS); tO.scale.set(1, g < .03 ? .02 : .12 + g * (corn ? 1.7 : 1.15), 1); tO.updateMatrix(); tiles.setMatrixAt(n, tO.matrix);
       _c.copy(GREEN).lerp(GOLD, Math.max(0, (g - .45) / .55) * (corn ? .25 : 1)); if (g < .03) _c.set('#c9a45a'); tiles.setColorAt(n, _c);
     }
     tiles.instanceMatrix.needsUpdate = true; tiles.instanceColor.needsUpdate = true;
   }
-  if (f.cut) { const i = Math.min(FX - 1, Math.floor(cutN / FZ)), q = cutN - i * FZ, up = i % 2; combine.position.set(-71.4 + i * TS, .1, up ? 42 - q * TS : -42 + q * TS); combine.rotation.y = up ? Math.PI : 0; if (!calm && Math.random() < .3) puff(combine.position.x, 1.4, combine.position.z, '#e6cf8f', 1.2); }
+  if (f.cut) { const i = Math.min(NX - 1, Math.floor(cutN / FZ)), q = cutN - i * FZ, up = i % 2; combine.position.set(-71.4 + i * TS, .1, up ? 42 - q * TS : -42 + q * TS); combine.rotation.y = up ? Math.PI : 0; if (!calm && Math.random() < .3) puff(combine.position.x, 1.4, combine.position.z, '#e6cf8f', 1.2); }
   else { combine.position.set(-50, .1, 45.5); combine.rotation.y = 1.2; }
 }
 
@@ -262,13 +273,13 @@ function lane(pts, off = 1.35) {
   const seg = pts.slice(1).map((p, i) => { const a = pts[i], L = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1; return [-(p[1] - a[1]) / L, (p[0] - a[0]) / L]; });
   return pts.map((p, i) => { const a = seg[i - 1] || seg[i], b = seg[i] || a, same = a[0] * b[0] + a[1] * b[1] > .5; return new T.Vector2(p[0] + (same ? b[0] : a[0] + b[0]) * off, p[1] + (same ? b[1] : a[1] + b[1]) * off); });
 }
-function drive(mesh, pts, speed, o = {}) { const p = lane(pts); mesh.position.set(p[0].x, .1, p[0].y); const d = p[1].clone().sub(p[0]); mesh.rotation.y = Math.atan2(-d.y, d.x); scene.add(mesh); cars.push({ m: mesh, p, i: 0, v: speed, wait: o.wait || 0, ...o }); }
+function drive(mesh, pts, speed, o = {}) { const p = lane(pts); mesh.position.set(p[0].x, .1, p[0].y); const d = p[1].clone().sub(p[0]); mesh.rotation.y = Math.atan2(-d.y, d.x); FX.headlights(mesh, o.small ? 1.6 : 3.9); scene.add(mesh); cars.push({ m: mesh, p, i: 0, v: speed, wait: o.wait || 0, ...o }); }
 function traffic() {
   const own = () => truck('#24508c', Sim.HOLDING.toUpperCase(), '#f6f7f7', '#24508c'), loop = { loop: true };
   drive(own(), [[-15, 15], [-15, -15], [-15, -45], [15, -45], [15, -15], [15, 15], [-15, 15]], 6, { loop: true, need: 'elev' });
   drive(truck('#e9a21f', 'КОРМ', '#f4efe0', '#8a5a10'), [[15, -45], [45, -45], [45, -15], [15, -15], [-15, -15], [-15, -45], [15, -45]], 5.4, { loop: true, need: 'mill' });
   drive(own(), [[45, 15], [45, 45], [15, 45], [-15, 45], [-15, 15], [15, 15], [45, 15]], 5.6, { loop: true, need: 'store' });
-  const car = (c, p, v) => drive(new Kit().car(0, 0, c).mesh(), p, v, loop);
+  const car = (c, p, v) => drive(new Kit().car(0, 0, c).mesh(), p, v, { loop: true, small: true });
   car('#d8402f', [[-45, -15], [-45, 15], [-45, 45], [-15, 45], [-15, 15], [-15, -15], [-45, -15]], 8); car('#f1f1ec', [[15, 45], [45, 45], [45, 15], [45, -15], [15, -15], [15, 15], [15, 45]], 7.6); car('#3f73e6', [[-15, -45], [-45, -45], [-45, -15], [-15, -15], [-15, -45]], 7);
 }
 const send = {
@@ -308,9 +319,9 @@ function frame(t, dt, run) {
   const h = S.t % 24, sunH = Math.sin((h - 5) / 15 * Math.PI) * (h > 5 && h < 20 ? 1 : 0), day = Math.min(1, Math.max(0, sunH * 2.6)), w = S.weather.k, dull = w === 'sun' ? 1 : w === 'cloud' ? .78 : .62;
   dayMul += (day - dayMul) * Math.min(1, dt * 2);
   const a = (h - 12.5) / 15; sun.position.set(-40 - 70 * a, 95, 40 + 50 * a + 20).normalize().multiplyScalar(200);
-  sun.color.copy(NIGHT).lerp(dayMul < .75 ? DUSK : NOON, Math.min(1, dayMul * 1.4)); sun.intensity = (.9 + 2 * dayMul) * dull;
-  sky.intensity = .95 + .75 * dayMul; sky.color.set('#8fa6e6').lerp(_c.set('#e4f1ff'), dayMul); MAT.glow.emissiveIntensity = (1 - dayMul) * 1.3;
-  const s = Sim.season(S); season(s); snow.material.opacity += ((s === 3 ? .8 : 0) - snow.material.opacity) * Math.min(1, dt);
+  sun.color.copy(NIGHT).lerp(dayMul < .75 ? DUSK : NOON, Math.min(1, dayMul * 1.4)); sun.intensity = (.62 + 2.02 * dayMul) * dull;
+  sky.intensity = .62 + 1.08 * dayMul; sky.color.set('#7f97e0').lerp(_c.set('#e4f1ff'), dayMul); MAT.glow.emissiveIntensity = (1 - dayMul) * 1.55; wind.value += ((w === 'rain' ? 2 : w === 'cloud' ? 1.4 : 1) - wind.value) * Math.min(1, dt);
+  const s = Sim.season(S); season(s); snow.material.opacity += ((s === 3 ? .8 : 0) - snow.material.opacity) * Math.min(1, dt); frost.value = snow.material.opacity / .8;
   if (!calm) time.value = t; drawField(); drawHens(t);
   if (run) { moveCars(dt * Math.min(run, 2)); }
   if (!calm) {
@@ -319,10 +330,13 @@ function frame(t, dt, run) {
     clouds.forEach(c => { c.position.x += dt * 1.1; c.position.z -= dt * .5; if (c.position.x > 110) { c.position.x = -110; c.position.z = Math.random() * 180 - 60; } c.material.opacity = (w === 'sun' ? .4 : .75) * (.4 + .6 * dayMul); });
     if (run && S.b.mill && Math.random() < dt * 2.4 && S.grain > 1) puff(-9.2, 14, -64.9, '#eef0f0', 1.7);
     for (let i = smoke.length; i--;) { const p = smoke[i]; p.t += dt * .45; p.m.position.y += dt * 1.8; p.m.position.x += dt * .9; p.m.scale.setScalar(.3 + p.t * p.r); p.m.material.opacity = .55 * (1 - p.t); if (p.t >= 1) { scene.remove(p.m); p.m.material.dispose(); smoke.splice(i, 1); } }
-    rain.visible = w === 'rain' || w === 'snow'; if (rain.visible) { const sn = w === 'snow'; rain.scale.y = sn ? .14 : 1; rain.material.opacity = sn ? .95 : .45; rain.position.y = sn ? 9 : 0; const P = rain.geometry.attributes.position, A = P.array, v = sn ? 38 : 75; for (let i = 0; i < A.length; i += 6) { let y = A[i + 1] - dt * v; if (y < 0) y += 60; A[i + 1] = y; A[i + 4] = y + 1.7; } P.needsUpdate = true; }
+    rain.visible = w === 'rain'; if (rain.visible) { const P = rain.geometry.attributes.position, A = P.array, v = 75; for (let i = 0; i < A.length; i += 6) { let y = A[i + 1] - dt * v; if (y < 0) y += 60; A[i + 1] = y; A[i + 4] = y + 1.7; } P.needsUpdate = true; }
   }
-  for (const id in groups) if (groups[id].scale.y < 1) groups[id].scale.y = Math.min(1, groups[id].scale.y + dt * 1.5);
-  view.zoom += (view.tz - view.zoom) * Math.min(1, dt * 10); aim(); if (frames % (LITE ? 4 : 2) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
+  // нова будівля пружно виростає, після продажу будівля легко підстрибує
+  for (const id in pop) { const q = pop[id], g = groups[id]; q.t += dt; const k = q.big ? 1 - Math.exp(-5.5 * q.t) * Math.cos(11 * q.t) : 1 + Math.exp(-6 * q.t) * Math.sin(16 * q.t) * .09; g.scale.set(2 - k > 1.25 ? 1 : 1 + (1 - k) * .35, Math.max(.02, k), 2 - k > 1.25 ? 1 : 1 + (1 - k) * .35); if (q.t > 1.3) { g.scale.setScalar(1); delete pop[id]; } }
+  if (glide) { pan(vx * dt, vy * dt); const q = Math.exp(-dt * 4.5); vx *= q; vy *= q; if (Math.hypot(vx, vy) < 12) glide = 0; }
+  if (intro > 0) intro -= dt; view.zoom += (view.tz - view.zoom) * Math.min(1, dt * (intro > 0 ? 2.4 : 10)); aim();
+  const hh = base / view.zoom; FX.frame(time.value, dt, { day: dayMul, h, w, season: s, run, x: view.x, z: view.z, hh, hw: hh * W / H, px: H * renderer.getPixelRatio() / (2 * hh) }); if (frames % (LITE ? 4 : 2) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, cam);
   // слабкий пристрій: спершу зменшуємо роздільність, потім тіні
   if (dt > .042) slow++; if (++frames === 120) { if (slow > 80) { const r = renderer.getPixelRatio(); if (r > 1) renderer.setPixelRatio(Math.max(1, r - .5)); else if (sun.castShadow) sun.castShadow = false; } frames = slow = 0; }
 }
@@ -339,6 +353,10 @@ function project(x, y, z) { _v.set(x, y, z).project(cam); return [(_v.x + 1) / 2
 /* точка над дахом будівлі або над серединою вільної ділянки */
 const ROOF = { elev: 9, mill: 13, parent: 6, pump: 6, hatch: 11.5, kill: 9, store: 8.5, vet: 7.5, fuel: 7, lab: 10, gate: 5, field: 2 };
 function labelAt(id) { const p = POS[id]; return project(p.x, id !== 'gate' && !S.b[id] ? 1 : HOUSES.includes(id) ? 6 : ROOF[id], p.z); }
+/* після швидкого руху пальцем карта ще трохи ковзає */
+let lastPan = 0; function drag(dx, dy) { const n = performance.now(), dt = Math.max(8, n - lastPan) / 1000; lastPan = n; glide = 0; if (dt > .12) vx = vy = 0; else { vx += (dx / dt - vx) * .35; vy += (dy / dt - vy) * .35; } pan(dx, dy); }
+function release() { glide = !calm && performance.now() - lastPan < 60 && Math.hypot(vx, vy) > 120 ? 1 : 0; }
+function bounce(id) { if (groups[id] && !pop[id] && !calm) pop[id] = { t: 0 }; }
 function pan(dx, dy) { const u = 2 * base / view.zoom / H, k = DIR.y; const r = -dx * u / 1.41421, f = -dy * u / k / 1.41421; view.x = Sim.clamp(view.x + r + f, -72, 72); view.z = Sim.clamp(view.z - r + f, -72, 72); }
 function zoom(f, x, y) {
   const o = view.tz; view.tz = Sim.clamp(o * f, .8, 4); if (x === undefined) return;
@@ -354,5 +372,5 @@ function mark(id) { ring.visible = !!id; if (id) { const p = POS[id]; ring.posit
 function focus(id, z = 1.7) { const p = POS[id]; view.x = p.x; view.z = p.z; view.tz = Math.max(view.tz, z); }
 function home() { const o = W > 900 ? 3.4 : 0, u = W > 900 ? 5 : 0; view.x = 3 - o - u; view.z = 3 + o - u; view.tz = W > 900 ? .93 : 1; }
 
-window.World = { info: () => renderer.info.render, init, frame, resize, labelAt, project, pan, zoom, pickAt, mark, focus, home, sync, relabel, send, POS, view, setState: s => { S = s; fieldKey = ''; sync(true); } };
+window.World = { info: () => renderer.info.render, init, frame, resize, labelAt, project, pan, drag, release, bounce, zoom, pickAt, mark, focus, home, sync, relabel, send, POS, view, setState: s => { S = s; fieldKey = ''; sync(true); } };
 })();
