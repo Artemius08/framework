@@ -4,7 +4,7 @@ import { h, link, btn, post, api, go, field, modal, toast, onLeave, picture, ric
 import { rank, phrase, ticks } from './arrange.js';
 import { gate, nameField, dataNote, nameKey, siteBase, isLocal, localNote } from './share.js';
 import { learnNames, isPic, isOwn, bare, named } from './pics.js';
-import { airOf, effect } from './stage.js';
+import { airOf, effect, unbroken } from './stage.js';
 import { bgStyle } from './looks.js';
 import { qr } from './qr.js';
 import { CHARS } from './heroes.js';
@@ -104,6 +104,7 @@ export async function host(code) {
       !ask && g.why && h('p', { class: 'l-why' }, picture('💡', 'inline', ''), rich(g.why)),
       !ask && h('ol', { class: 'l-table' }, g.players.slice(0, 5).map((p, i) => h('li', { style: `--i:${i};--w:${Math.round((p.score / Math.max(1, g.players[0].score)) * 100)}%` }, h('i', { class: 'l-place' }, String(placeOf(p, g.players))), h('img', { src: `/game/h-${heroOf(p.id ?? p.name)}.webp`, alt: '' }), h('b', null, p.name), p.gain > 0 && h('span', { class: 'gain' }, `+${p.gain}`), h('span', { class: 'num' }, String(p.score))))),
       bar(quit(), next(ask ? $('Показати відповідь') : g.at + 1 === g.total ? $('Підсумки') : $('Наступне запитання')))].filter(Boolean));
+    const opts = inner.querySelector('.l-opts'); if (opts) unbroken(opts, '.l-opt');
   }, () => inner.replaceChildren(vacant('castle', '⭐', $('Гру завершено'), $('Цієї гри вже немає. Створіть нову зі списку вправ.'), link($('До вправ'), '/activities', 'btn main'))));
   root.append(inner);
   return root;
@@ -141,7 +142,7 @@ export function pad(token) {
     const q = g.question, send = async (v) => { area.inert = true; try { await post(`/live/play/${token}`, { answer: v }); } catch (e) { area.inert = false; toast(e.message); } };
     const typed = () => { const input = h('input', { type: 'text', 'aria-label': $('Ваша відповідь'), placeholder: $('Ваша відповідь'), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: 200 }); return h('form', { class: 'l-type', onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) send(input.value.trim()); } }, input, h('button', { class: 'btn main big' }, $('Відповісти'))); };
     const area = q.options ? h('div', { class: 'l-opts' }, q.options.map((o, k) => h('button', { type: 'button', class: `l-opt ${q.options.some(wordy) ? 'wordy' : ''}`, style: `--tone:${SHAPES[k][0]}`, 'aria-label': o.pics ? o.v : null, onclick: () => send(o.v) }, shape(k), optionBody(o)))) : q.steps ? rank(q, send) : q.ticks ? ticks(q, send) : q.words ? phrase(q, send) : typed();
-    area.classList.add('l-do');
+    area.classList.add('l-do'); if (q.options) unbroken(area, '.l-opt');
     inner.replaceChildren(...[top, askOf(g, timer(g.left, g.seconds, timers)), q.pic && h('div', { class: 'l-pic' }, picture(q.pic)), sceneOf(q.scene), q.letters && partsOf(q), area].filter(Boolean));
     if (!q.options && !q.steps && !q.ticks && !q.words) area.querySelector('input').focus();
   }, over);

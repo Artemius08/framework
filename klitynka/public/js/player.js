@@ -5,7 +5,7 @@ import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
 import { cleanLook, FIELDS } from './looks.js';
 import { playMusic, stopMusic, playAmbience, sfx, isMuted, setMuted } from './audio.js';
-import { stageOf, track, effect, burst, toggleZen, zoom } from './stage.js';
+import { stageOf, track, effect, burst, toggleZen, zoom, unbroken } from './stage.js';
 import { easy, easyTool } from './read.js';
 import { live, strip, has3d } from './game.js';
 import { arcade, dress } from './arcade.js';
@@ -389,6 +389,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
         }))))
           : h('div', { class: 'gaptext' }, view.parts.map((p) => (typeof p === 'string' ? rich(p) : slot(p.gap))));
       field.classList.toggle('armed', !!picked);
+      if (view.type === 'match') unbroken(field, '.p'); else if (isGroups) unbroken(field, 'h3');
       const all = results.size === total;
       // Поки картки розносить герой, назви груп висять над кошиками; наприкінці показуємо, що куди потрапило.
       const away = isGroups && world?.on() && !all; if (isGroups) world?.draw(!!picked, all || dead());

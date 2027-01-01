@@ -7,6 +7,7 @@ import { pilot } from './game.js';
 import { chase } from './chase.js';
 import { road } from './road.js';
 import { rain } from './rain.js';
+import { unbroken } from './stage.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TONES = [['#2368dd', '#1a4fae'], ['#c25a00', '#8a3f00'], ['#157f42', '#0d5c2f'], ['#c92f7d', '#8f1d57'], ['#7040dd', '#4c26a3'], ['#0b7f8e', '#075a66']];
@@ -96,7 +97,8 @@ export function dress(mode, look, buttons, shift = 0) {
  * buttons — готові кнопки з підписами .lab; short — підписи короткі, тож уміщаються просто на кульці.
  * Повертає {el, go}: go(k) показує, як гравець дістається до варіанта, і завершується, коли можна показати відповідь.
  */
-export function arcade(mode, { look, buttons, kid = false, short = false, wordy = false, long = false, bulky = false, broad = false, shift = 0 }) {
+export function arcade(mode, opts) { const game = make(mode, opts); unbroken(game.el, '.aop .lab'); return game; }
+function make(mode, { look, buttons, kid = false, short = false, wordy = false, long = false, bulky = false, broad = false, shift = 0 }) {
   dress(mode, look, buttons, shift);
   const bg = isMine(look.bg) ? 'my' : look.bg;
   const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : broad && buttons.length > 2 ? 'broad' : ''}`;

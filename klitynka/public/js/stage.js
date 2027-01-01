@@ -93,6 +93,33 @@ function fit(root) {
   root.fit = (fresh) => { if (fresh === true) was = ''; apply(); };
 }
 
+/**
+ * Слово на табличці має стояти цілим. Якщо найдовше не вміщається в рядок, літери всіх табличок трохи меншають:
+ * однаково в усіх, щоб жодна відповідь не виділялася.
+ */
+export function unbroken(root, sel) {
+  const range = document.createRange(); let was = 0;
+  const torn = (el) => {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t; (t = walk.nextNode());) for (const m of t.data.matchAll(/[\p{L}\p{M}’'ʼ]{5,}/gu)) {
+      range.setStart(t, m.index); range.setEnd(t, m.index + m[0].length);
+      const [a, ...rest] = range.getClientRects(); if (a && rest.some((b) => b.top > a.top + a.height / 2)) return true;
+    }
+    return false;
+  };
+  const run = () => {
+    if (!root.isConnected || !root.offsetWidth) return;
+    was = root.offsetWidth; const all = [...root.querySelectorAll(sel)]; all.forEach((x) => { x.style.fontSize = x.style.hyphens = ''; });
+    let bad = all.filter(torn); if (!bad.length) return;
+    const size = all.map((x) => parseFloat(getComputedStyle(x).fontSize)), least = Math.min(...size);
+    for (let k = 0.95; k > 0.69 && least * k > 10.4 && bad.length; k -= 0.05) { all.forEach((x, i) => { x.style.fontSize = `${(size[i] * k).toFixed(1)}px`; }); bad = bad.filter(torn); }
+    // Слово задовге навіть для дрібних літер: хай краще буде звичайний розмір і перенос.
+    if (bad.length) all.forEach((x) => { x.style.fontSize = ''; x.style.hyphens = 'auto'; });
+  };
+  new ResizeObserver(() => { if (root.offsetWidth !== was) run(); }).observe(root);
+  document.fonts?.ready.then(run);
+}
+
 // ── Повний екран. Працює і там, де браузер не має такого режиму (iPhone): тоді вправа просто займає все вікно. ──
 const page = document.documentElement;
 const changed = () => { for (const r of document.querySelectorAll('.stage')) r.fit?.(); };
