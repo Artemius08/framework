@@ -45,7 +45,7 @@
   .login-cards .qr,.login-cards .qr svg{flex-basis:98px;width:98px}.login-cards dd{font-size:1rem;letter-spacing:0}.login-cards li{padding:14px}
   @page{margin:14mm}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  body,body.teacher{display:block;background:#fff;padding:0}#top,#toast,.no-print,.skip,#sky{display:none!important}
+  body,body.teacher{display:block;background:#fff;padding:0;min-height:0}#top,#toast,.no-print,.skip,#sky{display:none!important}
   .page.printing{padding:0;max-width:none}.paper{padding:0;margin:0;box-shadow:none}.answers{break-before:page}
 }
 
@@ -81,7 +81,8 @@
 .d-plain,.d-plain .d-name,.d-plain .d-class,.d-plain .d-sign i{color:#000}.d-plain .d-in{inset:3.6cqw;border:.5cqw solid #000;outline:.14cqw solid #000;outline-offset:-1.6cqw;padding-top:9cqw}.d-plain .d-sign{left:10cqw;right:10cqw;bottom:6.4cqw}
 @media(max-width:1100px){.dip-body{grid-template-columns:minmax(0,1fr)}}
 @page dip{size:A4 landscape;margin:0}
-@media print{.dip-body,.dips{display:block}.dip{page:dip;width:297mm;height:209.5mm;aspect-ratio:auto;box-shadow:none;border-radius:0;break-inside:avoid;break-after:page}.dip:last-child{break-after:auto}}
+/* Альбомний аркуш задано всій сторінці, а не окремій грамоті: інакше Firefox кладе першу грамоту на книжковий аркуш і зменшує всі. */
+@media print{body:has(.dip){page:dip}.dip-body,.dips{display:block}.dip{width:100%;aspect-ratio:297/209.5;box-shadow:none;border-radius:0;break-inside:avoid;break-after:page}.dip:last-child{break-after:auto}}
 .p-said li{padding:4px 0;line-height:1.4}
 
 .p-ranks{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:7px}.p-ranks li{display:flex;align-items:center;gap:12px}.p-ranks .p-box{width:28px;height:28px;flex:none}
