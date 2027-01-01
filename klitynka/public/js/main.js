@@ -98,7 +98,7 @@ async function render() {
   setScale(user?.scale ?? (lang() === 'uk' ? '12' : '100'));
   document.querySelectorAll('dialog').forEach((d) => d.close());
   // Швидкий перехід минає без знаків, а повільний показує смужку вгорі: людина знає, що сторінка вже відкривається.
-  const signs = [setTimeout(() => { main.setAttribute('aria-busy', 'true'); document.body.classList.add('wait'); }, 260), setTimeout(() => toast($('Інтернет повільний, сторінка ще відкривається…')), 9000)];
+  const signs = [setTimeout(() => { if (alive()) { main.setAttribute('aria-busy', 'true'); document.body.classList.add('wait'); } }, 260), setTimeout(() => alive() && toast($('Інтернет повільний, сторінка ще відкривається…')), 9000)];
   const ready = () => { signs.forEach(clearTimeout); if (alive()) { main.removeAttribute('aria-busy'); document.body.classList.remove('wait'); } };
   let view;
   try {

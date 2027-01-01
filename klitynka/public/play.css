@@ -654,6 +654,7 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 .pt.wordy .pt-pot.pt-pot b{font-size:clamp(.84rem,1.2vw,1.05rem);padding-inline:9px}
 /* Чотири банки в ряд на телефоні: слово на кшталт «комахи» лишається цілим. */
 @container (max-width:700px){.pt.n4:not(.wordy) .pt-pot b{padding-inline:4px;font-size:clamp(.8rem,4.5cqw,1.05rem)}.pt.pt.mid .pt-pots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (min-width:701px){.pt.wordy:not(.n2,.n4) .pt-pots{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
 @media(max-width:480px){.page.page.slim:has(.stage)>.head h1{font-size:.92rem;line-height:1.25}}
 /* Відповіді у світі: таблички висять над дверима, тож кнопки лишаються справжніми кнопками. */
 .stage.gated.gated.w3-soon{padding-bottom:clamp(270px,47vh,560px)}.zen .stage.stage.gated.w3-soon{padding-bottom:clamp(250px,50dvh,620px)}.stage.gated{align-content:start}

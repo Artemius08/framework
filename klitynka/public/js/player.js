@@ -65,6 +65,10 @@ export function player(view, { check, finish, hint = null, left = null, answered
 
   // ── Ігрові режими: життя, бали й серії, час на запитання ──
   const game = { points: 0, streak: 0, best: 0, lives: look.lives === 'none' ? null : Math.max(0, Number(look.lives) - answered.filter((a) => a.correct === false).length) };
+  // Після оновлення сторінки бали й серія лишаються: точні з пам’яті вкладки, а без неї пораховані з відповідей.
+  const pouch = `klitynka-pts${location.pathname}`; let kept = null; try { kept = answered.length ? JSON.parse(sessionStorage.getItem(pouch)) : null; } catch {}
+  if (kept?.[0] === answered.length) [, game.points, game.streak, game.best] = kept;
+  else for (const a of answered) { if (a.correct) { game.streak++; game.points += 100 + Math.min(5, game.streak - 1) * 20; game.best = Math.max(game.best, game.streak); } else if (a.correct === false) game.streak = 0; }
   const scored = look.points === 'on', perItem = look.timer === 'none' ? 0 : Number(look.timer) * 1000;
   const hearts = h('span', { class: 'hearts', role: 'img' }), purse = h('span', { class: 'purse', 'aria-live': 'polite' }), ring = h('span', { class: 'ring', hidden: true, role: 'timer' }, h('b')), flame = h('span', { class: 'streak flame', hidden: true, 'aria-live': 'polite' });
   const drawGame = () => {
@@ -93,7 +97,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       const share = Math.max(0, 1 - (performance.now() - since) / (perItem || 15000));
       game.points += 100 + Math.round(share * 10) * 10 + Math.min(5, game.streak - 1) * 20;
     } else { game.streak = 0; if (game.lives !== null) game.lives = Math.max(0, game.lives - 1); }
-    since = performance.now(); drawGame();
+    since = performance.now(); drawGame(); try { sessionStorage.setItem(pouch, JSON.stringify([results.size, game.points, game.streak, game.best])); } catch {}
   };
   const dead = () => game.lives === 0;
 
@@ -284,7 +288,7 @@ export function player(view, { check, finish, hint = null, left = null, answered
       return h('button', { class: play ? 'aop' : `opt ${o.pics ? 'many' : ''}`, type: 'button', style: !play && view.kid && !o.pics && !drawn(o) ? `--w:${Math.max(...words(o).split(/\s+/).map((w) => [...w].length))}` : null, 'aria-label': o.pics ? o.v : null, onclick: () => choose(o, n) }, play ? h('span', { class: `lab ${o.pics ? 'many' : ''}` }, face) : face);
     });
     const size = (o) => (drawn(o) ? 0 : o.pics ? 99 : words(o).length + (hasOwn(o.v) ? 4 : 0));
-    if (play) game = arcade(look.pick, { look, buttons, kid: view.kid, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), bulky: !view.kid && opts.some((o) => size(o) && size(o) < 99 && words(o).split(/[\s-]+/).some((w) => w.length > 9)), long: opts.some((o) => !o.pics && size(o) > 48) });
+    if (play) game = arcade(look.pick, { look, buttons, kid: view.kid, shift: item.i, short: opts.every((o) => size(o) <= 5), wordy: opts.some((o) => !o.pics && size(o) > 16), bulky: !view.kid && opts.some((o) => size(o) && size(o) < 99 && words(o).split(/[\s-]+/).some((w) => w.length > 9)), broad: !view.kid && opts.some((o) => size(o) < 99 && words(o).split(/[\s-]+/).some((w) => w.length > 7)), long: opts.some((o) => !o.pics && size(o) > 48) });
     const el = game?.el ?? h('div', { class: `opts ${opts.length === 4 ? 'four' : ''} ${!view.kid && opts.some((o) => isPic(o.v) || hasOwn(o.v)) ? 'pictured' : ''}` }, buttons);
     el.drop = (gone) => buttons.forEach((b, k) => { if (gone.includes(opts[k].v)) { b.disabled = true; b.classList.add('gone-opt'); } });
     el.lock = (r) => buttons.forEach((b, k) => { b.disabled = true; if (opts[k].v === r.answer) b.classList.add('y'); });

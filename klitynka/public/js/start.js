@@ -39,7 +39,7 @@ async function door(a) {
   const seen = h('div', { class: 'seen', role: 'status' }), list = h('ul', { class: 'came' });
   const show = ({ opened, done, names }) => {
     seen.replaceChildren(...(opened ? [picture(done ? '🎉' : '👏', '', ''), h('p', null, h('b', null, $`Відкрили: ${opened}. Завершили: ${done}`), h('span', null, done ? $('Результати й помилки кожного вже зібрано.') : $('Перші учні вже працюють. Результат з’явиться, щойно хтось дійде до кінця.')))]
-      : [h('i', { class: 'wait', 'aria-hidden': 'true' }), h('p', null, h('b', null, $('Чекаємо на першого учня')), h('span', null, $('Щойно хтось відкриє вправу, ви побачите це тут.')))]));
+      : [h('i', { class: 'wait-dot', 'aria-hidden': 'true' }), h('p', null, h('b', null, $('Чекаємо на першого учня')), h('span', null, $('Щойно хтось відкриє вправу, ви побачите це тут.')))]));
     list.replaceChildren(...names.map((x) => h('li', { class: x.done ? 'done' : '' }, x.name, x.done && h('b', { class: 'num' }, $`${x.score} з ${x.max}`))));
   };
   show(a);
