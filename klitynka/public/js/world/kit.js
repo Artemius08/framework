@@ -130,6 +130,7 @@ export const MAT = {
   weed: patch(base(), 'weed', '#ifdef USE_INSTANCING\nfloat ph=time*1.3+instanceMatrix[3].x;transformed.x+=sin(ph+transformed.y*1.8)*.16*transformed.y;\n#endif'),
   spin: patch(base({ roughness: 0.2, metalness: 0.35, emissive: '#ff9d00', emissiveIntensity: 0.42 }), 'spin', '#ifdef USE_INSTANCING\nfloat a=time*2.6+instanceMatrix[3].x*.7;float cs=cos(a),sn=sin(a);transformed.xz=mat2(cs,-sn,sn,cs)*transformed.xz;transformed.y+=sin(time*2.4+instanceMatrix[3].x)*.07;\n#endif'),
 };
+// Візерунок беремо один раз навскоси: так він лягає на грані з усіх боків без шва.
 // ── Фактура: один маленький візерунок на всі поверхні. R — плями, G — тріщини, B — зерно. ──
 let GRAIN = null;
 export function grain() {
@@ -144,21 +145,21 @@ export function grain() {
     a.set([n * 250, Math.min(1, (d2 - d1) * 3.2) * 255, (0.6 * noise(u * 64, v * 64, 64, 11) + 0.4 * noise(u * 128, v * 128, 128, 12)) * 255, 255], (y * N + x) * 4);
   }
   const cv = document.createElement('canvas'); cv.width = cv.height = N; cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(a.buffer), N, N), 0, 0);
-  GRAIN = new T.CanvasTexture(cv); GRAIN.wrapS = GRAIN.wrapT = 1000; /* RepeatWrapping */ GRAIN.flipY = false; GRAIN.anisotropy = 4; return GRAIN;
+  GRAIN = new T.CanvasTexture(cv); GRAIN.wrapS = GRAIN.wrapT = 1000; /* RepeatWrapping */ GRAIN.flipY = false; return GRAIN;
 }
 export const grainU = { get value() { return grain(); } };
 /** Нахиляє нормаль за висотою h: світло й тінь самі лягають у заглибини. */
 export const BUMP = 'vec3 bumpy(vec3 n,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),p=cross(b,n),q=cross(n,a);float d=dot(a,p);return normalize(abs(d)*n-sign(d)*(dFdx(h)*p+dFdy(h)*q));}';
 /** kind: 1 — дошки за будь-якого кольору, 0 — камінь і дерево розпізнаються за кольором, 2 — листя. */
 const coarse = (m, kind) => { const f = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s) => { f(s); s.uniforms.gr = grainU;
-  s.vertexShader = `varying vec3 vS,vO;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=position;vO=normal;');
-  s.fragmentShader = `varying vec3 vS,vO;uniform sampler2D gr;float hi;\n${s.fragmentShader}`.replace('void main() {', `${BUMP}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
-    vec3 w3=pow(abs(vO),vec3(4.));w3/=w3.x+w3.y+w3.z;vec3 cc=diffuseColor.rgb;float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sa=(mx-mn)/max(mx,.001);
-    ${kind === 2 ? `float lf=step(cc.r,cc.g)*step(cc.b,cc.g);vec3 q=vS*1.9+vS.yzx*.35;vec4 x=texture2D(gr,q.zy)*w3.x+texture2D(gr,q.xz)*w3.y+texture2D(gr,q.xy)*w3.z;float lg=smoothstep(.0,.9,x.g)*.6+x.r*.5+x.b*.3;hi=lf*lg*.03;diffuseColor.rgb*=mix(1.,.52+.62*lg,lf);` : `
+  s.vertexShader = `varying vec3 vS;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=position;');
+  s.fragmentShader = `varying vec3 vS;uniform sampler2D gr;float hi;\n${s.fragmentShader}`.replace('void main() {', `${BUMP}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
+    vec3 cc=diffuseColor.rgb;float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sa=(mx-mn)/max(mx,.001);
+    ${kind === 2 ? `float lf=step(cc.r,cc.g)*step(cc.b,cc.g);vec3 q=vS*1.9+vS.yzx*.35;vec4 x=texture2D(gr,q.xy+q.z*vec2(.83,.71));float lg=smoothstep(.0,.9,x.g)*.6+x.r*.5+x.b*.3;hi=lf*lg*.03;diffuseColor.rgb*=mix(1.,.52+.62*lg,lf);` : `
     float wd=${kind === 1 ? '1.' : 'step(cc.g,cc.r)*step(cc.b,cc.g)*smoothstep(.5,.62,sa)*(1.-smoothstep(.925,.95,sa))*smoothstep(.2,.27,cc.g/max(cc.r,.001))*(1.-smoothstep(.72,.85,cc.r))'};
     float st=(1.-wd)*max(1.-smoothstep(.4,.55,sa),step(cc.r,cc.b)*step(cc.g,cc.b)*(1.-smoothstep(.7,.9,cc.b)));
-    vec3 q=vS*.62;vec4 x=texture2D(gr,q.zy)*w3.x+texture2D(gr,q.xz)*w3.y+texture2D(gr,q.xy)*w3.z;
-    vec2 gq=vec2(vS.x+vS.z*.8,vS.y);float g1=texture2D(gr,gq*vec2(1.5,.09)).r,g2=texture2D(gr,gq*vec2(.55,.05)+.3).r,wl=abs(fract(g2*7.)*2.-1.);
+    ${kind === 1 ? 'vec4 x=vec4(.5);' : 'vec3 q=vS*.62;vec4 x=texture2D(gr,q.xy+q.z*vec2(.83,.71));'}
+    vec2 gq=vec2(vS.x+vS.z*.8,vS.y);float g1=texture2D(gr,gq*vec2(1.5,.09)).r,g2=${kind === 1 ? 'texture2D(gr,gq*vec2(.55,.05)+.3).r' : 'g1'},wl=abs(fract(g2*7.)*2.-1.);
     hi=wd*(g1*.05+wl*.008)+st*(x.r*.075+x.b*.008+x.g*.014)+(1.-wd-st)*x.b*.004;
     diffuseColor.rgb*=wd*(.56+.62*g1+.2*wl)+st*(.52+.72*x.r+.16*x.g+.1*x.b)+(1.-wd-st)*(.95+.1*x.b);`}`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpy(normal,hi);');
 }; m.customProgramCacheKey = () => `${key}+${kind}`; return m; };
