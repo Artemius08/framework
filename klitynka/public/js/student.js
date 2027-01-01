@@ -65,7 +65,7 @@ export async function play(id, alive) {
   if (a.waiting) { root.append(savedNote()); return root; }
   if (a.note) root.append(said(a.note));
   root.append(player(a, {
-    left: a.left, answered: a.answered,
+    left: a.left, answered: a.answered, fresh: async () => { const now = await get(at); return now.state === 'open' ? now.left : 0; },
     check: (item, answer) => sendAnswer(at, item, answer),
     hint: (item, options) => post(`/my/attempts/${id}/hint`, { item, options }),
     finish: async (_, game) => { const sent = await sendFinish(at); justDone = { id, game }; if (alive()) { if (sent) refresh(); else root.replaceChildren(link($('До завдань'), '/', 'back'), savedNote()); } },

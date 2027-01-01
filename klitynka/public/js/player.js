@@ -44,7 +44,7 @@ export function gateOf(view, look) {
  * finish(results, game) викликається один раз, game — бали й серія, якщо їх увімкнено.
  * Однаково працює для демо, перегляду вчителем і спроби учня.
  */
-export function player(view, { check, finish, hint = null, left = null, answered = [], finishLabel = $('Показати результат'), quiet = false, host = null }) {
+export function player(view, { check, finish, hint = null, left = null, fresh = null, answered = [], finishLabel = $('Показати результат'), quiet = false, host = null }) {
   learnNames(view.names); learnVoices(view.voices);
   // Завдання, репліки й назви картинок звучать мовою вправи, кнопки лишаються мовою сайту.
   let tongue = view.lang ?? 'uk'; picsSpeak(tongue);
@@ -198,13 +198,16 @@ export function player(view, { check, finish, hint = null, left = null, answered
 
   let tick;
   if (left !== null) {
-    const until = performance.now() + left;
+    const began = performance.now(); let until = began + left;
     const step = () => {
-      if (!root.isConnected && performance.now() > until - left + 2000) return clearInterval(tick);
+      if (!root.isConnected && performance.now() > began + 2000) { clearInterval(tick); document.removeEventListener('visibilitychange', woke); return; }
       const ms = until - performance.now();
       timeEl.textContent = ms < 36e5 ? $`Залишилося ${clock(ms)}` : '';
       if (ms <= 0) end();
     };
+    // Поки телефон спить, його годинник стоїть, а час завдання минає. Після пробудження питаємо залишок у сервера.
+    const woke = async () => { if (document.hidden || over || !fresh) return; const ms = await fresh().catch(() => null); if (ms !== null && !over) { until = performance.now() + ms; step(); } };
+    document.addEventListener('visibilitychange', woke);
     tick = setInterval(step, 500); step();
   }
 
