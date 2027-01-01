@@ -295,3 +295,5 @@
 @container (min-width:561px) and (max-width:860px){.arc.a-plane:is(.broad,.bulky):not(.long){grid-template-columns:150px minmax(0,1fr)}.arc.a-plane:is(.broad,.bulky):not(.long) .aop{padding-inline:14px}}
 /* Найвужчі телефони: номер і поля таблички менші, тож «Неправда» й «Кобилянська» не розриваються. */
 @container (max-width:330px){.arc .aop .lab.lab{padding-inline:7px;gap:5px}.arc .aop kbd{width:22px;height:22px;line-height:22px;font-size:.8rem;border-radius:7px}.a-field.bulky:not(.still) .aop{max-width:58%}.arc.a-claw.n2{padding-inline:6px}.arc.a-claw .aop .lab.lab{padding-inline:4px;letter-spacing:-.01em}.arc.wordy.n3:not(.long) .aop .lab{font-size:.84rem}.arc.a-goal:is(.n2,.broad) .aop .lab{font-size:.88rem}.arc.n3:is(.broad,.bulky):not(.long,.a-plane){--w:calc(50% - 10px)}}
+/* Висока контрастність Windows: картки й кошики мають рамку, значки на кнопках видно */
+@media(forced-colors:active){.stage :is(.opt,.tile,.lab,.face,.slots .p,.slot,.basket,.group,.l-opt,.pt-pot b){outline:2px solid CanvasText;outline-offset:-2px}.stage .tool svg,.stage .btn svg{color:ButtonText;stroke:currentColor}.tool svg [fill]:not([fill=none]){fill:ButtonText}}

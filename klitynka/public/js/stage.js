@@ -76,7 +76,7 @@ function fit(root) {
     const st = getComputedStyle(root);
     const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : room) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
     // Поле, де ловлять і збивають відповіді, саме росте на все вільне місце. Після відповіді воно вже не змінюється: лишаємо запас на «Далі».
-    const field = !live && paper.querySelector('.f-field');
+    const field = !live && paper.querySelector('.a-field:not(.still) .f-field');
     if (field) {
       const z = w < 620 ? 1 : Math.min(1.5, Math.max(flat ? 0.6 : 0.85, Math.min(H / 640, w / 900))), kin = [...(field.closest('.enter') ?? field).parentElement.parentElement.querySelectorAll('.fb')].reduce((a, x) => a + x.offsetHeight, 0);
       paper.style.zoom = String(Math.floor(z * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); size(paper, w < 620 ? 0 : Math.min(1240, Math.floor(w / z)));
