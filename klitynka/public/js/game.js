@@ -46,7 +46,9 @@ function screen(T, low) {
 function size() {
   const b = home?.box; if (!b || !world) return;
   const w = b.clientWidth, hh = b.clientHeight; if (!w || !hh) return;
-  gl.r.setPixelRatio(world.low ? 1 : Math.min(devicePixelRatio, 1.75)); gl.r.setSize(w, hh, false); gl.post?.size(w, hh);
+  gl.r.setPixelRatio(world.low ? 1 : Math.min(devicePixelRatio, 1.75));
+  // Розмір точний, а не «100%»: старіші Safari рахують відсоток без відступів сцени, і на повному екрані світ сплющувався.
+  gl.r.setSize(w, hh); gl.post?.size(w, hh);
   world.resize(w, hh, Math.max(96, (parseFloat(getComputedStyle(b).paddingBottom) || 200) - 14));
 }
 function play() {

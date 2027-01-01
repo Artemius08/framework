@@ -18,7 +18,7 @@
 
 /* Уся сцена на екрані: вправа по центру, решта сторінки під нею */
 .zen body{overflow:hidden}
-.zen .stage,.zen .live .stage,.zen .demo .stage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;margin:0;display:grid;overflow:auto;padding:clamp(12px,4.4vh,60px) clamp(10px,3vw,60px)}
+.zen .stage,.zen .live .stage,.zen .demo .stage{position:fixed;inset:0;z-index:50;border-radius:0;min-height:0;margin:0;display:grid;overflow:auto;padding:clamp(12px,4.4dvh,60px) clamp(10px,3vw,60px)}
 .zen .book{min-height:340px}
 .zen .stage .air{position:fixed}
 .zen .maker aside,.zen .worldview,.zen .demo{z-index:50;overflow:visible}
@@ -109,7 +109,7 @@ button.l-opt{cursor:pointer;box-shadow:0 6px 0 #0003}button.l-opt:active{transla
 /* Гра: живий 3D-світ за карткою */
 .w3-canvas{position:absolute;inset:0;width:100%;height:100%;z-index:0;border-radius:inherit;animation:w3in .7s ease-out}@keyframes w3in{from{opacity:0}}
 .stage.w3-soon{padding-bottom:clamp(120px,24vh,230px)}.stage.w3>.air,.worldview.w3>div>.air{display:none}
-.zen .stage.w3-soon{padding-bottom:clamp(120px,25vh,280px)}
+.zen .stage.w3-soon{padding-bottom:clamp(120px,25dvh,280px)}
 .stage.w3-soon .book{background:#fff}.stage.w3-soon{min-height:max(420px,calc(100vh - 226px))}
 @media(max-width:620px){.stage.w3-soon{min-height:calc(100dvh - 300px);padding-bottom:132px}.stage.w3-soon .book{min-height:0;padding-bottom:18px}}
 .place{font-weight:800;background:var(--sun);border-radius:999px;padding:6px 14px;white-space:nowrap}
@@ -261,7 +261,7 @@ button.l-opt{cursor:pointer;box-shadow:0 6px 0 #0003}button.l-opt:active{transla
 @media(max-width:640px){.airy .opts.four{grid-template-columns:1fr}.kid.airy .opts.four{grid-template-columns:repeat(2,minmax(0,150px))}.airy .askrow{border-radius:30px;padding-right:18px}.airy .q{padding:8px 16px;margin-bottom:12px}.kid.airy .opt{min-height:100px}.airy .gaptext,.airy .crossbox,.airy .searchbox,.airy .linkbox{padding:14px}.airy .scene .shadow{font-size:104px}}
 /* Лічильник і кнопки в кутах, як у грі */
 .hud{--lift:0 5px 0 #14204a30,0 10px 24px #14204a26;position:absolute;z-index:3;top:clamp(10px,1.8vw,22px);left:clamp(10px,1.8vw,26px);right:clamp(10px,1.8vw,26px);pointer-events:none}.hud .pbar{margin:0;flex-wrap:nowrap;align-items:flex-start}.hud .pbar>*{pointer-events:auto}.hud .track-way{flex:0 1 640px;margin:0 auto}
-.stage:has(>.hud){padding-top:clamp(66px,5.4vw,84px)}.zen .stage:has(>.hud){padding-top:clamp(66px,9vh,96px)}
+.stage:has(>.hud){padding-top:clamp(66px,5.4vw,84px)}.zen .stage:has(>.hud){padding-top:clamp(66px,9dvh,96px)}
 @media(min-width:1800px){.zen .hud{zoom:1.4}}
 .airy .btn.quiet{background:#fff;border-radius:14px}.airy .linkbox{max-width:480px;background:#ffffffc9}.airy .flashcard{width:min(100%,460px);height:240px}.airy .flashcard span{border-color:#fff;box-shadow:var(--lift)}.airy .flashcard .f2{border-color:var(--pen)}
 /* Коли місця для клітинок мало, замість них лічильник «3 з 20» */
@@ -644,7 +644,7 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 .lab .photo{height:74px}.l-q h1 .photo{height:auto;max-height:34vh}.l-opt .photo{height:clamp(70px,13vh,150px)}.l-right .photo,.l-msg .photo{height:clamp(90px,20vh,220px)}.wt-ask .photo{height:3.6em}
 
 /* На весь екран завдання важливіше за краєвид: герой лишається видимим, а поле стає більшим. */
-.zen .stage.stage.w3-soon{padding-bottom:clamp(84px,17vh,230px)}.zen .stage.stage.stage:has(.f-field){padding-bottom:18px}
+.zen .stage.stage.w3-soon{padding-bottom:clamp(84px,17dvh,230px)}.zen .stage.stage.stage:has(.f-field){padding-bottom:18px}
 .opt>.photo,.opt>span:has(>.photo){min-width:0;flex:0 1 auto}.opt>span>.photo{max-width:100%}
 .pictured .opts .opt:has(>kbd)>.pic,.pictured .opt.opt:has(>kbd)>.pic{max-width:calc(100% - 56px);object-fit:contain}
 .pickscroll{max-height:min(420px,calc(100dvh - 400px))!important}
@@ -654,7 +654,7 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 .pt.wordy .pt-pot.pt-pot b{font-size:clamp(.84rem,1.2vw,1.05rem);padding-inline:9px}
 @media(max-width:480px){.page.page.slim:has(.stage)>.head h1{font-size:.92rem;line-height:1.25}}
 /* Відповіді у світі: таблички висять над дверима, тож кнопки лишаються справжніми кнопками. */
-.stage.gated.gated.w3-soon{padding-bottom:clamp(270px,47vh,560px)}.zen .stage.stage.gated.w3-soon{padding-bottom:clamp(250px,50vh,620px)}.stage.gated{align-content:start}
+.stage.gated.gated.w3-soon{padding-bottom:clamp(270px,47vh,560px)}.zen .stage.stage.gated.w3-soon{padding-bottom:clamp(250px,50dvh,620px)}.stage.gated{align-content:start}
 .gates{position:absolute;inset:0;z-index:2;overflow:hidden;border-radius:inherit;pointer-events:none;visibility:hidden}.gates.up{visibility:visible}
 .gates.gates .opts{position:absolute;inset:0;display:block}
 .gates.gates.gates .opt{position:absolute;left:0;top:0;width:max-content;max-width:min(var(--slot,46vw),300px);min-width:64px;min-height:46px;margin:0;padding:8px 16px 8px 10px;gap:10px;display:flex;align-items:center;justify-content:center;border-radius:14px;background:#fffdf6;color:var(--ink);font-size:1.02rem;line-height:1.2;font-weight:650;text-align:left;text-shadow:none;box-shadow:inset 0 0 0 3px var(--tone),0 5px 0 var(--dk),0 12px 18px #0b153a40;pointer-events:auto;translate:none;transition:box-shadow .12s,background .12s;animation:none;opacity:1;filter:none}
