@@ -3,7 +3,7 @@
 (function () {
 'use strict';
 const T = THREE, geo = {}, tex = {}, wait = {}, tries = {}, bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const NAMES = ['house', 'store', 'kill'], SMALL = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+const NAMES = ['house', 'store', 'kill', 'elev', 'mill', 'parent', 'pump', 'hatch', 'vet', 'fuel', 'lab', 'gate'], SMALL = matchMedia('(max-width: 900px), (pointer: coarse)').matches;
 function fetchJs(key) {
   if (wait[key] || tries[key] > 2) return; wait[key] = true; tries[key] = (tries[key] || 0) + 1;
   const s = document.createElement('script'); s.src = `assets/${key}.js`; s.onload = () => s.remove(); s.onerror = () => { s.remove(); setTimeout(() => { wait[key] = false; }, 1500); }; document.head.append(s);
@@ -11,7 +11,7 @@ function fetchJs(key) {
 window.Assets = {
   add(name, d) {
     const p = new Int16Array(bytes(d.p).buffer), n = new Int8Array(bytes(d.n).buffer), u = new Uint16Array(bytes(d.u).buffer), i = new (d.big ? Uint32Array : Uint16Array)(bytes(d.i).buffer), P = new Float32Array(p.length), U = new Float32Array(u.length);
-    for (let k = 0; k < p.length; k++) P[k] = p[k] / 2000; for (let k = 0; k < u.length; k += 2) { U[k] = u[k] / 65535; U[k + 1] = 1 - u[k + 1] / 65535; }
+    for (let k = 0; k < p.length; k++) P[k] = p[k] / (d.s || 2000); for (let k = 0; k < u.length; k += 2) { U[k] = u[k] / 65535; U[k + 1] = 1 - u[k + 1] / 65535; }
     geo[name] = { position: new T.BufferAttribute(P, 3), normal: new T.BufferAttribute(n, 3, true), uv: new T.BufferAttribute(U, 2), index: i, groups: d.g, glass: d.glass, lv: {} };
   },
   tex(key, b64) {
@@ -24,6 +24,8 @@ window.Assets = {
     }).catch(e => { console.warn(key, e); tries[key] = 9; });
   },
   has: name => NAMES.includes(name),
+  /* чи варто вантажити рівень l заздалегідь: контора має один рівень, а телефону бережемо пам'ять і трафік */
+  ahead: (name, l) => !SMALL && name !== 'gate' && l <= 5,
   failed: (name, l) => tries[name] > 2 && !geo[name] || tries[`${name}-${l}`] > 2 && !tex[`${name}-${l}`],
   /* модель рівня l або null, якщо вона ще вантажиться */
   get(name, l) {

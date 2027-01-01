@@ -362,6 +362,18 @@ label.reset = () => { for (const k in texCache) delete texCache[k]; };
 const TOP = {
   house(k, l, id) { k.sign('№' + (HOUSES.indexOf(id) + 1), 1.6, .9, 9.27, 3.62, -.3, 'x', { color: '#24508c' }); },
   store(k) { k.sign(HOLDING.toUpperCase(), 9.2, 2, -5, 7.45, 1.48, 'z', { hen: '#e9a21f', color: '#24508c' }); k.sign('', 3, 3, 6.6, 3.3, -8, 'x', { hen: '#24508c' }); k.lamp(-11.6, 7.6).lamp(11.7, 4.4); },
+  elev(k) { k.sign('', 2.7, 2.7, -5.02, 12.3, -5.9, 'x', { hen: '#e9a21f' }); k.lamp(-2.2, 8.4).lamp(4.5, 11.2); },
+  mill(k) { k.sign('', 3.3, 3.3, 2.12, 8.8, 0, 'x', { leaf: 1, color: '#3f9a3a' }).sign('КОРМ', 5, 1.6, 2.19, 5.5, 0, 'x', { color: '#3f9a3a' }); k.lamp(3.2, 9.4).lamp(-6.6, 10.6); },
+  parent(k) { k.lamp(10.9, 3.2).lamp(-11, -.8); },
+  pump(k) { k.sign('НАСОСНА', 2.8, .6, -4, 5.1, -.72, 'z', { color: '#fff' }); k.lamp(8.4, 5.6).lamp(-5.4, 5.4); },
+  hatch(k) { k.sign('ІНКУБАТОР', 8.4, 1.25, -3.6, 5.8, 2.36, 'z', { color: '#fff' }); k.car(3.6, 9.4, '#f4c430', true).car(-1.2, 9.4, '#f7f7f4', true).lamp(8.2, 2).lamp(-5.6, 4.2); },
+  vet(k) {
+    k.sign('', 2.9, 2.9, 4.33, 3.35, -.9, 'x', { cross: 1 }).lamp(-4.9, 7.4).lamp(10.6, 7.6);
+    k.box(3.2, 1.7, 1.7, 7, .55, 5, '#fff').box(1.2, 1, 1.6, 9.1, .55, 5, '#fff').glass(.5, .7, 1.5, 9, 1.5, 5).box(4.5, .3, 1.74, 7.7, 1.05, 5, '#e03131').box(.5, .24, .9, 8.2, 2.25, 5, '#4c8dff'); for (const x of [6.2, 8.9]) for (const z of [4.2, 5.8]) k.add(new T.CylinderGeometry(.38, .38, .24, 12), x, .5, z, '#20262a', Math.PI / 2);
+  },
+  fuel(k) { k.sign('ПАЛЬНЕ', 4, .84, 6.8, 4.88, 0, 'x', { color: '#fff' }).sign('ПАЛЬНЕ', 2.5, .9, 9.6, 6.55, 7.34, 'z', { color: '#fff' }).sign('КРАМНИЦЯ', 4.2, .6, -5.82, 3.62, -7.2, 'x', { color: '#fff' }); k.car(-3.4, .1, '#2c78b8').car(1.6, 7.4, '#e8e2d2').lamp(-10.8, 7.4).lamp(6.2, 10.6); },
+  lab(k) { k.lamp(1.2, 5).lamp(10.8, 4.6); },
+  gate(k) { k.sign('КПП', 2, .7, 1.2, 4.04, 2.74, 'z', { color: '#fff' }); },
   kill(k) { k.sign('', 3.1, 3.1, 4.72, 5, -2.2, 'x', { hen: '#c0402d' }); k.sign('ВІДВАНТАЖЕННЯ', 6.4, .55, .4, 4.33, 5.98, 'z', { color: '#fff' }); k.car(-.4, 10.4, '#f7f7f4').lamp(-3.6, 8.2).lamp(11.6, 10.8); }
 };
 window.Models = { frost, wind, Kit, MAT, MAKE, TOP, label, water, time };

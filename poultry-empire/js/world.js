@@ -59,7 +59,7 @@ function sync(quiet) {
   }
   if (warm) {   // наступний рівень вантажимо заздалегідь, щоб покращення з'являлося одразу
     const need = new Set(); let ready = true;
-    for (const id in lvls) { const name = HOUSES.includes(id) ? 'house' : id; if (!Assets.has(name)) continue; const l = Math.max(0, lvls[id]); if (l) need.add(`${name}-${l}`); if (l < 5 && lvls[id] >= 0) { need.add(`${name}-${l + 1}`); if (!Assets.failed(name, l + 1) && !Assets.get(name, l + 1)) ready = false; } }
+    for (const id in lvls) { const name = HOUSES.includes(id) ? 'house' : id; if (!Assets.has(name)) continue; const l = Math.max(0, lvls[id]); if (l) need.add(`${name}-${l}`); if (Assets.ahead(name, l + 1) && lvls[id] >= 0) { need.add(`${name}-${l + 1}`); if (!Assets.failed(name, l + 1) && !Assets.get(name, l + 1)) ready = false; } }
     if (ready) { Assets.keep(need); warm = false; }
   }
   const on = S.b.field > 0; soilMesh.visible = tiles.visible = combine.visible = on; fieldLot.visible = !on;
