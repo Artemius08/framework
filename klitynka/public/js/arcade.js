@@ -13,7 +13,9 @@ const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const TONES = [['#2368dd', '#1a4fae'], ['#c25a00', '#8a3f00'], ['#157f42', '#0d5c2f'], ['#c92f7d', '#8f1d57'], ['#7040dd', '#4c26a3'], ['#0b7f8e', '#075a66']];
 const FRIENDS = ['bunny', 'penguin', 'cat', 'owl', 'unicorn', 'lion', 'turtle', 'frog', 'koala', 'fox', 'panda', 'hedgehog', 'dino', 'monkey', 'bear', 'elephant', 'robot', 'dragon', 'bee', 'alien', 'kozak', 'kozachka'];
 const HOLES = { winter: 'winter', space: 'space', sea: 'sea', autumn: 'autumn', rainbow: 'rainbow', desert: 'desert', candy: 'candy', city: 'city' };
-const img = (n, cls = '') => h('img', { src: `/game/${n}.webp`, alt: '', class: cls, draggable: 'false', fetchpriority: 'high' });
+/** Розміри малюнків біля варіантів: місце для них готове ще до завантаження, тож на повільному інтернеті кнопки не тікають з-під пальця. */
+const SIZE = { balloon: [200, 240], fish: [260, 200], hole: [308, 140], chest: [231, 210], cloud: [340, 200], target: [190, 190], egg: [180, 200], rock: [209, 190], potion: [176, 220], porch: [181, 210], caps: [190, 190], food: [170, 170], hoop: [231, 210], lily: [278, 150], pin: [85, 170], circus: [190, 190], wagon: [196, 112], chute: [190, 190], duck: [190, 190] };
+const img = (n, cls = '') => { const [width, height] = SIZE[n.split('-')[0]] ?? []; return h('img', { src: `/game/${n}.webp`, alt: '', class: cls, width, height, draggable: 'false', fetchpriority: 'high' }); };
 const bits = (n = 9) => Array.from({ length: n }, (_, k) => h('u', { style: `--a:${k * 360 / n + (k % 2) * 14}deg;--l:${70 + (k % 3) * 26}px` }));
 
 /** Що намальовано біля варіанта k. shift змінює звірят від запитання до запитання. */

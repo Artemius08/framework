@@ -67,7 +67,7 @@ main:focus{outline:none}
   .teacher .who>*{max-width:100%}.teacher .me-set{min-width:0}.teacher .bar{overflow-y:auto;scrollbar-width:thin}.teacher .bar nav{flex:1 0 auto}
   body.teacher.bare{display:block}
 }
-.bare #top{display:none}
+.bare #top{display:none}#top:empty{height:64px}@media(min-width:701px){#top:empty{height:68px}}
 @media(max-width:700px){
   .bar{padding:10px 16px}.who{flex:1;justify-content:flex-end}.who .btn{white-space:nowrap;padding-inline:10px}.me-set .small{display:none}
   body:has(.bar nav a){padding-bottom:74px}
