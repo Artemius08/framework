@@ -961,7 +961,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const { owned, coins } = purse(ctx.user), id = String(ctx.body.id ?? ''), price = priceOf(id);
     if (price === null) missing();
     if (price === 0 || owned.includes(id)) fail(409, $('Це вже твоє'));
-    if (coins < price) fail(409, $`Ще трохи: бракує ${price - coins} монет`);
+    if (coins < price) fail(409, $`Ще трохи! Бракує монет: ${price - coins}`);
     db.run('UPDATE users SET coins = coins - ?, owned = ? WHERE id = ?', price, JSON.stringify([...owned, id]), ctx.user.id);
     return purse(db.get('SELECT * FROM users WHERE id = ?', ctx.user.id));
   });

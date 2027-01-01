@@ -18,13 +18,15 @@ function advice(r) {
   if (!out.length) out.push($('Продовжуйте в тому самому темпі: кілька коротких занять на тиждень дають більше, ніж одне довге.'));
   return out;
 }
+/** Слово в потрібній формі без самого числа: число стоїть окремо й великим. */
+const words = (n, one, few, many) => pl(n, one, few, many).slice(String(n).length + 1);
 function sheet(r) {
   const n = r.works.length, sum = r.works.reduce((k, w) => k + starsOf(w.grade), 0), diff = r.avg !== null && r.before !== null ? r.avg - r.before : null;
   const kpi = (v, t) => h('div', null, h('b', { class: 'num' }, v), h('span', null, t)), max = Math.max(1, ...r.weeks.map((w) => w.n));
   return h('article', { class: 'paper parent' },
     h('header', null, h('div', null, h('h1', null, r.name), h('p', null, $`${r.classes.join(', ')}. Учитель: ${r.teacher}`)), h('p', { class: 'p-when' }, `${day(r.from)} – ${day(r.to)}`)),
     !n ? h('p', { class: 'p-lead' }, $('За останні 30 днів виконаних завдань немає.')) : [
-      h('div', { class: 'p-kpis' }, kpi(String(n), n % 10 === 1 && n % 100 !== 11 ? $('виконане завдання') : $('виконаних завдань')), r.kid ? kpi($`${sum} з ${n * 3}`, $('зірочок зібрано')) : kpi(gradeText(r.avg, true), scale() === '12' ? $('середня оцінка з 12') : scale() === '5' ? $('середня оцінка з 5') : $('середня оцінка')), kpi(String(r.minutes), $('хвилин за вправами')), kpi(String(r.missed.length), $('не здано вчасно'))),
+      h('div', { class: 'p-kpis' }, kpi(String(n), words(n, $('виконане завдання'), $('виконані завдання'), $('виконаних завдань'))), r.kid ? kpi($`${sum} з ${n * 3}`, $('зірочок зібрано')) : kpi(gradeText(r.avg, true), scale() === '12' ? $('середня оцінка з 12') : scale() === '5' ? $('середня оцінка з 5') : $('середня оцінка')), kpi(String(r.minutes), words(r.minutes, $('хвилина за вправами'), $('хвилини за вправами'), $('хвилин за вправами'))), kpi(String(r.missed.length), $('не здано вчасно'))),
       diff !== null && !r.kid && h('p', { class: 'p-lead' }, Math.abs(diff) < 0.5 ? $('Результати тримаються на рівні минулого місяця.') : diff > 0 ? $`Результати кращі, ніж минулого місяця: середня зросла на ${gap(diff)}.` : $`Середня нижча, ніж минулого місяця, на ${gap(diff)}.`),
       r.memory.n > 4 && h('p', { class: 'p-lead' }, $`Чи тримається пройдене в пам’яті: у коротких щоденних розминках пригадано ${r.memory.ok} з ${r.memory.n}.`),
       h('div', { class: 'p-cols' },

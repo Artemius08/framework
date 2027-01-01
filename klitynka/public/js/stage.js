@@ -67,7 +67,7 @@ function fit(root) {
     if (key !== was) { was = key; zoom = 9; since = performance.now(); }
     // Перші миті картинки ще вантажаться, тож розмір можна й збільшити.
     if (performance.now() - since < 1500) zoom = 9;
-    const st = getComputedStyle(root), now = Number(paper.style.zoom) || 1;
+    const st = getComputedStyle(root);
     const w = root.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight), H = (zen ? innerHeight : room) - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
     // Поле, де ловлять і збивають відповіді, саме росте на все вільне місце. Після відповіді воно вже не змінюється: лишаємо запас на «Далі».
     const field = !live && paper.querySelector('.f-field');
@@ -80,10 +80,11 @@ function fit(root) {
     if (live || w < 620) { paper.style.zoom = ''; paper.style.removeProperty('--z'); paper.style.width = ''; return; }
     // Планшет сторчма: вужчий аркуш, зате більші літери й кнопки.
     const tall = innerHeight > innerWidth && innerWidth > 600, wide = paper.querySelector('.crossbox,.searchbox'), small = root.classList.contains('for-kid') && paper.querySelector('.memo,.maze,.dt-box,.df-box,.r-board,.sortbox,.linkbox,.trace');
-    const base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
-    // Телефон, повернутий набік: екран низький, тож краще трохи дрібніше, ніж гортати.
-    const low = flat || (zen && innerHeight < 500);
-    const natural = paper.getBoundingClientRect().height / now;
+    // Телефон, повернутий набік: екран низький, тож краще трохи дрібніше, ніж гортати. Довгий список пар тоді займає всю ширину.
+    const low = flat || (zen && innerHeight < 500), list = low && paper.querySelectorAll('.slots>li').length > 4;
+    let base = Math.min(wide ? (tall ? 820 : 1120) : tall ? 620 : root.classList.contains('for-kid') ? 860 : 900, w);
+    if (list) for (const z of [1, 0.9, 0.8, 0.72, 0.64].filter((z) => z <= zoom)) { base = Math.min(960, Math.floor(w / z)); paper.style.width = `${base}px`; if (paper.offsetHeight * z <= H) break; }
+    const natural = paper.offsetHeight;
     zoom = Math.min(zoom, Math.max(paper.querySelector('.review') ? 1 : small ? (low ? 0.46 : 0.56) : root.classList.contains('for-kid') ? (low ? 0.5 : 0.7) : low ? 0.64 : 0.8, Math.min(w / base, H / natural, zen ? 1.75 : 1.4)));
     paper.style.zoom = String(Math.floor(zoom * 100) / 100); paper.style.setProperty('--z', paper.style.zoom); paper.style.width = `${base}px`;
   };

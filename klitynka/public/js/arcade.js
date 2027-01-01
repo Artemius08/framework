@@ -99,7 +99,7 @@ export function dress(mode, look, buttons, shift = 0) {
 export function arcade(mode, { look, buttons, kid = false, short = false, wordy = false, long = false, bulky = false, broad = false, shift = 0 }) {
   dress(mode, look, buttons, shift);
   const bg = isMine(look.bg) ? 'my' : look.bg;
-  const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : broad && buttons.length > 3 ? 'broad' : ''}`;
+  const cls = `arc a-${mode} n${buttons.length} ${short ? 'short' : ''} ${long ? 'long' : wordy ? 'wordy' : ''} ${bulky ? 'bulky' : broad && buttons.length > 2 ? 'broad' : ''}`;
   if (mode === 'chase') return chase({ look, buttons, kid, cls });
   if (mode === 'road') return road({ look, buttons, cls });
   if (FIELDS.includes(mode)) return rain(mode, { look, buttons, kid, cls, shift, wordy: wordy || long });
