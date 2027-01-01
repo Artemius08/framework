@@ -23,6 +23,9 @@ h2{font-size:1.3rem;font-weight:700;letter-spacing:-.01em;line-height:1.3}
 h3{font-size:1rem;font-weight:650}
 a{color:var(--pen)}
 button,input,select,textarea{font:inherit;color:inherit}
+/* Телефон не має збільшувати сторінку ні від двох швидких дотиків, ні від дотику до поля: iPhone робить це, коли шрифт у полі менший за 16px. */
+:where(html,button,a,label,summary,input,select){touch-action:manipulation}
+@media(pointer:coarse){input,select,textarea{font-size:max(16px,1em)}}
 :focus-visible{outline:3px solid var(--pen);outline-offset:2px}
 main:focus{outline:none}
 .soft{color:var(--soft)}
@@ -64,7 +67,7 @@ main:focus{outline:none}
   .teacher .who>*{max-width:100%}.teacher .me-set{min-width:0}.teacher .bar{overflow-y:auto;scrollbar-width:thin}.teacher .bar nav{flex:1 0 auto}
   body.teacher.bare{display:block}
 }
-.bare #top{display:none}
+.bare #top{display:none}#top:empty{height:64px}@media(min-width:701px){#top:empty{height:68px}}
 @media(max-width:700px){
   .bar{padding:10px 16px}.who{flex:1;justify-content:flex-end}.who .btn{white-space:nowrap;padding-inline:10px}.me-set .small{display:none}
   body:has(.bar nav a){padding-bottom:74px}
