@@ -1,7 +1,7 @@
 import { $, lang, setLang, LANGS } from './i18n.js';
 import { setScale } from './scale.js';
 import { picsSpeak } from './pics.js';
-import { h, s, ApiError, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell, sweep, pl } from './ui.js';
+import { h, s, link, btn, get, post, leaving, unsaved, go, here, wanted, href, empty, vacant, refresh, picture, runLeave, cell, sweep, pl, lazy } from './ui.js';
 import { hush } from './voice.js';
 import { stopMusic } from './audio.js';
 import * as pub from './public.js';
@@ -22,11 +22,7 @@ import './read.js';
 import { oops } from './oops.js';
 
 /** Частини сайту, потрібні не всім: завантажуємо, коли їх відкривають. Учень не чекає на код учителя. */
-const later = (load) => new Proxy({}, { get: (_, name) => async (...a) => {
-  let part;
-  try { part = await load(); } catch { throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')); }
-  return part[name](...a);
-} });
+const later = (load) => { const part = lazy(load); return new Proxy({}, { get: (_, name) => async (...a) => (await part())[name](...a) }); };
 const G = later(() => import('./live.js')), H = later(() => import('./share.js')), board = later(() => import('./teams.js'));
 const T = later(() => import('./teacher.js')), bin = later(() => import('./trash.js')), tpl = later(() => import('./templates.js')), home = later(() => import('./home.js')), lesson = later(() => import('./lesson.js')), kit = later(() => import('./kit.js')), print = later(() => import('./print.js')), parents = later(() => import('./parents.js')), cards = later(() => import('./classlist.js')), own = later(() => import('./site.js')), dip = later(() => import('./diploma.js')), info = later(() => import('./info.js'));
 

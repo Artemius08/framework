@@ -30,7 +30,7 @@ for (const [name, more] of [['server', {}], ['page', { splitting: true, external
 for (const f of ['style', 'play', 'arcade', 'home', 'print']) writeFileSync(join(out, `${f}.css`), readFileSync(join(root, `public/${f}.css`), 'utf8').replace(/url\((["']?)\//g, 'url($1../../public/'));
 copyFileSync(join(root, 'public/three-LICENSE.txt').replace('public/', 'public/vendor/'), join(out, 'three-LICENSE.txt'));
 const page = readFileSync(join(root, 'public/index.html'), 'utf8').replace(/<link rel="(manifest|preload)"[^>]*>\n/g, '').replace(/href="\/(\w+\.css)"/g, 'href="$1"').replace(/(href|src)="\/(icon|js\/boot)/g, '$1="../../public/$2')
-  .replace(/(href)="\/icons/g, '$1="../../public/icons').replace('<script type="module" src="/js/main.js"></script>', `<meta name="robots" content="noindex"><link rel="stylesheet" href="proba.css"><script>window.PROBA=${Date.now()}</script>\n<script type="module" src="page.js"></script>`)
+  .replace(/(href)="\/icons/g, '$1="../../public/icons').replace('<script type="module" src="/js/begin.js"></script>', `<meta name="robots" content="noindex"><link rel="stylesheet" href="proba.css"><script>window.PROBA=${Date.now()}</script>\n<script type="module" src="page.js"></script>`)
   .replace('<a class="skip"', '<nav id="proba" aria-label="Проба сайту"><button data-who="">Гість</button><button data-who="teacher">Учитель</button><button data-who="student1">Учень</button><button data-who="student13">Малюк</button><button data-who="vlasnyk">Власник</button><button data-who="again" aria-label="Почати пробу спочатку">↺</button></nav>\n<a class="skip"');
 writeFileSync(join(out, 'index.html'), page);
 copyFileSync(join(here, 'proba.css'), join(out, 'proba.css'));

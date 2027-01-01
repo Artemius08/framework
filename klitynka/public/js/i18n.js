@@ -13,8 +13,9 @@ if (page) {
   const asked = new URLSearchParams(location.search).get('lang');
   current = isLang(asked) ? asked : isLang(saved()) ? saved() : guess();
   document.documentElement.lang = current;
-  if (current === 'en') dicts.en = (await import('./en.js')).default;
 }
+/** Словник потрібен раніше за решту коду: частина підписів створюється, щойно модуль відкрито. Чекає на нього лише begin.js. */
+export const book = async () => { if (page && current === 'en') dicts.en ??= (await import('./en.js')).default; };
 /** Сервер обслуговує різні мови одночасно, тому сам каже, яка зараз. */
 export const useLang = (pick, books) => { now = pick; Object.assign(dicts, books); };
 export const lang = () => now();

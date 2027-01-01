@@ -1,9 +1,10 @@
 // Вхід і реєстрація.
 import { $ } from './i18n.js';
-import { h, link, api, post, field, goHome } from './ui.js';
+import { h, link, api, post, field, goHome, lazy } from './ui.js';
 import { slugOf } from './shelves.js';
-const give = async (id) => (await import('./start.js')).give(id);
 import { authForm } from './account.js';
+
+const start = lazy(() => import('./start.js')), give = async (id) => (await start()).give(id);
 
 /** Картка учня відкриває вхід уже заповненим. Пароль одразу прибираємо з адреси, щоб він не лишився в історії. */
 export const login = (setUser, q) => { const l = q?.get('l') ?? '', p = q?.get('p') ?? ''; if (p) history.replaceState(null, '', '/login'); return authForm($('Вхід'), [

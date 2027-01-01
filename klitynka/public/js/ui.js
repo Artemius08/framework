@@ -39,6 +39,23 @@ export async function api(method, path, body) {
 export const get = (p) => api('GET', p);
 export const post = (p, b) => api('POST', p, b);
 
+/** Частина сайту, яку завантажуємо, лише коли вона потрібна, і лише один раз. */
+export function lazy(load) {
+  let part = null, lost = false;
+  return async () => {
+    try { return await (part ??= load()); } catch (e) {
+      part = null;
+      // Safari запам’ятовує невдале завантаження й більше не пробує, а вкладка, відкрита до оновлення сайту, не сходиться з новим кодом.
+      // В обох випадках допомагає лише перезавантаження сторінки. Робимо його, щойно є зв’язок.
+      const old = e instanceof SyntaxError && newly();
+      if ((lost || old) && await fetch('/icon.svg', { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => false)) { location.reload(); await new Promise(() => {}); }
+      lost = true; throw e instanceof TypeError || e instanceof SyntaxError ? new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')) : e;
+    }
+  };
+}
+/** Сам собою сайт перезавантажує сторінку не частіше, ніж раз на хвилину: інакше помилка в коді крутила б її без кінця. */
+const newly = () => { try { const k = 'klitynka-again', t = Date.now(), was = Number(sessionStorage.getItem(k)); if (t - was < 60_000) return false; sessionStorage.setItem(k, String(t)); return true; } catch { return false; } };
+
 let timer;
 /** «3/4», «1:2» чи «1.5» Excel перетворив би на дату або час. Нерозривний пробіл спереду лишає їх текстом. */
 const DATEY = () => (lang() === 'uk' ? /^-?\d{1,4}[./:-]\d{1,4}([./:-]\d{1,4})?$/ : /^-?\d{1,4}[/:-]\d{1,4}([/:-]\d{1,4})?$/);

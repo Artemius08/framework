@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Script } from 'node:vm';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { createBackups } from '../server/backup.js';
@@ -72,6 +73,13 @@ test('англійський словник повний, зайвих рядк�
   assert.deepEqual([...used].filter((k) => !Object.hasOwn(EN, k)), []); assert.deepEqual(Object.keys(EN).filter((k) => !used.has(k)), []);
   const vars = (s) => (s.match(/\{\d+\}/g) ?? []).sort().join();
   for (const [k, v] of Object.entries(EN)) { assert.equal(vars(v), vars(k), k); assert.ok(!/[а-яіїєґ]/i.test(v), v); }
+});
+test('модулі сайту не чекають на мережу самі: у Safari такі модулі ламаються, якщо розділ просять двічі', () => {
+  const at = (d) => readdirSync(new URL(d, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => d + f);
+  for (const f of [...at('../public/js/'), ...at('../public/js/world/')]) {
+    const code = readFileSync(new URL(f, import.meta.url), 'utf8').replace(/^(?:import|export)\b[^;'"(=]*?from '[^']+';|^import '[^']+';/gm, '').replace(/^export (default )?/gm, (_, x) => (x ? 'void ' : '')).replace(/^(?:void )?\{[^}]*\};$/gm, '').replace(/import\.meta/g, '({})');
+    assert.doesNotThrow(() => new Script(code), f);
+  }
 });
 test('готові вправи: англійські без кирилиці, у кожної мови є дошкільні й шкільні', () => {
   const text = (a) => JSON.stringify([a.title, a.subject, itemsOf(a.type, a.content), viewOf(a.type, a.content, 1)]);

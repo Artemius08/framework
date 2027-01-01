@@ -42,7 +42,7 @@ async function look() {
   for (const d of ['', 'js', join('js', 'world')]) for (const f of await readdir(join(PUBLIC, d))) if (/\.(js|css)$/.test(f) && f !== 'sw.js') files.push(join(d, f));
   const marks = await Promise.all(files.sort().map(async (f) => { const s = await stat(join(PUBLIC, f)); return `${f}:${s.size}:${s.mtimeMs}`; }));
   const v = createHash('sha1').update(marks.join('|')).digest('hex').slice(0, 10);
-  if (known?.v !== v) known = { v, first: Object.fromEntries(await Promise.all(Object.entries({ all: ['main'], teacher: ['main', 'teacher'], home: ['main', 'home'] }).map(async ([k, from]) => [k, await graph(from)]))) };
+  if (known?.v !== v) known = { v, first: Object.fromEntries(await Promise.all(Object.entries({ all: ['begin', 'main'], teacher: ['begin', 'main', 'teacher'], home: ['begin', 'main', 'home'] }).map(async ([k, from]) => [k, await graph(from)]))) };
   at = Date.now(); return known;
 }
 /** Модулі, потрібні одразу. Браузер дізнається про них із самої сторінки й бере всі разом, а не по черзі. */

@@ -1,7 +1,10 @@
 // Працює ще до сайту й на старих браузерах, тому написано найпростішим JavaScript.
 // Якщо сайт не запустився, людина бачить пояснення, а не порожню сторінку.
 (function () {
-  var en = document.documentElement.lang === 'en', main = document.getElementById('main'), done = false;
+  // Мову визначаємо так само, як i18n.js: з адреси, зі збереженого вибору або з налаштувань пристрою.
+  var asked = /[?&]lang=(uk|en)\b/.exec(location.search), kept; try { kept = localStorage.getItem('klitynka-lang'); } catch (e) { kept = null; }
+  var en = (asked ? asked[1] : kept || (/(^|,)(uk|ru|be)\b/i.test((navigator.languages || [navigator.language]).join(',')) ? 'uk' : 'en')) === 'en';
+  var main = document.getElementById('main'), done = false;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.appendChild(document.createTextNode(text)); return e; }
   function waiting() { return main && main.querySelector('.boot'); }
   function again() { var b = el('button', 'btn main', en ? 'Try again' : 'Спробувати ще раз'); b.type = 'button'; b.onclick = function () { location.reload(); }; return b; }

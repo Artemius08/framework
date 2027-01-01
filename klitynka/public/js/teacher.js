@@ -1,5 +1,5 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, empty, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, notebook, more, SKILLS, WAYS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy } from './ui.js';
 import { whatsNew } from './whatsnew.js';
 import { startPage } from './start.js';
 import { draftOf, draftBar } from './draft.js';
@@ -35,6 +35,8 @@ import { remakeDialog } from './remake.js';
 import { examDialog, canExam } from './exam.js';
 import { answerTable } from './answers.js';
 import { ARTS, PAINTS, artFor, shares } from './arts.js';
+
+const maths = lazy(() => import('./maths.js'));
 
 const pct = (it) => (it.total ? Math.round((it.correct / it.total) * 100) : 0);
 const reason = (r) => (r.kind === 'low' ? h('span', { class: 'tag bad' }, $`Середня ${gradeText(r.avg, true)}`)
@@ -480,7 +482,7 @@ export async function editor(id, user, query) {
     } catch (e) { err.textContent = e.message; if (step !== 1) openStep(1); const l = e.message.startsWith($('Легший рівень')) ? 'easy' : e.message.startsWith($('Складніший рівень')) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
   };
   // ── Приклади з математики ──
-  const mathBtn = btn($('Приклади з математики'), async () => (await import('./maths.js')).mathDialog(type, speech, (content) => {
+  const mathBtn = btn($('Приклади з математики'), async () => (await maths()).mathDialog(type, speech, (content) => {
     for (const [k, v] of Object.entries(content)) c[k] = joined(k, c[k], v);
     if (!subject.value.trim()) subject.value = speech === 'en' ? 'Maths' : 'Математика';
     dirty = true; draw();

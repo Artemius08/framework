@@ -1,5 +1,5 @@
 import { $, lang, LANGS } from './i18n.js';
-import { h, link, btn, more, get, post, go, toast, ask, head, kindOf, typeName, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf, isKid } from './ui.js';
+import { h, link, btn, more, get, post, go, toast, ask, head, kindOf, typeName, notebook, SKILLS, skillOf, picture, banner, here, href, categoryOf, isKid, lazy } from './ui.js';
 import { catalog } from './catalog.js';
 import { player, resultView } from './player.js';
 import { canTeams } from './types.js';
@@ -8,6 +8,8 @@ import { gradeOf } from './scale.js';
 import { alike, shelves, shelfPath, shelfName, shelfTitle } from './shelves.js';
 import { mapCard } from './adventure.js';
 import { playsOf, playOf, asPlay } from './looks.js';
+
+const share = lazy(() => import('./share.js'));
 
 /** Шаблони, де всі пункти на одному полі: повторити лише частину не можна. */
 const SOLID = ['gaps', 'memory', 'twins', 'crossword', 'wordsearch', 'labels'];
@@ -137,7 +139,7 @@ function similar(id, path) {
 export async function libraryItem(id) {
   const { title, type, stage, switcher, kind } = await practice(`/library/${id}`);
   // Одна дія замість трьох: вправу додано до своїх, посилання відкрито, код на екрані.
-  let given = null; const hand = async () => { const as = kind() ? `?as=${kind()}` : ''; if (given?.as !== as) given = { as, id: (await post(`/library/${id}/add${as}`)).id }; await (await import('./share.js')).shareDialog({ id: given.id, title }); };
+  let given = null; const hand = async () => { const as = kind() ? `?as=${kind()}` : ''; if (given?.as !== as) given = { as, id: (await post(`/library/${id}/add${as}`)).id }; await (await share()).shareDialog({ id: given.id, title }); };
   // На широкому екрані кнопки видно всі, на вужчому другорядні лежать у меню «Ще»: вправі потрібне місце.
   const extra = (c) => [canTeams(type) && link($('Командна гра'), `/library/${id}/teams`, `btn ${c}`), link($('Друкувати'), `/library/${id}/print`, `btn ${c}`)];
   return h('div', { class: 'page slim mine lib' }, link($('До готових вправ'), '/library', 'back'), head(title, null, ...extra('lg'), more($('Інші дії з вправою'), ...extra('quiet')), btn($('Додати до моїх'), add(id, kind)), btn($('Дати учням'), hand, 'main')), switcher, stage, similar(id, '/library'));

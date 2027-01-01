@@ -89,7 +89,8 @@ test('імпорт: приклади кожного шаблону стають 
   assert.equal(readCsv('a;"b;c";"d ""e"""\n'), 'a\tb;c\td "e"\n');
 });
 test('файли сайту стискаються, повторно не надсилаються, список для роботи без інтернету повний', async () => {
-  const as = (path, headers) => fetch(base + path, { headers }), main = /src="(\/v\/[a-f0-9]{10}\/js\/main\.js)"/.exec(await (await as('/')).text())[1];
+  const as = (path, headers) => fetch(base + path, { headers }), page = await (await as('/')).text(), main = /modulepreload" href="(\/v\/[a-f0-9]{10}\/js\/main\.js)"/.exec(page)[1];
+  assert.match(page, /<script type="module" src="\/v\/[a-f0-9]{10}\/js\/begin\.js">/);
   const r = await as(main, { 'accept-encoding': 'gzip' }), tag = r.headers.get('etag'); assert.equal(r.headers.get('content-encoding'), 'gzip'); assert.ok(tag); assert.match(r.headers.get('cache-control'), /immutable/); await r.text();
   assert.equal((await as(main, { 'accept-encoding': 'gzip, br' })).headers.get('content-encoding'), 'br'); assert.equal((await as(main, { 'If-None-Match': tag })).status, 304);
   // Адресу старої версії відкривають вкладки, що пережили оновлення: файл є, але на рік його не зберігаємо.

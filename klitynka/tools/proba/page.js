@@ -41,6 +41,6 @@ bar.addEventListener('click', async (e) => {
   history.replaceState(null, '', '/'); location.reload();
 });
 try {
-  await start(window.PROBA); await import('../../public/js/main.js');
+  await start(window.PROBA); await (await import('../../public/js/begin.js')).begun;
   const me = await call('/api/me').then((r) => r.json()); for (const b of bar.querySelectorAll('[data-who]')) b.setAttribute('aria-pressed', String(b.dataset.who === (me?.login ?? '')));
 } catch (e) { console.error(e); const m = document.getElementById('main'); m.textContent = `Не вдалося запустити пробу: ${e?.message ?? e}`; }
