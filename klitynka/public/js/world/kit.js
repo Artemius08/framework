@@ -130,6 +130,50 @@ export const MAT = {
   weed: patch(base(), 'weed', '#ifdef USE_INSTANCING\nfloat ph=time*1.3+instanceMatrix[3].x;transformed.x+=sin(ph+transformed.y*1.8)*.16*transformed.y;\n#endif'),
   spin: patch(base({ roughness: 0.2, metalness: 0.35, emissive: '#ff9d00', emissiveIntensity: 0.42 }), 'spin', '#ifdef USE_INSTANCING\nfloat a=time*2.6+instanceMatrix[3].x*.7;float cs=cos(a),sn=sin(a);transformed.xz=mat2(cs,-sn,sn,cs)*transformed.xz;transformed.y+=sin(time*2.4+instanceMatrix[3].x)*.07;\n#endif'),
 };
+// ── Фактура: один маленький візерунок на всі поверхні. R — плями, G — тріщини, B — зерно. ──
+let GRAIN = null;
+export function grain() {
+  if (GRAIN) return GRAIN;
+  const N = 256, a = new Uint8Array(N * N * 4), R = dice(4242), tab = Array.from({ length: 4096 }, () => R()), h = (x, y, n, s) => tab[((((y + n) % n) * 61 + ((x + n) % n) * 17 + s * 131) * 7) & 4095], ease2 = (t) => t * t * (3 - 2 * t);
+  const noise = (x, y, n, s) => { const i = Math.floor(x), j = Math.floor(y), u = ease2(x - i), v = ease2(y - j); return (h(i, j, n, s) * (1 - u) + h(i + 1, j, n, s) * u) * (1 - v) + (h(i, j + 1, n, s) * (1 - u) + h(i + 1, j + 1, n, s) * u) * v; };
+  const C = 9, dot = Array.from({ length: C * C }, () => [R(0.12, 0.88), R(0.12, 0.88)]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N; let n = 0, k = 0.5; for (let o = 0, f = 4; o < 5; o++, f *= 2, k *= 0.55) n += k * noise(u * f, v * f, f, o);
+    let d1 = 9, d2 = 9; const cx = u * C + (n - 0.5) * 0.5, cy = v * C + (noise(u * 6, v * 6, 6, 9) - 0.5) * 0.5, i = Math.floor(cx), j = Math.floor(cy);
+    for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const [dx, dy] = dot[((j + q + C) % C) * C + ((i + p + C) % C)], d = Math.hypot(i + p + dx - cx, j + q + dy - cy); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+    a.set([n * 250, Math.min(1, (d2 - d1) * 3.2) * 255, (0.6 * noise(u * 64, v * 64, 64, 11) + 0.4 * noise(u * 128, v * 128, 128, 12)) * 255, 255], (y * N + x) * 4);
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = N; cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(a.buffer), N, N), 0, 0);
+  GRAIN = new T.CanvasTexture(cv); GRAIN.wrapS = GRAIN.wrapT = 1000; /* RepeatWrapping */ GRAIN.flipY = false; GRAIN.anisotropy = 4; return GRAIN;
+}
+export const grainU = { get value() { return grain(); } };
+/** Нахиляє нормаль за висотою h: світло й тінь самі лягають у заглибини. */
+export const BUMP = 'vec3 bumpy(vec3 n,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition),p=cross(b,n),q=cross(n,a);float d=dot(a,p);return normalize(abs(d)*n-sign(d)*(dFdx(h)*p+dFdy(h)*q));}';
+/** kind: 1 — дошки за будь-якого кольору, 0 — камінь і дерево розпізнаються за кольором, 2 — листя. */
+const coarse = (m, kind) => { const f = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s) => { f(s); s.uniforms.gr = grainU;
+  s.vertexShader = `varying vec3 vS,vO;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=position;vO=normal;');
+  s.fragmentShader = `varying vec3 vS,vO;uniform sampler2D gr;float hi;\n${s.fragmentShader}`.replace('void main() {', `${BUMP}\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>
+    vec3 w3=pow(abs(vO),vec3(4.));w3/=w3.x+w3.y+w3.z;vec3 cc=diffuseColor.rgb;float mx=max(cc.r,max(cc.g,cc.b)),mn=min(cc.r,min(cc.g,cc.b)),sa=(mx-mn)/max(mx,.001);
+    ${kind === 2 ? `float lf=step(cc.r,cc.g)*step(cc.b,cc.g);vec3 q=vS*1.9+vS.yzx*.35;vec4 x=texture2D(gr,q.zy)*w3.x+texture2D(gr,q.xz)*w3.y+texture2D(gr,q.xy)*w3.z;float lg=smoothstep(.0,.9,x.g)*.6+x.r*.5+x.b*.3;hi=lf*lg*.03;diffuseColor.rgb*=mix(1.,.52+.62*lg,lf);` : `
+    float wd=${kind === 1 ? '1.' : 'step(cc.g,cc.r)*step(cc.b,cc.g)*smoothstep(.5,.62,sa)*(1.-smoothstep(.925,.95,sa))*smoothstep(.2,.27,cc.g/max(cc.r,.001))*(1.-smoothstep(.72,.85,cc.r))'};
+    float st=(1.-wd)*max(1.-smoothstep(.4,.55,sa),step(cc.r,cc.b)*step(cc.g,cc.b)*(1.-smoothstep(.7,.9,cc.b)));
+    vec3 q=vS*.62;vec4 x=texture2D(gr,q.zy)*w3.x+texture2D(gr,q.xz)*w3.y+texture2D(gr,q.xy)*w3.z;
+    vec2 gq=vec2(vS.x+vS.z*.8,vS.y);float g1=texture2D(gr,gq*vec2(1.5,.09)).r,g2=texture2D(gr,gq*vec2(.55,.05)+.3).r,wl=abs(fract(g2*7.)*2.-1.);
+    hi=wd*(g1*.05+wl*.008)+st*(x.r*.075+x.b*.008+x.g*.014)+(1.-wd-st)*x.b*.004;
+    diffuseColor.rgb*=wd*(.56+.62*g1+.2*wl)+st*(.52+.72*x.r+.16*x.g+.1*x.b)+(1.-wd-st)*(.95+.1*x.b);`}`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpy(normal,hi);');
+}; m.customProgramCacheKey = () => `${key}+${kind}`; return m; };
+MAT.rough = coarse(patch(base({ roughness: 0.82 }), 'solid'), 0);
+MAT.wood = coarse(patch(base({ roughness: 0.6 }), 'solid'), 1);
+{ const w = base(); w.onBeforeCompile = MAT.wind.onBeforeCompile; w.customProgramCacheKey = MAT.wind.customProgramCacheKey; MAT.leafy = coarse(w, 2); }
+/** Жива вода: дрібні хвилі ламають відблиск неба, а по краях світиться сонце. */
+export function waterMaterial(hue, deep = 0.62) {
+  const m = new T.MeshStandardMaterial({ color: hue, roughness: 0.08, metalness: 0.05, transparent: true, opacity: 0.95 });
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { time: clockU, gr: grainU }); s.vertexShader = `varying vec3 vS;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvS=(modelMatrix*vec4(position,1.)).xyz;');
+    s.fragmentShader = `varying vec3 vS;uniform float time;uniform sampler2D gr;float hi;\n${s.fragmentShader}`.replace('void main() {', `${BUMP}\nvoid main() {`).replace('#include <color_fragment>', `float a1=texture2D(gr,vS.xz*vec2(.075,.1)+vec2(time*.012,time*.02)).r,a2=texture2D(gr,vS.zx*vec2(.13,.1)-vec2(time*.017,time*.009)+.4).r;hi=(a1+a2)*.16;
+      float ca=pow(1.-abs(a1-a2)*2.2,9.);diffuseColor.rgb*=mix(${deep.toFixed(2)},1.12,smoothstep(.75,1.15,a1+a2));diffuseColor.rgb+=vec3(.5,.62,.66)*ca*.38;`)
+      .replace('#include <normal_fragment_maps>', 'normal=bumpy(normal,hi);').replace('#include <opaque_fragment>', 'float fw=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);outgoingLight+=vec3(.75,.9,1.)*fw*.5;\n#include <opaque_fragment>'); };
+  m.customProgramCacheKey = () => `water${deep}`; return m;
+}
 // Кристали світяться власним кольором, а не білим.
 { const f = MAT.lamp.onBeforeCompile; MAT.lamp.onBeforeCompile = (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance*=diffuseColor.rgb;'); }; }
 

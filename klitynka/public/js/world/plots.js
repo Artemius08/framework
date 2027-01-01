@@ -1,5 +1,5 @@
 // Ще три сюжети гри: підйом на вершину, сад і потяг друзів. Кожна функція працює всередині World.
-import { T, TAU, put, weld, move, shade, sph, cyl, cone, cap, ring, box, flat, star, blob, lathe, smooth, puff, mesh, group, at, MAT, lerp, clamp, ease, bounce, dice } from './kit.js';
+import { T, TAU, put, weld, move, shade, sph, cyl, cone, cap, ring, box, flat, star, blob, lathe, smooth, puff, mesh, group, at, MAT, lerp, clamp, ease, bounce, dice, waterMaterial } from './kit.js';
 import { MODELS as M, blueprint } from './themes.js';
 import { NEW as N } from './lands.js';
 import { makeHero, KIND_NAMES } from './hero.js';
@@ -64,7 +64,7 @@ export const PLOTS = {
   /** Міст для вправ на порядок: дошки лягають на місця, і герой переходить річку. Переплутав порядок — середина падає, і міст складається наново. */
   bridge() {
     const h = this.hero, D = STRIDE.bridge, N = 8, at0 = (k) => k * D + 4.3, arch = (u) => 0.1 + Math.sin(u * Math.PI) * 0.62, WOOD = ['#d99a55', '#c58443', '#e5ad68'], hue = { space: '#6a4fe0', candy: '#ff9ccb', winter: '#8fd0f2' }[this.bg] ?? '#3fa9e8';
-    const water = new T.MeshStandardMaterial({ color: hue, roughness: 0.12, transparent: true, opacity: 0.94 }), bank = shade(weld(pair2((k) => Array.from({ length: 11 }, (_, i) => put(blob(0.26, i + 3 + k, 0.16), i % 2 ? '#c9c1b4' : '#aba395', [k * (1.72 + (i % 3) * 0.06), 0.02, -6 + i * 0.95], [1, 0.62, 1.15]))), pair2((k) => [-0.62, 0.86].map((z) => [put(cyl(0.9, 1, 12), '#9a6235', [k * 2, 0.5, z], [0.1, 1, 0.1]), put(sph(12, 8), '#ffd84a', [k * 2, 1.04, z], 0.12)]))), 0.6);
+    const water = this.tex ? waterMaterial(hue) : new T.MeshStandardMaterial({ color: hue, roughness: 0.12, transparent: true, opacity: 0.94 }), bank = shade(weld(pair2((k) => Array.from({ length: 11 }, (_, i) => put(blob(0.26, i + 3 + k, 0.16), i % 2 ? '#c9c1b4' : '#aba395', [k * (1.72 + (i % 3) * 0.06), 0.02, -6 + i * 0.95], [1, 0.62, 1.15]))), pair2((k) => [-0.62, 0.86].map((z) => [put(cyl(0.9, 1, 12), '#9a6235', [k * 2, 0.5, z], [0.1, 1, 0.1]), put(sph(12, 8), '#ffd84a', [k * 2, 1.04, z], 0.12)]))), 0.6);
     const boards = WOOD.map((c) => shade(weld(put(box(0.5, 0.1, 1.5, 0.03), c, [0, 0, 0]), pair2((k) => put(sph(8, 6), '#6b4426', [0, 0.055, k * 0.6], [0.035, 0.02, 0.035]))), 0.5)), spans = Array.from({ length: this.total }, (_, k) => {
       const g = new T.Group(), w = new T.Mesh(new T.PlaneGeometry(3.3, 11).rotateX(-Math.PI / 2), water); w.receiveShadow = true; g.add(at(w, 0, 0.035, -1.4), mesh(bank, MAT.solid));
       const set = Array.from({ length: N }, (_, i) => { const u = (i + 0.5) / N, m = mesh(boards[i % 3], MAT.solid); m.to = [(u - 0.5) * 3.9, arch(u), 0.12, Math.cos(u * Math.PI) * 0.46]; m.from = [-2.75 + (i % 2) * 0.12, 0.06 + (i >> 1) * 0.11, -1.35 + (i % 2) * 0.1, 0]; g.add(m); return m; });

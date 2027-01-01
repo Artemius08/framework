@@ -50,13 +50,53 @@ class Nodes:
     def math(s, op, a, b=0.0, c=0.0, clamp=False): return s.add('Math', {'operation': op, 'use_clamp': clamp}, i0=a, i1=b, i2=c).outputs[0]
     def done(s, shader): s.t.links.new(shader, s.out.inputs['Surface']); return s.m
 
+RICH = {'meadow', 'sea', 'space'}; SCENE = ['']
+def texture(k, q, pos, col):
+    """Справжня фактура: деревина, камінь, пісок із хвильками, місячний ґрунт, вода. Повертає колір, рельєф і шорсткість."""
+    w, tag = SCENE[0], q['tag']; add, mul = (lambda a, b: k.math('ADD', a, b)), (lambda a, b: k.math('MULTIPLY', a, b)); flip = lambda a: k.math('SUBTRACT', 1.0, a)
+    noise = lambda sc, det=4.0, v=pos, r=.55: k.add('TexNoise', Vector=v, Scale=sc, Detail=det, Roughness=r).outputs[0]
+    ramp = lambda x, a, b: k.add('MapRange', {'interpolation_type': 'SMOOTHSTEP'}, i0=x, i1=a, i2=b).outputs[0]
+    squash = lambda x, y, z: k.add('VectorMath', {'operation': 'MULTIPLY'}, i0=pos, i1=(x, y, z)).outputs[0]
+    bump = lambda h, d, s=1.0, n=None: k.add('Bump', Strength=s, Distance=d, Height=h, **({'Normal': n} if n else {})).outputs[0]
+    def tint(v, c=col, sat=1.0): return k.add('HueSaturation', Saturation=sat, Value=v, Color=c).outputs[0]
+    def craters(sc, seed):
+        """Кратери: западинка з піднятим краєм, не в кожній клітинці."""
+        v = k.add('VectorMath', {'operation': 'ADD'}, i0=squash(1, 1, .0), i1=(seed, seed * 1.7, 0)).outputs[0]; c = k.add('TexVoronoi', {'voronoi_dimensions': '2D'}, Vector=v, Scale=sc, Randomness=.85); d = c.outputs['Distance']; on = ramp(k.add('SeparateColor', Color=c.outputs['Color']).outputs[0], .68, .76)
+        return mul(on, k.math('SUBTRACT', mul(ramp(d, .16, .25), flip(ramp(d, .25, .42))), mul(flip(ramp(d, .05, .22)), .9)))
+    if q['rough'] == .12: # Вода ставка: дрібні брижі й темніша глибина.
+        return tint(add(mul(noise(1.6), .5), .62)), bump(add(noise(5.0, 2.0, squash(1, 1.8, 1)), mul(noise(13.0, 2.0), .3)), .05, .6), .03
+    if q['rough'] < .6 or q['alpha'] < 1: return None
+    if tag == 'ground' and w == 'sea': # Пісок: хвильки від течії й окремі піщинки.
+        big, grain = noise(.6), noise(95.0, 2.0); wave = k.add('TexWave', {'wave_type': 'BANDS', 'bands_direction': 'Y', 'wave_profile': 'SIN'}, Vector=squash(.55, 1, 0), Scale=.85, Distortion=6.5, Detail=2.0, Detail_Scale=.9).outputs[1]; wave = mul(wave, ramp(big, .3, .6))
+        return tint(add(add(mul(big, .22), mul(grain, .28)), add(mul(wave, .13), .66))), bump(wave, .11, .55, bump(grain, .012, .7)), .9
+    if tag == 'ground' and w == 'space': # Реголіт: кратери різного розміру, грудочки й пил.
+        big, lump, grain = noise(.45), noise(3.2, 6.0, r=.62), noise(60.0, 3.0); holes = add(craters(.42, 3.1), mul(craters(1.25, 7.7), .4))
+        return tint(add(add(mul(big, .4), mul(lump, .3)), add(mul(grain, .2), add(mul(holes, .14), .55)))), bump(holes, .2, .8, bump(add(lump, mul(grain, .12)), .12, .5)), .95
+    if tag == 'path': # Ґрунтова стежка: втоптана земля й камінці.
+        big, grain = noise(1.1, 5.0), noise(40.0, 3.0); c = k.add('TexVoronoi', Vector=squash(1, 1, .0), Scale=4.2); one = k.add('SeparateColor', Color=c.outputs['Color']).outputs; peb = mul(ramp(one[0], .6, .64), flip(ramp(c.outputs['Distance'], .2, .33)))
+        return tint(add(add(mul(big, .6), mul(grain, .25)), add(mul(peb, k.math('SUBTRACT', mul(one[1], .5), .32)), .5)), sat=1.06), bump(add(mul(peb, .6), mul(big, .7)), .09, .8, bump(grain, .02, .5)), .92
+    sep = k.add('SeparateColor', {'mode': 'HSV'}, Color=col); hue, sat, val = sep.outputs[:3]; within = lambda x, a, b, e=.02: mul(ramp(x, a - e, a + e), flip(ramp(x, b - e, b + e)))
+    # Деревину й камінь упізнаємо за кольором: коричневе — дошки, сіре, синювате чи фіолетове — скеля.
+    wood = mul(mul(within(hue, .035, .1, .008), within(sat, .55, .93)), flip(ramp(val, .62, .8)))
+    rock = mul(within(hue, .52, .72, .015), mul(within(sat, .12, .74), flip(ramp(val, .6, .8)))) if w != 'space' else mul(within(hue, .66, .74, .01), flip(ramp(val, .8, .95)))
+    along = squash(1.4, 22, 22) if w == 'sea' else squash(20, 20, 1.5); grain = k.math('PINGPONG', mul(noise(1.0, 5.0, along, .6), 5.0), 1.0); fine = noise(3.0, 3.0, along)
+    lump, pits = noise(2.6, 8.0, r=.65), noise(17.0, 5.0); crack = ramp(k.add('TexVoronoi', {'feature': 'DISTANCE_TO_EDGE'}, Vector=k.add('VectorMath', {'operation': 'ADD'}, i0=pos, i1=k.add('VectorMath', {'operation': 'SCALE'}, i0=k.add('TexNoise', Vector=pos, Scale=2.0).outputs[1], Scale=.7).outputs[0]).outputs[0], Scale=1.3).outputs[0], .0, .06)
+    weave = noise(32.0, 4.0); soft = flip(k.math('MINIMUM', add(wood, rock), 1.0))
+    v = add(add(mul(wood, add(mul(grain, .32), add(mul(fine, .5), .5))), mul(rock, add(add(mul(lump, .75), mul(pits, .35)), add(mul(crack, .16), .3)))), mul(soft, add(mul(weave, .16), .92)))
+    h = add(add(mul(wood, add(mul(grain, .25), mul(fine, .25))), mul(rock, add(mul(lump, 2.2), add(mul(pits, .45), mul(crack, .5))))), mul(soft, mul(weave, .22)))
+    if w == 'space': # Смуги хмар на далеких планетах.
+        x = k.add('SeparateXYZ', Vector=pos).outputs; far = mul(ramp(x[1], 6.5, 7), ramp(x[2], 5, 5.5)); v = add(mul(v, flip(far)), mul(far, add(mul(noise(1.0, 4.0, k.add('VectorMath', {'operation': 'ADD'}, i0=squash(.22, .22, 2.4), i1=(.0, .0, 4.)).outputs[0]), 1.1), .42)))
+    return tint(v), bump(h, .055, .85), q['rough']
+
 def paint(name, q):
     """Матеріал частини сцени: колір вершин, а колір понад білий світиться сам."""
     k = Nodes(name); col = k.add('Attribute', {'attribute_name': 'col'}).outputs['Color']; tag = q['tag']
     if q.get('hold'): return k.done(k.add('Holdout').outputs[0])
     if q['basic']: return k.done(k.add('Emission', Color=col, Strength=1.0).outputs[0])
-    base, normal = col, None; geo = k.add('NewGeometry'); pos = geo.outputs['Position']
-    if tag in ('ground', 'path'):
+    base, normal = col, None; geo = k.add('NewGeometry'); pos = geo.outputs['Position']; rough = q['rough']
+    rich = texture(k, q, pos, col) if SCENE[0] in RICH and not q['plush'] and tag != 'leaf' and not (tag == 'ground' and SCENE[0] == 'meadow') else None
+    if rich: base, normal, rough = rich
+    elif tag in ('ground', 'path'):
         big = k.add('TexNoise', Vector=pos, Scale=.55 if tag == 'ground' else 1.4, Detail=4.0); fine = k.add('TexNoise', Vector=pos, Scale=9.0, Detail=6.0, Roughness=.65)
         v = k.math('ADD', k.math('MULTIPLY', big.outputs[0], .34), k.math('MULTIPLY', fine.outputs[0], .2)); base = k.add('HueSaturation', Value=k.math('ADD', v, .73), Color=col).outputs[0]
         normal = k.add('Bump', Strength=.35, Distance=.05, Height=fine.outputs[0]).outputs[0]
@@ -64,7 +104,7 @@ def paint(name, q):
         # Ледь помітна нерівність: пластик і тканина не бувають ідеально гладенькі.
         fine = k.add('TexNoise', Vector=pos, Scale=14.0, Detail=3.0); base = k.add('HueSaturation', Value=k.math('ADD', k.math('MULTIPLY', fine.outputs[0], .1), .95), Color=col).outputs[0]
         if q['rough'] > .5: normal = k.add('Bump', Strength=.1, Distance=.02, Height=fine.outputs[0]).outputs[0]
-    b = k.add('BsdfPrincipled', Base_Color=base, Roughness=q['rough'], Metallic=q['metal'])
+    b = k.add('BsdfPrincipled', Base_Color=base, Roughness=rough, Metallic=q['metal'])
     if normal: k.set(b, 'Normal', normal)
     if q['rough'] < .45: k.set(b, 'Coat Weight', .5); k.set(b, 'Coat Roughness', .08)
     if q['plush']: k.set(b, 'Sheen Weight', .5); k.set(b, 'Sheen Roughness', .4)
@@ -171,7 +211,7 @@ def blur(x, r):
     return (y[a0][:, b0] * (1 - fb) + y[a0][:, b1] * fb) * (1 - fa) + (y[a1][:, b0] * (1 - fb) + y[a1][:, b1] * fb) * fa
 
 def scene(path, to, samples=64, k=1.0):
-    t0 = time.time(); S = load(path); clean(); rng = np.random.default_rng(7); W, H = [round(x * k) for x in S['size']]; name = S['name']; cam = camera(S['cam'], (W, H)); grassy = name in GREEN; grounds = []; solid = []; cards = soft('leaf')
+    t0 = time.time(); S = load(path); clean(); SCENE[0] = S['name']; rng = np.random.default_rng(7); W, H = [round(x * k) for x in S['size']]; name = S['name']; cam = camera(S['cam'], (W, H)); grassy = name in GREEN; grounds = []; solid = []; cards = soft('leaf')
     for i, q in enumerate(S['parts']):
         if q['tag'] == 'grass' and grassy: continue
         if q['tag'] == 'cloud': cloud(q, i, .06 if name in ('rainbow', 'cloud') else .34); continue

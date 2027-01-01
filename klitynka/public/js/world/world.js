@@ -1,5 +1,5 @@
 // Світ навколо вправи: земля, рослини, повітря, камера й один із сюжетів гри.
-import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, heroU, lerp, clamp, ease, bounce, dice, TAU } from './kit.js';
+import { T, put, weld, move, shade, puff, studio, rimU, sph, cyl, cone, cap, ring, box, star, blob, mesh, group, at, MAT, clockU, heroU, lerp, clamp, ease, bounce, dice, TAU, grainU, BUMP } from './kit.js';
 import { THEMES, MODELS, blueprint } from './themes.js';
 import { LANDS } from './lands.js';
 import { makeHero, makeRide, plush, quality, KIND_NAMES } from './hero.js';
@@ -17,12 +17,18 @@ const FOV = 30, STEP = 7, FEET = 0.42;
 const v3 = new T.Vector3(), q4 = new T.Quaternion(), e3 = new T.Object3D();
 const NOISE = 'float hs(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}';
 
-function groundMaterial(th, race) {
+/** Рельєф землі: хвильки піску, кратери й реголіт, трав’яні купинки. Стежка всюди трохи зерниста. */
+const RELIEF = {
+  sand: 'float sw=texture2D(gr,vW.xz*.07).r,rp=sin(vW.z*8.5+sw*16.+vW.x*.5),on=smoothstep(.32,.6,texture2D(gr,vW.xz*.045+.5).r);hi=rp*.026*on+gx.b*.008;g*=.88+.1*rp*on+.22*gx.b;',
+  moon: 'float cr=crat(vW.xz*.8,.62)*1.1+crat(vW.xz*2.1+5.,.66)*.4;hi=cr*.02+gx.r*.1+gx.b*.008;g*=.62+.5*gx.r+.2*cr+.18*gx.b;',
+  grass: 'vec4 gy=texture2D(gr,vW.xz*vec2(1.3,.42));hi=(gy.r*.09+gx.b*.012)*(1.-p)+p*(gx.r*.05+gx.b*.01);g*=mix(.55+.68*gy.r+.18*gx.b,.72+.34*gx.r+.2*gx.b,p);',
+};
+function groundMaterial(th, race, tex = '') {
   const m = new T.MeshStandardMaterial({ roughness: 0.92, transparent: !!th.paint }), c = (x) => ({ value: new T.Color(x) });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { time: clockU, ga: c(th.ground[0]), gb: c(th.ground[1]), gp: c(race ? '#6b7690' : th.ground[2]) });
+    Object.assign(s.uniforms, { time: clockU, ga: c(th.ground[0]), gb: c(th.ground[1]), gp: c(race ? '#6b7690' : th.ground[2]) }); if (tex) s.uniforms.gr = grainU;
     s.vertexShader = `varying vec3 vW;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
-    s.fragmentShader = `varying vec3 vW;uniform float time;uniform vec3 ga,gb,gp;${NOISE}\n${s.fragmentShader}`.replace('#include <color_fragment>', `
+    s.fragmentShader = `varying vec3 vW;uniform float time;uniform vec3 ga,gb,gp;${NOISE}${tex ? 'uniform sampler2D gr;float hi;float crat(vec2 p,float k){vec2 i=floor(p),f=fract(p)-.5-(vec2(hs(i+3.),hs(i+7.))-.5)*.3;float r=.14+.16*hs(i+1.),d=length(f)/r;return step(k,hs(i))*(smoothstep(.55,1.,d)*(1.-smoothstep(1.,1.7,d))-.8*(1.-smoothstep(.1,1.,d)));}' : ''}\n${tex ? s.fragmentShader.replace('void main() {', `${BUMP}\nvoid main() {`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=bumpy(normal,hi);') : s.fragmentShader}`.replace('#include <color_fragment>', `
       float n=ns(vW.xz*.32)*.62+ns(vW.xz*1.4)*.38;vec3 g=mix(ga,gb,smoothstep(.34,.66,n));g*=.93+.12*ns(vW.xz*7.);${th.grass && !race ? 'g*=.9+.2*ns(vec2(vW.x*46.,vW.z*9.))*smoothstep(-16.,-2.,vW.z);' : ''}
       ${th.desk ? 'g=mix(ga,gb,smoothstep(.3,.7,ns(vec2(vW.x*.18,vW.z*3.))));g*=1.-.12*step(.975,fract(vW.z*.31));' : ''}
       float w=${race ? '2.35' : '1.02'}+(ns(vec2(vW.x*.8,3.))-.5)*${race ? '.04' : '.34'},d=abs(vW.z-${race ? '(-.28)' : '.12'}),p=1.-smoothstep(w-.05,w+.05,d);
@@ -30,12 +36,17 @@ function groundMaterial(th, race) {
       vec3 r=gp*(.9+.12*ns(vW.xz*3.2)+.08*ns(vW.xz*17.));${!race && !th.desk ? 'vec2 pc=vW.xz*vec2(2.6,3.4);vec2 pi=floor(pc);float ph=hs(pi);vec2 pq=fract(pc)-.5-(vec2(hs(pi+3.),hs(pi+7.))-.5)*.5;float peb=(1.-smoothstep(.06+.1*ph,.09+.12*ph,length(pq*vec2(1.,1.3))))*step(.62,ph);r=mix(r,r*(.78+.5*fract(ph*13.)),peb*.7);r*=1.-.16*smoothstep(w-.5,w,d);' : ''}${race ? 'float ln=(1.-smoothstep(.035,.06,abs(abs(vW.z+.28)-.8)))*step(.45,fract(vW.x*.42));r=mix(r,vec3(1.),ln*.85);float kb=1.-smoothstep(.1,.12,abs(d-2.24));r=mix(r,mix(vec3(1.),vec3(.86,.12,.16),step(.5,fract(vW.x*.6))),kb);' : ''}
       ${th.clouds ? 'g*=1.-.17*smoothstep(.42,.74,ns(vW.xz*.075+vec2(time*.06,time*.02)));g*=.9+.16*smoothstep(-13.,1.5,vW.z);' : ''}
       ${th.desk && !race ? 'r=mix(vec3(.99),vec3(.62,.78,.97),max(step(.95,fract(vW.x*1.8)),step(.95,fract(vW.z*1.8))));' : ''}
-      g=mix(g,r,p);${th.rays ? 'float cz=pow(1.-abs(ns(vW.xz*.9+time*.35)-ns(vW.xz*1.1-time*.3)),14.);g+=vec3(.22,.3,.3)*cz;' : ''}
+      g=mix(g,r,p);${tex ? `vec4 gx=texture2D(gr,vW.xz*.52);${RELIEF[tex]}` : ''}${th.rays ? 'float cz=pow(1.-abs(ns(vW.xz*.9+time*.35)-ns(vW.xz*1.1-time*.3)),14.);g+=vec3(.22,.3,.3)*cz;' : ''}
       diffuseColor.rgb=g;${th.paint ? race ? 'diffuseColor.a*=smoothstep(-3.5,-2.85,vW.z+(ns(vW.xz*7.)-.5)*.3);' : 'diffuseColor.a*=smoothstep(-3.3,-1.9,vW.z+(ns(vW.xz*1.6)-.5)*1.3+(ns(vW.xz*7.)-.5)*.5);' : ''}`);
   };
-  m.customProgramCacheKey = () => `ground${race}${th.desk}${th.rays}${!!th.paint}${!!th.grass}${!!th.clouds}`;
+  m.customProgramCacheKey = () => `ground${tex}${race}${th.desk}${th.rays}${!!th.paint}${!!th.grass}${!!th.clouds}`;
   return m;
 }
+/** Рух на самій картині: сітка світла на дні моря й брижі на ставку серед галявини. */
+const FLOW = {
+  sea: 'q.x+=sin(u.y*34.+time*.9)*.0011*smoothstep(.25,.6,u.y);c=texture2D(t,q).rgb;float y=clamp((.47-u.y)/.47,0.,1.);if(y>0.){vec2 w=vec2((u.x-.5)*9./(.35+y),5./(.25+y));float z=pow(1.-abs(ns(w*1.5+time*.32)-ns(w*1.7-time*.27+9.)),13.);c+=c*vec3(.9,1.,.8)*z*.55*smoothstep(0.,.3,y);}',
+  meadow: 'vec2 e=(u-vec2(.806,.203))/vec2(.125,.05);float m=1.-smoothstep(.8,1.,dot(e,e));c=texture2D(t,q).rgb;if(m>0.){float b=m*smoothstep(1.25,1.9,c.b/max(c.r,.01));vec2 w=vec2(u.x*120.,u.y*330.);float h=ns(w+time*vec2(.7,1.1))-ns(w*.8-time*vec2(.9,.6));c=texture2D(t,q+vec2(h*.0035,h*.002)*b).rgb*(1.+h*.22*b)+b*vec3(.7,.8,.8)*smoothstep(.42,.75,h);}',
+};
 const AIR = { float: 0, fire: 1, bubble: 2, spark: 3, snow: 4, leaf: 5 };
 /** Частинки в повітрі: рух рахує відеокарта, а коробка з ними їде разом із камерою. */
 function air([kind, color, n], low) {
@@ -82,7 +93,7 @@ export class World {
   constructor({ bg, game, hero, ride, total, low = false, seed = 7, gl = null, paint = null, gate = null }) {
     const th = World.theme(bg, paint), moving = game === 'quest' || game === 'race' || game === 'gates' || !!STRIDE[game]; th.obstacle.forEach((g) => shade(g, 0.8));
     Object.assign(this, { bg, th, game, total, low, tweens: [], t: 0, W: 7, dist: 18, busy: 0, zoom: 1, zoomTo: 1, quake: 0, streak: 0, fly: 0, gate, chain: Promise.resolve(), cues: () => {} });
-    this.moving = moving; this.rise = 0; this.L = moving ? (gate?.stay ? 1 : total) * (game === 'gates' ? GAP : STRIDE[game] ?? STEP) : 0;
+    this.tex = low || this.th.desk ? '' : th.tex ?? ''; this.moving = moving; this.rise = 0; this.L = moving ? (gate?.stay ? 1 : total) * (game === 'gates' ? GAP : STRIDE[game] ?? STEP) : 0;
     const scene = this.scene = new T.Scene(), R = dice(seed * 131 + 17);
     this.cam = new T.PerspectiveCamera(FOV, 1, 0.5, 140);
     if (th.paint) this.canvas(th.paint);
@@ -102,8 +113,10 @@ export class World {
     if (hero) { const h = makeHero(game === 'cake' ? cook(hero) : hero); const on = { race: ride ?? 'kart', train: 'train', flight: 'craft', climb: null, garden: null, band: null, dig: null, cake: null, art: null }, r = Object.hasOwn(on, game) ? on[game] : ride; this.hero = r ? makeRide(r, '#e5383b', h) : h; this.riding = this.hero !== h; this.side = this.riding ? -0.16 : 1.12; this.hero.rotation.y = this.riding ? this.side : 0.4; scene.add(this.hero);
       if (hero.pet) { const p = this.pal = makePet(hero.pet); this.trail = []; this.gap = 0; if (this.riding) { const up = this.hero.ride === 'craft'; p.scale.setScalar(0.74); p.rotation.y = up ? 0.2 : 1.15; at(p, ...this.hero.petAt); if (up && p.air) p.position.y += 0.6; this.hero.body.add(p); } else scene.add(p); } }
     this.x = 0; this.camX = 0; this.n = 0; this.right = 0;
-    (this[`plot_${game}`] ?? { gates }[game] ?? PLOTS[game] ?? SHOWS[game])?.call(this);
+    (this[`plot_${game}`] ?? { gates }[game] ?? PLOTS[game] ?? SHOWS[game])?.call(this); if (this.tex) this.coarsen();
   }
+  /** Дерево, камінь і дошки отримують фактуру. Герої, улюбленці й усе живе лишаються гладенькими. */
+  coarsen(o = this.scene) { for (const x of o.children) { if (x.tick || x.pose) continue; if (x.material === MAT.solid) x.material = x.geometry.userData.wood ? MAT.wood : MAT.rough; this.coarsen(x); } }
   /** Світ для школи: ті самі герої, перешкоди й світло, а довкілля замінює готова картина з Blender. */
   static theme(bg, paint) {
     const th = (THEMES[bg] ?? LANDS[bg] ?? THEMES.my)(); if (!paint) return th;
@@ -112,7 +125,7 @@ export class World {
   }
   /** Картина лежить так само, як фон сторінки під нею, і ледь помітно зсувається за камерою: з’являється глибина. */
   canvas(url) {
-    const m = new T.ShaderMaterial({ depthWrite: false, depthTest: false, fog: false, uniforms: { t: { value: null }, k: { value: new T.Vector2(1, 1) }, o: { value: new T.Vector2() } }, vertexShader: 'uniform vec2 k,o;varying vec2 u;void main(){u=vec2(.5+(uv.x-.5)*k.x+o.x,uv.y*k.y+o.y);gl_Position=vec4(position.xy,.9999,1.);}', fragmentShader: 'uniform sampler2D t;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(t,u).rgb,1.);\n#include <colorspace_fragment>\n}' });
+    const m = new T.ShaderMaterial({ depthWrite: false, depthTest: false, fog: false, uniforms: { time: clockU, t: { value: null }, k: { value: new T.Vector2(1, 1) }, o: { value: new T.Vector2() } }, vertexShader: 'uniform vec2 k,o;varying vec2 u;void main(){u=vec2(.5+(uv.x-.5)*k.x+o.x,uv.y*k.y+o.y);gl_Position=vec4(position.xy,.9999,1.);}', fragmentShader: `uniform sampler2D t;uniform float time;varying vec2 u;${NOISE}void main(){vec2 q=u;vec3 c;${(!this.low && FLOW[this.bg]) || 'c=texture2D(t,q).rgb;'}gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}` });
     const x = this.back = new T.Mesh(new T.PlaneGeometry(2, 2), m); x.frustumCulled = false; x.renderOrder = -10; x.visible = false; this.scene.add(x);
     const im = new Image(); im.src = url; this.painted = im.decode().then(() => { if (this.gone) return; const t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; m.uniforms.t.value = t; this.backAt = im.naturalWidth / im.naturalHeight; x.visible = true; }).catch(() => { this.th.paint = null; });
   }
@@ -136,7 +149,7 @@ export class World {
     if (th.own) for (let i = 0; i < p.count; i++) p.setZ(i, lerp(-5, 9, (p.getZ(i) + 39) / 48));
     // Для розкопок передній край землі зрізано: далі видно, що під нею.
     if (this.game === 'dig') for (let i = 0; i < p.count; i++) if (p.getZ(i) > -0.55) { p.setZ(i, -0.55); p.setY(i, 0); }
-    g.computeVertexNormals(); this.ground = new T.Mesh(g, th.own && this.game === 'none' ? new T.ShadowMaterial({ opacity: 0.3 }) : groundMaterial(th, race)); this.ground.receiveShadow = true; this.scene.add(this.ground);
+    g.computeVertexNormals(); this.ground = new T.Mesh(g, th.own && this.game === 'none' ? new T.ShadowMaterial({ opacity: 0.3 }) : groundMaterial(th, race, this.tex)); this.ground.receiveShadow = true; this.scene.add(this.ground);
   }
   /** Розсипає рослини шматками по 36 кроків: камера малює лише ті, що видно. */
   plant(th, R, race) {
@@ -154,11 +167,13 @@ export class World {
         if ((this.game === 'cake' || this.game === 'art') && Math.abs(x) < 4.2 && z < 0.6 && z > -2.6) z = -2.8 - R(0, 1.6);
         if (this.game === 'dig' && z > -1.1) z = -1.2 - R(0, 2.6);
         if (this.game === 'gates' && m !== 'grass' && !far && z > -2.3) z = -2.4 - R(0, 0.6);
+        // У річці під мостом теж.
+        if (this.game === 'bridge' && Array.from({ length: this.total }, (_, k) => Math.abs(x - k * STRIDE.bridge - 4.3)).some((d) => d < 2)) { R(); R(); continue; }
         const s = R(s0, s1); e3.position.set(x, this.height(x, z) + (o.lift ?? 0) * s - 0.02, z); e3.rotation.set(0, o.yaw === undefined ? R(0, TAU) : R(-o.yaw, o.yaw), 0); if (z1 > 0 && o.yaw === undefined) e3.rotation.y = R(-0.6, 0.6); e3.scale.setScalar(s); e3.updateMatrix();
         if (!far && m !== 'grass' && !o.lift) { geo.boundingBox ?? geo.computeBoundingBox(); const b = geo.boundingBox; spots.push([x, this.height(x, z), z, s * Math.max(0.12, Math.min(1.25, (b.max.x - b.min.x) * 0.55))]); }
         const k = Math.floor(x / C); bins.set(k, [...(bins.get(k) ?? []), e3.matrix.clone()]);
       }
-      for (const mats of bins.values()) { const im = new T.InstancedMesh(geo, MAT[m], mats.length); mats.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = m !== 'grass' && !far; im.receiveShadow = !far; im.computeBoundingSphere(); this.scene.add(im); }
+      for (const mats of bins.values()) { const im = new T.InstancedMesh(geo, MAT[(this.tex && { solid: 'rough', wind: 'leafy' }[m]) || m], mats.length); mats.forEach((x, i) => im.setMatrixAt(i, x)); im.castShadow = m !== 'grass' && !far; im.receiveShadow = !far; im.computeBoundingSphere(); this.scene.add(im); }
     }
     this.stain(spots);
   }

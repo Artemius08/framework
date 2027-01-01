@@ -1,5 +1,5 @@
 // Цілі з відповідями у світі: двері, скрині, ворота, кошики, латаття та інші. Рушій зупинок у gates.js спільний, тут лише те, чим ігри різняться.
-import { T, TAU, put, weld, shade, sph, cyl, cone, cap, ring, box, star, blob, lathe, smooth, mesh, group, at, MAT, lerp, clamp, ease, clockU } from './kit.js';
+import { T, TAU, put, weld, shade, sph, cyl, cone, cap, ring, box, star, blob, lathe, smooth, mesh, group, at, MAT, lerp, clamp, ease, clockU, waterMaterial } from './kit.js';
 import { makeHero, KIND_NAMES } from './hero.js';
 import { makePet } from './pets.js';
 
@@ -19,7 +19,7 @@ const frame = (c) => {
 const leaf = (c) => {
   const dark = dim(c), s = new T.Shape(); s.moveTo(0, 0); s.lineTo(1.1, 0); s.lineTo(1.1, 1.22); s.absarc(0.55, 1.22, 0.55, 0, Math.PI); s.lineTo(0, 0);
   const g = new T.ExtrudeGeometry(s, { depth: 0.09, bevelEnabled: false, curveSegments: 18 });
-  return shade(weld(put(g, c, [0, 0.08, -0.045]), [0.28, 0.55, 0.82].map((x) => put(box(0.022, 1.5, 0.12, 0.006), dark, [x, 0.84, 0])), [0.42, 1.12].map((y) => put(box(1.0, 0.09, 0.13, 0.02), '#4b4f66', [0.53, y, 0])), put(sph(16, 12), '#ffd34a', [0.94, 0.78, 0.09], 0.075)), 0.5);
+  const out = shade(weld(put(g, c, [0, 0.08, -0.045]), [0.28, 0.55, 0.82].map((x) => put(box(0.022, 1.5, 0.12, 0.006), dark, [x, 0.84, 0])), [0.42, 1.12].map((y) => put(box(1.0, 0.09, 0.13, 0.02), '#4b4f66', [0.53, y, 0])), put(sph(16, 12), '#ffd34a', [0.94, 0.78, 0.09], 0.075)), 0.5); out.userData.wood = true; return out;
 };
 const bricks = () => shade(weld(put(box(1.16, 1.86, 0.08, 0.01), '#8d5a45', [0, 0.95, -0.1]), Array.from({ length: 7 }, (_, r) => [-1, 0, 1].map((k) => { const x = k * 0.37 + (r % 2 ? 0.18 : 0); return Math.abs(x) < 0.5 && put(box(0.34, 0.2, 0.1, 0.03), (r + k) % 2 ? '#c97a58' : '#b96a4a', [x, 0.18 + r * 0.24, -0.06]); })), pair((k) => put(sph(10, 8), '#ffffff', [k * 0.15, 1.12, 0.02], [0.09, 0.11, 0.05])), pair((k) => put(sph(8, 6), '#1b2140', [k * 0.14, 1.1, 0.065], [0.04, 0.055, 0.03]))), 0.6);
 const glow = () => {
@@ -179,7 +179,7 @@ const rocks = (w, c) => toss(w, c, {
 
 // ── Стрибаємо самі ──
 const pads = (w, c) => {
-  const water = new T.MeshStandardMaterial({ color: w.bg === 'space' ? '#6a4fe0' : w.bg === 'candy' ? '#ff9ccb' : '#3fa9e8', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.93 });
+  const tone = w.bg === 'space' ? '#6a4fe0' : w.bg === 'candy' ? '#ff9ccb' : '#3fa9e8', water = w.tex ? waterMaterial(tone) : new T.MeshStandardMaterial({ color: tone, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.93 });
   const splash = (x, z, n = 16) => { w.cues('land', 'sea'); w.burst(x, 0.15, z, { n, dust: true, colors: ['#ffffff', '#a8e2ff'], up: 3.2, wide: 2, size: 0.2, life: 0.7 }); };
   return {
     high: 1.7, shelf: ['#4fb2ea', '#c9efff'], plain: true,
