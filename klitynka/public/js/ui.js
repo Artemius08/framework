@@ -188,7 +188,7 @@ export const pinned = (e) => {
   i.addEventListener('load', () => { const [w, t] = [i.naturalWidth || 1, i.naturalHeight || 1]; i.parentElement?.style.setProperty('--r', String(w / t)); i.parentElement?.style.setProperty('--nh', `${t}px`); });
   return i;
 };
-export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${cls}`, alt: alt ?? nameOf(e), draggable: 'false' });
+export const picture = (e, cls = '', alt) => h('img', { src: picUrl(e), class: `pic ${isOwn(e) ? 'own ' : ''}${cls}`, alt: alt ?? nameOf(e), draggable: 'false' });
 const PIC_RX = new RegExp(`(my:[a-f0-9]{32}|txt:(?:(?!txt:|my:)[^ \\p{Extended_Pictographic}])+|${Object.keys(PICS).sort((a, b) => b.length - a.length).join('|')})\\uFE0F?`, 'u');
 /** Текст, у якому символи картинок замінено самими картинками. */
 /** Адреси всіх картинок, що трапляються в тексті або даних. */

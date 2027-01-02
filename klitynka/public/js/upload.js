@@ -2,16 +2,24 @@
 import { $ } from './i18n.js';
 import { ApiError, stranger } from './ui.js';
 
-/** Зменшує фото. Перемальовування заодно прибирає приховані дані, зокрема місце зйомки. */
-async function shrink(file, side) {
+/** Чи має малюнок прозорі місця. Дивимося на зменшену копію: цього досить, і це швидко. */
+export const seeThrough = (img) => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, 64, 64);
+  return g.getImageData(0, 0, 64, 64).data.some((v, i) => i % 4 === 3 && v < 128);
+};
+/** Зменшує фото. Перемальовування заодно прибирає приховані дані, зокрема місце зйомки. Прозоре тло лишається прозорим: з білого квадрата не вийде ні картки, ні тіні. */
+async function shrink(file, side, clear) {
   const img = await createImageBitmap(file).catch(() => { throw new Error($('Не вдалося відкрити зображення. Збережіть його як JPG або PNG')); });
-  const k = Math.min(1, side / Math.max(img.width, img.height));
+  const airy = clear && seeThrough(img), k = Math.min(1, (airy ? 800 : side) / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
   const g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  if (!airy) { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
+  g.drawImage(img, 0, 0, c.width, c.height);
   img.close();
-  return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
+  // Safari не вміє WebP і сам віддасть PNG.
+  return new Promise((ok) => c.toBlob(ok, airy ? 'image/webp' : 'image/jpeg', airy ? 0.9 : 0.86));
 }
 /** Перевіряє, що браузер справді може відтворити файл. */
 const playable = (file) => new Promise((ok, no) => {
@@ -25,7 +33,7 @@ const playable = (file) => new Promise((ok, no) => {
 
 export async function upload(kind, file, limit, progress) {
   if (kind === 'music' && file.size > limit) throw new Error($`Файл завеликий: ${Math.ceil(file.size / 1048576)} МБ. Найбільше ${limit / 1048576} МБ`);
-  const body = kind !== 'music' ? await shrink(file, kind === 'pic' ? 1200 : 1920) : (await playable(file), file);
+  const body = kind !== 'music' ? await shrink(file, kind === 'pic' ? 1200 : 1920, kind === 'pic') : (await playable(file), file);
   const name = file.name.replace(/\.[^.]*$/, '').trim().slice(0, 60) || ({ bg: $('Мій фон'), pic: $('Моя картинка') }[kind] ?? $('Моя музика'));
   // XMLHttpRequest, бо fetch не показує хід надсилання.
   return new Promise((ok, no) => {

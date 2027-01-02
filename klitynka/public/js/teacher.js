@@ -7,7 +7,7 @@ import { player } from './player.js';
 import { typeList } from './templates.js';
 import { levelOf, PICKY, OPTS, RULED } from './levels.js';
 import { BGS, PUZZLE_BGS, MUSIC, HEROES, residentOf, playsOf, playOf, asPlay, suit, FX, MOTION, PACE, WAIT, TIMER, LIVES, POINTS, HINT, HEAR, ORDER, canOrder, cleanLook, isMine, thumbStyle } from './looks.js';
-import { upload } from './upload.js';
+import { upload, seeThrough } from './upload.js';
 import { playMusic, stopMusic, nowPlaying, isMuted, setMuted } from './audio.js';
 import { effect } from './stage.js';
 import { practice } from './library.js';
@@ -276,8 +276,8 @@ export async function editor(id, user, query) {
   /** Запитання: картинка лежить окремо від тексту. */
   const askInput = (x, props) => photoField(x, 'q', { 'data-first': true, maxlength: 300, ...props }, { side: 'pic' });
   /** Набір різних картинок із кнопкою додавання. */
-  const picSet = (arr) => h('div', { class: 'kline' }, arr.map((p, i) => h('button', { type: 'button', class: 'pslot', title: $`${nameOf(p)}: прибрати`, 'aria-label': $`Прибрати: ${nameOf(p)}`, onclick: () => { arr.splice(i, 1); dirty = true; draw(); } }, picture(p))),
-    btn($('Додати картинку'), () => choose((p) => { if (arr.includes(p)) { toast($('Ця картинка вже є')); return; } arr.push(p); dirty = true; draw(); })));
+  const picSet = (arr, fits) => h('div', { class: 'kline' }, arr.map((p, i) => h('button', { type: 'button', class: 'pslot', title: $`${nameOf(p)}: прибрати`, 'aria-label': $`Прибрати: ${nameOf(p)}`, onclick: () => { arr.splice(i, 1); dirty = true; draw(); } }, picture(p))),
+    btn($('Додати картинку'), () => choose(async (p) => { if (arr.includes(p)) { toast($('Ця картинка вже є')); return; } if (fits && !(await fits(p))) return; arr.push(p); dirty = true; draw(); })));
   const add = (label, arr, make) => btn(label, () => { arr.push(make()); dirty = true; draw(); const f = area.querySelectorAll('[data-first]'); f[f.length - 1]?.focus(); });
 
   const slotPic = (obj, k) => h('button', { type: 'button', class: 'pslot', 'aria-label': obj[k] ? $`Картинка: ${nameOf(obj[k])}. Змінити` : $('Обрати картинку'), onclick: () => choose((p) => { obj[k] = p; dirty = true; draw(); }) }, obj[k] ? picture(obj[k]) : '+');
@@ -427,8 +427,15 @@ export async function editor(id, user, query) {
         h('div', { class: 'row' }, add($('Додати слово'), c.words, () => wordRow({})), btn($('Додати картинку'), () => choose((p) => { c.words.push(wordRow(isText(p) ? { word: textOf(p) } : p)); dirty = true; draw(); }))))];
     } else if (type === 'shadow') {
       const arr = c.shadows;
+      // Від звичайного фото лишається чорний прямокутник: упізнати його не можна.
+      const casts = async (p) => {
+        if (!isOwn(p)) return true;
+        const i = picture(p); await i.decode().catch(() => {});
+        if (!i.naturalWidth || seeThrough(i)) return true;
+        modal($('Тінь із цього фото не вийде'), h('p', null, $('Від звичайного фото лишається чорний прямокутник. Для тіні підходять готові картинки або картинка на прозорому тлі (PNG чи WebP).')), { ok: $('Закрити'), cls: 'main', cancel: null }); return false;
+      };
       kids = [h('h2', null, $('Картинки')), h('p', { class: 'soft small' }, $('Щонайменше три. Дитина бачить силует і шукає, чий він.')),
-        picSet(arr), arr.length > 0 && h('p', { class: 'soft small', style: 'margin-top:10px' }, $('Натисніть картинку, щоб прибрати її.'))];
+        picSet(arr, casts), arr.length > 0 && h('p', { class: 'soft small', style: 'margin-top:10px' }, $('Натисніть картинку, щоб прибрати її.'))];
     } else {
       kids = [h('h2', null, $('Слова та пояснення')), h('p', { class: 'soft small' }, { match: $('Учень добирає пояснення до слова.'), guess: $('Учень бачить пояснення й відкриває слово по літерах. Шість помилок, і кульки скінчилися.'), twins: $('Слово й пояснення лежать на різних картках донизу написом. До 10 пар, до 60 символів на картці.'), anagram: $('Учень бачить пояснення й складає слово з літер.'), typing: $('Учень бачить пояснення й пише слово. Великі літери та вид апострофа не важать.'), flash: $('Ліворуч лицьова сторона, праворуч зворотна. Учень сам каже, чи знав відповідь, тож результат показує його власну оцінку.'), crossword: $('Слово вписують у сітку за поясненням. Від 2 до 14 літер у слові, до 20 слів. Сітка складається сама.') }[type]),
         h('div', { class: 'stack' }, c.pairs.map((p, i) => h('div', { class: 'epair two' }, photoField(p, 'a', { placeholder: $('Слово'), 'aria-label': $`Рядок ${i + 1}, слово`, 'data-first': true, maxlength: 120 }, { off: !['match', 'twins', 'flash'].includes(type) }), photoField(p, 'b', { placeholder: $('Пояснення, переклад або підказка'), 'aria-label': $`Рядок ${i + 1}, пояснення`, maxlength: 300 }), del(c.pairs, i, 2, $`рядок ${i + 1}`))),

@@ -270,7 +270,7 @@ details summary{cursor:pointer;color:var(--pen);font-size:.9rem;margin-top:12px}
 
 /* Дошкільні вправи: дії */
 .mid{justify-content:center;margin-top:14px}
-.card{width:clamp(72px,17*var(--vw),104px);aspect-ratio:1;border:3px solid var(--line);border-bottom-width:6px;border-radius:20px;background:#fff;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:none}
+.card{width:clamp(72px,17*var(--vw),104px);aspect-ratio:1;min-height:0;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);border:3px solid var(--line);border-bottom-width:6px;border-radius:20px;background:#fff;display:grid;place-items:center;cursor:pointer;padding:0;touch-action:none}
 .card .pic{width:66%;height:66%;pointer-events:none}.card:not(:disabled):hover{border-color:var(--pen)}.card[aria-pressed=true]{border-color:var(--pen);background:#fff6cf}.card.dragging{z-index:7;position:relative;cursor:grabbing;border-color:var(--pen)}
 .card:disabled{cursor:default}.src .card:disabled{opacity:.25}
 .seq{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;align-items:center;margin-bottom:22px}.sortbox .src{min-height:110px}
@@ -283,7 +283,8 @@ details summary{cursor:pointer;color:var(--pen);font-size:.9rem;margin-top:12px}
 .walker{transition:transform .12s}.maze.ok .target{opacity:0}
 .memo{display:grid;grid-template-columns:repeat(var(--n),minmax(0,104px));gap:12px;justify-content:center}
 .flip{position:relative;aspect-ratio:1;border:0;background:none;padding:0;cursor:pointer;transform-style:preserve-3d;transition:transform .35s;border-radius:18px}.flip.up{transform:rotateY(180deg)}
-.flip span{position:absolute;inset:0;border-radius:18px;display:grid;place-items:center;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+/* Рядок має сталу висоту: інакше відсоток висоти рахується від самого фото, і портретне вилазить за картку. */
+.flip span{position:absolute;inset:0;border-radius:18px;display:grid;grid-template-rows:minmax(0,1fr);place-items:center;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .back-side{background:var(--pen) radial-gradient(circle,#ffffff40 3px,#0000 3.5px) 0 0/20px 20px;border-bottom:5px solid var(--deep)}
 .face{background:#fff;border:3px solid var(--line);transform:rotateY(180deg)}.face .pic{width:66%;height:66%}.flip.got .face{border-color:var(--ok);background:var(--ok-tint)}
 .baskets{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:16px}
@@ -870,3 +871,5 @@ input{text-overflow:ellipsis}
 @media(min-height:291px) and (max-width:999.9px){html:has(.bar nav a){scroll-padding-bottom:84px}html:has(.teacher .sticky){scroll-padding-bottom:172px}}
 /* Позначки на малюнку в конструкторі тягнуть: сторінка під пальцем тоді не їде. */
 .on-pic.edit .pin{touch-action:none;cursor:grab}.on-pic.edit .pin:active{cursor:grabbing}
+/* Власне фото має краї, тож його видно на всю картку; готовим картинкам лишаємо повітря. */
+.kid .card .pic.own,.flip.word .face>.pic.own{width:88%;height:88%}.kid .face .pic.own{width:82%;height:82%}
