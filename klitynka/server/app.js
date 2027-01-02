@@ -401,7 +401,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     room(ctx, 'activities');
     const a = common(ctx, id), me = ctx.user.id, mine = a.teacher_id === me, texts = [a.content, a.look, a.variants];
     const swap = new Map(); let size = db.get('SELECT COALESCE(SUM(size), 0) n FROM files WHERE teacher_id = ?', me).n, all = db.get('SELECT COALESCE(SUM(size), 0) n FROM files').n;
-    if (!mine) for (const fid of new Set(texts.join(' ').match(/(?<=my:)[a-f0-9]{32}/g) ?? [])) {
+    if (!mine) for (const fid of new Set(Array.from(texts.join(' ').matchAll(/my:([a-f0-9]{32})/g), (m) => m[1]))) {
       const f = db.get('SELECT * FROM files WHERE id = ? AND teacher_id = ?', fid, a.teacher_id); if (!f) continue;
       const same = db.get('SELECT id FROM files WHERE teacher_id = ? AND kind = ? AND size = ? AND data = ?', me, f.kind, f.size, f.data);
       if (same) { swap.set(fid, same.id); continue; }
@@ -411,7 +411,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
       const nid = newFileId(); swap.set(fid, nid);
       db.run('INSERT INTO files VALUES (?,?,?,?,?,?,?,?)', nid, me, f.kind, f.name, f.mime, f.size, Date.now(), f.data);
     }
-    const own = texts.map((t) => t && t.replace(/(?<=my:)[a-f0-9]{32}/g, (x) => swap.get(x) ?? x));
+    const own = texts.map((t) => t && t.replace(/my:([a-f0-9]{32})/g, (x, f) => `my:${swap.get(f) ?? f}`));
     if (!mine) db.run('UPDATE activities SET taken = taken + 1 WHERE id = ?', a.id);
     return { id: db.insert(ADD_ACTIVITY, a.title, a.subject, a.type, ...own, a.lang, me, Date.now()) };
   }));

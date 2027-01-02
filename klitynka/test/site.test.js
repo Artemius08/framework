@@ -82,6 +82,10 @@ test('модулі сайту не чекають на мережу самі, л
     assert.doesNotThrow(() => new Script(code), f);
   }
 });
+// Сервер пробної версії теж працює в браузері. iPhone до iOS 16.4 не розуміє такого запису й не запускає нічого.
+test('вирази в коді не заглядають назад: старий Safari через це не відкриває сайт', () => {
+  for (const d of ['../public/js/', '../public/js/world/', '../server/', '../tools/proba/']) for (const f of readdirSync(new URL(d, import.meta.url))) if (f.endsWith('.js')) assert.doesNotMatch(readFileSync(new URL(d + f, import.meta.url), 'utf8'), /\(\?<[=!]/, f);
+});
 // Забутий імпорт не видно одразу: код падає лише тоді, коли до нього доходить. Так мовчало «Інтернет повільний».
 test('кожен файл сайту імпортує спільні функції, якими користується', () => {
   const at = new URL('../public/js/', import.meta.url), read = (f) => readFileSync(new URL(f, at), 'utf8'), names = [...read('ui.js').matchAll(/^export (?:async )?(?:const|function|let) ([\w$]+)/gm)].map((m) => m[1]);
