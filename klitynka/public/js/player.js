@@ -1,5 +1,5 @@
 import { $, quoted } from './i18n.js';
-import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText, listen, phone, pickOne, until } from './ui.js';
+import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText, listen, phone, pickOne, until, pinned } from './ui.js';
 import { scale, levelOfGrade } from './scale.js';
 import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
@@ -393,7 +393,7 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       if (tiles.childElementCount < pool.length) tiles.append(h('span', { class: 'more-tiles' }, `+${pool.length - tiles.childElementCount}`));
       rack = tiles;
       const field = isLabels
-        ? h('div', { class: 'labelled' }, h('div', { class: 'on-pic' }, picture(view.pic), view.items.map((x, k) => {
+        ? h('div', { class: 'labelled' }, h('div', { class: 'on-pic' }, pinned(view.pic), view.items.map((x, k) => {
           const g = results.get(x.i);
           return h('button', { type: 'button', class: `pin ${g ? (g.saved ? 's' : g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${named(g.answer ?? g.given)}` : $`${x.prompt}, порожня`, 'data-drop': g ? null : x.i, onclick: () => place(x.i) }, g ? rich(g.answer ?? g.given) : String(k + 1));
         })))

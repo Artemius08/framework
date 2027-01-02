@@ -1,5 +1,5 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, plain, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows, folded, serverNow } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, plain, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows, folded, serverNow, pinned } from './ui.js';
 import { whatsNew } from './whatsnew.js';
 import { startPage } from './start.js';
 import { draftOf, draftBar, rowsOf } from './draft.js';
@@ -330,14 +330,32 @@ export async function editor(id, user, query) {
     } else if (type === 'wordsearch') {
       kids = [h('h2', null, $('Слова')), h('p', { class: 'soft small' }, $('Від 2 до 14 слів, у кожному від 3 до 12 літер. Сітка складається сама. Якщо додати до слова фото, учень побачить у списку фото замість слова.')), wordRows(c.find, { max: 14, len: 40, label: $('Слово'), hints: $('Київ\nЛьвів\nОдеса').split('\n') })];
     } else if (type === 'labels') {
+      const inside = (v) => Math.min(100, Math.max(0, v));
+      // Позначку, поставлену не туди, можна перетягнути пальцем або мишею.
+      const slide = (e, m) => {
+        if (e.button) return;
+        const b = e.currentTarget, box = pins.getBoundingClientRect(), id = e.pointerId, dx = e.clientX - (m.x / 100) * box.width, dy = e.clientY - (m.y / 100) * box.height; let moved = false;
+        b.setPointerCapture(id);
+        const go = (v) => {
+          if (v.pointerId !== id || (!moved && Math.hypot(v.clientX - e.clientX, v.clientY - e.clientY) < 6)) return;
+          moved = true; m.x = inside(((v.clientX - dx) / box.width) * 100); m.y = inside(((v.clientY - dy) / box.height) * 100); b.style.left = `${m.x}%`; b.style.top = `${m.y}%`;
+        };
+        const stop = (v) => {
+          if (v.pointerId !== id) return;
+          for (const t of ['pointermove', 'pointerup', 'pointercancel']) b.removeEventListener(t, t === 'pointermove' ? go : stop);
+          if (!moved) return;
+          dirty = true; later(); const hush = (k) => k.stopImmediatePropagation(); b.addEventListener('click', hush, true); setTimeout(() => b.removeEventListener('click', hush, true), 80);
+        };
+        b.addEventListener('pointermove', go); b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop);
+      };
       const pins = c.pic && h('div', { class: 'on-pic edit', onclick: (e) => {
         if (e.target.closest('button') || c.marks.length >= 12) return;
         const b = pins.getBoundingClientRect(); c.marks.push(blank.mark(((e.clientX - b.left) / b.width) * 100, ((e.clientY - b.top) / b.height) * 100)); dirty = true; draw(); [...area.querySelectorAll('[data-first]')].at(-1)?.focus();
-      } }, picture(c.pic), c.marks.map((m, i) => h('button', { type: 'button', class: 'pin', style: `left:${m.x}%;top:${m.y}%`, 'aria-label': $`Позначка ${i + 1}. Рухайте стрілками`, onclick: () => area.querySelectorAll('[data-first]')[i]?.focus(), onkeydown: (e) => {
+      } }, pinned(c.pic), c.marks.map((m, i) => h('button', { type: 'button', class: 'pin', style: `left:${m.x}%;top:${m.y}%`, 'aria-label': $`Позначка ${i + 1}. Рухайте стрілками`, onpointerdown: (e) => slide(e, m), onclick: () => area.querySelectorAll('[data-first]')[i]?.focus(), onkeydown: (e) => {
         const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
         if (d) { e.preventDefault(); m.x = Math.min(100, Math.max(0, m.x + d[0])); m.y = Math.min(100, Math.max(0, m.y + d[1])); e.target.style.left = `${m.x}%`; e.target.style.top = `${m.y}%`; dirty = true; later(); }
       } }, String(i + 1))));
-      kids = [h('h2', null, $('Малюнок і підписи')), h('p', { class: 'soft small' }, c.pic ? $('Натисніть на малюнок там, де має бути підпис, і впишіть назву.') : $('Оберіть картинку з набору або завантажте свою: схему, карту, фото.')), h('div', { class: 'row' }, btn(c.pic ? $('Змінити картинку') : $('Обрати картинку'), () => choose((p) => { c.pic = p; dirty = true; draw(); }), c.pic ? '' : 'main'), c.pic && btn($('Позначка посередині'), () => { if (c.marks.length < 12) { c.marks.push(blank.mark(50, 50)); dirty = true; draw(); } }, 'quiet')), pins,
+      kids = [h('h2', null, $('Малюнок і підписи')), h('p', { class: 'soft small' }, c.pic ? $('Натисніть на малюнок там, де має бути підпис, і впишіть назву. Позначку можна перетягнути.') : $('Оберіть картинку з набору або завантажте свою: схему, карту, фото.')), h('div', { class: 'row' }, btn(c.pic ? $('Змінити картинку') : $('Обрати картинку'), () => choose((p) => { c.pic = p; dirty = true; draw(); }), c.pic ? '' : 'main'), c.pic && btn($('Позначка посередині'), () => { if (c.marks.length < 12) { c.marks.push(blank.mark(50, 50)); dirty = true; draw(); } }, 'quiet')), pins,
         h('div', { class: 'stack' }, c.marks.map((m, i) => h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('b', { class: 'num' }, `${i + 1}.`), photoField(m, 'name', { placeholder: $('Назва'), 'aria-label': $`Підпис ${i + 1}`, 'data-first': true, maxlength: 60 }), del(c.marks, i, 0, $`позначку ${i + 1}`))))];
     } else if (type === 'gaps') {
       // Фото в тексті видно як {фото 1}: сам номер файлу вчителеві ні до чого.

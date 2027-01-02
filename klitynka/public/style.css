@@ -868,3 +868,5 @@ input{text-overflow:ellipsis}
 /* Перехід клавішею Tab: поле не ховається під нижнім меню й смугою «Зберегти». */
 @media(min-height:291px){html:has(.sticky){scroll-padding-bottom:96px}}
 @media(min-height:291px) and (max-width:999.9px){html:has(.bar nav a){scroll-padding-bottom:84px}html:has(.teacher .sticky){scroll-padding-bottom:172px}}
+/* Позначки на малюнку в конструкторі тягнуть: сторінка під пальцем тоді не їде. */
+.on-pic.edit .pin{touch-action:none;cursor:grab}.on-pic.edit .pin:active{cursor:grabbing}

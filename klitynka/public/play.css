@@ -67,7 +67,9 @@
 .findlist{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.findlist li{padding:6px 14px;border:2px solid var(--line);border-radius:99px;font-weight:600;background:#fff}.findlist .got{background:var(--t);border-color:var(--t);color:#fff;text-decoration:line-through}
 
 /* Підписи на малюнку */
-.labelled{display:grid;place-items:center}.on-pic{position:relative;display:inline-block;max-width:100%;margin:12px 0}.on-pic>.pic{width:auto;height:auto;display:block;max-width:100%;max-height:min(54*var(--vh),460px);min-height:320px;border-radius:12px}.live .on-pic>.pic{min-height:220px;max-height:250px}
+.labelled{display:grid;place-items:center;grid-template-columns:minmax(0,1fr)}
+/* Рамка має пропорції самого малюнка (--r, --nh ставить pinned у ui.js): порожні смуги зсували б позначки щоразу, коли екран інший. */
+.on-pic{position:relative;--tall:min(max(320px,min(54*var(--vh),460px)),max(320px,var(--nh,460px)));width:min(100%,calc(var(--r,1)*var(--tall)));margin:12px 0}.on-pic>.pic{display:block;width:100%;height:auto;aspect-ratio:var(--r,1);border-radius:12px}.live .on-pic{--tall:250px}
 .on-pic.edit{cursor:crosshair}
 .pin{position:absolute;translate:-50% -50%;min-width:36px;height:36px;padding:0 9px;border-radius:18px;border:3px solid #fff;background:var(--pen);color:#fff;font-weight:750;cursor:pointer;box-shadow:0 2px 8px #14204a66;white-space:nowrap;line-height:1}
 .pin.y{background:var(--ok)}.pin.n{background:var(--red)}.armed .pin:not(:disabled){background:var(--sun);color:var(--ink)}

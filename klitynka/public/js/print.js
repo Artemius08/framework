@@ -1,6 +1,6 @@
 // Аркуш для друку. У вікні друку браузера можна зберегти його і як PDF.
 import { $, lang } from './i18n.js';
-import { h, s, pl, link, btn, get, picture, rich, isKid, head, empty, SKILLS, skillOf, printNow } from './ui.js';
+import { h, s, pl, link, btn, get, picture, rich, isKid, head, empty, SKILLS, skillOf, printNow, pinned } from './ui.js';
 import { learnNames, bare } from './pics.js';
 import { puzzlePart, wholePuzzle, dotsPaper, spotPaper } from './kidplay.js';
 import { canvas } from './paint.js';
@@ -81,7 +81,7 @@ function body(v) {
       return [h('div', { class: 'p-cross', style: `--w:${v.w}` }, [...on].map(([id, n]) => h('i', { style: `grid-area:${id}` }, n || ''))), h('div', { class: 'p-two' }, clues(false), clues(true))];
     }
     case 'wordsearch': return [h('p', { class: 'p-task' }, $('Знайди слова: вони йдуть праворуч, вниз і навскіс.')), h('div', { class: 'p-search', style: `--n:${v.size}` }, [...v.grid].map((c) => h('span', null, c.toUpperCase()))), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, rich(x.prompt))))];
-    case 'labels': return [h('p', { class: 'p-task' }, $('Підпиши позначки на малюнку.')), h('div', { class: 'p-pic' }, picture(v.pic), v.items.map((x, k) => h('b', { style: `left:${x.x}%;top:${x.y}%` }, String(k + 1)))), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, rich(x)))), h('ol', { class: 'p-names' }, v.items.map(() => h('li', null, line())))];
+    case 'labels': return [h('p', { class: 'p-task' }, $('Підпиши позначки на малюнку.')), h('div', { class: 'p-pic pins' }, pinned(v.pic), v.items.map((x, k) => h('b', { style: `left:${x.x}%;top:${x.y}%` }, String(k + 1)))), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, rich(x)))), h('ol', { class: 'p-names' }, v.items.map(() => h('li', null, line())))];
     case 'trace': return [h('p', { class: 'p-task' }, $('Обведи олівцем.')), h('div', { class: 'p-trace' }, v.items.map((x) => s('svg', { viewBox: '0 0 580 120' }, [60, 175, 290, 405, 520].map((cx, k) => s('text', { x: cx, y: 100, 'text-anchor': 'middle', class: k ? 'dash' : 'full' }, x.glyph)))))];
     case 'puzzle': return [h('p', { class: 'p-task' }, $('Розріж по лініях і склади картинку.')), v.items.map(({ puzzle: p }) => h('div', { class: 'p-puzzle' }, h('div', { class: 'p-parts', style: `--c:${p.cols}` }, p.parts.map((k) => puzzlePart(p, k))), wholePuzzle(p, 'p-whole')))];
     case 'diff': return [h('div', { class: 'p-spots' }, v.items.map((x) => h('div', null, h('p', { class: 'p-task' }, $`Знайди й обведи ${pl(x.diff.n, $('відмінність'), $('відмінності'), $('відмінностей'))}.`), h('div', null, spotPaper(x.diff, 'a'), spotPaper(x.diff, 'b')))))];
