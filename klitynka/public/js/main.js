@@ -163,7 +163,7 @@ document.addEventListener('pointerup', (e) => {
   if (!at?.b || !at.many || Math.hypot(e.clientX - at.x, e.clientY - at.y) > 12 || e.timeStamp - at.t > 700) return;
   let real = false; const seen = () => { real = true; };
   at.b.addEventListener('click', seen, { capture: true, once: true });
-  setTimeout(() => { at.b.removeEventListener('click', seen, true); if (!real && at.b.isConnected) at.b.click(); }, 80);
+  setTimeout(() => { at.b.removeEventListener('click', seen, true); /* у малюнків SVG методу click немає, вони слухають дотик самі */ if (!real && at.b.isConnected) at.b.click?.(); }, 80);
 });
 window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 document.querySelector('.skip').textContent = $('До вмісту');
