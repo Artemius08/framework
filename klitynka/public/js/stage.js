@@ -104,20 +104,39 @@ function fit(root) {
   root.fit = (fresh) => { if (fresh === true) was = ''; apply(); };
 }
 
+/** Чи розірване десь слово: найдовше не вмістилося в рядок і перейшло на наступний посередині. */
+const torn = (el) => {
+  const range = document.createRange(), walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let t; (t = walk.nextNode());) for (const m of t.data.matchAll(/[\p{L}\p{M}’'ʼ]{5,}/gu)) {
+    range.setStart(t, m.index); range.setEnd(t, m.index + m[0].length);
+    const [a, ...rest] = range.getClientRects(); if (a && rest.some((b) => b.top > a.top + a.height / 2)) return true;
+  }
+  return false;
+};
+/** Довгий текст на картці: спершу меншають літери, а коли й дрібні не вміщаються, росте сама картка. */
+export function snug(card) {
+  let was = 0;
+  const run = () => {
+    if (!card.isConnected || !card.offsetWidth) return;
+    was = card.offsetWidth; const room = parseFloat(getComputedStyle(card).minHeight);
+    for (const f of card.children) {
+      f.style.fontSize = ''; f.style.alignSelf = 'start';
+      const full = parseFloat(getComputedStyle(f).fontSize);
+      for (let size = full; size > 17 && (f.offsetHeight > room || torn(f));) { size = Math.max(17, size * 0.94); f.style.fontSize = `${size.toFixed(1)}px`; }
+      f.style.alignSelf = '';
+    }
+  };
+  new ResizeObserver(() => requestAnimationFrame(() => { if (card.offsetWidth !== was) run(); })).observe(card);
+  document.fonts?.ready.then(run);
+  return card;
+}
+
 /**
  * Слово на табличці має стояти цілим. Якщо найдовше не вміщається в рядок, літери всіх табличок трохи меншають:
  * однаково в усіх, щоб жодна відповідь не виділялася.
  */
 export function unbroken(root, sel) {
-  const range = document.createRange(); let was = 0;
-  const torn = (el) => {
-    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let t; (t = walk.nextNode());) for (const m of t.data.matchAll(/[\p{L}\p{M}’'ʼ]{5,}/gu)) {
-      range.setStart(t, m.index); range.setEnd(t, m.index + m[0].length);
-      const [a, ...rest] = range.getClientRects(); if (a && rest.some((b) => b.top > a.top + a.height / 2)) return true;
-    }
-    return false;
-  };
+  let was = 0;
   const run = () => {
     if (!root.isConnected || !root.offsetWidth) return;
     was = root.offsetWidth; const all = [...root.querySelectorAll(sel)]; all.forEach((x) => { x.style.fontSize = x.style.hyphens = ''; });

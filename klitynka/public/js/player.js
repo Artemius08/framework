@@ -1,5 +1,5 @@
 import { $, quoted } from './i18n.js';
-import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText, listen } from './ui.js';
+import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText, listen, phone, pickOne } from './ui.js';
 import { scale, levelOfGrade } from './scale.js';
 import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
@@ -15,7 +15,7 @@ import { wheel, flash, crossword, wordsearch } from './boards.js';
 import { rank, phrase, ticks } from './arrange.js';
 import { guess, twins } from './guess.js';
 import { paint } from './paint.js';
-import { draggable, trace, maze, puzzle, dots, spot, peek, order, memory, sortBoard, linkBoard } from './kidplay.js';
+import { draggable, handy, trace, maze, puzzle, dots, spot, peek, order, memory, sortBoard, linkBoard } from './kidplay.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 /** Замість відповіді, коли час на пункт вийшов. */
@@ -348,16 +348,19 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       else if (r.answer) drop(r.answer);
     };
     results.forEach(settle);
-    let picked = null, busy = false, last = null, world = null;
+    let picked = null, busy = false, last = null, world = null, rack = null;
+    // Картки лишилися далеко за краєм екрана: тоді вони самі приходять до порожнього місця.
+    const far = () => { const b = rack?.getBoundingClientRect(); return !!b && Math.min(b.bottom, innerHeight) - Math.max(b.top, 0) < Math.min(b.height, 120) * 0.6; };
     const place = async (target) => {
       if (busy) return;
+      if (!picked && !isGroups && far()) { pickOne(view.type === 'match' ? named(view.items.find((x) => x.i === target).prompt) : $('Що сюди підходить?'), pool.map((t) => h('button', { type: 'button', class: 'tile', 'aria-label': hasOwn(t.text) ? named(t.text) : null, onclick: () => { picked = t; place(target); } }, rich(t.text)))); return; }
       if (!picked) { toast($('Спершу оберіть картку')); return; }
       busy = true;
       const tile = picked;
       world?.pick(target);
       const r = await send(isGroups ? tile.item : target, isGroups ? target : tile.text, isGroups ? view.groups : undefined);
       busy = false;
-      if (!r) { world?.back(); return; }
+      if (!r) { world?.back(); if (rack && !rack.querySelector('[aria-pressed=true]')) picked = null; return; }
       picked = null; last = isGroups ? `${bare(tile.text) ? quoted(bare(tile.text)) : $('Фото')}: ` : ''; settle(r); draw(r);
     };
     const fb = h('div', { class: 'fb', 'aria-live': 'polite' });
@@ -367,17 +370,24 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       return h('button', { type: 'button', class: `slot ${r.saved ? 's' : r.correct ? 'y' : 'n'}`, disabled: true },
         r.saved ? rich(r.given) : r.correct ? ['✓ ', rich(r.given)] : ['✗ ', h('s', null, rich(r.given)), r.answer && [' ', h('b', null, rich(r.answer))]]);
     };
+    // Картки для груп виходять потроху, щоб кошики лишалися на екрані: порядок тут однаково не важливий.
+    const most = () => {
+      if (!isGroups) return pool.length;
+      if (world?.on()) return innerWidth < 620 ? 3 : 6;
+      const long = pool.reduce((n, t) => n + bare(t.text).length, 0) / pool.length, row = long > 40 ? 0 : long > 18 ? 1 : 2, n = (phone() ? [3, 4, 8] : [6, 12, 20])[row];
+      return pool.length > n + 1 ? n : pool.length;
+    };
     function draw(r) {
       drawCells();
-      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.slice(0, isGroups && world?.on() ? (innerWidth < 620 ? 3 : 6) : pool.length).map((t) => { const b = h('button', {
+      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.slice(0, most()).map((t) => { const b = h('button', {
         type: 'button', class: 'tile', 'aria-pressed': String(picked === t),
         onclick: () => { picked = picked === t ? null : t; draw(r); body.querySelector('.tile[aria-pressed=true]')?.focus(); },
         'aria-label': hasOwn(t.text) ? named(t.text) : null,
       }, rich(t.text));
         // Тягнути можна й пальцем: вбудоване перетягування браузера на телефонах не працює.
         draggable(b, { pick: () => { picked = t; for (const x of tiles.children) x.setAttribute('aria-pressed', String(x === b)); field.classList.add('armed'); world?.draw(true, false); }, drop: (at) => place(isGroups ? at : Number(at)), miss: () => draw(r) }); return b; }));
-      // У світі картки виходять потроху, щоб кошики лишалися на екрані.
       if (tiles.childElementCount < pool.length) tiles.append(h('span', { class: 'more-tiles' }, `+${pool.length - tiles.childElementCount}`));
+      rack = tiles;
       const field = isLabels
         ? h('div', { class: 'labelled' }, h('div', { class: 'on-pic' }, picture(view.pic), view.items.map((x, k) => {
           const g = results.get(x.i);
@@ -401,7 +411,7 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       const away = isGroups && world?.on() && !all; if (isGroups) world?.draw(!!picked, all || dead());
       body.replaceChildren(
         h('p', { class: 'q' }, all ? $('Усе на місцях') : dead() ? $('Життя закінчилися') : isGroups ? $('Розкладіть картки за групами') : view.type === 'match' ? $('Доберіть кожній картці пару') : isLabels ? $('Поставте підписи на малюнок') : $('Вставте слова в текст')),
-        ...(isGroups ? [all ? null : tiles, away ? null : field] : [field, all ? null : tiles]).filter(Boolean),
+        ...(isGroups ? [all ? null : handy(tiles), away ? null : field] : [field, all ? null : handy(tiles)]).filter(Boolean),
         fb);
       if (all || (r && dead())) onward(fb, r, end, all);
       else fb.replaceChildren(...(r ? [verdict(r, last), r.why && h('p', { class: 'why' }, rich(r.why))].filter(Boolean) : [h('p', { class: 'soft small' }, $('Натисніть картку, а потім місце для неї, або перетягніть'))]));

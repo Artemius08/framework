@@ -163,7 +163,7 @@ export function notebook(a, { href: to, note, actions } = {}) {
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
     h('div', { class: 'under' }, h('h3', null, to ? link(a.title, to) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), note, actions && h('div', { class: 'row' }, actions)));
 }
-const phone = () => matchMedia('(max-width:700px),(max-height:500px)').matches;
+export const phone = () => matchMedia('(max-width:700px),(max-height:500px)').matches;
 /** Меню «Ще» для другорядних дій. */
 export const more = (label, ...items) => {
   // На телефоні меню виїжджає знизу екрана: у полиці, яку гортають убік, його обрізало б.
@@ -178,6 +178,12 @@ export const more = (label, ...items) => {
   const d = h('details', { class: 'more', ontoggle: place, onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; }, onkeydown: (e) => { if (e.key === 'Escape' && d.open) { d.open = false; sum.focus(); } } }, sum, pop);
   return d;
 };
+
+/** Список, що виїжджає знизу екрана. Дотик до пункту чи повз список закриває його. */
+export function pickOne(title, items) {
+  const up = h('dialog', { class: 'menu-sheet pick-sheet', translate: 'no', 'aria-label': title, onclose: () => up.remove() }, h('p', null, title), h('div', null, items));
+  up.addEventListener('click', () => up.close(), true); document.body.append(up); up.showModal();
+}
 
 /** Довгий список: спершу кілька рядків, решту відкриває кнопка more. into — список або тіло таблиці. */
 export function folded(into, rows, n = 8) {
@@ -201,7 +207,7 @@ export const empty = (title, text, ...actions) => h('div', { class: 'empty' }, h
 export const vacant = (bg, pic, ...rest) => { const box = empty(...rest); box.prepend(cell(bg, pic)); return box; };
 /** Привітання на сторінках учня: лежить просто на тлі світу. */
 export const banner = (title, sub, ...actions) => h('section', { class: 'hello' }, h('div', null, h('h1', null, title), sub && h('p', null, sub), actions.length > 0 && h('div', { class: 'row' }, actions)));
-export const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', null, title), sub && h('p', { class: 'soft' }, sub)), h('div', { class: 'row' }, ...actions));
+export const head = (title, sub, ...actions) => h('div', { class: 'head' }, h('div', null, h('h1', { title: title.length > 50 ? title : null }, title), sub && h('p', { class: 'soft' }, sub)), h('div', { class: 'row' }, ...actions));
 
 export function modal(title, body, { ok = $('Зберегти'), cls = 'main', onok, cancel = $('Скасувати') } = {}) {
   const err = h('p', { class: 'err', role: 'alert' });

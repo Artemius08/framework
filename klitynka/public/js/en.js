@@ -2594,6 +2594,7 @@ export default {
   "Що поставити": "What to place",
   "Що розставити": "What to put in order",
   "Що спочатку": "What comes first",
+  "Що сюди підходить?": "What goes here?",
   "Що таке «Розфарбуй за відповідями»?": "What is “Colour by answer”?",
   "Що таке розминка дня?": "What is the daily warm-up?",
   "Що тренувати": "What to practise",

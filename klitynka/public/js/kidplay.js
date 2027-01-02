@@ -1,32 +1,84 @@
 // Дошкільні вправи, де малюють, тягнуть і з’єднують. Кожну можна пройти й дотиком, і мишею, і з клавіатури.
 import { $ } from './i18n.js';
-import { h, s, picture, rich, toast } from './ui.js';
+import { h, s, picture, rich, toast, phone } from './ui.js';
 import { nameOf, isOwn, picUrl } from './pics.js';
 import { SCENE, gapsOf } from './scenes-by.js';
 
-/** Перетягування для миші й пальця. Короткий дотик залишається звичайним натисканням. */
+/** Що гортається навколо картки: у повному екрані це поле вправи, інакше сторінка. */
+const roller = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (/auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 4) return e; return document.scrollingElement; };
+/**
+ * Перетягування для миші й пальця. Короткий дотик залишається звичайним натисканням.
+ * Біля краю екрана сторінка гортається сама. Картки, які займають увесь екран (.loose), палець гортає, а щоб потягнути таку, її трохи притримують.
+ */
 export function draggable(el, { pick, drop, miss }) {
-  let from = null, moved = false, z = 1;
-  el.addEventListener('pointerdown', (e) => { if (e.button || el.disabled) return; z = el.getBoundingClientRect().width / el.offsetWidth || 1; from = [e.clientX, e.clientY]; moved = false; el.setPointerCapture(e.pointerId); });
+  let from = null, moved = false, z = 1, at, grab, go, free, box, loop = 0, hold = 0;
+  // Картка лишається під пальцем, навіть коли сторінка під нею їде.
+  const follow = () => {
+    const b = el.getBoundingClientRect();
+    go = [go[0] + (at[0] - grab[0] - b.left) / z, go[1] + (at[1] - grab[1] - b.top) / z];
+    el.style.translate = `${go[0]}px ${go[1]}px`;
+  };
+  const roll = () => {
+    const y = at[1], v = y < 64 ? Math.max(-64, y - 64) : y > innerHeight - 64 ? Math.min(64, y - innerHeight + 64) : 0;
+    // Узяли картку біля самого краю: це ще не привід гортати.
+    if (!v) free = true; else if (free) { const was = box.scrollTop; box.scrollTop += v / 5; if (box.scrollTop !== was) follow(); }
+    loop = requestAnimationFrame(roll);
+  };
+  const start = () => { moved = true; go = [0, 0]; free = false; box = roller(el); el.classList.add('dragging'); pick(); follow(); roll(); };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button || el.disabled) return;
+    const b = el.getBoundingClientRect(); z = b.width / el.offsetWidth || 1; from = at = [e.clientX, e.clientY]; grab = [e.clientX - b.left, e.clientY - b.top]; moved = false; el.setPointerCapture(e.pointerId);
+    clearTimeout(hold); hold = e.pointerType === 'touch' && el.closest('.loose') ? setTimeout(() => { hold = 0; if (from && !moved) start(); }, 260) : 0;
+  });
   el.addEventListener('pointermove', (e) => {
     if (!from) return;
-    const dx = e.clientX - from[0], dy = e.clientY - from[1];
-    if (!moved && Math.hypot(dx, dy) < 9) return;
-    if (!moved) { moved = true; el.classList.add('dragging'); pick(); }
-    el.style.translate = `${dx / z}px ${dy / z}px`;
+    at = [e.clientX, e.clientY];
+    const dx = at[0] - from[0], dy = at[1] - from[1];
+    if (!moved) {
+      if (Math.hypot(dx, dy) < 9) return;
+      if (hold && Math.abs(dy) > Math.abs(dx)) { clearTimeout(hold); from = null; return; }
+      clearTimeout(hold); start();
+    }
+    follow();
   });
   const stop = (e) => {
+    clearTimeout(hold); cancelAnimationFrame(loop);
     if (!from) return;
     from = null; el.classList.remove('dragging'); el.style.translate = '';
     if (!moved) return;
     el.style.pointerEvents = 'none';
-    const at = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]');
+    const to = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]');
     el.style.pointerEvents = '';
-    if (at) drop(at.dataset.drop); else miss?.();
+    if (to) drop(to.dataset.drop); else miss?.();
   };
   el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
+  // Картку вже тягнуть: сторінка під пальцем не гортається, а меню браузера від довгого дотику не з’являється.
+  el.addEventListener('touchmove', (e) => { if (moved && from && e.cancelable) e.preventDefault(); }, { passive: false });
+  el.addEventListener('contextmenu', (e) => { if (from) e.preventDefault(); });
   // Після перетягування браузер ще надсилає click: він не має змінити вибір.
   el.addEventListener('click', (e) => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);
+}
+
+/**
+ * Картки під рукою. Поле з довгим завданням вище за екран, тож невелика купка карток тримається його краю:
+ * інакше довелося б гортати сторінку по кожну. Велику купку лишаємо на місці.
+ */
+export function handy(tiles) {
+  const fit = () => {
+    if (!tiles.isConnected || !tiles.offsetHeight) return;
+    // У купці картки щільніші, тож міряємо вже складену.
+    tiles.classList.add('tray'); tiles.classList.remove('loose');
+    const part = (parseFloat(getComputedStyle(tiles).getPropertyValue('--z')) || 1) / innerHeight, high = tiles.offsetHeight * part;
+    if (tiles.parentElement.offsetHeight * part < 0.8 || high > 0.46) tiles.classList.remove('tray');
+    tiles.classList.toggle('loose', high > 0.52);
+    // Два стовпці поруч: коротший супроводжує довгий, поки той гортають.
+    const slots = tiles.parentElement.querySelector(':scope>.slots'), more = slots ? slots.offsetHeight - tiles.offsetHeight : 0;
+    for (const [e, yes] of [[tiles, more > 90], [slots, more < -90]]) e?.classList.toggle('follow', yes && e.offsetHeight * part < 0.95);
+  };
+  const look = new ResizeObserver(() => requestAnimationFrame(fit));
+  // Поле навколо росте й після карток: довантажуються картинки, міняється масштаб.
+  queueMicrotask(() => { look.observe(tiles); if (tiles.parentElement) look.observe(tiles.parentElement); }); setTimeout(fit, 500);
+  return tiles;
 }
 
 // ── Обведи ──
@@ -300,12 +352,13 @@ export function sortBoard(view, { send, results, after, shelves }) {
     if (r) after(r);
   };
   const draw = () => {
-    const rest = view.items.filter((x) => !results.has(x.i)); world?.draw(picked !== null, !rest.length);
-    box.replaceChildren(h('div', { class: 'seq src' }, rest.map((x) => {
+    const rest = view.items.filter((x) => !results.has(x.i)), fits = phone() ? 8 : 16, most = rest.length > fits + 1 ? fits : rest.length; world?.draw(picked !== null, !rest.length);
+    // Забагато картинок затулили б кошики: решта чекає своєї черги.
+    box.replaceChildren(handy(h('div', { class: 'seq src' }, rest.slice(0, most).map((x) => {
       const b = h('button', { type: 'button', class: 'card', 'aria-label': nameOf(x.pic), 'aria-pressed': String(picked === x.i), onclick: () => { picked = picked === x.i ? null : x.i; draw(); box.querySelector('[aria-pressed=true]')?.focus(); } }, picture(x.pic, '', ''));
       draggable(b, { pick: () => { picked = x.i; }, drop: place });
       return b;
-    })), world?.on() ? '' : h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
+    }), rest.length > most && h('span', { class: 'more-tiles' }, `+${rest.length - most}`))), world?.on() ? '' : h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
       h('span', { class: 'inside' }, view.items.filter((x) => { const r = results.get(x.i); return r && (r.answer ?? r.given) === name; }).map((x) => h('span', { class: results.get(x.i).correct ? '' : 'n' }, picture(x.pic)))),
       h('b', null, rich(name)), h('i', { class: 'rim' })))));
   };

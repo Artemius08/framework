@@ -2,6 +2,7 @@
 import { $ } from './i18n.js';
 import { h, s, btn, rich, packed, toast } from './ui.js';
 import { named } from './pics.js';
+import { snug } from './stage.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -44,7 +45,7 @@ export function flash(item, answer, tap) {
     row.replaceChildren(...(up ? [btn($('Ще вчу'), () => answer($('Ще вчу'), () => {}), 'big'), btn($('Знаю'), () => answer(item.back, () => {}), 'main big')] : [h('p', { class: 'soft' }, $('Згадай відповідь і натисни на картку'))]));
   };
   draw();
-  return h('div', { class: 'flashbox' }, h('div', { class: 'deck' }, card), row);
+  return h('div', { class: 'flashbox' }, h('div', { class: 'deck' }, snug(card)), row);
 }
 
 // ── Кросворд ──

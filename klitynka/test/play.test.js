@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { cleanContent, itemsOf, viewOf, hintFor } from '../server/content.js';
+import { crossword } from '../server/grids.js';
 import { LIBRARY } from '../server/library.js';
 import { canLive, liveView } from '../server/live.js';
 import { levelOf } from '../public/js/levels.js';
@@ -95,6 +96,21 @@ test('кросворд, пошук слів і підписи: сітка міс
   }
   assert.throws(() => cleanContent('labels', { pic: '🏠', marks: [{ x: 500, y: 1, name: 'дах' }, { x: 1, y: 1, name: 'димар' }] }));
   assert.throws(() => cleanContent('crossword', { pairs: [{ a: 'а', b: 'щось' }, { a: 'кит', b: 'щось' }, { a: 'тік', b: 'щось' }] }));
+});
+
+test('кросворд: слова лише перетинаються, а сітка не ширша, ніж видно на телефоні', () => {
+  const words = 'перпендикуляр географія материк річка гора вулкан океан пустеля клімат рівнина острів півострів течія водоспад долина гирло притока екватор меридіан паралель'.split(' ');
+  for (let n = 2; n <= words.length; n++) {
+    const set = words.slice(0, n), g = crossword(set), at = new Map(), runs = [];
+    g.places.forEach((p, i) => [...set[i]].forEach((ch, k) => {
+      const id = `${p.x + (p.down ? 0 : k)},${p.y + (p.down ? k : 0)}`;
+      assert.equal(at.get(id) ?? ch, ch, `${n} слів: у клітинці ${id} дві різні літери`); at.set(id, ch);
+    }));
+    // Кожні дві сусідні літери мають належати слову, інакше в сітці читалося б зайве.
+    for (const [lines, size, key] of [[g.h, g.w, (a, b) => `${b},${a}`], [g.w, g.h, (a, b) => `${a},${b}`]]) for (let a = 0; a < lines; a++) runs.push(...Array.from({ length: size }, (_, b) => at.get(key(a, b)) ?? ' ').join('').split(/ +/).filter((r) => r.length > 1));
+    assert.deepEqual(runs.sort(), [...set].sort(), `${n} слів`);
+    assert.ok(g.w <= 15 && g.h <= 24, `${n} слів: сітка ${g.w}×${g.h}`);
+  }
 });
 
 test('підказка вчителя або мінус неправильний варіант, але ніколи не відповідь', () => {
