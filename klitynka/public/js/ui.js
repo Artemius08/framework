@@ -27,13 +27,15 @@ export const h = (tag, props, ...kids) => build(document.createElement(tag), pro
 export const s = (tag, props, ...kids) => build(document.createElementNS(NS, tag), props, kids);
 
 export class ApiError extends Error { constructor(status, m) { super(m); this.status = status; } }
+/** Сервер не впізнав людину: вхід скінчився або в сусідній вкладці відкрили інший кабінет. Що робити далі, вирішує main.js. */
+export const stranger = (status) => { if (status === 401 || status === 403) window.dispatchEvent(new Event('klitynka-out')); };
 export async function api(method, path, body) {
   let r;
   try {
     r = await fetch(`/api${path}`, method === 'GET' ? { headers: { 'X-Lang': lang(), 'X-Zone': ZONE } } : { method, headers: { 'Content-Type': 'application/json', 'X-Lang': lang(), 'X-Zone': ZONE }, body: JSON.stringify(body ?? {}) });
   } catch { throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')); }
   const v = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError(r.status, v?.error ?? $('Щось пішло не так. Спробуйте ще раз'));
+  if (!r.ok) { if (path !== '/login') stranger(r.status); throw new ApiError(r.status, v?.error ?? $('Щось пішло не так. Спробуйте ще раз')); }
   return v;
 }
 export const get = (p) => api('GET', p);

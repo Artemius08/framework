@@ -1,6 +1,6 @@
 // Запис голосу вчителя: мікрофон або готовий файл перетворюється на короткий моно WAV, який відтворює кожен браузер.
 import { $ } from './i18n.js';
-import { h, s, ask, toast, picture } from './ui.js';
+import { h, s, ask, toast, picture, stranger } from './ui.js';
 import { decode, playClip, stopClip, stopMusic } from './audio.js';
 import { voiceUrl, forget } from './voice.js';
 import { RATE, polish, wav } from './record-wav.js';
@@ -25,7 +25,7 @@ export function recorder(voices, changed) {
     big.replaceChildren(...(!can || !lines.length ? [] : [h('button', { type: 'button', class: `rec-go ${on ? 'on' : ''}`, onclick: () => (on ? stop() : start(next ?? lines[0])) }, on ? h('i') : icon(MIC), on ? $('Зупинити запис') : !n ? $('Записати голос') : next ? $('Записати наступне') : $('Перезаписати спочатку')), h('p', null, on ? on.text : next ? h('span', null, h('small', null, $('Прочитайте вголос:')), next.text) : $('Усе записано вашим голосом'))])); };
   const store = async (x, blob) => {
     const body = await ready(blob), old = voices[x.id];
-    const f = await fetch(`/api/files?${new URLSearchParams({ kind: 'voice', name: x.text.slice(0, 80) })}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }).then(async (r) => { const v = await r.json().catch(() => ({})); if (!r.ok) throw new Error(v.error ?? $('Не вдалося завантажити файл')); return v; });
+    const f = await fetch(`/api/files?${new URLSearchParams({ kind: 'voice', name: x.text.slice(0, 80) })}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }).then(async (r) => { const v = await r.json().catch(() => ({})); if (!r.ok) { stranger(r.status); throw new Error(v.error ?? $('Не вдалося завантажити файл')); } return v; });
     voices[x.id] = `my:${f.id}`; if (old) forget(old); changed(); draw();
   };
   const stop = () => live?.rec.state === 'recording' && live.rec.stop();

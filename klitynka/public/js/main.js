@@ -100,6 +100,9 @@ async function render() {
   try {
     let hit;
     for (const [p, fn] of [...OPEN, ...ROUTES[user?.role ?? 'guest']]) { const m = new RegExp(`^${p}$`).exec(path); if (m) hit = () => fn(m.slice(1), new URLSearchParams(query), alive); }
+    // Посилання, скопійоване вчителем зі свого кабінету: готова вправа відкривається всім, а учень потрапляє до своїх завдань.
+    const shared = user?.role !== 'teacher' && /^\/library\/(\d+)$/.exec(path);
+    if (shared || (!hit && user?.role === 'student' && ROUTES.teacher.some(([p]) => new RegExp(`^${p}$`).test(path)))) { ready(); history.replaceState(null, '', href(shared ? `/try/${shared[1]}` : '/')); if (!shared) toast($('Це сторінка вчителя. Твої завдання тут')); render(); return; }
     // Сторінка кабінету: спершу вхід, а потім саме те, що людина хотіла відкрити.
     if (!hit && !user && [...ROUTES.teacher, ...ROUTES.student].some(([p]) => new RegExp(`^${p}$`).test(path))) { ready(); wanted.page = shown; go('/login'); return; }
     view = (hit && await hit()) || h('div', { class: 'page lost' }, cell('zoshyt', '🔍'), h('h1', null, $('Такої сторінки немає')), h('p', { class: 'soft' }, $('Перевірте адресу або поверніться на головну.')), h('div', { class: 'row' }, link($('На головну'), '/', 'btn main'), link($('Готові вправи'), user?.role === 'teacher' ? '/library' : '/training', 'btn')));
@@ -154,5 +157,16 @@ document.addEventListener('error', (e) => {
   i.dataset.again = n + 1; setTimeout(() => { if (!i.isConnected) return; const u = new URL(i.src); u.searchParams.set('again', n + 1); i.src = u.href; }, 800 * (n + 1));
 }, true);
 get('/me').then(setUser).catch(() => {}).then(() => flush()).catch(() => {}).finally(render);
+/** Вхід скінчився посеред роботи або в сусідній вкладці відкрили інший кабінет. */
+let asking = false;
+window.addEventListener('klitynka-out', async () => {
+  const was = user; if (!was || asking) return;
+  asking = true;
+  try {
+    const me = await get('/me'); if (user !== was || me?.id === was.id) return;
+    if (!me) { pub.again(was, setUser); return; }
+    setUser(me); go('/'); toast($`Тепер відкрито кабінет: ${me.name}`);
+  } catch { /* зв’язку немає: спитаємо наступного разу */ } finally { asking = false; }
+});
 /** Після здачі роботи монет стає більше: оновлюємо гаманець у шапці. */
 window.addEventListener('klitynka-coins', async () => { setUser(await get('/me')); header(here().split('?')[0]); });

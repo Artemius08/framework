@@ -356,3 +356,13 @@ test('чернетка вправи повертає той самий вміс�
   assert.equal(d.read(), null); d.keep({ title: 'Проба', levels: { base: { phrases: [{ q: '', text: 'Мама мила раму', also: 'Раму мила мама' }] } } });
   assert.equal(d.read().levels.base.phrases[0].also, 'Раму мила мама'); assert.equal(draftOf(8, null).read(), null, 'чернетка іншого вчителя не видна'); d.drop(); assert.equal(d.read(), null);
 });
+test('вхід скінчився посеред роботи: сторінка про це дізнається, а хибний пароль за це не вважається', async () => {
+  const { api } = await import('../public/js/ui.js'), was = { window: globalThis.window, fetch: globalThis.fetch }; const heard = [];
+  let status = 401; globalThis.window = { dispatchEvent: (e) => heard.push(e.type) }; globalThis.fetch = async () => new Response('{"error":"ні"}', { status });
+  try {
+    await assert.rejects(api('POST', '/my/attempts/5/answer', {}), { status: 401 }); assert.deepEqual(heard, ['klitynka-out']);
+    await assert.rejects(api('POST', '/login', {}), { status: 401 }); assert.equal(heard.length, 1);
+    status = 403; await assert.rejects(api('GET', '/classes'), { status: 403 }); assert.equal(heard.length, 2, 'у сусідній вкладці міг увійти інший');
+    status = 404; await assert.rejects(api('GET', '/classes/5'), { status: 404 }); assert.equal(heard.length, 2);
+  } finally { Object.assign(globalThis, was); if (!was.window) delete globalThis.window; }
+});

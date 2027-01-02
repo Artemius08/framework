@@ -1,6 +1,6 @@
 // Надсилання власного фону чи музики.
 import { $ } from './i18n.js';
-import { ApiError } from './ui.js';
+import { ApiError, stranger } from './ui.js';
 
 /** Зменшує фото. Перемальовування заодно прибирає приховані дані, зокрема місце зйомки. */
 async function shrink(file, side) {
@@ -37,7 +37,8 @@ export async function upload(kind, file, limit, progress) {
     x.onload = () => {
       let v = {};
       try { v = JSON.parse(x.responseText); } catch { /* відповідь не від нашого сервера */ }
-      if (x.status === 200) ok(v); else no(new ApiError(x.status, v.error ?? (x.status === 413 ? $('Сервер не прийняв такий великий файл') : $('Не вдалося завантажити файл'))));
+      if (x.status === 200) { ok(v); return; }
+      stranger(x.status); no(new ApiError(x.status, v.error ?? (x.status === 413 ? $('Сервер не прийняв такий великий файл') : $('Не вдалося завантажити файл'))));
     };
     x.send(body);
   });

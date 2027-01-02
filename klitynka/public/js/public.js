@@ -1,6 +1,6 @@
 // Вхід і реєстрація.
 import { $ } from './i18n.js';
-import { h, link, api, post, field, goHome, lazy } from './ui.js';
+import { h, link, api, post, field, goHome, lazy, modal, toast, wanted } from './ui.js';
 import { slugOf } from './shelves.js';
 import { authForm } from './account.js';
 
@@ -11,7 +11,14 @@ export const login = (setUser, q) => { const l = q?.get('l') ?? '', p = q?.get('
   field($('Логін'), h('input', { name: 'login', value: l, autocomplete: 'username', autocapitalize: 'none' })),
   field($('Пароль'), h('input', { name: 'password', value: p, type: 'password', autocomplete: 'current-password' })),
 ], $('Увійти'), async (d) => { setUser(await post('/login', d)); goHome(); },
-h('p', { class: 'small' }, link($('Забули пароль?'), '/forgot')), h('p', { class: 'small' }, $('Ще немає кабінету? '), link($('Зареєструватися'), '/register/student'))); };
+/^\/(activities|assignments|classes)\/\d/.test(wanted.page ?? '') && h('p', { class: 'small soft' }, $('Ця сторінка відкривається лише вчителеві. Якщо посилання надіслав учитель, попросіть його натиснути у вправі «Посилання»: тоді вона відкриється без входу.')), h('p', { class: 'small' }, link($('Забули пароль?'), '/forgot')), h('p', { class: 'small' }, $('Ще немає кабінету? '), link($('Зареєструватися'), '/register/student'))); };
+
+/** Вхід скінчився посеред роботи: пароль питаємо тут-таки, і відкрита сторінка лишається на місці. */
+export const again = (user, setUser) => {
+  const pass = h('input', { type: 'password', autocomplete: 'current-password' });
+  modal($('Увійдіть ще раз'), h('div', { class: 'stack' }, h('p', null, $`Вхід до кабінету «${user.name}» скінчився. Введіть пароль і продовжуйте з того самого місця.`), h('input', { value: user.login, autocomplete: 'username', hidden: true }), field($('Пароль'), pass)),
+    { ok: $('Увійти'), onok: async () => { setUser(await post('/login', { login: user.login, password: pass.value })); toast($('Готово, можна продовжувати')); } });
+};
 
 /** Логін пропонуємо з імені: «Олена Коваль» стає olena.koval. Своє слово людини не чіпаємо. */
 const suggest = (e) => { const f = e.target.form, l = f.elements.login; if (!l.value || l.value === l.dataset.auto) l.value = l.dataset.auto = slugOf(e.target.value).replaceAll('-', '.').slice(0, 40); };
