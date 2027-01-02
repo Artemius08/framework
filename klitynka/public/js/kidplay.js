@@ -11,7 +11,7 @@ const roller = (el) => { for (let e = el.parentElement; e && e !== document.body
  * Біля краю екрана сторінка гортається сама. Картки, які займають увесь екран (.loose), палець гортає, а щоб потягнути таку, її трохи притримують.
  */
 export function draggable(el, { pick, drop, miss }) {
-  let from = null, id = null, moved = false, z = 1, at, grab, go, free, box, loop = 0, hold = 0;
+  let from = null, id = null, home = null, moved = false, z = 1, at, grab, go, free, box, loop = 0, hold = 0;
   // Картка лишається під пальцем, навіть коли сторінка під нею їде.
   const follow = () => {
     const b = el.getBoundingClientRect();
@@ -22,13 +22,13 @@ export function draggable(el, { pick, drop, miss }) {
   const roll = () => {
     if (!from || !el.isConnected) return;
     // Сусід біля дошки поклав свою картку, і поле перемалювалося: цю тримаємо далі. Якщо пальця вже немає, вона лягає на місце.
-    if (!el.hasPointerCapture(id)) { try { el.setPointerCapture(id); } catch { /* дотик уже закінчився */ } if (!el.hasPointerCapture(id)) { lay(); return; } follow(); }
+    if (el.parentElement !== home) { home = el.parentElement; try { el.setPointerCapture(id); follow(); } catch { lay(); return; } }
     const y = at[1], v = y < 64 ? Math.max(-64, y - 64) : y > innerHeight - 64 ? Math.min(64, y - innerHeight + 64) : 0;
     // Узяли картку біля самого краю: це ще не привід гортати.
     if (!v) free = true; else if (free) { const was = box.scrollTop; box.scrollTop += v / 5; if (box.scrollTop !== was) follow(); }
     loop = requestAnimationFrame(roll);
   };
-  const start = () => { moved = true; go = [0, 0]; free = false; box = roller(el); el.classList.add('dragging'); pick(); follow(); roll(); };
+  const start = () => { moved = true; home = el.parentElement; go = [0, 0]; free = false; box = roller(el); el.classList.add('dragging'); pick(); follow(); roll(); };
   el.addEventListener('pointerdown', (e) => {
     // Другий палець на тій самій картці не перехоплює її.
     if (e.button || el.disabled || (from && !e.isPrimary)) return;

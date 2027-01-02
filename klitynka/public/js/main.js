@@ -148,6 +148,21 @@ document.addEventListener('click', (e) => {
   if (/^\/api\/|\.\w+$/.test(a.pathname)) return;
   e.preventDefault(); go(a.hash.startsWith('#/') ? a.hash.slice(1) : a.pathname + a.search);
 });
+// Дитина тримає планшет, і великий палець лежить на екрані. Від другого пальця браузер не надсилає click, і кнопки наче не працюють: натискаємо їх самі.
+const second = new Map();
+document.addEventListener('pointerdown', (e) => {
+  // defaultPrevented: рухлива гра вже обробила цей дотик сама.
+  const b = e.pointerType === 'touch' && !e.isPrimary && !e.defaultPrevented && e.target.closest?.('button,a[href],summary,[role=button]');
+  if (b) second.set(e.pointerId, { b, x: e.clientX, y: e.clientY, t: e.timeStamp });
+});
+document.addEventListener('pointercancel', (e) => { second.delete(e.pointerId); });
+document.addEventListener('pointerup', (e) => {
+  const at = second.get(e.pointerId); second.delete(e.pointerId);
+  if (!at || Math.hypot(e.clientX - at.x, e.clientY - at.y) > 12 || e.timeStamp - at.t > 700) return;
+  let real = false; const seen = () => { real = true; };
+  at.b.addEventListener('click', seen, { capture: true, once: true });
+  setTimeout(() => { at.b.removeEventListener('click', seen, true); if (!real && at.b.isConnected) at.b.click(); }, 80);
+});
 window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 document.querySelector('.skip').textContent = $('До вмісту');
 startOffline(refresh);
