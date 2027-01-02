@@ -76,7 +76,7 @@ function reportDialog(title, { asks, players }) {
     h('p', { class: 'small soft' }, $('Імена й відповіді кожного учня є у файлі. Сайт їх не зберігає, тому завантажте файл до того, як закриєте гру.'))), { ok: $('Завантажити для Excel'), cancel: $('Закрити'), onok: save }).classList.add('mid-dialog');
 }
 export async function host(code) {
-  const base = await siteBase(), root = h('div', { class: 'live-host' }), inner = h('div', { class: 'l-in' }), url = `${base}/g/${code}`;
+  const base = await siteBase(), root = h('div', { translate: 'no', class: 'live-host' }), inner = h('div', { class: 'l-in' }), url = `${base}/g/${code}`;
   let bg = null, phase = '', key = '';
   const next = (t) => btn(t, () => post(`/live/${code}/next`), 'main big');
   const close = async () => { await api('DELETE', `/live/${code}`).catch(() => {}); go('/activities'); };
@@ -128,7 +128,7 @@ export function join(code) {
   });
 }
 export function pad(token) {
-  const root = h('div', { class: 'live-pad' }), inner = h('div', { class: 'l-in' });
+  const root = h('div', { translate: 'no', class: 'live-pad' }), inner = h('div', { class: 'l-in' });
   let bg = null, sent = '';
   const big = (title, sub, pic, cls = '') => h('div', { class: `l-msg ${cls}` }, pic && picture(pic, '', ''), h('h1', null, title), sub && h('p', null, sub));
   const over = () => inner.replaceChildren(big($('Гру завершено'), $('Дякуємо за участь'), '🎈'), link($('На головну'), '/', 'btn main big'));

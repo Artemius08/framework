@@ -44,7 +44,8 @@ export function airOf(bg, motion = 'on') {
 }
 
 export const stageOf = (look, kid, ...kids) => {
-  const root = h('div', { class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, 'data-bg': look.bg === 'zoshyt' ? null : isMine(look.bg) ? 'my' : look.bg, style: isMine(look.bg) ? `${bgStyle(look.bg)};background-position:center` : bgStyle(look.bg) }, airOf(look.bg, look.motion), kids);
+  // Автопереклад браузера зіпсував би завдання: слова, які вчать, стали б однією мовою.
+  const root = h('div', { translate: 'no', class: `stage ${look.bg === 'zoshyt' ? 'plain' : 'scenic'} ${kid ? 'for-kid' : ''}`, 'data-bg': look.bg === 'zoshyt' ? null : isMine(look.bg) ? 'my' : look.bg, style: isMine(look.bg) ? `${bgStyle(look.bg)};background-position:center` : bgStyle(look.bg) }, airOf(look.bg, look.motion), kids);
   fit(root);
   return root;
 };

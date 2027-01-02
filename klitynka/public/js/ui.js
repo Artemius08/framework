@@ -26,6 +26,11 @@ function build(el, props, kids) {
 export const h = (tag, props, ...kids) => build(document.createElement(tag), props, kids);
 export const s = (tag, props, ...kids) => build(document.createElementNS(NS, tag), props, kids);
 
+/** Годинник на шкільному комп’ютері часом бреше на години, тож терміни завдань звіряємо з часом сервера. Малу різницю дає сама мережа. */
+let drift = 0;
+const compare = (r) => { const t = Date.parse(r.headers.get('Date') ?? '') - Date.now(); if (Number.isFinite(t)) drift = Math.abs(t) > 90_000 ? t : 0; };
+export const serverNow = () => Date.now() + drift;
+
 export class ApiError extends Error { constructor(status, m) { super(m); this.status = status; } }
 /** Сервер не впізнав людину: вхід скінчився або в сусідній вкладці відкрили інший кабінет. Що робити далі, вирішує main.js. */
 export const stranger = (status) => { if (status === 401 || status === 403) window.dispatchEvent(new Event('klitynka-out')); };
@@ -34,6 +39,7 @@ export async function api(method, path, body) {
   try {
     r = await fetch(`/api${path}`, method === 'GET' ? { headers: { 'X-Lang': lang(), 'X-Zone': ZONE } } : { method, headers: { 'Content-Type': 'application/json', 'X-Lang': lang(), 'X-Zone': ZONE }, body: JSON.stringify(body ?? {}) });
   } catch { throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')); }
+  compare(r);
   const v = await r.json().catch(() => ({}));
   // Сайт саме перезапускається: відповідає не він, а хостинг. Для людини це те саме, що коротка втрата зв’язку, і відповіді учня так само чекають у черзі.
   if (r.status >= 502 && r.status <= 504 && !v?.error) throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз'));

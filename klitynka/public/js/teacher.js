@@ -1,5 +1,5 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows, folded } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows, folded, serverNow } from './ui.js';
 import { whatsNew } from './whatsnew.js';
 import { startPage } from './start.js';
 import { draftOf, draftBar, rowsOf } from './draft.js';
@@ -56,7 +56,7 @@ function troubled(list) {
 async function desk(q, user) {
   const cls = q.get('class') ?? '', days = q.get('days') ?? '30';
   const [r, given] = await Promise.all([get(`/overview?class=${encodeURIComponent(cls)}&days=${encodeURIComponent(days)}`), get('/assignments')]);
-  const running = given.filter((a) => (!a.due || a.due > Date.now()) && (!cls || a.class_name === r.classes.find((c) => String(c.id) === cls)?.name));
+  const running = given.filter((a) => (!a.due || a.due > serverNow()) && (!cls || a.class_name === r.classes.find((c) => String(c.id) === cls)?.name));
   const nav = (k) => (e) => { const n = new URLSearchParams({ class: cls, days }); n.set(k, e.target.value); go(`/?${n}`); };
   const select = (label, k, val, opts) => h('select', { 'aria-label': label, style: 'width:auto', onchange: nav(k) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === val }, t)));
   const kpi = (v, t, pic) => h('div', null, pic && picture(pic, '', ''), h('b', { class: 'num' }, v), h('span', { class: 'small' }, t));
@@ -734,7 +734,7 @@ export async function classPage(id) {
       s.own && btn($('Видалити кабінет учня'), () => { d.close(); ask($('Видалити кабінет учня назавжди?'), $`${s.name}: зникнуть логін, усі результати, герой і нагороди. Відновити їх буде неможливо.`, $('Видалити назавжди'), async () => { await post(`/classes/${id}/students/${s.id}/delete`); refresh(); }); }, 'danger')), { ok: $('Закрити'), cancel: null });
   };
   const studentRow = (s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`)), s.grades.map((g, i) => h('td', { class: 'g num' }, g !== null ? isKid(r.assignments[i].type) ? stars(g) : h('span', { style: shade(g) }, gradeText(g))
-          : h('span', { class: 'soft', title: r.assignments[i].due && r.assignments[i].due < Date.now() ? $('Не здано') : $('Ще не здано') }, '–'))), h('td', { class: 'r num' }, h('b', null, gradeText(s.avg, true))), h('td', { class: 'r' }, btn($('Керувати'), () => manage(s), 'quiet', { 'aria-label': $`Керувати: ${s.name}` })));
+          : h('span', { class: 'soft', title: r.assignments[i].due && r.assignments[i].due < serverNow() ? $('Не здано') : $('Ще не здано') }, '–'))), h('td', { class: 'r num' }, h('b', null, gradeText(s.avg, true))), h('td', { class: 'r' }, btn($('Керувати'), () => manage(s), 'quiet', { 'aria-label': $`Керувати: ${s.name}` })));
   if (r.students.length) sortRows();
   // Журнал довгий: спершу видно найновіші завдання, старіші — ліворуч. На широкому екрані вміщається й середня оцінка.
   requestAnimationFrame(() => requestAnimationFrame(() => { const last = [...box.querySelectorAll('th.a')].at(-1); if (last) box.scrollLeft = box.clientWidth < 600 ? last.offsetLeft + last.offsetWidth - box.clientWidth : box.scrollWidth; }));
@@ -750,10 +750,10 @@ export async function classPage(id) {
 }
 
 // ── Завдання ──
-const status = (a) => opensTag(a) || (a.due && a.due < Date.now() ? h('span', { class: 'tag' }, $`Завершено ${day(a.due)}`) : h('span', { class: 'tag good' }, a.due ? $`Триває до ${dateTime(a.due)}` : $('Без терміну')));
+const status = (a) => opensTag(a) || (a.due && a.due < serverNow() ? h('span', { class: 'tag' }, $`Завершено ${day(a.due)}`) : h('span', { class: 'tag good' }, a.due ? $`Триває до ${dateTime(a.due)}` : $('Без терміну')));
 /** Вибір пам’ятається, доки сайт відкрито: після перегляду завдання вчитель повертається до того самого списку. */
 const sift = { cls: '', state: '', q: '' }, PAGE = 40;
-const over = (a) => !!a.due && a.due < Date.now();
+const over = (a) => !!a.due && a.due < serverNow();
 export async function assignments() {
   const list = await get('/assignments');
   return h('div', { class: 'page' }, head($('Задані завдання'), $('Що отримали класи й хто вже здав'), list.length > 0 && link($('Задати вправу'), '/activities', 'btn main')), list.length ? assignmentList(list)
@@ -789,7 +789,7 @@ export async function assignmentPage(id) {
   };
   return h('div', { class: 'page' }, link($('До завдань'), '/assignments', 'back'),
     head(r.title, h('span', { class: 'meta' }, h('span', null, r.class_name), h('span', null, typeName(r.type)), h('span', null, r.max_attempts ? pl(r.max_attempts, $('спроба'), $('спроби'), $('спроб')) : $('Спроби без обмежень')), r.time_limit && h('span', null, $`${r.time_limit / 60} хв`), status(r)),
-      done.length < r.students.length && !(r.due && r.due < Date.now()) && !(r.opens > Date.now()) && btn($('Нагадати'), () => remindDialog(r)), btn($('Термін і слово'), () => termDialog(r)), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Воно перейде в кошик разом із результатами учнів. Повернути його можна протягом 30 днів.'), $('Видалити завдання'), () => toBin(`/assignments/${id}`, $('Завдання видалено'), () => go('/assignments'))), 'quiet danger')),
+      done.length < r.students.length && !(r.due && r.due < serverNow()) && !(r.opens > serverNow()) && btn($('Нагадати'), () => remindDialog(r)), btn($('Термін і слово'), () => termDialog(r)), done.length > 0 && link($('Грамоти'), `/assignments/${id}/diplomas`, 'btn'), r.variants.length > 0 && btn($('Рівні учнів'), relevel), btn($('Видалити'), () => ask($('Видалити завдання?'), $('Воно перейде в кошик разом із результатами учнів. Повернути його можна протягом 30 днів.'), $('Видалити завдання'), () => toBin(`/assignments/${id}`, $('Завдання видалено'), () => go('/assignments'))), 'quiet danger')),
     said(r.note),
     h('div', { class: 'kpis' }, kpi($`${done.length} з ${r.students.length}`, $('учнів здали'), '🎓'), kpi(gradeText(r.avg, true), $('середня оцінка'), '⭐'), kpi(r.duration === null ? '–' : clock(r.duration), $('середній час'), '⏰')),
     !r.students.length ? h('div', { style: 'margin-bottom:20px' }, vacant('school', '🎒', $('У цьому класі ще немає учнів'), $('Додайте їх списком або дайте код класу. Завдання вже чекає: воно з’явиться в кожного, хто приєднається.'), link($('Додати учнів'), `/classes/${r.class_id}`, 'btn main'))) : !done.length ? h('div', { style: 'margin-bottom:20px' }, vacant('meadow', '🌱', $('Робіт поки немає'), $('Щойно хтось із учнів здасть завдання, тут з’явиться аналіз запитань.'))) : h('div', { class: 'two' },
@@ -800,7 +800,7 @@ export async function assignmentPage(id) {
       h('thead', null, h('tr', null, h('th', null, $('Учень')), h('th', null, $('Здано')), h('th', { class: 'r' }, $('Правильно')), h('th', { class: 'r' }, $('Спроб')), h('th', { class: 'r' }, $('Час')), h('th', { class: 'r' }, $('Оцінка')), h('th', null, h('span', { class: 'sr' }, $('Коментар'))))),
       h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`), s.level && h('span', { class: 'tag lev' }, LEVELS[s.level]), s.comment && h('p', { class: 'small soft said-in' }, s.comment)), s.best
         ? [h('td', null, dateTime(s.best.finished)), h('td', { class: 'r num', 'data-l': $('Правильно') }, $`${s.best.score} з ${s.best.max}`), h('td', { class: 'r num', 'data-l': $('Спроб') }, String(s.best.count)), h('td', { class: 'r num', 'data-l': $('Час') }, clock(s.best.duration)), h('td', { class: 'r g' }, mark(s.best.grade, r.type))]
-        : h('td', { colspan: 5 }, s.playing ? h('span', { class: 'tag' }, $('Виконує')) : r.due && r.due < Date.now() ? h('span', { class: 'tag bad' }, $('Не здано')) : h('span', { class: 'soft' }, $('Ще не почато'))),
+        : h('td', { colspan: 5 }, s.playing ? h('span', { class: 'tag' }, $('Виконує')) : r.due && r.due < serverNow() ? h('span', { class: 'tag bad' }, $('Не здано')) : h('span', { class: 'soft' }, $('Ще не почато'))),
         h('td', { class: 'r' }, btn(s.comment ? $('Змінити коментар') : $('Коментар'), () => commentDialog(id, s), 'quiet', { 'aria-label': $`Коментар: ${s.name}` }))))))))));
 }
 

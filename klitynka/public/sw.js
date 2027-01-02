@@ -24,6 +24,8 @@ self.addEventListener('fetch', (e) => {
     } catch (err) {
       // Оболонка в усіх сторінок одна, тож без інтернету годиться та, що збережена з головною.
       const hit = await cache.match(page ? '/' : e.request, { ignoreVary: true });
+      // Дата в збереженій відповіді стара: без неї сайт не сплутає її з часом сервера.
+      if (hit && api) { const headers = new Headers(hit.headers); headers.delete('Date'); return new Response(hit.body, { status: hit.status, headers }); }
       if (hit) return hit;
       throw err;
     }

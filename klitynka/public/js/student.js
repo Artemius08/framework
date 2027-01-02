@@ -1,5 +1,5 @@
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, field, modal, toast, go, refresh, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell, folded } from './ui.js';
+import { h, link, btn, get, post, field, modal, toast, go, refresh, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, isKid, stars, starsOf, picture, rich, banner, s, kindOf, cell, folded, serverNow } from './ui.js';
 import { player, resultView } from './player.js';
 import { heroPic, petPic } from './game.js';
 import { gradeLine, bars, daysBoard } from './charts.js';
@@ -32,7 +32,7 @@ export const savedNote = () => h('div', { class: 'done-all' }, picture('🎈', '
 let justDone = null;
 export async function tasks(user) {
   const [{ classes, assignments }, wrong, path, warm] = await Promise.all([get('/my'), get('/my/mistakes').catch(() => null), get('/my/path').catch(() => null), get('/my/warmup').catch(() => null)]), map = await mapCard(user).catch(() => null);
-  const now = Date.now();
+  const now = serverNow();
   const canPlay = (a) => !(a.opens > now) && (!a.due || a.due > now) && (!a.max_attempts || a.used < a.max_attempts);
   const todo = assignments.filter((a) => a.open || (!a.best && canPlay(a))).sort((a, b) => (a.due ?? Infinity) - (b.due ?? Infinity));
   const soon = assignments.filter((a) => a.opens > now && !a.open).sort((a, b) => a.opens - b.opens), rest = assignments.filter((a) => !todo.includes(a) && !soon.includes(a)), news = rest.filter((a) => a.fresh);

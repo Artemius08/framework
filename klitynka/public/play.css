@@ -726,6 +726,8 @@ html:not(.zen) .stage:has(.xword){overflow:clip}.crossbox .clue{position:sticky;
 /* Телефон боком: таймер, серця й бали праворуч широкі, тож запитання стає між ними й лічильником. */
 @media(orientation:landscape) and (max-height:500px) and (min-width:520px){.hud.busy .cells i{display:none}.hud.busy .cells:before{content:attr(data-n);font-weight:750;padding:0 4px;white-space:nowrap}
   .stage:has(>.hud.busy .hearts:not(:empty)) .play.play :is(.q,.askrow){max-width:min(100%,calc((100*var(--vw) - 450px)/var(--z,1)));translate:calc(-87px/var(--z,1)) 0}}
+/* Дитина довго тримає палець на картинці: iPhone не має показувати «Зберегти фото» чи виділяти текст. */
+.stage :is(img,button,canvas,svg,label){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 /* Поле гри зменшується, щоб уміститися на екрані. Підписи при цьому лишаються читабельними, а в малих кнопок є невидимий запас довкола, щоб влучити пальцем. */
 .airy:not(.kid) .tile{font-size:max(1em,calc(12.5px/var(--z,1)))}.airy .basket>b{font-size:max(1.2rem,calc(15px/var(--z,1)))}.xword small{font-size:max(10px,calc(9.5px/var(--z,1)))}
 .airy .tracebox .btn{font-size:max(1em,calc(13.5px/var(--z,1)));min-height:max(44px,calc(36px/var(--z,1)))}

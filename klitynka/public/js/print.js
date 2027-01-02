@@ -98,7 +98,7 @@ function papers(r, online, want, later = false) {
   // Буква правильного варіанта: за нею перевіряти швидше, ніж за текстом.
   const letter = (x, q) => { const k = isKid(type) ? -1 : (q?.options ?? []).findIndex((o) => (o.v ?? o) === x.answer); return k < 0 ? '' : `${ABC[k]}) `; };
   const answer = (x, q) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, letter(x, q), rich(x.answer)), x.why && h('span', { class: 'soft' }, '. ', rich(x.why)));
-  const sheet = (v, n) => h('section', { class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 || later === true ? 'p-next' : ''} ${later === 'flow' ? 'p-flow' : ''}` }, want.code && online && h('div', { class: 'p-code' }, qr(online), $('Те саме на екрані')), h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v), isKid(type) && !['memory', 'puzzle'].includes(type) && praise());
+  const sheet = (v, n) => h('section', { translate: 'no', class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 || later === true ? 'p-next' : ''} ${later === 'flow' ? 'p-flow' : ''}` }, want.code && online && h('div', { class: 'p-code' }, qr(online), $('Те саме на екрані')), h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v), isKid(type) && !['memory', 'puzzle'].includes(type) && praise());
   const key = want.key && [h('h2', null, $`Відповіді: ${r.title}`), type === 'wordsearch' && foundGrid(r.view), both && h('h3', null, $`Варіант ${1}`), type === 'paint' && h('div', { class: 'p-art key' }, numbered(r.view, r.items)), h('ol', null, type === 'paint' ? r.view.items.map((q) => answer(r.items[q.i], q)) : r.items.map((x, i) => answer(x, r.view.items?.find((q) => q.i === i)))), both && h('h3', null, $`Варіант ${2}`), both && h('ol', null, r.second.items.map((q) => answer(r.items[q.i], q)))].filter(Boolean);
   return { sheets: both ? [sheet(r.view, 1), sheet(r.second, 2)] : [sheet(r.view, 0)], key };
 }
@@ -112,7 +112,7 @@ function printPage(back, title, checks, draw) {
   paint();
   return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, checks.map(([k, name, on]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { want[k] = e.target.checked; paint(); } }), name)), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
 }
-const answers = (keys) => (keys.length ? [h('section', { class: 'paper answers' }, keys)] : []);
+const answers = (keys) => (keys.length ? [h('section', { translate: 'no', class: 'paper answers' }, keys)] : []);
 /** ready – готова вправа, open – її відкрили без кабінету. */
 export async function sheetPage(id, ready = false, open = false) {
   const [r, base] = await Promise.all([get(`/${ready ? 'library' : 'activities'}/${id}/print`), siteBase()]), type = r.view.type;

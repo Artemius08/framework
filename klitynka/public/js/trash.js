@@ -1,6 +1,6 @@
 // Кошик учителя: видалені вправи, класи й завдання чекають тут 30 днів.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, api, picture, head, vacant, ask, toast, go, refresh, pl, dateTime, kindOf } from './ui.js';
+import { h, link, btn, get, post, api, picture, head, vacant, ask, toast, go, refresh, pl, dateTime, kindOf, serverNow } from './ui.js';
 
 const HOME = { activity: () => '/activities', class: (id) => `/classes/${id}`, assignment: (id) => `/assignments/${id}` };
 const putBack = async (id) => { const r = await post(`/trash/${id}`, {}), to = HOME[r.kind](r.id); toast($('Повернуто з усіма результатами')); if (location.pathname === to) refresh(); else go(to); };
@@ -14,7 +14,7 @@ export const binLine = () => h('p', { class: 'bin-line small soft' }, link($('К
 const works = (n) => pl(n, $('робота'), $('роботи'), $('робіт'));
 const about = ({ kind, info }) => (kind === 'class' ? [$('Клас'), pl(info.students, $('учень'), $('учні'), $('учнів')), info.tasks > 0 && pl(info.tasks, $('завдання'), $('завдання'), $('завдань'))]
   : kind === 'assignment' ? [$('Завдання'), info.class] : [$('Вправа'), info.subject]).concat(info.works > 0 && works(info.works)).filter(Boolean);
-const left = (t) => { const d = Math.max(1, Math.ceil((t.until - Date.now()) / 864e5)); return $`Зникне через ${pl(d, $('день'), $('дні'), $('днів'))}`; };
+const left = (t) => { const d = Math.max(1, Math.ceil((t.until - serverNow()) / 864e5)); return $`Зникне через ${pl(d, $('день'), $('дні'), $('днів'))}`; };
 
 export async function trash() {
   const list = await get('/trash');
