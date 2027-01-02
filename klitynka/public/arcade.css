@@ -300,3 +300,6 @@
 /* Висока контрастність Windows: картки й кошики мають рамку, значки на кнопках видно */
 @media(forced-colors:active){.stage :is(.opt,.tile,.lab,.face,.slots .p,.slot,.basket,.group,.l-opt,.pt-pot b){outline:2px solid CanvasText;outline-offset:-2px}.stage .tool svg,.stage .btn svg{color:ButtonText;stroke:currentColor}.tool svg [fill]:not([fill=none]){fill:ButtonText}}
 @media(max-width:350px){.playways.playways .way-open{flex:0 1 auto;min-width:0;max-width:100%}.way-open .kind-name{min-width:0;overflow:hidden;text-overflow:ellipsis}}
+/* Фото у варіанті відповіді — не значок: горизонтальне має право бути ширшим, ніж високим, інакше на телефоні його не роздивитися. У кульці місце кругле, там лишається як було. */
+.arc:not(.a-balloons.short) .aop .lab .pic.own:not(.photo){width:auto;min-width:0;max-width:152px;flex:0 1 auto;border-radius:10px}.arc:not(.a-balloons) .aop .lab .pic.own.photo{width:auto;border-radius:10px;margin:2px 4px;max-width:min(100% - 8px,152px)}
+@container (max-width:17.5em){.arc:not(.a-balloons.short) .aop .lab .pic.own:not(.photo){max-width:112px}.arc:not(.a-balloons) .aop .lab .pic.own.photo{max-width:min(100% - 8px,112px)}}

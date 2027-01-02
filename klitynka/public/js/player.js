@@ -398,7 +398,7 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
           return h('button', { type: 'button', class: `pin ${g ? (g.saved ? 's' : g.correct ? 'y' : 'n') : ''}`, style: `left:${x.x}%;top:${x.y}%`, disabled: !!g, 'aria-label': g ? `${x.prompt}: ${named(g.answer ?? g.given)}` : $`${x.prompt}, порожня`, 'data-drop': g ? null : x.i, onclick: () => place(x.i) }, g ? rich(g.answer ?? g.given) : String(k + 1));
         })))
         : view.type === 'match'
-        ? h('ul', { class: 'slots' }, view.items.map((x) => h('li', null, h('span', { class: 'p' }, packed(x.prompt)), slot(x.i))))
+        ? h('ul', { class: 'slots' }, view.items.map((x) => h('li', null, h('span', { class: `p ${hasOwn(x.prompt) ? 'shot' : ''}` }, packed(x.prompt)), slot(x.i))))
         : isGroups ? h('div', { class: 'groups' }, view.groups.map((g) => h('div', {
           class: 'group', role: 'button', tabindex: 0, 'aria-label': $`Група ${named(g)}`, 'data-drop': g, onclick: () => place(g),
           onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); place(g); } },

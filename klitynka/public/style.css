@@ -873,3 +873,5 @@ input{text-overflow:ellipsis}
 .on-pic.edit .pin{touch-action:none;cursor:grab}.on-pic.edit .pin:active{cursor:grabbing}
 /* Власне фото має краї, тож його видно на всю картку; готовим картинкам лишаємо повітря. */
 .kid .card .pic.own,.flip.word .face>.pic.own{width:88%;height:88%}.kid .face .pic.own{width:82%;height:82%}
+/* Підпис і фото в одній картці: не вміщаються поруч — стають одне під одним, а не стискають слово в стовпчик літер. */
+.slots .p.shot{flex-wrap:wrap;align-content:center;gap:4px 10px}
