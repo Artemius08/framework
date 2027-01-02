@@ -361,6 +361,15 @@ test('схожі вправи: той самий предмет і вік, бе�
   assert.deepEqual(alike([], 5, () => 1), []);
 });
 
+test('правила з :has() стоять окремо: старий Firefox викидає весь список, де побачив незнайоме', () => {
+  const split = (list) => { let depth = 0, part = ''; const out = []; for (const c of list) { if ('(['.includes(c)) depth++; if (')]'.includes(c)) depth--; if (c === ',' && !depth) { out.push(part); part = ''; } else part += c; } return [...out, part]; };
+  for (const f of ['style', 'play', 'home', 'arcade', 'print']) {
+    const css = readFileSync(new URL(`../public/${f}.css`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const mixed = [...css.matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((x) => x.includes(':has(') && !x.startsWith('@')).filter((x) => split(x).some((one) => !one.includes(':has(')));
+    assert.deepEqual(mixed, [], f);
+  }
+});
+
 test('стилі світів і стилі ігор не ділять тих самих назв: інакше літак стає завбільшки з пташку', () => {
   // Назви, що стоять у правилі самі, без уточнення: саме вони зачіпають чужі елементи.
   const alone = (f) => { const css = readFileSync(new URL(`../public/${f}.css`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/:(is|not|where|has)\([^()]*(\([^()]*\)[^()]*)*\)/g, ':x'); return new Set([...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(',')).map((x) => /^\s*\.([\w-]+)\s*$/.exec(x)?.[1]).filter(Boolean)); };

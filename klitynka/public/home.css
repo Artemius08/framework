@@ -1,6 +1,6 @@
 /* Головна: аркуш у клітинку. Колір секцій іде від білого паперу через небо й траву до темної дошки. */
 .landing{background:#fff}
-:is(.landing,.h-foot) .in,body:has(.landing) .bar{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}
+:is(.landing,.h-foot) .in{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}body:has(.landing) .bar{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}
 .landing h2{font-size:clamp(2rem,4.3vw,3.7rem);font-weight:830;letter-spacing:-.048em;line-height:1.03;text-wrap:balance}
 .landing h3{font-size:1.45rem;font-weight:760;letter-spacing:-.028em;line-height:1.2}
 .landing .lead{font-size:clamp(1.06rem,1.35vw,1.28rem);line-height:1.5;margin-top:18px;text-wrap:pretty}

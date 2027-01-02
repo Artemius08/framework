@@ -20,7 +20,7 @@ export async function account(setUser) {
   const a = await get('/account'), teacher = a.role === 'teacher', save = async (d) => setUser(await api('PATCH', '/account', d));
   const tongue = h('select', { name: 'lang' }, Object.entries(LANGS).map(([k, n]) => h('option', { value: k, selected: k === lang(), lang: k }, n)));
   const scale = teacher && h('select', { name: 'scale' }, SCALES.map((k) => h('option', { value: k, selected: k === a.scale }, scaleName[k]())));
-  const about = part($('Про вас'), $`Логін: ${a.login}. Кабінет створено ${day(a.created)}`, [
+  const about = part(teacher ? $('Про вас') : $('Про тебе'), $`Логін: ${a.login}. Кабінет створено ${day(a.created)}`, [
     field($('Прізвище та ім’я'), h('input', { name: 'name', value: a.name, maxlength: 80, autocomplete: 'name', disabled: a.managed }), a.managed && $('Ім’я може виправити вчитель')), field($('Мова сайту'), tongue),
     teacher && field($('Шкала оцінок'), scale, $('Так оцінки бачите ви, ваші учні та їхні батьки. Результати перераховуються самі, нічого не зникає.'))].filter(Boolean), $('Зберегти'), async (d) => {
     await save({ ...(!a.managed && { name: d.name }), lang: d.lang, ...(teacher && { scale: d.scale }) });
@@ -38,7 +38,7 @@ export async function account(setUser) {
     modal($('Видалити кабінет назавжди?'), h('div', { class: 'stack' }, h('p', null, teacher ? $('Зникнуть усі ваші вправи, класи, завдання, результати та файли. Разом із ними зникнуть кабінети учнів, яких ви додали списком, якщо вони не вчаться в іншого вчителя.') : $('Зникнуть твої результати, герой і нагороди.')), h('p', null, $('Відновити їх буде неможливо.')), field($('Поточний пароль'), old)), {
       ok: $('Видалити назавжди'), cls: 'danger', onok: async () => { await post('/account/delete', { old: old.value }); setUser(null); toast($('Кабінет видалено')); go('/'); } });
   };
-  const data = h('section', { class: 'sheet' }, h('h2', null, $('Ваші дані')), h('p', { class: 'soft small' }, teacher ? $('Один файл з усім, що ви створили: вправи, класи, завдання й результати.') : $('Один файл з усіма результатами.')), h('div', { class: 'row' },
+  const data = h('section', { class: 'sheet' }, h('h2', null, teacher ? $('Ваші дані') : $('Твої дані')), h('p', { class: 'soft small' }, teacher ? $('Один файл з усім, що ви створили: вправи, класи, завдання й результати.') : $('Один файл з усіма результатами.')), h('div', { class: 'row' },
     h('a', { class: 'btn', href: '/api/account/export', download: 'klitynka.json' }, $('Завантажити мої дані')), !a.managed && !a.owner && btn($('Видалити кабінет'), drop, 'quiet danger')), a.managed && h('p', { class: 'small soft', style: 'margin-top:12px' }, $('Цей кабінет створив учитель, тож і видалити його може вчитель')));
   const about2 = h('p', { class: 'about-links' }, link($('Довідка'), '/help'), link($('Приватність'), '/privacy'), link($('Умови користування'), '/terms'), teacher && link($('Тарифи'), '/pricing'));
   return h('div', { class: 'page' }, head($('Налаштування')), h('div', { class: 'two' }, h('div', { class: 'stack' }, about, plan, data), h('div', { class: 'stack' }, password, email, h('section', { class: 'sheet' }, h('h2', null, $('Вигляд тексту')), h('p', { class: 'soft small' }, $('Простіший шрифт, більші проміжки між літерами й нерухоме тло. Діє на цьому пристрої.')), easyButton()), installPart())), about2);
