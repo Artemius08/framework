@@ -1,4 +1,5 @@
-#proba{position:relative;z-index:5;display:flex;align-items:center;justify-content:center;justify-content:safe center;gap:4px;overflow-x:auto;padding:6px;background:#16224f;color:#fff;font:600 13px/1 Geologica,system-ui,sans-serif;scrollbar-width:none}
+/* На ноутбуці в учителя body — сітка з бічним меню: смужка займає весь верхній рядок, а не місце меню. */
+#proba{grid-column:1/-1;position:relative;z-index:5;display:flex;align-items:center;justify-content:center;justify-content:safe center;gap:4px;overflow-x:auto;padding:6px;background:#16224f;color:#fff;font:600 13px/1 Geologica,system-ui,sans-serif;scrollbar-width:none}
 #proba button{flex:none;min-height:36px;padding:0 8px;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font:inherit;cursor:pointer}
 #proba button[aria-pressed=true]{background:#fff;color:#16224f}#proba.busy{opacity:.5;pointer-events:none}
 @media print{#proba{display:none}}

@@ -20,6 +20,17 @@ for (const k of ['cssText', 'background', 'backgroundImage']) swap(C, k, inCss);
 const Sound = window.Audio; window.Audio = function (u) { return u === undefined ? new Sound() : new Sound(fix(u)); };
 window.fetch = (u, o) => (typeof u === 'string' && u.startsWith('/api/') ? call(u, o) : real(fix(u), o));
 window.EventSource = Events;
+// Фото й музику сайт надсилає через XMLHttpRequest, бо лише він показує відсотки: запити до /api теж ведемо в сервер на сторінці.
+const Wire = window.XMLHttpRequest;
+window.XMLHttpRequest = class extends Wire {
+  open(method, u, ...more) { this.own = typeof u === 'string' && u.startsWith('/api/') ? { u, method, headers: {} } : null; if (!this.own) super.open(method, fix(u), ...more); }
+  setRequestHeader(k, v) { if (this.own) this.own.headers[k] = v; else super.setRequestHeader(k, v); }
+  send(body) {
+    if (!this.own) { super.send(body); return; }
+    const { u, ...o } = this.own;
+    call(u, { ...o, body }).then(async (r) => { const t = await r.text(); for (const [k, v] of [['status', r.status], ['responseText', t], ['readyState', 4]]) Object.defineProperty(this, k, { value: v, configurable: true }); this.onload?.(); }, () => this.onerror?.());
+  }
+};
 if (navigator.serviceWorker) navigator.serviceWorker.register = () => Promise.reject(new Error('проба'));
 // ── Адреси сторінок живуть після «#» ──
 const hash = (u) => (typeof u === 'string' && u[0] === '/' ? (u.startsWith('/#') ? u.slice(1) : `#${u}`) : u);
