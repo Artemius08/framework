@@ -1,5 +1,5 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows } from './ui.js';
 import { whatsNew } from './whatsnew.js';
 import { startPage } from './start.js';
 import { draftOf, draftBar, rowsOf } from './draft.js';
@@ -791,12 +791,12 @@ export async function assignmentPage(id) {
       h('section', { class: 'sheet' }, h('h2', null, $('Аналіз запитань')), h('p', { class: 'soft small' }, $('Від найважчого, за першою спробою кожного учня')), itemList([...r.items].sort((a, b) => a.correct / a.total - b.correct / b.total)), r.hard > 0 && h('p', { class: 'unfold' }, btn($('Зібрати вправу з найважчих'), async () => { const x = await post(`/assignments/${id}/hard`, {}); toast($('Вправу для повторення створено')); go(`/activities/${x.id}/edit`); }))),
       h('section', { class: 'sheet', style: 'align-self:start' }, h('h2', null, $('Рівні досягнень')), levelBars(r.levels))),
     answerTable(answers, r.type),
-    r.students.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Учні')), h('div', { class: 'scroll' }, h('table', null,
+    r.students.length > 0 && h('section', { class: 'sheet' }, h('h2', null, $('Учні')), h('div', { class: 'scroll' }, rows(h('table', null,
       h('thead', null, h('tr', null, h('th', null, $('Учень')), h('th', null, $('Здано')), h('th', { class: 'r' }, $('Правильно')), h('th', { class: 'r' }, $('Спроб')), h('th', { class: 'r' }, $('Час')), h('th', { class: 'r' }, $('Оцінка')), h('th', null, h('span', { class: 'sr' }, $('Коментар'))))),
       h('tbody', null, r.students.map((s) => h('tr', null, h('td', null, link(s.name, `/students/${s.id}`), s.level && h('span', { class: 'tag lev' }, LEVELS[s.level]), s.comment && h('p', { class: 'small soft said-in' }, s.comment)), s.best
-        ? [h('td', null, dateTime(s.best.finished)), h('td', { class: 'r num' }, $`${s.best.score} з ${s.best.max}`), h('td', { class: 'r num' }, String(s.best.count)), h('td', { class: 'r num' }, clock(s.best.duration)), h('td', { class: 'r' }, mark(s.best.grade, r.type))]
+        ? [h('td', null, dateTime(s.best.finished)), h('td', { class: 'r num', 'data-l': $('Правильно') }, $`${s.best.score} з ${s.best.max}`), h('td', { class: 'r num', 'data-l': $('Спроб') }, String(s.best.count)), h('td', { class: 'r num', 'data-l': $('Час') }, clock(s.best.duration)), h('td', { class: 'r g' }, mark(s.best.grade, r.type))]
         : h('td', { colspan: 5 }, s.playing ? h('span', { class: 'tag' }, $('Виконує')) : r.due && r.due < Date.now() ? h('span', { class: 'tag bad' }, $('Не здано')) : h('span', { class: 'soft' }, $('Ще не почато'))),
-        h('td', { class: 'r' }, btn(s.comment ? $('Змінити коментар') : $('Коментар'), () => commentDialog(id, s), 'quiet', { 'aria-label': $`Коментар: ${s.name}` })))))))));
+        h('td', { class: 'r' }, btn(s.comment ? $('Змінити коментар') : $('Коментар'), () => commentDialog(id, s), 'quiet', { 'aria-label': $`Коментар: ${s.name}` }))))))))));
 }
 
 export async function studentPage(id) {

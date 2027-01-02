@@ -2496,7 +2496,7 @@ export default {
   "частина": "piece",
   "Частина {0}": "Piece {0}",
   "частини": "pieces",
-  "Частину відповідей не зараховано: час на завдання вже минув": "Some answers were not counted: the time for the task had already run out",
+  "Частину відповідей не зараховано: завдання вже закрито": "Some answers were not counted: the task was already closed",
   "Чекає": "Waiting:",
   "Чекає {0}": "Waiting for you: {0}",
   "Чекаємо на інших": "Waiting for the others",

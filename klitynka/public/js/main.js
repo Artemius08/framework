@@ -16,7 +16,7 @@ import { sharedLibrary, sharedItem } from './shared.js';
 import { mistakes } from './mistakes.js';
 import { warmup } from './warmup.js';
 import { account, forgot, reset } from './account.js';
-import { startOffline, flush, forget } from './offline.js';
+import { startOffline, flush, forget, ownQueue } from './offline.js';
 import './install.js';
 import './read.js';
 import { oops } from './oops.js';
@@ -34,7 +34,7 @@ tidy();
 document.body.classList.toggle('embed', window.parent !== window);
 let user = null, turn = 0, shown = here();
 /** Мову зберігає кабінет: на будь-якому пристрої людина бачить свою. */
-const setUser = (u) => { if (u?.id !== user?.id && user) { forget(); untoast(); } user = u; setMine(u?.hero ?? null); if (u) setLang(u.lang); };
+const setUser = (u) => { if (u?.id !== user?.id && user) { forget(); untoast(); } user = u; ownQueue(u?.id); setMine(u?.hero ?? null); if (u) setLang(u.lang); };
 
 const about = document.querySelector('meta[name=description]');
 /** Заголовок і опис, які сервер склав саме для цієї адреси. Пошуковики виконують скрипти, тож загальні слова не мають їх замінити. */
@@ -45,7 +45,7 @@ const served = (() => {
 // Відкриті всім: вправа за посиланням і гра з класом. Гість не повинен мати облікового запису.
 const OPEN = [['/s/([A-Z2-9]{8})', ([c]) => H.open(c)], ['/c/([A-Z2-9]{8})', ([c]) => kit.kitPage(c)], ['/r/([a-f0-9]{32})', ([k], _, alive) => H.run(k, alive)], ['/g(?:/(\\d{6}))?', ([c]) => G.join(c)], ['/gp/([a-f0-9]{32})', ([k]) => G.pad(k)], ['/p/([a-f0-9]{32})', ([k]) => parents.parentPage(k)], ['/pricing', () => info.pricing(user)], ['/help', () => info.help(user)], ['/privacy', () => info.privacy(user)], ['/terms', () => info.terms(user)], ['/training(?:/([a-z\\d-]{2,60}))?', (m) => L.training(m, null, null, user)], ['/adventure', () => A.adventures(user)], ['/adventure/([a-z\\d-]{2,60})(?:/(\\d+))?', (m) => A.adventure(m, user)], ['/tools(?:/(groups|timer|dice))?', ([k]) => lesson.tools(user, k)], ['/reset', (_, q) => reset(q)], ['/try/(\\d+)', ([id]) => L.tryItem(id, user)], ['/try/(\\d+)/print', ([id]) => print.sheetPage(id, true, true)], ['/worksheets', () => print.kidBook()]];
 /** Картку відкрили там, де вже хтось увійшов: на спільному планшеті це звична річ. */
-const already = () => h('div', { class: 'page' }, empty($`Зараз відкрито кабінет: ${user.name}`, $('Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.'), h('div', { class: 'row' }, btn($('Вийти й увійти за карткою'), async () => { await post('/logout'); setUser(null); refresh(); }, 'main'), link($('Залишитися'), '/', 'btn'))));
+const already = () => h('div', { class: 'page' }, empty($`Зараз відкрито кабінет: ${user.name}`, $('Щоб увійти за своєю карткою, спершу вийдіть із цього кабінету.'), h('div', { class: 'row' }, btn($('Вийти й увійти за карткою'), async () => { await flush(); await post('/logout'); setUser(null); refresh(); }, 'main'), link($('Залишитися'), '/', 'btn'))));
 const ROUTES = {
   teacher: [['/', (_, q) => T.overview(q, user)], ['/account', () => account(setUser)], ['/site', own.site], ['/activities', T.activities], ['/activities/new', (_, q) => T.editor(null, user, q)], ['/templates', () => tpl.templates()], ['/trash', () => bin.trash()], ['/activities/(\\d+)/edit', ([id]) => T.editor(id, user)],
     ['/activities/(\\d+)/preview', ([id]) => T.preview(id)], ['/activities/(\\d+)/print', ([id]) => print.sheetPage(id)], ['/library/(\\d+)/print', ([id]) => print.sheetPage(id, true)], ['/folders/(\\d+)/print', ([id]) => print.bookPage(id)], ['/activities/(\\d+)/runs', ([id]) => H.runs(id)], ['/folders/(\\d+)/runs', ([id]) => kit.kitRuns(id)], ['/activities/(\\d+)/teams', ([id]) => board.teams(`/activities/${id}`, `/activities/${id}/preview`)], ['/library/(\\d+)/teams', ([id]) => board.teams(`/library/${id}`, `/library/${id}`)], ['/students/(\\d+)/month', ([id]) => parents.month(id)], ['/classes/(\\d+)/reports', ([id]) => parents.classReports(id)], ['/live/(\\d{6})', ([c]) => G.host(c)], ['/assignments', T.assignments], ['/assignments/(\\d+)', ([id]) => T.assignmentPage(id)], ['/(assignments|classes)/(\\d+)/diplomas', ([from, id]) => dip.diplomaPage(from, id, user)],
@@ -68,7 +68,7 @@ function header(path) {
   top.replaceChildren(h('div', { class: 'bar' },
     h('a', { class: 'logo', href: '/' }, h('img', { src: '/icon.svg', alt: '' }), $('Клітинка')),
     h('nav', { 'aria-label': $('Розділи') }, nav.map(([p, t, icon, short]) => h('a', { href: p, 'aria-current': at(p) ? 'page' : null, 'aria-label': short && t }, picture(icon, '', ''), short ? [h('span', { class: 'full' }, t), h('span', { class: 'short' }, short)] : t))),
-    h('div', { class: 'who' }, user ? [role === 'teacher' && h('a', { class: 'me-help', href: '/tools', 'aria-current': path.startsWith('/tools') ? 'page' : null }, $('Для уроку')), role === 'teacher' && h('a', { class: 'me-help', href: '/help', 'aria-current': path === '/help' ? 'page' : null }, $('Довідка')), user.hero ? h('a', { class: 'me', href: '/hero', 'aria-label': `${$`${user.name}. Мій герой`}, ${pl(user.coins, $('монета'), $('монети'), $('монет'))}` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
+    h('div', { class: 'who' }, user ? [role === 'teacher' && h('a', { class: 'me-help', href: '/tools', 'aria-current': path.startsWith('/tools') ? 'page' : null }, $('Для уроку')), role === 'teacher' && h('a', { class: 'me-help', href: '/help', 'aria-current': path === '/help' ? 'page' : null }, $('Довідка')), user.hero ? h('a', { class: 'me', href: '/hero', 'aria-label': `${$`${user.name}. Мій герой`}, ${pl(user.coins, $('монета'), $('монети'), $('монет'))}` }, heroPic(user.hero), coins(user.coins)) : null, h('a', { class: 'me-set', href: '/account', 'aria-label': $`Налаштування: ${user.name}`, title: $('Налаштування'), 'aria-current': path === '/account' ? 'page' : null }, tune(), !user.hero && h('span', { class: 'small' }, user.name)), btn($('Вийти'), async () => { if (!leaving()) return; await flush(); await post('/logout'); setUser(null); go('/'); }, 'quiet')].filter(Boolean) : [otherLang(), link($('Увійти'), '/login', 'btn')])));
 }
 
 // Натиснули на клітинку – її світ розростається до цілої вправи.

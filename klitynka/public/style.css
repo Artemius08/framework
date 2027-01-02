@@ -152,6 +152,8 @@ th{text-align:left;font-weight:550;color:var(--soft);font-size:.875rem;vertical-
 th,td{padding:10px 12px;border-bottom:1px solid var(--cell)}
 th:first-child,td:first-child{padding-left:0}
 tbody tr:last-child td{border-bottom:0}
+@media(max-width:640px){.rows,.rows tbody{display:block}.rows thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.rows tr{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px;padding:12px 0;border-bottom:1px solid var(--cell)}.rows tr:last-child{border:0}
+.rows td{order:2;padding:0;border:0;font-size:.9rem;color:var(--soft)}.rows td[data-l]:before{content:attr(data-l) ": "}.rows td:first-child{order:0;flex:1 1 calc(100% - 76px);font-size:1rem;color:inherit;overflow-wrap:anywhere}.rows td.g{order:1}.rows td:last-child{order:3;flex:1 1 auto;margin:0 -11px 0 auto}}
 td.r,th.r{text-align:right}
 .list>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center;padding:16px 0;border-bottom:1px solid var(--cell)}
 .list>li:last-child{border-bottom:0;padding-bottom:0}.list>li:first-child{padding-top:0}
@@ -500,7 +502,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 /* Шапка: на телефоні й планшеті все має вміщатися обома мовами */
 .logo{flex:none}
 @media(max-width:700px){.student .bar{gap:8px;padding:8px 8px 8px 14px}.student .who{gap:2px}}
-@media(max-width:345px){.student .logo{display:none}.student .who{justify-content:space-between}.bar nav a{font-size:.72rem;letter-spacing:-.02em}}
+@media(max-width:374px){.teacher:lang(en) .bar nav a{font-size:.73rem;letter-spacing:-.015em}}@media(max-width:345px){.student .logo{display:none}.student .who{justify-content:space-between}.bar nav a{font-size:.72rem;letter-spacing:-.02em}.teacher:lang(en) .bar nav a{font-size:.67rem;padding-inline:1px}}
 @media(min-width:701px) and (max-width:999.9px){
   :is(.student,.teacher) .bar nav{position:fixed;inset:auto 0 0;z-index:8;background:#fff;border-top:1px solid var(--line);justify-content:center;gap:4px;padding:6px 6px max(6px,env(safe-area-inset-bottom))}
   :is(.student,.teacher) .bar nav a{flex:0 1 150px;flex-direction:column;gap:2px;padding:6px 2px;font-size:.88rem}

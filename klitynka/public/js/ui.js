@@ -172,6 +172,13 @@ export function folded(into, rows, n = 8) {
 export const field = (label, input, hint) => h('label', { class: 'f' }, label, hint && h('small', null, hint), input);
 /** Оцінка у шкалі вчителя. average — середня з кількох робіт. */
 export const gradeText = (g, average = false) => { if (g === null || g === undefined) return '–'; const v = gradeView(g, average); return typeof v === 'number' ? fmt(v) : v; };
+/** Таблиця, рядки якої на телефоні стають картками: ім’я з оцінкою видно відразу, без гортання вбік. Ролі для читачів з екрана: зі зміненим display браузер про таблицю забуває. */
+export function rows(table) {
+  table.classList.add('rows');
+  for (const [what, role] of [['thead,tbody', 'rowgroup'], ['tr', 'row'], ['th', 'columnheader'], ['td', 'cell']]) for (const e of table.querySelectorAll(what)) e.setAttribute('role', role);
+  table.setAttribute('role', 'table');
+  return table;
+}
 export const mark = (g, type) => (type && isKid(type) ? stars(g) : h('span', { class: 'mark', role: 'img', 'aria-label': $`Оцінка ${gradeText(g)}` }, gradeText(g)));
 export const empty = (title, text, ...actions) => h('div', { class: 'empty' }, h('h2', null, title), h('p', { class: 'soft' }, text), ...actions);
 /** Те саме з острівцем: на порожній сторінці видно, чого тут чекати. */
