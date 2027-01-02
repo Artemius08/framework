@@ -4,6 +4,7 @@ import { h, picture, packed, listen } from './ui.js';
 import { isPic, isOwn, bare, named } from './pics.js';
 import { seal, BALLOONS } from './seal.js';
 import { memoCols } from './kidplay.js';
+import { byKey } from './layout.js';
 
 export function guess(item, answer, cue = () => {}) {
   const open = item.slots.map((x) => x.c ?? null), tried = new Map(); let misses = 0, locked = false, truth = null;
@@ -38,7 +39,7 @@ export function guess(item, answer, cue = () => {}) {
   const typed = (e) => {
     if (!keys.isConnected) return;
     if (e.target.matches?.('input,textarea,select') || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    const c = e.key.toLowerCase(); if ([...c].length === 1 && item.abc.includes(c)) { e.preventDefault(); press(c); }
+    const key = e.key.toLowerCase(), c = [...key].length === 1 && item.abc.includes(key) ? key : byKey(e, item.abc.includes('ю') ? 'uk' : 'en'); if (c && item.abc.includes(c)) { e.preventDefault(); press(c); }
   };
   listen(keys, 'keydown', typed);
   keys.append(...[...item.abc].map((c) => h('button', { type: 'button', 'data-c': c, onclick: () => press(c) }, c.toUpperCase())));

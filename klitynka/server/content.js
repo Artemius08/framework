@@ -361,8 +361,9 @@ const TYPES = {
       return r;
     },
     items: (c) => c.pairs.map((p) => ({ prompt: p.b, answer: p.a })),
-    view: (c) => { const g = crossword(c.pairs.map((p) => cells(p.a))); return { w: g.w, h: g.h, items: c.pairs.map((p, i) => ({ i, prompt: p.b, ...g.places[i] })) }; },
-    same: (a, b) => cells(a) === cells(b),
+    view: (c) => { const g = crossword(c.pairs.map((p) => cells(p.a))); return { w: g.w, h: g.h, abc: ((all) => (/^[а-щьюяґєії]+$/.test(all) ? 'uk' : /^[a-z]+$/.test(all) ? 'en' : undefined))(c.pairs.map((p) => cells(p.a)).join('')), items: c.pairs.map((p, i) => ({ i, prompt: p.b, ...g.places[i] })) }; },
+    // У клітинках великі літери, тож латинську С від української не відрізнити.
+    same: (a, b) => swap(cells(a), CYR) === swap(cells(b), CYR),
   },
   wordsearch: {
     clean: (c) => {

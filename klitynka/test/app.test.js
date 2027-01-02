@@ -182,7 +182,12 @@ test('оформлення зберігається й доходить до у�
   assert.equal((await s('POST', '/api/draft/view', { type: 'sums', content })).status, 403);
 });
 test('українська клавіатура: код класу кирилицею, логін і пароль не в тій розкладці; класи стоять за номером', async () => {
-  const { latin, cyrillic } = await import('../public/js/layout.js'), { readCode } = await import('../server/auth.js');
+  const { latin, cyrillic, byKey, twin } = await import('../public/js/layout.js'), { readCode } = await import('../server/auth.js');
+  // Кросворд і «Вгадай слово»: розкладку не перемкнули, а слово українське, отже беремо літеру з тієї самої клавіші.
+  const press = (key, code, abc = 'uk', more = {}) => byKey({ key, code, ...more }, abc);
+  assert.deepEqual([press('q', 'KeyQ'), press('[', 'BracketLeft'), press("'", 'Quote'), press('s', 'KeyS'), press('ы', 'KeyS'), press('\\', 'Backslash'), press('ф', 'KeyA', 'en')], ['й', 'х', 'є', 'і', 'і', 'ґ', 'a']);
+  assert.deepEqual([press('й', 'KeyQ'), press("'", 'Backquote'), press('1', 'Digit1'), press('q', ''), press('a', 'KeyA', 'en'), press('q', 'KeyQ', null), press('r', 'KeyR', 'uk', { ctrlKey: true }), press('Enter', 'Enter')], Array(8).fill(''));
+  assert.equal([...'cоH'].map((c) => twin(c, 'uk')).join(''), 'сон'); assert.equal(twin('q', 'uk'), 'q'); assert.equal(twin('с', 'en'), 'c');
   assert.equal(latin('лщмфдсрглющ'), 'kovalchuk.o'); assert.equal(latin('ЕУФСРУК1'), 'TEACHER1'); assert.equal(latin('abc-7'), 'abc-7'); assert.ok(cyrillic('abс') && !cyrillic('abc'));
   assert.equal(readCode(' кН7 mтх\n'), 'KH7MTX'); assert.equal(readCode(undefined), '');
   const t = await person('teacher'), s = await person('student'), twins = { A: 'А', B: 'В', E: 'Е', K: 'К', M: 'М', H: 'Н', P: 'Р', C: 'С', T: 'Т', X: 'Х', Y: 'У' };
@@ -204,7 +209,7 @@ test('набрана відповідь: інший запис числа, кр�
   const c = cleanContent('guess', { pairs: [{ a: 'Kиїв', b: 'Столиця' }, { a: 'ля\u00adма', b: 'Тварина' }] });
   assert.deepEqual(c.pairs.map((p) => p.a), ['Київ', 'ляма']);
   assert.ok(viewOf('guess', { pairs: [{ a: 'Kиїв', b: 'Столиця' }, { a: 'ліс', b: 'Дерева' }] }, 1).items.every((x) => !/[a-z]/.test(x.abc)));
-  assert.ok(isCorrect('crossword', 'лiс', 'ліс'));
+  assert.ok(isCorrect('crossword', 'лiс', 'ліс') && isCorrect('crossword', 'сон', 'coh') && !isCorrect('crossword', 'сон', 'сом'));
   // Самі числа: телефон одразу показує цифри, але не там, де потрібен мінус.
   const pad = (...a) => viewOf('typing', { pairs: a.map((x, i) => ({ a: x, b: `${i}` })) }, 1).pad;
   assert.deepEqual([pad('5', '12'), pad('5', '1 000'), pad('5', '1,5'), pad('5', '-3'), pad('5', 'сім')], ['numeric', 'numeric', 'decimal', undefined, undefined]);

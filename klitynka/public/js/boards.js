@@ -3,6 +3,7 @@ import { $ } from './i18n.js';
 import { h, s, btn, rich, packed, toast } from './ui.js';
 import { named } from './pics.js';
 import { snug } from './stage.js';
+import { byKey, twin } from './layout.js';
 
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -66,6 +67,13 @@ export function crossword(view, { send, results, after, hint }) {
     const [x, y] = id.split(',').map(Number);
     /** Яка це літера вибраного слова. Якщо тим часом вибрали інше слово, далі пишемо те, що проходить через клітинку. */
     const mine = () => { const own = c.words.find(([q]) => q === cur) ?? c.words[0]; cur = own[0]; return own[1]; };
+    const put = (t) => {
+      const k = mine(); c.input.value = t.toUpperCase();
+      // Відгадана літера не змінюється, але слово можна писати поспіль, не перестрибуючи її.
+      if (c.lock) c.input.value = c.lock;
+      if (t && k + 1 < cur.len) focus(cur, k + 1);
+      draw();
+    };
     c.input = h('input', { 'aria-label': $`Клітинка ${x + 1}, ${y + 1}`, maxlength: 2, autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false',
       onfocus: () => { if (!c.words.some(([q]) => q === cur)) { cur = (c.words.find(([q]) => !results.has(q.i)) ?? c.words[0])[0]; draw(); } c.input.select(); },
       onclick: () => { if (c.words.length > 1 && c.was) select(c.words.find(([q]) => q !== cur)[0]); c.was = true; }, onblur: () => { c.was = false; },
@@ -73,14 +81,10 @@ export function crossword(view, { send, results, after, hint }) {
         e.stopPropagation();
         // Safari після дотику знімає виділення, і нова літера стає перед старою: беремо саме ту, яку щойно набрали.
         const last = (text) => [...(text ?? '')].filter((t) => /[\p{L}\d]/u.test(t)).slice(-1).join('');
-        c.input.value = (last(e.data) || last(c.input.value)).toUpperCase();
-        const k = mine(), any = c.input.value;
-        // Відгадана літера не змінюється, але слово можна писати поспіль, не перестрибуючи її.
-        if (c.lock) c.input.value = c.lock;
-        if (any && k + 1 < cur.len) focus(cur, k + 1);
-        draw();
+        put(twin(last(e.data) || last(c.input.value), view.abc));
       },
       onkeydown: (e) => {
+        const other = byKey(e, view.abc); if (other) { e.preventDefault(); put(other); return; }
         const k = mine(), d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
         if (d) { e.preventDefault(); cells.get(`${x + d[0]},${y + d[1]}`)?.input.focus(); } else if (e.key === 'Backspace' && !c.input.value && k) focus(cur, k - 1); else if (e.key === 'Enter') { e.preventDefault(); if (!check.disabled) check.click(); }
       } });
