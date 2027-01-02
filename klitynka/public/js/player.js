@@ -219,7 +219,7 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
   // ── По одному запитанню ──
   function sequential(chosen) {
     const left = view.items.filter(({ i }) => !results.has(i));
-    if (!left.length || dead()) { current = null; drawCells(); body.replaceChildren(h('p', { class: 'q' }, dead() ? $('Життя закінчилися') : $('Усі відповіді дано')), btn(finishLabel, end, 'main big')); return; }
+    if (!left.length || dead()) { current = null; drawCells(); body.replaceChildren(h('p', { class: 'q' }, dead() ? $('Життя закінчилися') : $('Усі відповіді дано')), h('div', { class: 'fb' }, btn(finishLabel, end, 'main big'))); return; }
     if (view.wheel && !chosen) {
       current = null; drawCells();
       body.replaceChildren(h('p', { class: 'q mid-q' }, $`Залишилося ${pl(left.length, $('запитання'), $('запитання'), $('запитань'))}`), wheel(left, sequential, () => { if (loud && !quiet) sfx('tap'); }));

@@ -35,6 +35,8 @@ export async function api(method, path, body) {
     r = await fetch(`/api${path}`, method === 'GET' ? { headers: { 'X-Lang': lang(), 'X-Zone': ZONE } } : { method, headers: { 'Content-Type': 'application/json', 'X-Lang': lang(), 'X-Zone': ZONE }, body: JSON.stringify(body ?? {}) });
   } catch { throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз')); }
   const v = await r.json().catch(() => ({}));
+  // Сайт саме перезапускається: відповідає не він, а хостинг. Для людини це те саме, що коротка втрата зв’язку, і відповіді учня так само чекають у черзі.
+  if (r.status >= 502 && r.status <= 504 && !v?.error) throw new ApiError(0, $('Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз'));
   if (!r.ok) { if (path !== '/login') stranger(r.status); throw new ApiError(r.status, v?.error ?? $('Щось пішло не так. Спробуйте ще раз')); }
   return v;
 }
