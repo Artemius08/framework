@@ -751,3 +751,5 @@ html:not(.zen) .stage:has(.tray){overflow:clip}html:not(.zen) .stage:has(.slots)
 .l-n{display:none}@media(max-width:640px),(max-height:500px){.l-n{display:inline}.l-who ul,.hard-list{max-height:none;overflow:visible}}
 /* Firefox до 121 не знає :has(): місце під лічильники лишаємо завжди, а кнопки під літерами стоять посередині. */
 @supports not selector(:has(a)){.stage.stage{padding-top:84px}.airy .enter>div{text-align:center}}
+/* Android: рух пальцем донизу на початку сторінки перезавантажує її. Посеред вправи чи в редакторі це зайве. У чужій сторінці не чіпаємо: там прокрутка має йти далі. */
+html:has(body:not(.embed) #main :is(.stage,.maker)){overscroll-behavior-y:contain}

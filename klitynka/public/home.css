@@ -74,7 +74,7 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
   .h-foot .in{grid-template-columns:1fr 1fr}.h-foot .in>div:first-child{grid-column:1/-1}
 }
 @media(max-width:560px){
-  .ways{grid-template-columns:1fr}.m-box{height:auto;min-height:0}.ways article:nth-child(2) .m-box{height:auto;padding-top:24px}.ways article:last-child .m-box{height:350px}.m-tv{border-width:9px;padding:14px}.m-tv li{padding:12px 10px;font-size:.98rem;gap:8px}.landing .row .btn.big{flex:1 1 auto}
+  .ways{grid-template-columns:minmax(0,1fr)}.m-tv ul{grid-template-columns:repeat(2,minmax(0,1fr))}.m-box{height:auto;min-height:0}.ways article:nth-child(2) .m-box{height:auto;padding-top:24px}.ways article:last-child .m-box{height:350px}.m-tv{border-width:9px;padding:14px}.m-tv li{padding:12px 10px;font-size:.98rem;gap:8px}.landing .row .btn.big{flex:1 1 auto}
   .m-book th,.m-book td{padding:5px 3px}.m-book td span{min-width:38px;padding:8px 2px}.landing .worldview{min-height:78svh}.landing .worldview.w3-soon{padding-bottom:168px}
   .m-book :is(th,td):nth-child(n+5){display:none}
 }

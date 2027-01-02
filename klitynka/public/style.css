@@ -98,7 +98,7 @@ main:focus{outline:none}
 .stop{width:300px;filter:drop-shadow(0 16px 12px #1b3a4a40)}.trail li:first-child .stop .big{animation:nod 2.6s ease-in-out infinite}@keyframes nod{50%{transform:translateY(-9%) rotate(-4deg)}}
 .say-card,.done-all{position:relative}.greeter{position:absolute;right:22px;bottom:calc(100% - 13px);width:150px;pointer-events:none}.greeter .h-pic{animation:nod2 1.8s ease-in-out infinite;transform-origin:50% 92%}
 .world .done-all{margin-top:70px}.world .hello p{background:#ffffffd1;border-radius:12px;padding:5px 14px;margin-left:-4px;width:fit-content}.world .head p.soft{color:var(--ink);background:#ffffffd1;border-radius:12px;padding:4px 14px;width:fit-content}
-.say-card{background:#fff;border-radius:26px;padding:20px 24px 22px;display:grid;gap:8px;justify-items:start;box-shadow:0 6px 0 #14204a1f}.say-card h3{font-size:1.45rem;font-weight:750;letter-spacing:-.02em;line-height:1.2}.say-card .btn{margin-top:6px}
+.say-card{background:#fff;border-radius:26px;padding:20px 24px 22px;display:grid;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere;gap:8px;justify-items:start;box-shadow:0 6px 0 #14204a1f}.say-card h3{font-size:1.45rem;font-weight:750;letter-spacing:-.02em;line-height:1.2}.say-card .btn{margin-top:6px}
 @media(max-width:640px){
   .greeter{width:104px;right:6px;bottom:calc(100% - 9px)}.trail li,.trail li:nth-child(even){grid-template-columns:132px minmax(0,1fr);gap:10px;min-height:206px}.trail li:nth-child(even){grid-template-columns:minmax(0,1fr) 132px}
   .stop{width:132px}.trail svg{left:66px;right:66px;width:calc(100% - 132px)}.trail path{stroke-width:10;stroke-dasharray:1 20}
@@ -451,7 +451,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
   .book:before{inset-inline-end:calc(var(--c)*.8)}
   .list>li{grid-template-columns:1fr}
   .sheet{padding:18px}
-  .kpis{grid-template-columns:1fr 1fr}.kpis>div{padding:14px 16px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>div{padding:14px 16px}
   .epair{grid-template-columns:minmax(0,1fr) auto}.epair>.pf:first-child{grid-column:1/-1}
   /* Слово коротке, тож стрілки стоять біля нього, а довгому поясненню лишається вся ширина. */
   .epair.two>.pf:first-child{grid-column:1}.epair.two>.minis{grid-area:1/2}.epair.two>:nth-child(2){grid-area:2/1/auto/-1}
@@ -512,7 +512,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
   body:is(.student,.teacher){padding-bottom:78px}:is(.student,.teacher) #toast{bottom:92px}:is(.student,.teacher) .bar .short{display:inline}:is(.student,.teacher) .bar .full{display:none}.teacher .sticky{bottom:70px}
 }
 @media(min-width:1000px) and (max-width:1240px){.student .bar{gap:10px;padding-left:14px}.student .bar .logo{font-size:0;gap:0}.student .bar nav a{padding:9px 11px;gap:7px}}
-.kpis.six{grid-template-columns:repeat(6,1fr)}@media(max-width:1180px){.kpis.six{grid-template-columns:repeat(3,1fr)}}@media(max-width:600px){.kpis.six{grid-template-columns:repeat(2,1fr)}}
+.kpis.six{grid-template-columns:repeat(6,1fr)}@media(max-width:1180px){.kpis.six{grid-template-columns:repeat(3,1fr)}}@media(max-width:600px){.kpis.six{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Клас як спільна світлина: герої дітей стоять на галявині */
 .classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:20px;list-style:none;padding:0;margin:0}
@@ -857,3 +857,6 @@ input{text-overflow:ellipsis}
 .mypic .cross.cross{background:#fff;border:1.5px solid var(--line);border-radius:50%;padding:0}
 @media(pointer:coarse){.mypic .cross,.pf-pic .cross{width:32px;height:32px}.mypic .cross{top:-9px;right:-9px}}
 .nudge:empty{display:none}.nudge{display:block;margin-top:6px;color:var(--red);font-weight:600}
+/* Найвужчі телефони: 320 px і менше, зокрема складаний у закритому вигляді. */
+@media(max-width:350px){.trail li,.trail li:nth-child(even){grid-template-columns:96px minmax(0,1fr)}.trail li:nth-child(even){grid-template-columns:minmax(0,1fr) 96px}.stop{width:96px}.trail svg{left:48px;right:48px;width:calc(100% - 96px)}.say-card{padding:12px 12px 14px}.badges .cell,.badges .blank{width:100%}.kpis:not(.six)>div{padding-right:48px}.kpis:not(.six)>div>.pic{width:36px;height:36px;right:8px}}
+@media(max-width:310px){.bar .logo{font-size:0;gap:0}.page:has(.stage)>.head>.row .btn{font-size:.8rem;padding-inline:8px}.kpis:not(.six)>div{padding:10px}.kpis:not(.six)>div>.pic{display:none}.m-tv li{font-size:.8rem!important;padding-inline:8px!important}.m-top{font-size:.72rem}}
