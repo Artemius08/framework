@@ -72,9 +72,34 @@ const DATEY = () => (lang() === 'uk' ? /^-?\d{1,4}[./:-]\d{1,4}([./:-]\d{1,4})?$
 /** Таблиця для Excel: крапка з комою, мітка UTF-8, а клітинка, схожа на формулу, стає текстом. */
 export function saveCsv(name, rows) {
   const date = DATEY(), cell = (v) => { let x = String(v ?? ''); if (date.test(x)) x = `\u00a0${x}`; else if (/^[=+\-@\t\r]/.test(x) && !/^-\d+(,\d+)?$/.test(x)) x = `'${x}`; return `"${x.replace(/"/g, '""')}"`; };
-  const url = URL.createObjectURL(new Blob([`\ufeff${rows.map((x) => x.map(cell).join(';')).join('\r\n')}`], { type: 'text/csv' }));
-  h('a', { href: url, download: `${name}.csv` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveFile(new File([`\ufeff${rows.map((x) => x.map(cell).join(';')).join('\r\n')}`], `${name}.csv`, { type: 'text/csv' }));
+}
+/** На iPhone у застосунку з головного екрана й у браузері всередині месенджера завантажень немає: там файл передаємо через «Поділитися». */
+const shut = () => navigator.standalone === true || (navigator.maxTouchPoints > 1 && /AppleWebKit\//.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent));
+export function saveFile(file, again) {
+  // Safari спершу питає, чи завантажити, і лише тоді читає файл: посилання має дочекатися відповіді.
+  const plain = () => { const url = URL.createObjectURL(file); h('a', { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 300_000); };
+  if (shut() && navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch((e) => {
+    // Доки файл вантажився, дозвіл від натискання минув: просимо натиснути ще раз.
+    if (e.name === 'NotAllowedError' && !again) toast($('Файл готовий'), { label: $('Зберегти'), fn: async () => saveFile(file, true) }); else if (e.name !== 'AbortError') plain();
+  }); else plain();
+}
+/** Те саме для файлу із сервера: onclick посилання з download. */
+export const fetched = async (e) => {
+  const a = e.currentTarget; if (!shut() || !navigator.canShare) return;
+  e.preventDefault();
+  try { const r = await fetch(a.href), b = await r.blob(); if (!r.ok) throw Error(); saveFile(new File([b], a.download, { type: b.type })); } catch { toast($('Не вдалося завантажити файл. Спробуйте ще раз')); }
+};
+/** Друк. Браузер усередині месенджера не друкує й мовчить: тоді кажемо, де сторінку можна надрукувати. Відповідає, чи вдалося. */
+export async function printNow() {
+  let ok = !(shut() || /; wv\)/.test(navigator.userAgent)) || !/native code/.test(String(window.print));
+  const yes = () => { ok = true; };
+  window.addEventListener('beforeprint', yes, { once: true });
+  try { window.print(); } catch { /* window.print немає зовсім */ }
+  if (ok) return true;
+  await new Promise((r) => setTimeout(r, 2500)); window.removeEventListener('beforeprint', yes);
+  if (!ok) toast($('Тут друк не працює. Відкрийте цю сторінку в Safari або Chrome'), navigator.clipboard && { label: $('Скопіювати посилання'), fn: async () => { await navigator.clipboard.writeText(location.href); toast($('Посилання скопійовано')); } });
+  return ok;
 }
 /** act — кнопка в повідомленні: {label, fn}. З нею воно тримається довше. */
 export function toast(m, act) {

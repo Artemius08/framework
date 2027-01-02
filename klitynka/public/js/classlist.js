@@ -1,6 +1,6 @@
 // Список класу: учитель вставляє прізвища, сайт створює облікові записи й готує картки з логінами для друку.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, modal, field, go, head, empty, pl, setGuard } from './ui.js';
+import { h, link, btn, get, post, modal, field, go, head, empty, pl, setGuard, printNow } from './ui.js';
 import { ROSTER, parseNames } from './roster.js';
 import { siteBase, isLocal, localNote } from './share.js';
 import { qr } from './qr.js';
@@ -40,7 +40,7 @@ export async function cardsPage(id) {
   const local = isLocal(base), site = base.replace(/^https?:\/\//, '');
   const card = (c) => h('li', null, h('div', null, h('b', { class: 'c-name' }, c.name), h('span', { class: 'c-class' }, cls.name), h('dl', null, h('dt', null, $('Логін')), h('dd', null, c.login), h('dt', null, $('Пароль')), h('dd', null, c.password)), !local && h('span', { class: 'c-site' }, site)),
     !local && qr(`${base}/#/login?l=${encodeURIComponent(c.login)}&p=${encodeURIComponent(c.password)}`));
-  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, head($('Картки для входу'), $`${pl(cards.length, $('картка'), $('картки'), $('карток'))}. Надрукуйте або збережіть як PDF зараз: удруге ці паролі сайт не покаже.`, btn($('Друкувати'), () => { kept = true; window.print(); }, 'main')),
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, head($('Картки для входу'), $`${pl(cards.length, $('картка'), $('картки'), $('карток'))}. Надрукуйте або збережіть як PDF зараз: удруге ці паролі сайт не покаже.`, btn($('Друкувати'), async () => { if (await printNow()) kept = true; }, 'main')),
     local ? localNote() : h('p', { class: 'small soft', style: 'margin-bottom:16px' }, $('QR-код відкриває вхід із заповненим логіном і паролем. Картка — це ключ до кабінету, тож віддавайте її лише самому учневі або батькам.'))),
   h('section', { class: 'paper' }, h('ul', { class: 'login-cards' }, cards.map(card))));
 }

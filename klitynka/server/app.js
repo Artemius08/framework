@@ -59,7 +59,7 @@ async function readJson(req) {
   fail(400, $('Некоректний JSON'));
 }
 
-export function createApp(db, { trustProxy = false, base = null, generator = createGenerator(), mail = base ? createMail() : null, backups = null, voice = null, hosted = false, free = () => Infinity } = {}) {
+export function createApp(db, { trustProxy = false, base = null, generator = createGenerator(), mail = base ? createMail() : null, backups = null, voice = null, hosted = false, free = () => Infinity, grace } = {}) {
   const routes = [];
   const on = (role, method, path, fn, { raw = false } = {}) => {
     const rx = new RegExp(`^${path.replace(/:(file|key)\b/g, '([a-f0-9]{32})').replace(':share', '([A-Z2-9]{8})').replace(':name', '([a-z0-9.-]{1,60})').replace(/:\w+/g, '(\\d{1,15})')}$`);
@@ -83,7 +83,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   /** За Cloudflare справжню адресу дає її власний заголовок: перший запис x-forwarded-for відвідувач може підробити, а останній там один на всіх. */
   const edgeIp = (req) => process.env.BEHIND_CLOUDFLARE === '1' && req.headers['cf-connecting-ip'];
   const ipOf = (req) => (trustProxy && (edgeIp(req) || req.headers['x-forwarded-for']?.split(',').at(-1).trim())) || req.socket.remoteAddress;
-  const live = createLive(fail), problems = createProblems(db);
+  const live = createLive(fail, grace), problems = createProblems(db);
 
   // ── Облікові записи ──
   const list = (v) => (v ? JSON.parse(v) : []);

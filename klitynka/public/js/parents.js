@@ -1,6 +1,6 @@
 // Звіт для батьків: місяць дитини на одній сторінці. Той самий аркуш бачить учитель і той, хто має посилання.
 import { $, quoted } from './i18n.js';
-import { h, link, btn, get, post, modal, toast, day, fmt, pl, stars, starsOf, mark, gradeText, refresh, head, empty } from './ui.js';
+import { h, link, btn, get, post, modal, toast, day, fmt, pl, stars, starsOf, mark, gradeText, refresh, head, empty, printNow } from './ui.js';
 import { scale, setScale, gapView } from './scale.js';
 import { siteBase, isLocal, localNote, sendLinks } from './share.js';
 import { qr } from './qr.js';
@@ -47,7 +47,7 @@ export async function month(id) {
       btn($('Скасувати посилання'), async () => { await post(`/students/${id}/parent`, { on: false }); d.close(); toast($('Посилання більше не діє')); refresh(); }, 'quiet danger'))), { ok: $('Готово'), cancel: null });
     d.classList.add('wide-dialog');
   };
-  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До учня'), `/students/${id}`, 'back'), h('div', { class: 'head' }, h('p', { class: 'soft' }, r.key ? $('Посилання для батьків діє.') : $('Надрукуйте звіт або надішліть батькам посилання.')), h('div', { class: 'row' }, btn($('Посилання для батьків'), share), btn($('Друкувати'), () => window.print(), 'main')))), sheet(r));
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, link($('До учня'), `/students/${id}`, 'back'), h('div', { class: 'head' }, h('p', { class: 'soft' }, r.key ? $('Посилання для батьків діє.') : $('Надрукуйте звіт або надішліть батькам посилання.')), h('div', { class: 'row' }, btn($('Посилання для батьків'), share), btn($('Друкувати'), printNow, 'main')))), sheet(r));
 }
 /** Звіти всього класу до батьківських зборів: кожен учень на своїй сторінці. */
 export async function classReports(id) {
@@ -57,9 +57,9 @@ export async function classReports(id) {
   if (!r.list.length) return h('div', { class: 'page' }, back, head($('Звіти для батьків')), empty($('У класі ще немає учнів'), $('Додайте учнів, і тут з’являться їхні звіти.')));
   show(idle.length < r.list.length);
   return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, h('div', { class: 'head' }, h('div', null, h('h1', null, $`Звіти для батьків, ${r.name}`), count),
-    h('div', { class: 'row' }, idle.length > 0 && idle.length < r.list.length && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => show(e.target.checked) }), $('Лише ті, хто виконував завдання')), btn($('Друкувати'), () => window.print(), 'main')))), out);
+    h('div', { class: 'row' }, idle.length > 0 && idle.length < r.list.length && h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: true, onchange: (e) => show(e.target.checked) }), $('Лише ті, хто виконував завдання')), btn($('Друкувати'), printNow, 'main')))), out);
 }
 export async function parentPage(key) {
   const r = await get(`/parent/${key}`); setScale(r.scale);
-  return h('div', { class: 'page printing' }, sheet(r), h('div', { class: 'row no-print' }, btn($('Друкувати'), () => window.print())));
+  return h('div', { class: 'page printing' }, sheet(r), h('div', { class: 'row no-print' }, btn($('Друкувати'), printNow)));
 }

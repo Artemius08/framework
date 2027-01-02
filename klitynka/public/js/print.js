@@ -1,6 +1,6 @@
 // Аркуш для друку. У вікні друку браузера можна зберегти його і як PDF.
 import { $, lang } from './i18n.js';
-import { h, s, pl, link, btn, get, picture, rich, isKid, head, empty, SKILLS, skillOf } from './ui.js';
+import { h, s, pl, link, btn, get, picture, rich, isKid, head, empty, SKILLS, skillOf, printNow } from './ui.js';
 import { learnNames, bare } from './pics.js';
 import { puzzlePart, wholePuzzle, dotsPaper, spotPaper } from './kidplay.js';
 import { canvas } from './paint.js';
@@ -116,7 +116,7 @@ const onlineOf = (base, r) => (isLocal(base) || !r.share ? '' : `${base}/s/${r.s
 function printPage(back, title, checks, draw) {
   const out = h('div'), want = Object.fromEntries(checks.map(([k, , on]) => [k, on])), paint = () => out.replaceChildren(...draw(want));
   paint();
-  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, checks.map(([k, name, on]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { want[k] = e.target.checked; paint(); } }), name)), btn($('Друкувати'), () => { window.print(); }, 'main')))), out);
+  return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', { class: 'soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), h('div', { class: 'row' }, checks.map(([k, name, on]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => { want[k] = e.target.checked; paint(); } }), name)), btn($('Друкувати'), printNow, 'main')))), out);
 }
 const answers = (keys) => (keys.length ? [h('section', { translate: 'no', class: 'paper answers' }, keys)] : []);
 /** ready – готова вправа, open – її відкрили без кабінету. */
@@ -169,6 +169,6 @@ export async function kidBook() {
   return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, head($('Зошит із картинками'), $('Оберіть, що тренувати, і надрукуйте. Безкоштовно й без реєстрації.')),
     h('div', { class: 'chipset', role: 'group', 'aria-label': $('Що тренувати') }, chips),
     h('div', { class: 'row kb-row' }, h('label', { class: 'check' }, $('Скільки вправ'), ' ', h('select', { onchange: (e) => { size = Number(e.target.value); draw(); } }, [5, 10, 15, 20].map((n) => h('option', { value: n, selected: n === size }, String(n))))),
-      tick('cover', $('Обкладинка')), !isLocal(base) && tick('code', $('QR-код вправи')), tick('key', $('Відповіді в кінці')), btn($('Інші вправи'), () => { order = mix(pool); return draw(); }), btn($('Друкувати'), () => { window.print(); }, 'main')),
+      tick('cover', $('Обкладинка')), !isLocal(base) && tick('code', $('QR-код вправи')), tick('key', $('Відповіді в кінці')), btn($('Інші вправи'), () => { order = mix(pool); return draw(); }), btn($('Друкувати'), printNow, 'main')),
     h('p', { class: 'small soft' }, $('Щоб отримати PDF, оберіть у вікні друку «Зберегти як PDF»'))), out);
 }

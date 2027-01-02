@@ -1,6 +1,6 @@
 // Сторінка власника сайту: скільки людей, скарги, користувачі, тариф, резервні копії, голос.
 import { $ } from './i18n.js';
-import { h, btn, link, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more } from './ui.js';
+import { h, btn, link, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more, fetched } from './ui.js';
 import { siteBase } from './share.js';
 
 const mb = (n) => (n < 1073741824 ? $`${fmt(n / 1048576)} МБ` : $`${fmt(n / 1073741824)} ГБ`);
@@ -66,7 +66,7 @@ export async function site() {
     h('div', { style: 'margin-bottom:20px' }, who.box),
     h('div', { class: 'two' },
       h('div', { class: 'stack' }, h('section', { class: 'sheet' }, h('h2', null, $('Резервні копії')), !r.backups ? h('p', { class: 'soft' }, $('Резервні копії вимкнено')) : [h('p', { class: 'soft small' }, $('Сайт робить копію щодня й зберігає останні два тижні, а коли місця мало, то менше. Час від часу завантажуйте копію на інший комп’ютер. У ній є все, крім налаштувань сервера: імена, результати, файли. Тримайте її там, де її не побачать сторонні.')),
-        h('div', { class: 'row' }, btn($('Зробити копію зараз'), async () => { await post('/owner/backups'); toast($('Копію зроблено')); refresh(); }, 'main')), r.backups.length ? h('ul', { class: 'list tight' }, r.backups.map((b) => h('li', { class: 'keep' }, h('span', null, dateTime(b.at)), h('span', { class: 'row' }, h('span', { class: 'small soft num' }, mb(b.size)), h('a', { class: 'btn quiet', href: `/api/owner/backups/${b.name}`, download: b.name, 'aria-label': $`Завантажити копію: ${dateTime(b.at)}` }, $('Завантажити')))))) : h('p', { class: 'soft' }, $('Копій ще немає.'))]),
+        h('div', { class: 'row' }, btn($('Зробити копію зараз'), async () => { await post('/owner/backups'); toast($('Копію зроблено')); refresh(); }, 'main')), r.backups.length ? h('ul', { class: 'list tight' }, r.backups.map((b) => h('li', { class: 'keep' }, h('span', null, dateTime(b.at)), h('span', { class: 'row' }, h('span', { class: 'small soft num' }, mb(b.size)), h('a', { class: 'btn quiet', href: `/api/owner/backups/${b.name}`, download: b.name, onclick: fetched, 'aria-label': $`Завантажити копію: ${dateTime(b.at)}` }, $('Завантажити')))))) : h('p', { class: 'soft' }, $('Копій ще немає.'))]),
         h('section', { class: 'sheet' }, h('h2', null, $('Стан сайту')), h('ul', { class: 'items plain' },
           h('li', null, h('b', null, $('Адреса')), h('div', { class: 'small soft' }, r.address ?? $('Не задано: сайт працює лише на цьому комп’ютері.'))),
           r.disk.free !== null && h('li', null, h('b', null, $('Вільне місце на диску')), h('div', { class: 'small soft' }, mb(r.disk.free))),

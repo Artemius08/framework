@@ -15,7 +15,8 @@ export function liveView(type, content, seed, limit = 0) {
   return { ...view, items: order.filter((i) => !some || some.has(i)).map((i) => ({ ...drillItem(type, content, i, seed + i * 7919), i })) };
 }
 
-export function createLive(fail) {
+/** grace — скільки мілісекунд чекаємо на учня, у якого зник зв’язок. */
+export function createLive(fail, grace = 4000) {
   const games = new Map(), byToken = new Map();
   const close = (g) => {
     clearTimeout(g.timer); clearTimeout(g.old);
@@ -67,6 +68,10 @@ export function createLive(fail) {
     for (const p of g.players.values()) { if (!p.answer) p.streak = 0; p.log[g.at] = p.answer; }
     push(g);
   };
+  // Зв’язок на мить зникає в кожного: Wi-Fi, заблокований екран, посередник, що рве довгі з’єднання. Такого учня ще трохи чекаємо.
+  const gone = (p) => !p.out && Date.now() - p.left >= grace;
+  /** Усі, хто грає, вже відповіли: правильну відповідь видно відразу. */
+  const allIn = (g) => { const all = [...g.players.values()], yes = g.phase === 'ask' && all.some((p) => p.answer) && all.every((p) => p.answer || gone(p)); if (yes) reveal(g); return yes; };
 
   return {
     /** Чи бере участь файл у грі, що триває: тоді його можна показати гравцям без входу. */
@@ -112,7 +117,7 @@ export function createLive(fail) {
       const g = own(code, userId), p = [...g.players.values()].find((x) => x.id === id) ?? fail(404, $('Учня не знайдено'));
       g.players.delete(p.token); byToken.delete(p.token);
       if (p.out) { write(p.out, { phase: 'gone' }); p.out.end(); }
-      push(g);
+      if (!allIn(g)) push(g);
     },
     stop(code, userId) { const g = own(code, userId); for (const p of g.players.values()) if (p.out) write(p.out, { phase: 'gone' }); close(g); },
     join(code, name) {
@@ -120,13 +125,13 @@ export function createLive(fail) {
       if (g.phase === 'end') fail(409, $('Ця гра вже завершилася'));
       if (g.players.size >= MAX_PLAYERS) fail(409, $('У грі вже забагато учасників'));
       if ([...g.players.values()].some((p) => p.name.toLowerCase() === name.toLowerCase())) fail(409, $('Таке ім’я вже є у грі. Додайте прізвище або першу літеру'));
-      const p = { token: randomBytes(16).toString('hex'), id: (g.last = (g.last ?? 0) + 1), name, score: 0, streak: 0, answer: null, log: [], out: null };
+      const p = { token: randomBytes(16).toString('hex'), id: (g.last = (g.last ?? 0) + 1), name, score: 0, streak: 0, answer: null, log: [], out: null, left: 0 };
       g.players.set(p.token, p); byToken.set(p.token, g); push(g);
       return { token: p.token };
     },
     play(ctx, token) {
       const g = byToken.get(token) ?? fail(404, $('Гру завершено')), p = g.players.get(token);
-      const out = stream(ctx, () => { if (p.out === out) { p.out = null; if (games.has(g.code)) toHosts(g); } });
+      const out = stream(ctx, () => { if (p.out !== out) return; p.out = null; p.left = Date.now(); if (!games.has(g.code)) return; toHosts(g); setTimeout(() => games.has(g.code) && allIn(g), grace + 20).unref(); });
       p.out?.end(); p.out = out; push(g);
     },
     answer(token, v) {
@@ -141,7 +146,7 @@ export function createLive(fail) {
       // 500 за правильну відповідь, до 500 за швидкість і до 250 за серію.
       const gain = correct ? Math.round(500 + 500 * share) + Math.min(5, p.streak - 1) * 50 : 0;
       p.answer = { v, correct, gain }; p.score += gain;
-      if ([...g.players.values()].every((x) => x.answer || !x.out)) { reveal(g); return; }
+      if (allIn(g)) return;
       // Доки триває запитання, чужа відповідь нічого не змінює на екранах інших учнів.
       toHosts(g); if (p.out) write(p.out, forPlayer(g, p));
     },

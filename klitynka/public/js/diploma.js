@@ -1,6 +1,6 @@
 // Грамоти: аркуш А4 на кожного обраного учня. Усе збирається в браузері, на сервері нічого не зберігається.
 import { $, locale } from './i18n.js';
-import { h, link, btn, get, field, head, empty, vacant, picture, pl, isKid } from './ui.js';
+import { h, link, btn, get, field, head, empty, vacant, picture, pl, isKid, printNow } from './ui.js';
 
 const FRAMES = { gala: [$('Урочиста'), '🏅'], meadow: [$('Галявина'), '🌻'], space: [$('Космос'), '🚀'], plain: [$('Для чорно-білого принтера'), '🖨'] };
 const HERO = { meadow: 'fox', space: 'robot' };
@@ -21,7 +21,7 @@ export async function diplomaPage(from, id, user) {
   const mark = (s) => (work ? s.best?.grade ?? null : s.avg), best = r.students.filter((s) => mark(s) !== null && mark(s) >= 10);
   const chosen = new Set((best.length ? best : work ? r.students.filter((s) => s.best) : r.students).map((s) => s.id));
   const o = { frame: work && isKid(r.type) ? 'meadow' : 'gala', title: $('Грамота'), group: work ? r.class_name : r.name, why: work ? $`за чудовий результат у вправі «${r.title}»` : WHY[0], by: user.name, date: new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'long', year: 'numeric' }).format(Date.now()) };
-  const out = h('div', { class: 'dips' }), print = btn('', () => window.print(), 'main'), count = h('span', { class: 'small soft' });
+  const out = h('div', { class: 'dips' }), print = btn('', printNow, 'main'), count = h('span', { class: 'small soft' });
   const draw = () => {
     const list = r.students.filter((s) => chosen.has(s.id));
     print.textContent = $`Друкувати: ${pl(list.length, $('грамота'), $('грамоти'), $('грамот'))}`; print.disabled = !list.length; count.textContent = $`Обрано ${list.length} з ${r.students.length}`;

@@ -15,7 +15,7 @@ import { textPic } from '../public/js/pics.js';
 import { cleanLook, PICKS, GAMES, HEROES } from '../public/js/looks.js';
 import { CHARS } from '../public/js/heroes.js';
 
-const server = createApp(openDb(':memory:'));
+const server = createApp(openDb(':memory:'), { grace: 400 });
 await new Promise((r) => server.listen(0, r));
 const base = `http://localhost:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); });
@@ -256,8 +256,9 @@ test('жива гра: планшет, що зник посеред запита
   assert.equal(lines[0], before[0] + 1, 'той, хто відповів, бачить свою відповідь'); assert.equal(lines[1], before[1], 'іншим нічого не надіслано');
   cut[2].abort(); await settled();
   await guests[1]('POST', `/api/live/play/${keys[1]}`, { answer: '5' }); await settled();
-  assert.equal(lines[1], before[1] + 1, 'усі, хто на зв’язку, відповіли: одразу видно правильну');
-  assert.equal((await t('POST', `/api/live/${code}/next`)).status, 200); await settled(); assert.equal(lines[1], before[1] + 2); assert.equal((await t('DELETE', `/api/live/${code}`)).status, 200);
+  assert.equal(lines[1], before[1] + 1, 'зв’язок щойно зник: на третього ще чекаємо, другий бачить лише свою відповідь');
+  await new Promise((r) => setTimeout(r, 450)); assert.equal(lines[1], before[1] + 2, 'третій не повернувся: усі, хто на зв’язку, відповіли, тож видно правильну');
+  assert.equal((await t('POST', `/api/live/${code}/next`)).status, 200); await settled(); assert.equal(lines[1], before[1] + 3); assert.equal((await t('DELETE', `/api/live/${code}`)).status, 200);
 });
 test('таблиця результатів за посиланням: вимкнена, доки вчитель не ввімкне; імена скорочено, від кожного найкраща спроба', async () => {
   const t = await person('teacher'), id = (await t('POST', '/api/activities', { title: 'Рахунок', subject: 'Математика', type: 'quiz', content: { questions: [{ q: '2 + 2', options: ['4', '5'], correct: 0 }, { q: '3 + 3', options: ['6', '7'], correct: 0 }] } })).body.id;
