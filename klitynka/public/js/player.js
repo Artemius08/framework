@@ -1,5 +1,5 @@
 import { $, quoted } from './i18n.js';
-import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText, listen, phone, pickOne } from './ui.js';
+import { h, s, btn, toast, clock, pl, picture, rich, packed, keyed, stars, starsOf, gradeText, listen, phone, pickOne, until } from './ui.js';
 import { scale, levelOfGrade } from './scale.js';
 import { speak, hush, prepare, learnVoices, hasVoice } from './voice.js';
 import { line, LINES } from './lines.js';
@@ -348,7 +348,9 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       else if (r.answer) drop(r.answer);
     };
     results.forEach(settle);
-    let picked = null, busy = false, last = null, world = null, rack = null;
+    let picked = null, busy = false, last = null, world = null, rack = null, ground = null, shown = null;
+    // Картку, яку саме тягне друга дитина біля дошки, перемалювання не забирає з-під пальця.
+    const made = new Map();
     // Картки лишилися далеко за краєм екрана: тоді вони самі приходять до порожнього місця.
     const far = () => { const b = rack?.getBoundingClientRect(); return !!b && Math.min(b.bottom, innerHeight) - Math.max(b.top, 0) < Math.min(b.height, 120) * 0.6; };
     const place = async (target) => {
@@ -378,14 +380,15 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       return pool.length > n + 1 ? n : pool.length;
     };
     function draw(r) {
-      drawCells();
-      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.slice(0, most()).map((t) => { const b = h('button', {
+      drawCells(); shown = r;
+      const tiles = h('div', { class: 'tiles', 'aria-label': $('Картки') }, pool.slice(0, most()).map((t) => { if (made.get(t)?.matches('.dragging')) return made.get(t); const b = h('button', {
         type: 'button', class: 'tile', 'aria-pressed': String(picked === t),
-        onclick: () => { picked = picked === t ? null : t; draw(r); body.querySelector('.tile[aria-pressed=true]')?.focus(); },
+        onclick: () => { picked = picked === t ? null : t; draw(shown); body.querySelector('.tile[aria-pressed=true]')?.focus(); },
         'aria-label': hasOwn(t.text) ? named(t.text) : null,
       }, rich(t.text));
         // Тягнути можна й пальцем: вбудоване перетягування браузера на телефонах не працює.
-        draggable(b, { pick: () => { picked = t; for (const x of tiles.children) x.setAttribute('aria-pressed', String(x === b)); field.classList.add('armed'); world?.draw(true, false); }, drop: (at) => place(isGroups ? at : Number(at)), miss: () => draw(r) }); return b; }));
+        draggable(b, { pick: () => { picked = t; for (const x of rack.children) x.setAttribute('aria-pressed', String(x === b)); ground.classList.add('armed'); world?.draw(true, false); }, miss: () => draw(shown),
+          drop: async (at) => { await until(() => busy); if (!pool.includes(t) || dead()) return; picked = t; place(isGroups ? at : Number(at)); } }); made.set(t, b); return b; }));
       if (tiles.childElementCount < pool.length) tiles.append(h('span', { class: 'more-tiles' }, `+${pool.length - tiles.childElementCount}`));
       rack = tiles;
       const field = isLabels
@@ -404,7 +407,7 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
           return h('span', { class: `done ${ok ? 'y' : 'n'}` }, ok ? ['✓ ', rich(x.prompt)] : ['✗ ', h('s', null, rich(x.prompt))]);
         }))))
           : h('div', { class: 'gaptext' }, view.parts.map((p) => (typeof p === 'string' ? rich(p) : slot(p.gap))));
-      field.classList.toggle('armed', !!picked);
+      ground = field; field.classList.toggle('armed', !!picked);
       if (view.type === 'match') unbroken(field, '.p'); else if (isGroups) unbroken(field, 'h3');
       const all = results.size === total;
       // Поки картки розносить герой, назви груп висять над кошиками; наприкінці показуємо, що куди потрапило.

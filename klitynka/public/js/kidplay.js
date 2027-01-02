@@ -1,6 +1,6 @@
 // Дошкільні вправи, де малюють, тягнуть і з’єднують. Кожну можна пройти й дотиком, і мишею, і з клавіатури.
 import { $ } from './i18n.js';
-import { h, s, picture, rich, toast, phone } from './ui.js';
+import { h, s, picture, rich, toast, phone, leader, until } from './ui.js';
 import { nameOf, isOwn, picUrl } from './pics.js';
 import { SCENE, gapsOf } from './scenes-by.js';
 
@@ -11,14 +11,18 @@ const roller = (el) => { for (let e = el.parentElement; e && e !== document.body
  * Біля краю екрана сторінка гортається сама. Картки, які займають увесь екран (.loose), палець гортає, а щоб потягнути таку, її трохи притримують.
  */
 export function draggable(el, { pick, drop, miss }) {
-  let from = null, moved = false, z = 1, at, grab, go, free, box, loop = 0, hold = 0;
+  let from = null, id = null, moved = false, z = 1, at, grab, go, free, box, loop = 0, hold = 0;
   // Картка лишається під пальцем, навіть коли сторінка під нею їде.
   const follow = () => {
     const b = el.getBoundingClientRect();
     go = [go[0] + (at[0] - grab[0] - b.left) / z, go[1] + (at[1] - grab[1] - b.top) / z];
     el.style.translate = `${go[0]}px ${go[1]}px`;
   };
+  const lay = () => { clearTimeout(hold); cancelAnimationFrame(loop); from = null; el.classList.remove('dragging'); el.style.translate = ''; };
   const roll = () => {
+    if (!from || !el.isConnected) return;
+    // Сусід біля дошки поклав свою картку, і поле перемалювалося: цю тримаємо далі. Якщо пальця вже немає, вона лягає на місце.
+    if (!el.hasPointerCapture(id)) { try { el.setPointerCapture(id); } catch { /* дотик уже закінчився */ } if (!el.hasPointerCapture(id)) { lay(); return; } follow(); }
     const y = at[1], v = y < 64 ? Math.max(-64, y - 64) : y > innerHeight - 64 ? Math.min(64, y - innerHeight + 64) : 0;
     // Узяли картку біля самого краю: це ще не привід гортати.
     if (!v) free = true; else if (free) { const was = box.scrollTop; box.scrollTop += v / 5; if (box.scrollTop !== was) follow(); }
@@ -26,12 +30,14 @@ export function draggable(el, { pick, drop, miss }) {
   };
   const start = () => { moved = true; go = [0, 0]; free = false; box = roller(el); el.classList.add('dragging'); pick(); follow(); roll(); };
   el.addEventListener('pointerdown', (e) => {
-    if (e.button || el.disabled) return;
-    const b = el.getBoundingClientRect(); z = b.width / el.offsetWidth || 1; from = at = [e.clientX, e.clientY]; grab = [e.clientX - b.left, e.clientY - b.top]; moved = false; el.setPointerCapture(e.pointerId);
+    // Другий палець на тій самій картці не перехоплює її.
+    if (e.button || el.disabled || (from && !e.isPrimary)) return;
+    if (from) lay();
+    const b = el.getBoundingClientRect(); z = b.width / el.offsetWidth || 1; from = at = [e.clientX, e.clientY]; grab = [e.clientX - b.left, e.clientY - b.top]; moved = false; id = e.pointerId; el.setPointerCapture(id);
     clearTimeout(hold); hold = e.pointerType === 'touch' && el.closest('.loose') ? setTimeout(() => { hold = 0; if (from && !moved) start(); }, 260) : 0;
   });
   el.addEventListener('pointermove', (e) => {
-    if (!from) return;
+    if (!from || e.pointerId !== id) return;
     at = [e.clientX, e.clientY];
     const dx = at[0] - from[0], dy = at[1] - from[1];
     if (!moved) {
@@ -42,14 +48,15 @@ export function draggable(el, { pick, drop, miss }) {
     follow();
   });
   const stop = (e) => {
-    clearTimeout(hold); cancelAnimationFrame(loop);
-    if (!from) return;
-    from = null; el.classList.remove('dragging'); el.style.translate = '';
-    if (!moved) return;
+    if (e.pointerId !== id) return;
+    const held = from; lay();
+    if (!held || !moved) return;
+    setTimeout(() => { if (!from) moved = false; }, 80);
     el.style.pointerEvents = 'none';
     const to = e.type === 'pointerup' && document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-drop]');
     el.style.pointerEvents = '';
-    if (to) drop(to.dataset.drop); else miss?.();
+    // Двоє дітей тягнуть водночас: кладемо саме цю картку, а не ту, яку взяли останньою.
+    if (to) { pick(); drop(to.dataset.drop); } else miss?.();
   };
   el.addEventListener('pointerup', stop); el.addEventListener('pointercancel', stop);
   // Картку вже тягнуть: сторінка під пальцем не гортається, а меню браузера від довгого дотику не з’являється.
@@ -104,7 +111,7 @@ export function trace(item, answer) {
     for (let y = 0; y < H; y += 7) for (let x = 0; x < W; x += 7) if (d[(y * W + x) * 4 + 3] > 90) points.push({ x, y, done: false });
   };
   document.fonts.load(font(100), item.glyph).finally(() => { measure(); base(); });
-  const pos = (e) => { const b = c.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]; };
+  const own = leader(), pos = (e) => { const b = c.getBoundingClientRect(); return [((e.clientX - b.left) / b.width) * W, ((e.clientY - b.top) / b.height) * H]; };
   const stamp = (x, y) => {
     let near = false;
     for (const p of points) {
@@ -112,20 +119,20 @@ export function trace(item, answer) {
       if (d < R + 10) near = true;
       if (d < R && !p.done) { p.done = true; hit++; }
     }
-    all++; if (!near) off++;
+    all++; if (near) own.works(); else off++;
   };
   const move = (e) => {
-    if (!last || over) return;
+    if (!last || over || !own.is(e)) return;
     const [x, y] = pos(e), steps = Math.max(1, Math.ceil(Math.hypot(x - last[0], y - last[1]) / 8));
     for (let k = 1; k <= steps; k++) stamp(last[0] + ((x - last[0]) * k) / steps, last[1] + ((y - last[1]) * k) / steps);
     g.strokeStyle = paint; g.lineWidth = 36; g.beginPath(); g.moveTo(...last); g.lineTo(x, y); g.stroke();
     last = [x, y];
   };
   const finish = (value, state) => { if (over) return; over = true; last = null; answer(value, () => { box.classList.add(state); tools.remove(); }); };
-  c.addEventListener('pointerdown', (e) => { if (over || !points.length) return; c.setPointerCapture(e.pointerId); last = pos(e); move(e); });
+  c.addEventListener('pointerdown', (e) => { if (over || !points.length || !own.take(e)) return; c.setPointerCapture(e.pointerId); last = pos(e); move(e); });
   c.addEventListener('pointermove', move);
-  const up = () => {
-    if (!last || over) return;
+  const up = (e) => {
+    if (!own.free(e) || !last || over) return;
     last = null;
     // Замалювати все поле не допоможе: зайвих мазків має бути небагато.
     if (off / all > 0.4 && all > 60) { toast($('Веди пальцем по світлій доріжці')); base(); } else if (hit / points.length > 0.92) finish(item.glyph, 'ok');
@@ -148,7 +155,9 @@ export function maze(item, answer) {
   const mid = (i) => [(i % n) * U + U / 2, Math.floor(i / n) * U + U / 2];
   const img = (p, i, cls) => { const [x, y] = mid(i); return s('g', { class: cls, style: `transform:translate(${x}px,${y}px)` }, s('ellipse', { cx: 0, cy: 19, rx: 17, ry: 5, class: 'spot' }), s('image', { href: picture(p).getAttribute('src'), x: -24, y: -27, width: 48, height: 48 })); };
   const who = img(hero, 0, 'walker'), line = s('polyline', { class: 'trail' }), dots = s('polyline', { class: 'trail dots' });
-  let path = [0], over = false, held = false;
+  // Дотики на полі: веде той, що ближче до героя, а долоня збоку ні.
+  const fingers = new Map();
+  let path = [0], over = false;
   const at = () => path.at(-1);
   const open = (a, b) => { const lo = Math.min(a, b), d = Math.abs(a - b); return d === 1 ? Math.floor(a / n) === Math.floor(b / n) && cells[lo] & 1 : d === n && cells[lo] & 2; };
   const step = (to) => {
@@ -161,9 +170,12 @@ export function maze(item, answer) {
     return true;
   };
   const toward = (e) => {
-    if (!held || over) return;
+    if (over || (e.type === 'pointermove' && !fingers.has(e.pointerId))) return;
     const b = svg.getBoundingClientRect(), f = (n * U + 20) / b.width;
     const x = Math.floor(((e.clientX - b.left) * f - 10) / U), y = Math.floor(((e.clientY - b.top) * f - 10) / U);
+    fingers.set(e.pointerId, [x, y]);
+    const far = ([a, c]) => Math.hypot(a - (at() % n), c - Math.floor(at() / n));
+    if ([...fingers.values()].some((p) => far(p) < far([x, y]))) return;
     // Рухаємося прямо до пальця, доки не заважає стіна.
     for (let k = 0; k < n; k++) {
       const cx = at() % n, cy = Math.floor(at() / n), dx = Math.sign(x - cx), dy = Math.sign(y - cy);
@@ -173,7 +185,7 @@ export function maze(item, answer) {
     }
   };
   const svg = s('svg', { viewBox: `-10 -10 ${n * U + 20} ${n * U + 26}`, class: 'maze', tabindex: 0, role: 'application', 'aria-label': $('Лабіринт. Рухайтеся стрілками або пальцем'),
-    onpointerdown: (e) => { held = true; svg.setPointerCapture(e.pointerId); toward(e); }, onpointermove: toward, onpointerup: () => { held = false; }, onpointercancel: () => { held = false; },
+    onpointerdown: (e) => { if (e.isPrimary) fingers.clear(); svg.setPointerCapture(e.pointerId); toward(e); }, onpointermove: toward, onpointerup: (e) => { fingers.delete(e.pointerId); }, onpointercancel: (e) => { fingers.delete(e.pointerId); },
     onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: n, ArrowUp: -n }[e.key]; if (d) { e.preventDefault(); step(at() + d); } } },
   // Стіни складено з шарів: тінь, бік, верх і світла смужка. Так жива огорожа має висоту.
   s('rect', { x: 0, y: 0, width: n * U, height: n * U, rx: 14, class: 'ground' }), s('path', { d: Array.from({ length: n * n }, (_, i) => ((i + Math.floor(i / n)) % 2 ? '' : `M${(i % n) * U} ${Math.floor(i / n) * U}h${U}v${U}h${-U}z`)).join(''), class: 'checks' }), line, dots, img(goal, end, 'target'),
@@ -258,7 +270,7 @@ export function dots(item, answer, sound) {
     if (i !== next) {
       slips++; sound('no'); const m = marks[i]; m.classList.remove('miss'); void m.getBoundingClientRect(); m.classList.add('miss'); help(); return;
     }
-    next++; slips = 0; sound(4 + TUNE[(next - 1) % TUNE.length] + (next > TUNE.length ? 5 : 0));
+    next++; slips = 0; own.works(); sound(4 + TUNE[(next - 1) % TUNE.length] + (next > TUNE.length ? 5 : 0));
     const d = path(at.slice(0, next)) + (next === n ? 'Z' : '');
     for (const l of lines) l.setAttribute('d', d);
     help(); said.textContent = next < n ? $`Далі: ${names[next]}` : nameOf(pic);
@@ -267,22 +279,22 @@ export function dots(item, answer, sound) {
     setTimeout(() => { if (box.isConnected) sound('coin'); }, 350);
     setTimeout(() => answer(done, () => {}), 1300);
   };
-  const pos = (e) => { const b = svg.getBoundingClientRect(), f = 126 / b.width; return [(e.clientX - b.left) * f - 13, (e.clientY - b.top) * f - 13]; };
+  const own = leader(), pos = (e) => { const b = svg.getBoundingClientRect(), f = 126 / b.width; return [(e.clientX - b.left) * f - 13, (e.clientY - b.top) * f - 13]; };
   const closest = ([x, y], r) => { let best = -1, far = r; at.forEach(([a, b], i) => { const d = Math.hypot(a - x, b - y); if (d < far) { far = d; best = i; } }); return best; };
   svg.addEventListener('pointerdown', (e) => {
-    if (over || e.button) return;
+    if (over || e.button || !own.take(e)) return;
     const p = pos(e), i = closest(p, 8.5);
     svg.setPointerCapture(e.pointerId); last = p;
     if (i >= 0 && i !== next - 1) go(i);
   });
   svg.addEventListener('pointermove', (e) => {
-    if (!last || over) return;
+    if (!last || over || !own.is(e)) return;
     last = pos(e);
     // Дорогою палець торкається й чужих крапок: зараховуємо лише потрібну, без докору за решту.
     if (closest(last, 5.6) === next) go(next);
     if (next && !over) rope.setAttribute('d', `M${at[next - 1].join(' ')}L${last.join(' ')}`);
   });
-  const up = () => { last = null; rope.removeAttribute('d'); };
+  const up = (e) => { if (!own.free(e)) return; last = null; rope.removeAttribute('d'); };
   svg.addEventListener('pointerup', up); svg.addEventListener('pointercancel', up);
   marks.forEach((m, i) => { m.setAttribute('role', 'button'); m.setAttribute('tabindex', '0'); m.setAttribute('aria-label', names[i]); m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(i); marks[next]?.focus(); } }); });
   const said = h('span', { class: 'sr', role: 'status' }), box = h('div', { class: 'dt-box' }, svg, said);
@@ -342,6 +354,8 @@ export function memory(view, { send, results, after, tap }) {
 // ── Розклади по кошиках ──
 export function sortBoard(view, { send, results, after, shelves }) {
   let picked = null, busy = false, world = null;
+  // Картку, яку саме тягне друга дитина, перемалювання не забирає з-під пальця.
+  const made = new Map();
   const box = h('div', { class: 'sortbox' });
   const place = async (name) => {
     if (busy) return;
@@ -355,9 +369,10 @@ export function sortBoard(view, { send, results, after, shelves }) {
     const rest = view.items.filter((x) => !results.has(x.i)), fits = phone() ? 8 : 16, most = rest.length > fits + 1 ? fits : rest.length; world?.draw(picked !== null, !rest.length);
     // Забагато картинок затулили б кошики: решта чекає своєї черги.
     box.replaceChildren(handy(h('div', { class: 'seq src' }, rest.slice(0, most).map((x) => {
+      if (made.get(x.i)?.matches('.dragging')) return made.get(x.i);
       const b = h('button', { type: 'button', class: 'card', 'aria-label': nameOf(x.pic), 'aria-pressed': String(picked === x.i), onclick: () => { picked = picked === x.i ? null : x.i; draw(); box.querySelector('[aria-pressed=true]')?.focus(); } }, picture(x.pic, '', ''));
-      draggable(b, { pick: () => { picked = x.i; }, drop: place });
-      return b;
+      draggable(b, { pick: () => { picked = x.i; }, drop: async (name) => { await until(() => busy); if (results.has(x.i)) return; picked = x.i; place(name); } });
+      made.set(x.i, b); return b;
     }), rest.length > most && h('span', { class: 'more-tiles' }, `+${rest.length - most}`))), world?.on() ? '' : h('div', { class: `baskets ${picked === null ? '' : 'armed'}` }, view.baskets.map((name) => h('button', { type: 'button', class: 'basket', 'data-drop': name, onclick: () => place(name) },
       h('span', { class: 'inside' }, view.items.filter((x) => { const r = results.get(x.i); return r && (r.answer ?? r.given) === name; }).map((x) => h('span', { class: results.get(x.i).correct ? '' : 'n' }, picture(x.pic)))),
       h('b', null, rich(name)), h('i', { class: 'rim' })))));
@@ -382,20 +397,23 @@ export function linkBoard(view, { send, results, after }) {
     const b = h('button', { type: 'button', class: 'card', 'aria-label': nameOf(x.pic), onclick: () => { picked = picked === x.i ? null : x.i; draw(); } }, picture(x.pic, '', ''));
     // Лінія тягнеться за пальцем від лівої картинки.
     b.addEventListener('pointerdown', (e) => {
-      if (b.disabled || busy) return;
-      b.setPointerCapture(e.pointerId);
+      if (b.disabled || b.dataset.held && !e.isPrimary) return;
+      const id = e.pointerId; b.dataset.held = '1'; b.setPointerCapture(id);
       const from = [e.clientX, e.clientY];
       let moved = false;
       const go = (m) => {
+        if (m.pointerId !== id) return;
         if (!moved && Math.hypot(m.clientX - from[0], m.clientY - from[1]) < 9) return;
         moved = true; picked = x.i; const f = box.getBoundingClientRect(), z = f.width / box.offsetWidth || 1; wires([(m.clientX - f.left) / z, (m.clientY - f.top) / z]);
       };
       const stop = (m) => {
-        b.removeEventListener('pointermove', go); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop);
+        if (m.pointerId !== id) return;
+        delete b.dataset.held; b.removeEventListener('pointermove', go); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop);
         if (!moved) return;
-        b.addEventListener('click', (c) => c.stopImmediatePropagation(), { capture: true, once: true });
+        // Після миші тут же приходить click, після пальця ні: наступний справжній дотик не має зникнути.
+        const hush = (c) => c.stopImmediatePropagation(); b.addEventListener('click', hush, true); setTimeout(() => b.removeEventListener('click', hush, true), 80);
         const at = m.type === 'pointerup' && document.elementFromPoint(m.clientX, m.clientY)?.closest('[data-drop]');
-        if (at && !at.disabled) join(at.dataset.drop); else { picked = null; draw(); }
+        if (at && !at.disabled) { const to = at.dataset.drop; until(() => busy).then(() => { if (b.disabled) return; picked = x.i; join(to); }); } else { picked = null; draw(); }
       };
       b.addEventListener('pointermove', go); b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop);
     });

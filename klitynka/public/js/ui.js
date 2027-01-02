@@ -101,6 +101,21 @@ export async function printNow() {
   if (!ok) toast($('Тут друк не працює. Відкрийте цю сторінку в Safari або Chrome'), { label: $('Скопіювати посилання'), fn: async () => toast(await clip(location.href) ? $('Посилання скопійовано') : $('Не вдалося скопіювати')) });
   return ok;
 }
+/**
+ * Хто веде, коли на екрані кілька дотиків: палець, долоня, сусід біля дошки. Слухаємо один.
+ * Новий дотик перебирає керування, доки попередній нічого не зробив: долоня, що лягла першою, не заважає пальцю.
+ */
+export function leader() {
+  let id = null, works = false, x = 0, y = 0;
+  return {
+    take: (e) => { if (works && !e.isPrimary && e.pointerId !== id) return false; id = e.pointerId; works = false; x = e.clientX; y = e.clientY; return true; },
+    is: (e) => { if (e.pointerId !== id) return false; works ||= Math.hypot(e.clientX - x, e.clientY - y) > 24; return true; },
+    works: () => { works = true; },
+    free: (e) => { if (e.pointerId !== id) return false; id = null; works = false; return true; },
+  };
+}
+/** Чекає, доки умова перестане діяти: наприклад, доки надсилається попередня відповідь. */
+export const until = async (busy) => { while (busy()) await new Promise((ok) => setTimeout(ok, 50)); };
 /** Копіює текст і каже, чи вийшло. Без https (школа у своїй мережі) і в деяких месенджерах працює лише старий спосіб: виділене поле. */
 export async function clip(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* нижче старий спосіб */ }

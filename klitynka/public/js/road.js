@@ -1,6 +1,6 @@
 // Траса: машинка мчить дорогою, а попереду ворота з відповідями. Учень обирає смугу стрілками, дотиком чи перетягуванням.
 // Ворота чекають, доки учень уперше поверне, тож поспішати не треба. Кнопки з відповідями над дорогою працюють самі.
-import { h } from './ui.js';
+import { h, leader } from './ui.js';
 import { sfx } from './audio.js';
 import { heroOf, EARTH } from './game.js';
 
@@ -99,9 +99,9 @@ export function road({ look, buttons, cls }) {
   };
   const steer = (to) => { if (busy || buttons.every((b) => b.disabled) || document.querySelector('dialog[open]')) return; const l = clamp(to, 0, n - 1); if (l !== lane) sfx('tap'); lane = l; kept = (lane + 0.5) / n; armed = true; if (calm) { x = at(lane); draw(0); } };
   const key = (e) => { const d = TURNS[e.code]; if (!d || !el.isConnected || e.ctrlKey || e.metaKey || e.altKey || e.target.matches?.('input,textarea,select')) return; e.preventDefault(); steer(lane + d); };
-  const point = (e) => { if (e.type === 'pointermove' && !e.buttons) return; e.preventDefault(); const b = view.getBoundingClientRect(), a = ((e.clientX - b.left) / b.width) * W, y = ((e.clientY - b.top) / b.height) * H, cam = x * (n * L * f / CAR > W * 0.86 ? 0.62 : 0.42), z = y > py(0, HOLD) ? (f * EYE) / (y - H * SKYLINE) : clamp(gate, CAR, HOLD); steer(Math.floor((cam + ((a - W / 2) * z) / f + (n * L) / 2) / L)); };
+  const own = leader(), point = (e) => { if ((e.type === 'pointermove' && !e.buttons) || !(e.type === 'pointerdown' ? own.take(e) : own.is(e))) return; e.preventDefault(); const b = view.getBoundingClientRect(), a = ((e.clientX - b.left) / b.width) * W, y = ((e.clientY - b.top) / b.height) * H, cam = x * (n * L * f / CAR > W * 0.86 ? 0.62 : 0.42), z = y > py(0, HOLD) ? (f * EYE) / (y - H * SKYLINE) : clamp(gate, CAR, HOLD); steer(Math.floor((cam + ((a - W / 2) * z) / f + (n * L) / 2) / L)); };
   const end = () => { document.removeEventListener('keydown', key); watch.disconnect(); size.disconnect(); }, size = new ResizeObserver(fit); size.observe(view);
-  document.addEventListener('keydown', key); board.addEventListener('pointerdown', point); board.addEventListener('pointermove', point);
+  document.addEventListener('keydown', key); board.addEventListener('pointerdown', point); board.addEventListener('pointermove', point); board.addEventListener('pointerup', own.free); board.addEventListener('pointercancel', own.free);
   if (calm) for (const i of [car, sky, ...green, ...faces.map((q) => q.img)]) i?.addEventListener('load', () => draw(0)); else requestAnimationFrame(loop);
   return {
     el,

@@ -1,6 +1,6 @@
 // Гонитва лабіринтом: герой біжить до куточка з відповіддю, а привидики заважають.
 // Керування: стрілки, дотик чи перетягування. Кнопки з відповідями над полем працюють самі, тож вправу можна пройти й без гри.
-import { h } from './ui.js';
+import { h, leader } from './ui.js';
 import { sfx } from './audio.js';
 import { pilot } from './game.js';
 
@@ -56,8 +56,8 @@ export function chase({ look, buttons, kid, cls }) {
   const end = () => { document.removeEventListener('keydown', key); document.removeEventListener('keyup', key); watch.disconnect(); };
   document.addEventListener('keydown', key); document.addEventListener('keyup', key);
   // Дотик: герой іде до найближчої вільної клітинки під пальцем.
-  const point = (e) => { if (busy || (e.type === 'pointermove' && !e.buttons)) return; e.preventDefault(); const b = board.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * C - 0.5, y = (e.clientY - b.top) / b.height * R - 0.5; let best = null, far = 2.6; for (let k = 0; k < C * R; k++) if (!M.wall[k]) { const [u, v] = spot(k), d = Math.hypot(u - x, v - y); if (d < far) { far = d; best = k; } } if (best !== null && best !== me) { held = null; way = route(M, me, best) ?? way; } };
-  board.addEventListener('pointerdown', point); board.addEventListener('pointermove', point); setTimeout(loop, 500);
+  const own = leader(), point = (e) => { if (busy || (e.type === 'pointermove' && !e.buttons) || !(e.type === 'pointerdown' ? own.take(e) : own.is(e))) return; e.preventDefault(); const b = board.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * C - 0.5, y = (e.clientY - b.top) / b.height * R - 0.5; let best = null, far = 2.6; for (let k = 0; k < C * R; k++) if (!M.wall[k]) { const [u, v] = spot(k), d = Math.hypot(u - x, v - y); if (d < far) { far = d; best = k; } } if (best !== null && best !== me) { held = null; way = route(M, me, best) ?? way; } };
+  board.addEventListener('pointerdown', point); board.addEventListener('pointermove', point); board.addEventListener('pointerup', own.free); board.addEventListener('pointercancel', own.free); setTimeout(loop, 500);
   return {
     el,
     go: async (k) => {

@@ -1,6 +1,6 @@
 // Шкільні шаблони, що займають усе поле: колесо, картки, кросворд, пошук слів.
 import { $ } from './i18n.js';
-import { h, s, btn, rich, packed, toast } from './ui.js';
+import { h, s, btn, rich, packed, toast, leader } from './ui.js';
 import { named } from './pics.js';
 import { snug } from './stage.js';
 import { byKey, twin } from './layout.js';
@@ -163,12 +163,13 @@ export function wordsearch(view, { send, results, after }) {
   const buttons = chars.map((c, p) => h('button', { type: 'button', 'data-p': p, 'aria-label': $`${c}, рядок ${Math.floor(p / n) + 1}, стовпець ${(p % n) + 1}`,
     onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: n, ArrowUp: -n }[e.key]; if (d) { e.preventDefault(); buttons[p + d]?.focus(); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(p); } } }, c.toUpperCase()));
   const under = (e) => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-p]'); return b && board.contains(b) ? Number(b.dataset.p) : null; };
+  const own = leader();
   let start = null, moved = false;
   const board = h('div', { class: 'search', style: `--n:${n}`,
-    onpointerdown: (e) => { const p = under(e); if (p === null || busy) return; start = p; moved = false; board.setPointerCapture(e.pointerId); },
-    onpointermove: (e) => { if (start === null) return; const p = under(e); if (p === null || p === start && !moved) return; moved = true; from = start; over = p; draw(); },
-    onpointerup: async () => { if (start === null) return; const p = start; start = null; if (!moved) { tap(p); return; } const path = line(p, over); from = over = null; await pick(path); draw(); },
-    onpointercancel: () => { start = from = over = null; draw(); } }, buttons);
+    onpointerdown: (e) => { const p = under(e); if (p === null || busy || !own.take(e)) return; start = p; over = null; moved = false; board.setPointerCapture(e.pointerId); },
+    onpointermove: (e) => { if (start === null || !own.is(e)) return; const p = under(e); if (p === null || p === start && !moved) return; moved = true; from = start; over = p; draw(); },
+    onpointerup: async (e) => { if (!own.free(e) || start === null) return; const p = start; start = null; if (!moved) { tap(p); return; } const path = line(p, over); from = over = null; await pick(path); draw(); },
+    onpointercancel: (e) => { if (own.free(e)) { start = from = over = null; draw(); } } }, buttons);
   const words = h('ul', { class: 'findlist' });
   const draw = () => {
     const now = new Set(from === null ? [] : line(from, over ?? from));

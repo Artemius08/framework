@@ -1,7 +1,7 @@
 // Ігри, де відповіді рухаються: правильну ловлять кошиком, збивають рогаткою, збирають у польоті, розрізають чи з’їдають змійкою, а неправильні пропускають.
 // Кожна відповідь лишається кнопкою: цифри, Tab і екранний диктор працюють так само. Гра не карає за бездіяльність: доки учень не рушив, нічого не ловиться.
 import { $ } from './i18n.js';
-import { h } from './ui.js';
+import { h, leader } from './ui.js';
 import { sfx } from './audio.js';
 import { pilot } from './game.js';
 
@@ -121,15 +121,17 @@ export function rain(mode, { look, buttons, kid = false, cls, shift = 0, wordy =
   };
   const lost = () => keys.clear();
   const under = (x, y, pad = 0) => live().filter((o) => Math.abs(o.x - x) < o.w / 2 + pad && Math.abs(o.y - y) < o.h / 2 + pad).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+  // Долоня чи другий палець не тягне героя до себе й не розрізає того, що між пальцями.
+  const own = leader();
   let down = false;
   const point = (e) => {
     if (busy || over || (e.pointerType === 'mouse' && e.button > 0)) return; const [x, y] = spot(e);
-    if (e.type === 'pointerdown') { down = true; e.preventDefault(); try { field.setPointerCapture(e.pointerId); } catch { /* палець уже прибрали */ } start(); }
+    if (e.type === 'pointerdown') { e.preventDefault(); if (mode !== 'shoot' && !own.take(e)) return; down = true; blade.length = 0; try { field.setPointerCapture(e.pointerId); } catch { /* палець уже прибрали */ } start(); } else if (down && mode !== 'shoot' && !own.is(e)) return;
     if (steer) { if (e.type === 'pointerdown' || down || (mode !== 'snake' && e.pointerType === 'mouse' && armed)) { me.tx = x; me.ty = y; } return; }
     if (mode === 'shoot') { me.lean = clamp(Math.atan2(x - me.x, me.y - y), -0.9, 0.9) * 0.6; if (e.type === 'pointerdown') { const o = under(x, y, 10); if (o) got(o); else { fly(x, y, 240); sfx('jump'); } } return; }
     if (mode === 'slice' && down) { const l = blade.at(-1); blade.push([x, y, performance.now()]); const m = l ? Math.max(1, Math.ceil(Math.hypot(x - l[0], y - l[1]) / 16)) : 1; for (let i = 1; i <= m; i++) { const o = l ? under(l[0] + ((x - l[0]) * i) / m, l[1] + ((y - l[1]) * i) / m) : under(x, y); if (o) { got(o); return; } } }
   };
-  const up = () => { down = false; blade.length = 0; };
+  const up = (e) => { if (own.free(e) || mode === 'shoot') { down = false; blade.length = 0; } };
   /** Кулька летить із рогатки в точку поля. */
   const fly = (x, y, ms) => ball.animate([{ transform: `translate(${me.x}px,${me.y - me.h * 0.3}px) scale(1.25)`, opacity: 1 }, { transform: `translate(${x}px,${y}px) scale(.8)`, opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.3,.6,.6,1)' }).finished.catch(() => {});
   const pop = (x, y, tone) => { for (let i = 0; i < 12; i++) { const s = h('i', { class: 'f-bit', style: `--tone:${i % 3 ? tone : '#ffd23f'}` }), a = (i / 12) * 6.28; field.append(s); s.animate([{ transform: `translate(${x}px,${y}px) scale(1)`, opacity: 1 }, { transform: `translate(${x + Math.cos(a) * rnd(50, 110)}px,${y + Math.sin(a) * rnd(40, 90) + 30}px) scale(.2)`, opacity: 0 }], { duration: rnd(420, 700), easing: 'cubic-bezier(.1,.7,.4,1)' }).finished.then(() => s.remove(), () => s.remove()); } };

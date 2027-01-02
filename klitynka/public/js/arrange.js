@@ -29,17 +29,28 @@ export function rank(item, answer) {
     if (locked || e.button || e.target.closest('button')) return;
     // Пальцем тягнемо лише за ручку, щоб сторінку можна було гортати.
     if (e.pointerType !== 'mouse' && !e.target.closest('.grip')) return;
-    e.preventDefault(); x.setPointerCapture(e.pointerId); x.classList.add('held');
-    let from = e.clientY;
+    const id = e.pointerId; if (x.classList.contains('held')) return;
+    // Поле буває збільшене: рух пальця переводимо в його власні пікселі.
+    const z = x.getBoundingClientRect().height / x.offsetHeight || 1;
+    e.preventDefault(); x.setPointerCapture(id); x.classList.add('held');
+    let from = e.clientY / z;
+    // Слухаємо весь документ: щойно картка міняється місцем із сусідньою, браузер забирає в неї мишу.
     const go = (m) => {
-      const near = (y) => (y ? y.getBoundingClientRect() : null); let shift = m.clientY - from;
-      const prev = near(x.previousElementSibling), next = near(x.nextElementSibling), me = x.offsetHeight;
-      const place = (d, y) => { const at = x.offsetTop; slide(() => (d < 0 ? y.before(x) : y.after(x)), x); from += x.offsetTop - at; shift = m.clientY - from; };
-      if (prev && shift < -(prev.height / 2 + 6)) place(-1, x.previousElementSibling); else if (next && shift > next.height / 2 + 6) place(1, x.nextElementSibling);
+      if (m.pointerId !== id) return;
+      if (!x.isConnected || (m.pointerType === 'mouse' && !m.buttons)) { stop(m); return; }
+      if (!x.hasPointerCapture(id)) { try { x.setPointerCapture(id); } catch { /* дотик уже закінчився */ } }
+      let shift = m.clientY / z - from;
+      const me = x.offsetHeight;
+      const place = (d, y) => { const at = x.offsetTop; slide(() => (d < 0 ? y.before(x) : y.after(x)), x); from += x.offsetTop - at; shift = m.clientY / z - from; };
+      // Швидкий рух перескакує кілька рядків за раз.
+      for (let k = all().length; k > 0; k--) {
+        const prev = x.previousElementSibling, next = x.nextElementSibling;
+        if (prev && shift < -(prev.offsetHeight / 2 + 6)) place(-1, prev); else if (next && shift > next.offsetHeight / 2 + 6) place(1, next); else break;
+      }
       x.style.transform = `translateY(${Math.max(-me, Math.min(me, shift))}px)`;
     };
-    const stop = () => { x.classList.remove('held'); x.style.transform = ''; ends(); for (const t of ['pointermove', 'pointerup', 'pointercancel']) x.removeEventListener(t, t === 'pointermove' ? go : stop); };
-    x.addEventListener('pointermove', go); x.addEventListener('pointerup', stop); x.addEventListener('pointercancel', stop);
+    const stop = (m) => { if (m.pointerId !== id) return; x.classList.remove('held'); x.style.transform = ''; ends(); for (const t of ['pointermove', 'pointerup', 'pointercancel']) document.removeEventListener(t, t === 'pointermove' ? go : stop); };
+    document.addEventListener('pointermove', go); document.addEventListener('pointerup', stop); document.addEventListener('pointercancel', stop);
   };
   list.append(...item.steps.map((t) => { const x = h('li', { onpointerdown: (e) => drag(x, e) }, h('i', { class: 'grip', 'aria-hidden': 'true' }), h('span', null, rich(t)),
     h('span', { class: 'updown' }, h('button', { type: 'button', 'aria-label': $`${named(t)}: вище`, onclick: () => move(x, -1) }, arrow(true)), h('button', { type: 'button', 'aria-label': $`${named(t)}: нижче`, onclick: () => move(x, 1) }, arrow(false)))); x.dataset.v = t; return x; }));
