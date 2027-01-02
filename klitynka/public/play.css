@@ -592,14 +592,14 @@ button.l-opt.l-opt:not(:disabled):hover{translate:0 -3px}button.l-opt.l-opt:not(
 @media(max-width:700px){.folders{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:2px 16px;margin-bottom:14px}.folders::-webkit-scrollbar{display:none}.folders>*{flex:none;max-width:74vw}}
 /* Телефон під час вправи: нижнє меню ховається, екран належить завданню. Вийти можна кнопкою ліворуч угорі. */
 @media(max-width:700px){
-body:has(#main .stage):not(:has(.maker)) .bar nav{display:none}
+body:has(#main .stage):not(:has(.maker,.landing)) .bar nav{display:none}
 .page:has(.stage):not(:has(.maker))>.head{flex:1}.page:has(.stage):not(:has(.maker))>.head>:first-child{min-width:0;flex:1}.page:has(.stage):not(:has(.maker))>.head h1{text-wrap:wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2}
 .page:has(.stage):not(:has(.maker))>.head p.soft{display:none}
 .page:has(.stage):not(:has(.maker))>.head>.row{flex:none;max-width:50%}.page:has(.stage):not(:has(.maker))>.head>.row:empty{display:none}
 .page:has(.stage):not(:has(.maker))>.head h1,.page:has(.stage):not(:has(.maker))>.head{word-break:normal}.page:has(.stage):not(:has(.maker))>.head h1{overflow-wrap:break-word;hyphens:auto;hyphenate-limit-chars:10 5 4;-webkit-hyphenate-limit-before:5;-webkit-hyphenate-limit-after:4}@media(max-width:420px){.page:has(.stage):not(:has(.maker))>.head h1{font-size:1.02rem;line-height:1.14}}
-body:has(#main .stage):not(:has(.maker)){padding-bottom:0;display:flow-root;min-height:0;--above:134px}body:has(#main .holder .stage){--above:196px}body.student:has(#main .stage){--above:148px}body.student:has(#main .holder .stage){--above:210px}
+body:has(#main .stage):not(:has(.maker,.landing)){padding-bottom:0;display:flow-root;min-height:0;--above:134px}body:has(#main .holder .stage){--above:196px}body.student:has(#main .stage){--above:148px}body.student:has(#main .holder .stage){--above:210px}
 html:not(.zen) .page:not(:has(.maker)) .stage.stage.stage{min-height:max(420px,calc(100dvh - var(--above)))}
-body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
+body:has(#main .stage):not(:has(.maker,.landing)) #toast{bottom:20px}
 }
 /* Картки пам’яті на широкому екрані лягають у два-три ряди, неповний ряд стоїть посередині */
 .memo.memo{--k:var(--n);--gap:12px;--most:112px;display:flex;flex-wrap:wrap;gap:var(--gap);justify-content:center;width:100%}.memo.words{--most:150px}.memo>*{flex:0 0 min(var(--most),calc((100% - (var(--k) - 1)*var(--gap))/var(--k) - .1px));min-width:0}
@@ -680,8 +680,8 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 html:not(.zen) .stage:has(.xword){overflow:clip}.crossbox .clue{position:sticky;top:6px;z-index:3;max-height:calc(40*var(--vh));overflow:auto;box-shadow:0 6px 14px -6px #0b153a59}@media(max-height:500px){.clue .photo{height:64px}}
 /* Телефон, повернутий набік: шапка сайту ховається, назва й кнопки вправи стають одним рядком, а двері видно цілком. Ширина від 520px відрізняє його від телефона, який стоїть рівно, але половину екрана зайняла клавіатура чи інша програма. */
 @media(orientation:landscape) and (max-height:500px) and (min-width:520px){
-  html:not(.zen) body:has(#main .stage):not(:has(.maker)) #top{display:none}
-  body:has(#main .stage):not(:has(.maker)){--above:72px}body:has(#main .holder .stage){--above:72px}
+  html:not(.zen) body:has(#main .stage):not(:has(.maker,.landing)) #top{display:none}
+  body:has(#main .stage):not(:has(.maker,.landing)){--above:72px}body:has(#main .holder .stage){--above:72px}
   .page.page:has(.stage):not(:has(.maker)){padding-top:6px;padding-bottom:8px}
   .page.page.slim:has(.holder):not(.mine){grid-template-columns:auto minmax(0,1fr) auto!important}.page.page.slim:not(.mine)>.back+.head+.switches{grid-column:3!important;grid-row:1;flex-wrap:nowrap;margin-bottom:6px;max-width:min(50vw,430px)}.page.page.slim:not(.mine)>.switches~*{grid-row:auto}
   .page.page.slim:not(.mine)>.switches>.playways:not(.kinds){flex:0 1 260px;min-width:120px}.page.page.slim:not(.mine)>.switches .kinds{flex:none}.page.page.slim:not(.mine)>.switches .kinds .way-list{left:auto;right:0}.kinds .kind-name small{display:none}
@@ -699,6 +699,10 @@ html:not(.zen) .stage:has(.xword){overflow:clip}.crossbox .clue{position:sticky;
   .stage .twinbox .memo.words{--n:6!important}.stage .twinbox .flip.word{aspect-ratio:1.5}.stage .twinbox .moves{margin:0}.stage .wheelbox{grid-template-columns:auto auto;align-items:center;justify-content:center;gap:24px}.df-two.df-two{grid-template-columns:repeat(2,minmax(0,400px))}.airy.airy .wheel{width:min(46*var(--vw),370px)}
   .gates.gates.gates .opt{min-height:44px;padding:4px 12px 4px 7px;gap:7px;font-size:.92rem;line-height:1.12}.gates.gates .opt kbd{width:24px;height:24px;font-size:.82rem}.gates.kid.gates.gates .opt{font-size:1.3rem;min-height:46px;padding:4px 14px}.gates.imaged.gates.gates .opt .pic{height:42px}.gates.imaged.gates.gates .opt{padding:4px 9px}
 }
+/* Ноутбук із масштабом 150%: вікно низьке, як телефон боком, але широке, і обидві кнопки мають своє місце. */
+@media(orientation:landscape) and (max-height:500px) and (min-width:1000px){.page.page.slim:not(.mine)>.back+.head+.switches{max-width:56vw}
+  /* Меню вчителя тут сховане, тож його стовпчик теж зайвий: без цього вся сторінка тулилася в 232 px. */
+  html:not(.zen) body.teacher:has(#main .stage):not(:has(.maker)){display:block}}
 
 /* Кілька однакових картинок на картці: рівні ряди під текстом */
 .packed{display:grid;justify-items:center;align-content:center;gap:.3em;max-width:100%;font-weight:inherit}.packed em{font-style:normal;overflow-wrap:normal;hyphens:none}

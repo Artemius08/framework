@@ -66,7 +66,7 @@ export function crossword(view, { send, results, after, hint }) {
     const [x, y] = id.split(',').map(Number);
     /** Яка це літера вибраного слова. Якщо тим часом вибрали інше слово, далі пишемо те, що проходить через клітинку. */
     const mine = () => { const own = c.words.find(([q]) => q === cur) ?? c.words[0]; cur = own[0]; return own[1]; };
-    c.input = h('input', { 'aria-label': $`Клітинка ${x + 1}, ${y + 1}`, maxlength: 2, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
+    c.input = h('input', { 'aria-label': $`Клітинка ${x + 1}, ${y + 1}`, maxlength: 2, autocomplete: 'off', autocapitalize: 'characters', autocorrect: 'off', spellcheck: 'false',
       onfocus: () => { if (!c.words.some(([q]) => q === cur)) { cur = (c.words.find(([q]) => !results.has(q.i)) ?? c.words[0])[0]; draw(); } c.input.select(); },
       onclick: () => { if (c.words.length > 1 && c.was) select(c.words.find(([q]) => q !== cur)[0]); c.was = true; }, onblur: () => { c.was = false; },
       oninput: (e) => {

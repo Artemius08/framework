@@ -14,7 +14,20 @@ import { crossword, wordsearch } from './grids.js';
 export class BadInput extends Error {}
 const bad = (m) => { throw new BadInput(m); };
 
+// Невидимі знаки з Word і чужих сторінок: м’який перенос, пробіл нульової ширини, напрям письма.
+const GHOSTS = /[\u00ad\u200b\u200e\u200f\u2060\ufeff\u202a-\u202e\u2066-\u2069]/g;
+// Літери двох абеток, однакові на вигляд.
+const CYR = 'авеікмнорстухАВЕІКМНОРСТУХ', LAT = 'abeikmhopctyxABEIKMHOPCTYX', CROSS = { [LAT]: CYR, [CYR]: LAT };
+const swap = (t, from) => [...t].map((c) => { const k = from.indexOf(c); return k < 0 ? c : CROSS[from][k]; }).join('');
+/** «Kиїв» із латинською K чи «лiс» із латинською i: на вигляд те саме слово, а скласти чи набрати його неможливо. Лишаємо одну абетку, ту, якої в слові більше. */
+export const oneAbc = (t) => t.replace(/[a-zа-яіїєґё]+/gi, (w) => {
+  const lat = w.match(/[a-z]/gi)?.length ?? 0, cyr = w.length - lat;
+  if (!lat || !cyr) return w;
+  for (const from of cyr >= lat ? [LAT, CYR] : [CYR, LAT]) { const r = swap(w, from); if (!/[a-z]/i.test(r) || !/[а-яіїєґё]/i.test(r)) return r; }
+  return w;
+});
 const text = (v, what, max = 300) => {
+  if (typeof v === 'string') v = oneAbc(v.normalize('NFC').replace(GHOSTS, ''));
   if (typeof v !== 'string' || !v.trim()) bad($`${what}: заповніть поле`);
   v = v.trim().replace(/\s+/g, ' ');
   // Фото стоїть у тексті як my:номер. У довжину воно не входить, але більше двох на одне поле не вміститься.
@@ -32,9 +45,37 @@ const list = (v, what, min, max) => {
   if (v.length > max) bad($`${what}: не більше ${max}`);
   return v;
 };
-export const norm = (s) => String(s).normalize('NFC').toLowerCase()
-  .replace(/[’ʼ‘`´]/g, "'").replace(/[–—]/g, '-').replace(/\s+/g, ' ').trim();
-const letters = (s) => norm(s).replace(/ /g, '');
+const APOS = /[’ʼ‘`´′‛ʹˈ]/g, DASH = /[\u2010-\u2015\u2212]/g;
+export const norm = (s) => String(s).normalize('NFC').replace(GHOSTS, '').toLowerCase()
+  .replace(APOS, "'").replace(DASH, '-').replace(/\s+/g, ' ').trim();
+const letters = (s) => norm(oneAbc(String(s))).replace(/ /g, '');
+
+// ── Відповідь, набрана на клавіатурі ──
+// Те саме можна записати по-різному: 3,5 і 3.5, −5 і -5, 1 000 і 1000, x=4 і х = 4. Це клавіатура, а не помилка. Орфографія лишається суворою.
+const plain = (s) => oneAbc(String(s).normalize('NFC').replace(GHOSTS, '')).replace(APOS, "'").replace(DASH, '-').replace(/[“”„‟«»]/g, '"').replace(/…/g, '...')
+  .replace(/[·×⋅∙]/g, '*').replace(/÷/g, ':').replace(/≤/g, '<=').replace(/≥/g, '>=')
+  .replace(/[\u00bc-\u00be\u2150-\u215e]/g, (c) => ` ${c.normalize('NFKC').replace('\u2044', '/')}`)
+  .replace(/[⁰¹²³⁴-⁹]+/g, (c) => `^${c.normalize('NFKC')}`).replace(/[₀-₉]/g, (c) => c.normalize('NFKC'))
+  .replace(/(^|[^\p{L}])\.(?=\d)/gu, '$1,').replace(/\s+/g, ' ')
+  .replace(/(^|[^\d,])(\d{1,3}(?: \d{3})+)(?!\d)/g, (m, before, n) => before + n.replace(/ /g, ''))
+  .replace(/ ?([^\p{L}\d ]) ?/gu, '$1').replace(/(\d) (?=\p{L})/gu, '$1').replace(/(\p{L}) (?=\d)/gu, '$1').trim();
+const runs = (s) => s.match(/[a-zа-яіїєґё]+|[^a-zа-яіїєґё]+/gi) ?? [];
+/** Позначення, а не слово: змінна, точка, одиниця, трикутник ABC, століття XIX. Тут «х» з української клавіатури не відрізнити від «x». */
+const sign = (t) => t.length < 3 || t === t.toUpperCase() || /^[ivxlcdm]+$/i.test(swap(t, CYR));
+const sameRuns = (a, b) => { const x = runs(a), y = runs(b); return x.length === y.length && x.every((t, i) => { const p = t.toLowerCase(), q = y[i].toLowerCase(); return p === q || (sign(t) && swap(p, CYR) === swap(q, CYR)); }); };
+const NUMBER = /^(-?)0*(\d*)(?:,(\d+))?$/;
+/** 3,50 замість 3,5 правильно. Навпаки ні: учитель міг просити саме два знаки після коми. */
+const sameNumber = (a, b) => { const x = NUMBER.exec(a), y = NUMBER.exec(b), d = x?.[3] ?? '', e = y?.[3] ?? ''; return !!x && !!y && x[1] === y[1] && x[2] === y[2] && e.startsWith(d) && !/[^0]/.test(e.slice(d.length)); };
+const typed = (want, got) => {
+  if (norm(want) === norm(got)) return true;
+  let a = plain(want), b = plain(got);
+  if (!b.includes('\u0301')) a = a.replace(/\u0301/g, '');
+  // Чого вчитель не писав, за те не караємо: лапки, крапка наприкінці (iPhone ставить її сам), плюс перед числом.
+  if (!a.includes('"')) b = b.replace(/"/g, '');
+  if (!/[.,!?;:]$/.test(a)) b = b.replace(/[.,!?;:]+$/, '');
+  if (!a.startsWith('+')) b = b.replace(/^\+(?=\d)/, '');
+  return b !== '' && (sameRuns(a, b) || sameNumber(a, b) || sameRuns(a.replace(/(\p{L})\^/gu, '$1'), b));
+};
 const unique = (arr, message) => { if (new Set(arr.map(norm)).size !== arr.length) bad(message); };
 
 export function shuffle(arr, rng) {
@@ -436,7 +477,7 @@ const TYPES = {
     items: (c) => c.pairs.map((p) => ({ prompt: p.b, answer: p.a })),
     // Літери йдуть під печаткою: сторінка звіряє натиснуту, але слова не знає.
     view: (c, rng) => {
-      const words = c.pairs.map((p) => [...p.a.toLowerCase()]), base = words.some((w) => w.some((x) => /[а-яіїєґ]/.test(x))) ? 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя' : 'abcdefghijklmnopqrstuvwxyz';
+      const words = c.pairs.map((p) => [...oneAbc(p.a).toLowerCase()]), base = words.some((w) => w.some((x) => /[а-яіїєґ]/.test(x))) ? 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя' : 'abcdefghijklmnopqrstuvwxyz';
       const abc = base + [...new Set(words.flat().filter((x) => /\p{L}/u.test(x) && !base.includes(x)))].sort().join('');
       return { items: c.pairs.map((p, i) => { const salt = Math.floor(rng() * 1e9).toString(36); return { i, prompt: p.b, salt, abc, slots: words[i].map((x, k) => (/\p{L}/u.test(x) ? { m: seal(salt, k, x) } : { c: x })) }; }) };
     },
@@ -457,7 +498,9 @@ const TYPES = {
     // Та сама відповідь на різні запитання можлива: 2 + 3 і 1 + 4.
     clean: (c) => spelled(cleanPairs(c, (p) => `${p.a}\n${p.b}`)),
     items: (c) => c.pairs.map((p) => ({ prompt: p.b, answer: p.a })),
-    view: (c) => ({ items: c.pairs.map((p, i) => ({ i, prompt: p.b })) }),
+    // Самі числа: телефон одразу показує цифри.
+    view: (c) => ({ items: c.pairs.map((p, i) => ({ i, prompt: p.b })), ...(c.pairs.every((p) => /^\d+([.,]\d+)?$/.test(p.a)) && { pad: c.pairs.some((p) => /\D/.test(p.a)) ? 'decimal' : 'numeric' }) }),
+    same: typed,
   },
   groups: {
     clean: (c, most = 6) => {

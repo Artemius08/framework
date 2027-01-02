@@ -18,7 +18,7 @@ const enter = async (name, password) => {
 };
 /** Підказка біля поля: українські літери в логіні, увімкнений Caps Lock у паролі. */
 const nudge = (input, text, on, events) => { const el = h('span', { class: 'small nudge', role: 'status' }); for (const t of events) input.addEventListener(t, (e) => { const say = on(e) ? text : ''; if (el.textContent !== say) el.textContent = say; }); return el; };
-const loginField = (value = '') => { const input = h('input', { name: 'login', value, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' }); return h('div', null, field($('Логін'), input), nudge(input, $('Логін пишуть латинськими літерами'), () => cyrillic(input.value), ['input'])); };
+const loginField = (value = '') => { const input = h('input', { name: 'login', value, autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false' }); return h('div', null, field($('Логін'), input), nudge(input, $('Логін пишуть латинськими літерами'), () => cyrillic(input.value), ['input'])); };
 const passField = (props = {}) => { const input = h('input', { name: 'password', type: 'password', autocomplete: 'current-password', ...props }); return h('div', null, field($('Пароль'), input), nudge(input, $('Увімкнено Caps Lock'), (e) => e.getModifierState?.('CapsLock'), ['keydown', 'keyup'])); };
 
 /** Картка учня відкриває вхід уже заповненим. Пароль одразу прибираємо з адреси, щоб він не лишився в історії. */
@@ -40,7 +40,7 @@ export const register = (setUser, role, q) => { const take = Number(q?.get('take
   h('fieldset', { class: 'roles' }, h('legend', { class: 'sr' }, $('Роль')), [['teacher', $('Я вчитель')], ['student', $('Я учень')]].map(([v, t]) =>
     h('label', null, h('input', { type: 'radio', name: 'role', value: v, checked: role === v, onchange: () => { mail.hidden = v !== 'teacher'; ok.hidden = v === 'teacher'; hint.textContent = least(v); } }), t))),
   field($('Прізвище та ім’я'), h('input', { name: 'name', autocomplete: 'name', maxlength: 80, onchange: suggest })),
-  field($('Логін'), h('input', { name: 'login', autocomplete: 'username', autocapitalize: 'none', maxlength: 60 }), $('Для входу. Латинські літери та цифри, можна змінити')),
+  field($('Логін'), h('input', { name: 'login', autocomplete: 'username', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: 60 }), $('Для входу. Латинські літери та цифри, можна змінити')),
   field($('Пароль'), h('input', { name: 'password', type: 'password', autocomplete: 'new-password' }), hint), mail, ok,
 h('p', { class: 'small soft' }, $('Створюючи кабінет, ви погоджуєтеся з '), link($('умовами користування'), '/terms'), $(' і правилами '), link($('приватності'), '/privacy'), '.'),
 ], $('Створити кабінет'), async ({ email, agree, ...d }) => { setUser(await api('POST', '/register', { ...d, ...(d.role === 'teacher' && email && { email }), ...(d.role === 'student' && { agree: agree === 'on' }) })); if (take >= 0 && d.role === 'teacher') await give(take).catch(() => {}); goHome(); },

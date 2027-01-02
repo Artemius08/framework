@@ -329,7 +329,7 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
     return h('div', null, word, src, submit);
   }
   function typing(answer) {
-    const input = h('input', { 'aria-label': $('Ваша відповідь'), autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', maxlength: 200 });
+    const input = h('input', { 'aria-label': $('Ваша відповідь'), inputmode: view.pad ?? 'text', enterkeyhint: 'done', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', maxlength: 200 });
     const b = h('button', { class: 'btn main' }, $('Перевірити'));
     return h('form', { class: 'typeform', onsubmit: (e) => {
       e.preventDefault();
