@@ -1,6 +1,6 @@
 // Інструменти для уроку: колесо імен, поділ на групи, таймер, кубики. Реєстрація не потрібна.
 import { $ } from './i18n.js';
-import { h, s, get, btn, field, toast, picture, clock, onLeave, here, link } from './ui.js';
+import { h, clip, s, get, btn, field, toast, picture, clock, onLeave, here, link } from './ui.js';
 import { TOOLS, toolPath } from './types.js';
 import { dressed, WHEEL_BOX } from './boards.js';
 import { stageOf, toggleZen, effect } from './stage.js';
@@ -104,7 +104,7 @@ function groups(user) {
     table.replaceChildren(...last.map((g, k) => h('li', { style: `--k:${k};--c:${TONES[k % TONES.length]}` }, h('h2', null, picture(beasts[k % beasts.length], '', ''), $`Група ${k + 1}`), h('ul', null, g.map((x) => h('li', null, x))))));
     if (loud) sfx('boost');
   }
-  const copy = btn($('Скопіювати'), async () => { try { await navigator.clipboard.writeText(last.map((g, k) => `${$`Група ${k + 1}`}: ${g.join(', ')}`).join('\n')); toast($('Скопійовано')); } catch { toast($('Не вдалося скопіювати')); } });
+  const copy = btn($('Скопіювати'), async () => toast(await clip(last.map((g, k) => `${$`Група ${k + 1}`}: ${g.join(', ')}`).join('\n')) ? $('Скопійовано') : $('Не вдалося скопіювати')));
   return { side: [seg, steps, ...namesBox(user, () => deal())], board: [table, h('div', { class: 'ls-acts' }, btn($('Перемішати'), () => deal(true), 'main big'), copy)], start: () => { draw(); deal(); } };
 }
 

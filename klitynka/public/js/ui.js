@@ -98,8 +98,17 @@ export async function printNow() {
   try { window.print(); } catch { /* window.print немає зовсім */ }
   if (ok) return true;
   await new Promise((r) => setTimeout(r, 2500)); window.removeEventListener('beforeprint', yes);
-  if (!ok) toast($('Тут друк не працює. Відкрийте цю сторінку в Safari або Chrome'), navigator.clipboard && { label: $('Скопіювати посилання'), fn: async () => { await navigator.clipboard.writeText(location.href); toast($('Посилання скопійовано')); } });
+  if (!ok) toast($('Тут друк не працює. Відкрийте цю сторінку в Safari або Chrome'), { label: $('Скопіювати посилання'), fn: async () => toast(await clip(location.href) ? $('Посилання скопійовано') : $('Не вдалося скопіювати')) });
   return ok;
+}
+/** Копіює текст і каже, чи вийшло. Без https (школа у своїй мережі) і в деяких месенджерах працює лише старий спосіб: виділене поле. */
+export async function clip(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* нижче старий спосіб */ }
+  const was = document.activeElement, t = h('textarea', { readonly: true, style: 'position:fixed;top:0;left:0;opacity:0;font-size:16px', 'aria-hidden': 'true' });
+  // Поза відкритим вікном поле не виділиться: сторінка під вікном неактивна.
+  t.value = text; ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(t); t.focus({ preventScroll: true }); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand('copy'); } catch { /* заборонено */ }
+  t.remove(); was?.focus?.({ preventScroll: true }); return ok;
 }
 /** act — кнопка в повідомленні: {label, fn}. З нею воно тримається довше. */
 export function toast(m, act) {

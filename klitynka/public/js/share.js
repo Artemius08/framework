@@ -1,6 +1,6 @@
 // Вправа за посиланням: спершу ім’я, потім гра. Облікового запису не потрібно.
 import { $ } from './i18n.js';
-import { h, link, btn, get, post, go, refresh, field, modal, ask, toast, api, picture, pl, clock, mark, stars, isKid, head, vacant, dateTime, rich, rows } from './ui.js';
+import { h, clip, link, btn, get, post, go, refresh, field, modal, ask, toast, api, picture, pl, clock, mark, stars, isKid, head, vacant, dateTime, rich, rows } from './ui.js';
 import { player, resultView } from './player.js';
 import { airOf } from './stage.js';
 import { bgStyle } from './looks.js';
@@ -75,7 +75,8 @@ export async function run(key, alive) {
 }
 
 // ── Для вчителя ──
-export const copy = async (input, text, done) => { input.select(); try { await navigator.clipboard.writeText(text); } catch { document.execCommand('copy'); } toast(done); };
+/** Якщо копіювати не дозволено, текст лишається виділеним: його можна скопіювати самому. */
+export const copy = async (input, text, done) => { const ok = await clip(text); input.select(); toast(ok ? done : $('Не вдалося скопіювати')); };
 /** Кнопки «надіслати»: звичайні посилання месенджерів, чужих програм на сторінці немає. */
 export const sendLinks = (url, text) => {
   const q = encodeURIComponent, both = q(`${text} ${url}`), a = (name, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener noreferrer' }, name);

@@ -2,7 +2,7 @@
 import { $, quoted } from './i18n.js';
 import { h, link, btn, get, post, modal, toast, day, fmt, pl, stars, starsOf, mark, gradeText, refresh, head, empty, printNow } from './ui.js';
 import { scale, setScale, gapView } from './scale.js';
-import { siteBase, isLocal, localNote, sendLinks } from './share.js';
+import { copy, siteBase, isLocal, localNote, sendLinks } from './share.js';
 import { qr } from './qr.js';
 
 const gap = (d) => { const v = gapView(d); return typeof v === 'number' ? fmt(v) : v; };
@@ -44,7 +44,7 @@ export async function month(id) {
   const share = async () => {
     const [{ key }, base] = await Promise.all([post(`/students/${id}/parent`, { on: true }), siteBase()]), url = `${base}/#/p/${key}`, input = h('input', { value: url, readonly: true, 'aria-label': $('Посилання'), onfocus: (e) => e.target.select() });
     const d = modal($('Посилання для батьків'), h('div', { class: 'sharebox' }, qr(url), h('div', { class: 'stack' }, h('p', null, $`Звіт (${r.name}) відкриє кожен, хто має це посилання, без реєстрації. Він сам оновлюється і завжди показує останні 30 днів. Надсилайте його лише батькам цієї дитини.`), input,
-      h('div', { class: 'row' }, btn($('Скопіювати'), async () => { input.select(); try { await navigator.clipboard.writeText(url); } catch { document.execCommand('copy'); } toast($('Посилання скопійовано')); }, 'main')), isLocal(base) ? localNote() : sendLinks(url, $`Звіт для батьків: ${r.name}`),
+      h('div', { class: 'row' }, btn($('Скопіювати'), () => copy(input, url, $('Посилання скопійовано')), 'main')), isLocal(base) ? localNote() : sendLinks(url, $`Звіт для батьків: ${r.name}`),
       btn($('Скасувати посилання'), async () => { await post(`/students/${id}/parent`, { on: false }); d.close(); toast($('Посилання більше не діє')); refresh(); }, 'quiet danger'))), { ok: $('Готово'), cancel: null });
     d.classList.add('wide-dialog');
   };

@@ -1,6 +1,6 @@
 // Сторінка власника сайту: скільки людей, скарги, користувачі, тариф, резервні копії, голос.
 import { $ } from './i18n.js';
-import { h, btn, link, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more, fetched } from './ui.js';
+import { h, clip, btn, link, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more, fetched } from './ui.js';
 import { siteBase } from './share.js';
 
 const mb = (n) => (n < 1073741824 ? $`${fmt(n / 1048576)} МБ` : $`${fmt(n / 1073741824)} ГБ`);
@@ -59,7 +59,7 @@ export async function site() {
     h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Скарги')), r.reports.length ? h('ul', { class: 'list' }, r.reports.map(reportCard)) : h('p', { class: 'soft' }, $('Скарг немає.'))),
     r.problems.length > 0 && h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Збої')), h('p', { class: 'soft small' }, $('Помилки сервера й браузерів відвідувачів. Перешліть цей перелік тому, хто супроводжує код.')),
       h('ul', { class: 'items plain' }, r.problems.slice(0, 20).map((x) => h('li', null, h('b', null, x.text.split('\n')[0].slice(0, 160)), h('div', { class: 'small soft' }, [x.kind === 'server' ? $('Сервер') : $('Браузер'), x.place, $`разів: ${x.n}`, dateTime(x.at)].filter(Boolean).join(', '))))),
-      h('div', { class: 'row' }, btn($('Скопіювати все'), async () => { try { await navigator.clipboard.writeText(r.problems.map((x) => `${x.kind} ×${x.n} ${new Date(x.at).toISOString()} ${x.place}\n${x.agent}\n${x.text}`).join('\n\n')); toast($('Скопійовано')); } catch { toast($('Не вдалося скопіювати')); } }), btn($('Очистити'), async () => { await api('DELETE', '/owner/problems'); refresh(); }, 'quiet'))),
+      h('div', { class: 'row' }, btn($('Скопіювати все'), async () => toast(await clip(r.problems.map((x) => `${x.kind} ×${x.n} ${new Date(x.at).toISOString()} ${x.place}\n${x.agent}\n${x.text}`).join('\n\n')) ? $('Скопійовано') : $('Не вдалося скопіювати'))), btn($('Очистити'), async () => { await api('DELETE', '/owner/problems'); refresh(); }, 'quiet'))),
     r.wants.length > 0 && h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Просять повний тариф')), h('p', { class: 'soft small' }, $('Домовтеся про оплату листом, а потім увімкніть тариф.')), h('ul', { class: 'list' }, r.wants.map((u) => row(
       h('div', null, h('div', { class: 't' }, u.name), h('div', { class: 'meta' }, h('span', null, dateTime(u.wants)), u.email && h('a', { href: `mailto:${u.email}` }, u.email), h('span', null, pl(u.activities, $('вправа'), $('вправи'), $('вправ'))))),
       btn($('Увімкнути'), () => planDialog(u, refresh), 'main'), btn($('Відхилити'), async () => { await api('PATCH', `/owner/users/${u.id}`, { plan: null }); refresh(); }, 'quiet'))))),
