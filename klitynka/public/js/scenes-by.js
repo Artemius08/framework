@@ -5,7 +5,7 @@ export const SCENES = {
   desert: '🌵🐍🐢🦁☀🔑🥄👒👓🔦🗺🎒💧🐜🥜', candy: '🍰🍪🍦🍬🍯🍒🍓🥞🎁🎈🍉🍑🥛🍌', city: '🚗🚌🚓🚒🚑🚲🛴🏠🏫🌳🚁🚚💡🎡🌂', farm: '🐮🐷🐴🐑🐐🐔🐤🐓🦃🦆🚜🥕🌽🎃🥔🪣',
   castle: '🔑🔔🥇🥁🎺🎻🐴🦄🌹🔥🎁🍇🧹🗺', dino: '🥚🐢🐍🐸🌵🌳🍃🦴🐌🌱☁⚡🔥🐜', mountains: '🐐🐑🦌🐺🌲☁🎒🏠🐻⭐🔦🍄🌂🧣🌧', toys: '🧸⚽🥁🎸🎹🎺🪁🎈🪆🚂🚗🎮📚✏🎨🦆',
 };
-export const sceneOf = (bg) => [...new Intl.Segmenter().segment(SCENES[bg])].map((x) => x.segment);
+export const sceneOf = (bg) => SCENES[bg].match(/\p{Emoji}(?:\p{Emoji_Modifier}|\uFE0F)?(?:\u200D\p{Emoji}\uFE0F?)*/gu);
 /** Перевернуті догори дриґом, ці картинки майже не змінюються, тож так їх не міняємо. */
 const ROUND = new Set([...'☀❄⭐⚽🎯🌻🌸🍪🍊🍅🎡🪐🥔🍒🍬🌰']);
 export const DIFFS = [3, 4, 5, 6, 7];

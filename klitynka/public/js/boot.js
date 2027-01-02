@@ -43,7 +43,7 @@
 
   // Сайт запуститься, але вигляд може бути зіпсований: попереджаємо один раз за відвідування.
   var css = window.CSS && CSS.supports, seen; try { seen = sessionStorage.getItem('klitynka-old'); } catch (e) { seen = null; }
-  if (!seen && !(css && CSS.supports('selector(:has(a))') && CSS.supports('container-type', 'size') && CSS.supports('color', 'color-mix(in srgb,red,blue)'))) {
+  if (!seen && !(css && CSS.supports('selector(:has(a))') && CSS.supports('container-type', 'size'))) {
     var bar = el('div', 'old-bar', en ? 'This browser is out of date, so some pages may look wrong. Please update it.' : 'Браузер застарілий, тож частина сторінок може виглядати неправильно. Оновіть його, будь ласка.');
     var ok = el('button', '', en ? 'Got it' : 'Зрозуміло'); ok.type = 'button'; ok.onclick = function () { bar.parentNode.removeChild(bar); try { sessionStorage.setItem('klitynka-old', '1'); } catch (e) { /* приватний режим */ } };
     bar.appendChild(ok); document.body.insertBefore(bar, document.body.firstChild);
