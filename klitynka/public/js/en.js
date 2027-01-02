@@ -45,6 +45,7 @@ export default {
   "{0} (копія)": "{0} (copy)",
   "{0} балів": "{0} points",
   "{0} більше не бачитиме завдань класу. Якщо приєднається знову, результати повернуться.": "{0} will no longer see the class tasks. If they join again, their results will come back.",
+  "{0} ГБ": "{0} GB",
   "{0} год": "{0} h",
   "{0} з {1}": "{0} of {1}",
   "{0} з {1} завдань": "{0} of {1} tasks",

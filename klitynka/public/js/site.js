@@ -3,7 +3,7 @@ import { $ } from './i18n.js';
 import { h, btn, link, get, post, api, field, modal, ask, toast, refresh, head, pl, fmt, day, dateTime, typeName, rich, more } from './ui.js';
 import { siteBase } from './share.js';
 
-const mb = (n) => $`${fmt(n / 1048576)} МБ`;
+const mb = (n) => (n < 1073741824 ? $`${fmt(n / 1048576)} МБ` : $`${fmt(n / 1073741824)} ГБ`);
 const row = (main, ...side) => h('li', null, main, h('div', { class: 'row' }, side));
 
 function reportCard(a) {
@@ -59,21 +59,21 @@ export async function site() {
     h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Скарги')), r.reports.length ? h('ul', { class: 'list' }, r.reports.map(reportCard)) : h('p', { class: 'soft' }, $('Скарг немає.'))),
     r.problems.length > 0 && h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Збої')), h('p', { class: 'soft small' }, $('Помилки сервера й браузерів відвідувачів. Перешліть цей перелік тому, хто супроводжує код.')),
       h('ul', { class: 'items plain' }, r.problems.slice(0, 20).map((x) => h('li', null, h('b', null, x.text.split('\n')[0].slice(0, 160)), h('div', { class: 'small soft' }, [x.kind === 'server' ? $('Сервер') : $('Браузер'), x.place, $`разів: ${x.n}`, dateTime(x.at)].filter(Boolean).join(', '))))),
-      h('div', { class: 'row' }, btn($('Скопіювати все'), async () => { await navigator.clipboard.writeText(r.problems.map((x) => `${x.kind} ×${x.n} ${new Date(x.at).toISOString()} ${x.place}\n${x.agent}\n${x.text}`).join('\n\n')); toast($('Скопійовано')); }), btn($('Очистити'), async () => { await api('DELETE', '/owner/problems'); refresh(); }, 'quiet'))),
+      h('div', { class: 'row' }, btn($('Скопіювати все'), async () => { try { await navigator.clipboard.writeText(r.problems.map((x) => `${x.kind} ×${x.n} ${new Date(x.at).toISOString()} ${x.place}\n${x.agent}\n${x.text}`).join('\n\n')); toast($('Скопійовано')); } catch { toast($('Не вдалося скопіювати')); } }), btn($('Очистити'), async () => { await api('DELETE', '/owner/problems'); refresh(); }, 'quiet'))),
     r.wants.length > 0 && h('section', { class: 'sheet', style: 'margin-bottom:20px' }, h('h2', null, $('Просять повний тариф')), h('p', { class: 'soft small' }, $('Домовтеся про оплату листом, а потім увімкніть тариф.')), h('ul', { class: 'list' }, r.wants.map((u) => row(
       h('div', null, h('div', { class: 't' }, u.name), h('div', { class: 'meta' }, h('span', null, dateTime(u.wants)), u.email && h('a', { href: `mailto:${u.email}` }, u.email), h('span', null, pl(u.activities, $('вправа'), $('вправи'), $('вправ'))))),
       btn($('Увімкнути'), () => planDialog(u, refresh), 'main'), btn($('Відхилити'), async () => { await api('PATCH', `/owner/users/${u.id}`, { plan: null }); refresh(); }, 'quiet'))))),
     h('div', { style: 'margin-bottom:20px' }, who.box),
     h('div', { class: 'two' },
-      h('section', { class: 'sheet' }, h('h2', null, $('Резервні копії')), !r.backups ? h('p', { class: 'soft' }, $('Резервні копії вимкнено')) : [h('p', { class: 'soft small' }, $('Сайт робить копію щодня й зберігає останні два тижні, а коли місця мало, то менше. Час від часу завантажуйте копію на інший комп’ютер. У ній є все, крім налаштувань сервера: імена, результати, файли. Тримайте її там, де її не побачать сторонні.')),
+      h('div', { class: 'stack' }, h('section', { class: 'sheet' }, h('h2', null, $('Резервні копії')), !r.backups ? h('p', { class: 'soft' }, $('Резервні копії вимкнено')) : [h('p', { class: 'soft small' }, $('Сайт робить копію щодня й зберігає останні два тижні, а коли місця мало, то менше. Час від часу завантажуйте копію на інший комп’ютер. У ній є все, крім налаштувань сервера: імена, результати, файли. Тримайте її там, де її не побачать сторонні.')),
         h('div', { class: 'row' }, btn($('Зробити копію зараз'), async () => { await post('/owner/backups'); toast($('Копію зроблено')); refresh(); }, 'main')), r.backups.length ? h('ul', { class: 'list tight' }, r.backups.map((b) => h('li', { class: 'keep' }, h('span', null, dateTime(b.at)), h('span', { class: 'row' }, h('span', { class: 'small soft num' }, mb(b.size)), h('a', { class: 'btn quiet', href: `/api/owner/backups/${b.name}`, download: b.name, 'aria-label': $`Завантажити копію: ${dateTime(b.at)}` }, $('Завантажити')))))) : h('p', { class: 'soft' }, $('Копій ще немає.'))]),
-      h('div', { class: 'stack' },
-        h('section', { class: 'sheet' }, h('h2', null, $('Безкоштовний тариф')), h('label', { class: 'check' }, limits, h('span', null, h('b', null, $('Обмежувати безкоштовні кабінети')), h('br'), h('span', { class: 'small soft' }, $`Учитель матиме до ${r.free.activities} власних вправ і ${r.free.classes} клас. Готові вправи не рахуються, а вже створене не зникає. Повний тариф вмикаєте ви в списку користувачів: оплати на сайті ще немає.`)))),
-        h('section', { class: 'sheet' }, h('h2', null, $('Про сайт')), about),
         h('section', { class: 'sheet' }, h('h2', null, $('Стан сайту')), h('ul', { class: 'items plain' },
           h('li', null, h('b', null, $('Адреса')), h('div', { class: 'small soft' }, r.address ?? $('Не задано: сайт працює лише на цьому комп’ютері.'))),
           r.disk.free !== null && h('li', null, h('b', null, $('Вільне місце на диску')), h('div', { class: 'small soft' }, mb(r.disk.free))),
           h('li', null, h('b', null, $('Копії поза сервером')), h('div', { class: 'small soft' }, !r.offsite ? $('Не налаштовано. Копії лежать лише там, де й сайт.') : r.offsite.error ? $`Не надсилаються: ${r.offsite.error}` : r.offsite.at ? $`Остання: ${dateTime(r.offsite.at)}. Її зашифровано.` : $('Перша копія ще надсилається.'))),
           h('li', null, h('b', null, $('Листи')), h('div', { class: 'small soft' }, r.mail ? $('Надсилаються: учителі можуть самі відновити пароль.') : $('Не налаштовано. Посилання на новий пароль створюєте ви у списку користувачів.'))),
-          h('li', null, h('b', null, $('Голос вихователя')), h('div', { class: 'small soft' }, !v.on ? $('Готові вправи озвучено. Тексти з власних вправ учителів читає голос пристрою. Щоб сайт записував і їх, виконайте на сервері: npm run voice') : v.waiting ? $`Записує тексти вчителів. У черзі: ${v.waiting}` : $`Записує тексти вчителів. Готово: ${v.made}`)))))));
+          h('li', null, h('b', null, $('Голос вихователя')), h('div', { class: 'small soft' }, !v.on ? $('Готові вправи озвучено. Тексти з власних вправ учителів читає голос пристрою. Щоб сайт записував і їх, виконайте на сервері: npm run voice') : v.waiting ? $`Записує тексти вчителів. У черзі: ${v.waiting}` : $`Записує тексти вчителів. Готово: ${v.made}`))))),
+      h('div', { class: 'stack' },
+        h('section', { class: 'sheet' }, h('h2', null, $('Безкоштовний тариф')), h('label', { class: 'check' }, limits, h('span', null, h('b', null, $('Обмежувати безкоштовні кабінети')), h('br'), h('span', { class: 'small soft' }, $`Учитель матиме до ${r.free.activities} власних вправ і ${r.free.classes} клас. Готові вправи не рахуються, а вже створене не зникає. Повний тариф вмикаєте ви в списку користувачів: оплати на сайті ще немає.`)))),
+        h('section', { class: 'sheet' }, h('h2', null, $('Про сайт')), about))));
 }
