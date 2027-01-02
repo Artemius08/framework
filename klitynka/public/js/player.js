@@ -203,7 +203,8 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       if (!root.isConnected && performance.now() > began + 2000) { clearInterval(tick); document.removeEventListener('visibilitychange', woke); return; }
       const ms = until - performance.now();
       timeEl.textContent = ms < 36e5 ? $`Залишилося ${clock(ms)}` : '';
-      if (ms <= 0) end();
+      // Вправа закривається сама: кажемо чому, бо учень міг не дивитися на годинник.
+      if (ms <= 0) { if (!over) toast($('Час вийшов')); end(); }
     };
     // Поки телефон спить, його годинник стоїть, а час завдання минає. Після пробудження питаємо залишок у сервера.
     const woke = async () => { if (document.hidden || over || !fresh) return; const ms = await fresh().catch(() => null); if (ms !== null && !over) { until = performance.now() + ms; step(); } };

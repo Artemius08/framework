@@ -148,17 +148,19 @@ document.addEventListener('click', (e) => {
   if (/^\/api\/|\.\w+$/.test(a.pathname)) return;
   e.preventDefault(); go(a.hash.startsWith('#/') ? a.hash.slice(1) : a.pathname + a.search);
 });
-// Дитина тримає планшет, і великий палець лежить на екрані. Від другого пальця браузер не надсилає click, і кнопки наче не працюють: натискаємо їх самі.
-const second = new Map();
+// Дитина тримає планшет, і великий палець лежить на екрані, або двоє торкаються дошки водночас. Браузер тоді не надсилає click, і кнопки наче не працюють: натискаємо їх самі.
+const touches = new Map();
 document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  if (e.isPrimary) touches.clear();
   // defaultPrevented: рухлива гра вже обробила цей дотик сама.
-  const b = e.pointerType === 'touch' && !e.isPrimary && !e.defaultPrevented && e.target.closest?.('button,a[href],summary,[role=button]');
-  if (b) second.set(e.pointerId, { b, x: e.clientX, y: e.clientY, t: e.timeStamp });
+  touches.set(e.pointerId, { b: !e.defaultPrevented && e.target.closest?.('button,a[href],summary,[role=button]'), x: e.clientX, y: e.clientY, t: e.timeStamp });
+  if (touches.size > 1) for (const at of touches.values()) at.many = true;
 });
-document.addEventListener('pointercancel', (e) => { second.delete(e.pointerId); });
+document.addEventListener('pointercancel', (e) => { touches.delete(e.pointerId); });
 document.addEventListener('pointerup', (e) => {
-  const at = second.get(e.pointerId); second.delete(e.pointerId);
-  if (!at || Math.hypot(e.clientX - at.x, e.clientY - at.y) > 12 || e.timeStamp - at.t > 700) return;
+  const at = touches.get(e.pointerId); touches.delete(e.pointerId);
+  if (!at?.b || !at.many || Math.hypot(e.clientX - at.x, e.clientY - at.y) > 12 || e.timeStamp - at.t > 700) return;
   let real = false; const seen = () => { real = true; };
   at.b.addEventListener('click', seen, { capture: true, once: true });
   setTimeout(() => { at.b.removeEventListener('click', seen, true); if (!real && at.b.isConnected) at.b.click(); }, 80);
