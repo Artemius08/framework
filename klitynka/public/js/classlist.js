@@ -15,10 +15,10 @@ export function rosterDialog(cls, students) {
   const agree = h('input', { type: 'checkbox' });
   const draw = () => {
     const names = parseNames(input.value), same = names.filter((n, i) => have.has(n.toLowerCase()) || names.findIndex((x) => x.toLowerCase() === n.toLowerCase()) !== i);
-    info.replaceChildren(names.length ? h('b', null, $`Буде додано: ${pl(names.length, $('учень'), $('учні'), $('учнів'))}.`) : '', names.length > ROSTER.once ? $` За один раз можна не більше ${ROSTER.once}.` : '',
+    info.replaceChildren(names.length ? h('b', null, $`Буде додано: ${pl(names.length, $('учень'), $('учні'), $('учнів'))}.`) : '', names.length ? ` ${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''}` : '', names.length > ROSTER.once ? $` За один раз можна не більше ${ROSTER.once}.` : '',
       same.length ? ' ' : '', same.length ? h('span', { class: 'tag warn', style: 'margin-left:8px' }, $`Повторюється: ${same.slice(0, 3).join(', ')}${same.length > 3 ? $(' та інші') : ''}`) : '');
   };
-  modal($('Додати учнів списком'), h('div', { class: 'stack' }, field($('Прізвище та ім’я, кожен учень з нового рядка'), input, $('Можна вставити стовпчик з Excel або Word. Номери приберуться самі.')), info,
+  modal($('Додати учнів списком'), h('div', { class: 'stack' }, field($('Прізвище та ім’я, кожен учень з нового рядка'), input, $('Можна вставити список з Excel, Word або журналу. Номери, дати народження й телефони приберуться самі.')), info,
     h('p', { class: 'small soft' }, $('Сайт придумає кожному логін і пароль та підготує картки для друку. Учням не треба реєструватися.')),
     h('label', { class: 'check' }, agree, h('span', null, $('Я маю згоду батьків (або самих учнів, якщо їм уже є 18) або вписую ініціали чи прізвиська замість імен'), h('br'), h('span', { class: 'small soft' }, link($('Що зберігає сайт про учнів'), '/privacy'))))), {
     ok: $('Створити й показати картки'), onok: async () => { const names = parseNames(input.value); show(cls.id, (await post(`/classes/${cls.id}/students`, { names, agree: agree.checked })).cards); },
