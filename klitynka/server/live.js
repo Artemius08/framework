@@ -82,6 +82,8 @@ export function createLive(fail) {
       games.set(code, g);
       return { code };
     },
+    /** Гра, яку вчитель ще не завершив: якщо вкладку закрито випадково, до гри повертаються з головної сторінки. */
+    running(userId) { const g = [...games.values()].find((x) => x.host === userId && x.phase !== 'end' && x.players.size); return g ? { code: g.code, title: g.title } : null; },
     host(ctx, code) {
       const g = own(code, ctx.user.id), out = stream(ctx, () => g.hosts.delete(out));
       g.hosts.add(out); write(out, forHost(g));

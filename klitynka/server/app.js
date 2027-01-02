@@ -621,6 +621,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   });
 
   // ── Жива гра з класом ──
+  on('teacher', 'GET', '/api/live', (ctx) => live.running(ctx.user.id));
   on('teacher', 'POST', '/api/live', (ctx) => {
     const a = ownActivity(ctx, ctx.body.activity), content = JSON.parse(a.content), { seconds, limit = 0 } = ctx.body;
     if (!canLive(a.type)) fail(400, $('Ця вправа не підходить для гри з класом'));

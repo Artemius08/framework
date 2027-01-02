@@ -44,6 +44,11 @@ const reason = (r) => (r.kind === 'low' ? h('span', { class: 'tag bad' }, $`Се
 
 // ── Огляд ──
 export async function overview(q, user) {
+  const [page, live] = await Promise.all([desk(q, user), get('/live').catch(() => null)]);
+  if (live) page.querySelector('.head').after(h('div', { class: 'live-now' }, picture('🎮', '', ''), h('p', null, $`Гра з класом «${live.title}» ще триває`), link($('Повернутися до гри'), `/live/${live.code}`, 'btn main')));
+  return page;
+}
+async function desk(q, user) {
   const cls = q.get('class') ?? '', days = q.get('days') ?? '30';
   const [r, given] = await Promise.all([get(`/overview?class=${encodeURIComponent(cls)}&days=${encodeURIComponent(days)}`), get('/assignments')]);
   const running = given.filter((a) => (!a.due || a.due > Date.now()) && (!cls || a.class_name === r.classes.find((c) => String(c.id) === cls)?.name));

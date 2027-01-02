@@ -151,12 +151,13 @@ test('жива гра: код, відповіді з телефонів, бал�
   const bad = await make(t, { type: 'wordsearch', content: { find: ['сонце', 'місяць', 'зоря'] } });
   assert.equal((await t('POST', '/api/live', { activity: bad, seconds: 20 })).status, 400); assert.equal((await t('POST', '/api/live', { activity: id, seconds: 20, limit: 7 })).status, 400);
   const { code } = (await t('POST', '/api/live', { activity: id, seconds: 20 })).body;
-  assert.match(code, /^\d{6}$/);
+  assert.match(code, /^\d{6}$/); assert.equal((await t('GET', '/api/live')).body, null, 'без учнів повертатися нема до чого');
   assert.equal((await t('POST', `/api/live/${code}/next`)).status, 409, 'без учнів не почати');
   assert.equal((await a('POST', '/api/live/join', { code: '000000', name: 'Х' })).status, 404);
   const ta = (await a('POST', '/api/live/join', { code: `${code.slice(0, 3)} ${code.slice(3)}`, name: 'Марко' })).body.token;
   assert.equal((await b('POST', '/api/live/join', { code, name: 'марко' })).status, 409);
   const tb = (await b('POST', '/api/live/join', { code, name: 'Софія' })).body.token;
+  assert.deepEqual((await t('GET', '/api/live')).body, { code, title: 'Гра' }); assert.equal((await other('GET', '/api/live')).body, null);
   assert.equal((await other.raw('GET', `/api/live/${code}/host`)).status, 404);
   const host = await listen(t, `/api/live/${code}/host`), pa = await listen(a, `/api/live/play/${ta}`), pb = await listen(b, `/api/live/play/${tb}`);
   await host.next((v) => v.players.length === 2 && v.players.every((p) => p.on));
