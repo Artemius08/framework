@@ -759,3 +759,5 @@ html:has(body:not(.embed) #main :is(.stage,.maker)){overscroll-behavior-y:contai
 .live-host .l-q h1:has(>.photo){display:flex;flex-wrap:wrap;align-items:center;gap:.2em .6em}
 @media(min-width:760px){.live-host:has(.l-opt .own) .l-q{padding-block:clamp(8px,1.6vh,24px);min-height:0}.live-host:has(.l-opt .own) .l-q h1 .photo{max-height:25vh}}
 @media(max-width:760px){.live-pad .l-opt:has(.own){flex-direction:row;gap:8px;padding:8px}.live-pad .l-opt:has(.own)>svg{width:38px}}
+/* Розбір відповідей: горизонтальне фото таке саме помітне, як і вертикальне. */
+.review .pic.own{width:auto;height:4.6em;max-width:min(100%,13em);vertical-align:middle;border-radius:6px}
