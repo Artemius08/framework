@@ -142,7 +142,7 @@ input[type=radio],input[type=checkbox]{width:20px;height:20px;accent-color:var(-
 .roles label:has(:checked){border-color:var(--pen);background:var(--pen-tint)}
 dialog{border:0;border-radius:20px;padding:28px;width:min(500px,calc(100vw - 32px));color:var(--ink);box-shadow:0 20px 60px #16224f55}
 dialog::backdrop{background:#16224f80}
-dialog h2{margin-bottom:16px}
+dialog h2{margin-bottom:16px;overflow-wrap:anywhere}
 dialog .row{justify-content:flex-end;margin-top:8px}
 
 /* Таблиці й списки */
