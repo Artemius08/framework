@@ -726,3 +726,5 @@ html:not(.zen) .stage:has(.xword){overflow:clip}.crossbox .clue{position:sticky;
 /* Телефон боком: таймер, серця й бали праворуч широкі, тож запитання стає між ними й лічильником. */
 @media(orientation:landscape) and (max-height:500px) and (min-width:520px){.hud.busy .cells i{display:none}.hud.busy .cells:before{content:attr(data-n);font-weight:750;padding:0 4px;white-space:nowrap}
   .stage:has(>.hud.busy .hearts:not(:empty)) .play.play :is(.q,.askrow){max-width:min(100%,calc((100*var(--vw) - 450px)/var(--z,1)));translate:calc(-87px/var(--z,1)) 0}}
+/* Firefox до 121 не знає :has(): місце під лічильники лишаємо завжди, а кнопки під літерами стоять посередині. */
+@supports not selector(:has(a)){.stage.stage{padding-top:84px}.airy .enter>div{text-align:center}}
