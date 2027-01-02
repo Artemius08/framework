@@ -63,20 +63,22 @@ export function crossword(view, { send, results, after, hint }) {
   const grid = h('div', { class: 'xword', style: `--w:${w};--h:${rows}` });
   for (const [id, c] of cells) {
     const [x, y] = id.split(',').map(Number);
+    /** Яка це літера вибраного слова. Якщо тим часом вибрали інше слово, далі пишемо те, що проходить через клітинку. */
+    const mine = () => { const own = c.words.find(([q]) => q === cur) ?? c.words[0]; cur = own[0]; return own[1]; };
     c.input = h('input', { 'aria-label': $`Клітинка ${x + 1}, ${y + 1}`, maxlength: 2, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false',
       onfocus: () => { if (!c.words.some(([q]) => q === cur)) { cur = (c.words.find(([q]) => !results.has(q.i)) ?? c.words[0])[0]; draw(); } c.input.select(); },
       onclick: () => { if (c.words.length > 1 && c.was) select(c.words.find(([q]) => q !== cur)[0]); c.was = true; }, onblur: () => { c.was = false; },
       oninput: (e) => {
         e.stopPropagation();
         c.input.value = [...c.input.value].filter((t) => /[\p{L}\d]/u.test(t)).slice(-1).join('').toUpperCase();
-        const k = c.words.find(([q]) => q === cur)[1], any = c.input.value;
+        const k = mine(), any = c.input.value;
         // Відгадана літера не змінюється, але слово можна писати поспіль, не перестрибуючи її.
         if (c.lock) c.input.value = c.lock;
         if (any && k + 1 < cur.len) focus(cur, k + 1);
         draw();
       },
       onkeydown: (e) => {
-        const k = c.words.find(([q]) => q === cur)[1], d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+        const k = mine(), d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
         if (d) { e.preventDefault(); cells.get(`${x + d[0]},${y + d[1]}`)?.input.focus(); } else if (e.key === 'Backspace' && !c.input.value && k) focus(cur, k - 1); else if (e.key === 'Enter') { e.preventDefault(); if (!check.disabled) check.click(); }
       } });
     grid.append(h('label', { style: `grid-area:${y + 1}/${x + 1}` }, c.n > 0 && h('small', null, String(c.n)), c.input));

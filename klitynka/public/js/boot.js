@@ -29,6 +29,18 @@
   }, true);
   setTimeout(slow, 15000);
 
+  // Старіші браузери міряють збільшений елемент (zoom) у його власному масштабі, а не на екрані.
+  // Тоді картка тікає від пальця, а лінія між парами йде повз. Повертаємо місце на екрані, як велить нинішній стандарт.
+  var probe = el('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:10px;height:10px;zoom:2'; document.body.appendChild(probe);
+  var own = probe.getBoundingClientRect().width < 15; document.body.removeChild(probe);
+  if (own) {
+    var place = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      var b = place.call(this), z = 1; for (var e = this; e; e = e.parentElement) z *= parseFloat(getComputedStyle(e).zoom) || 1;
+      return z === 1 ? b : new DOMRect(b.x * z, b.y * z, b.width * z, b.height * z);
+    };
+  }
+
   // Сайт запуститься, але вигляд може бути зіпсований: попереджаємо один раз за відвідування.
   var css = window.CSS && CSS.supports, seen; try { seen = sessionStorage.getItem('klitynka-old'); } catch (e) { seen = null; }
   if (!seen && !(css && CSS.supports('selector(:has(a))') && CSS.supports('container-type', 'size') && CSS.supports('color', 'color-mix(in srgb,red,blue)'))) {
