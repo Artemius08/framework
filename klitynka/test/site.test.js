@@ -91,6 +91,11 @@ test('кожен файл сайту імпортує спільні функц�
     for (const n of names) if (new RegExp(`(?<![.\\w$'"\`\\-])${n}\\(`).test(code) && !new RegExp(`\\b${n}\\b`).test(known)) assert.match(code, new RegExp(`(?:const|let|function|[,({\\[]) *${n}(?= *[=,()}\\]:])|(?<![.\\w$])${n} =>`), `${f}: ${n}`);
   }
 });
+// Вправа в рамці на чужому сайті або Safari, де блокують файли cookie: там помилку дає вже саме звернення до пам’яті.
+test('пам’ять браузера може бути заборонена: до неї звертаються лише всередині try', () => {
+  const at = new URL('../public/js/', import.meta.url);
+  for (const f of readdirSync(at, { recursive: true }).filter((x) => x.endsWith('.js'))) for (const line of readFileSync(new URL(f, at), 'utf8').split('\n')) for (const m of line.matchAll(/(?<!['"`\w])(?:local|session)Storage\b/g)) assert.match(line.slice(0, m.index), /try \{(?:(?!\} catch).)*$/, `${f}: ${line.slice(Math.max(0, m.index - 40), m.index + 40)}`);
+});
 test('готові вправи: англійські без кирилиці, у кожної мови є дошкільні й шкільні', () => {
   const text = (a) => JSON.stringify([a.title, a.subject, itemsOf(a.type, a.content), viewOf(a.type, a.content, 1)]);
   const en = LIBRARY.filter((a) => a.content.lang === 'en'), uk = LIBRARY.filter((a) => a.content.lang !== 'en');

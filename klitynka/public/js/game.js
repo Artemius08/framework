@@ -20,11 +20,12 @@ const img = (n, cls = '') => h('img', { src: `/game/${n}.webp`, alt: '', class: 
 // ── Якість: спершу повна з сяйвом і глибиною різкості, далі без них, далі без тіней, а якщо й так повільно — звичайна картинка. ──
 const NEXT = { high: 'mid', mid: 'low', low: 'off' }, SLOW = { high: 27, mid: 42, low: 75 };
 const LEVEL = 'klitynka-3d';
-const read = (s) => { try { return s.getItem(LEVEL); } catch { return null; } }, write = (s, v) => { try { if (v) s.setItem(LEVEL, v); else s.removeItem(LEVEL); } catch { /* сховище вимкнено */ } };
-export const graphics = () => read(localStorage) ?? 'auto';
-export function setGraphics(v) { write(localStorage, v === 'auto' ? null : v); write(sessionStorage, null); drop(); }
+// Сховище називаємо словом: коли пам’ять браузера заборонено, помилку дає вже саме звернення до нього.
+const read = (at) => { try { return window[at].getItem(LEVEL); } catch { return null; } }, write = (at, v) => { try { if (v) window[at].setItem(LEVEL, v); else window[at].removeItem(LEVEL); } catch { /* сховище вимкнено */ } };
+export const graphics = () => read('localStorage') ?? 'auto';
+export function setGraphics(v) { write('localStorage', v === 'auto' ? null : v); write('sessionStorage', null); drop(); }
 let level = null;
-const levelNow = () => { const g = graphics(); return g !== 'auto' ? g : level ?? read(sessionStorage) ?? ((navigator.hardwareConcurrency ?? 8) <= 2 || (navigator.deviceMemory ?? 8) <= 2 ? 'low' : (navigator.hardwareConcurrency ?? 8) <= 4 && matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'); };
+const levelNow = () => { const g = graphics(); return g !== 'auto' ? g : level ?? read('sessionStorage') ?? ((navigator.hardwareConcurrency ?? 8) <= 2 || (navigator.deviceMemory ?? 8) <= 2 ? 'low' : (navigator.hardwareConcurrency ?? 8) <= 4 && matchMedia('(pointer:coarse)').matches ? 'mid' : 'high'); };
 export const has3d = (look) => look.motion !== 'off' && !calm() && levelNow() !== 'off' && !!window.WebGLRenderingContext;
 
 /** Чи варто оживляти сцени сторінок: лише коли пристрій тягне щонайменше середню якість. */
@@ -71,7 +72,7 @@ function play() {
 function paint() { const paint = !!world.th.paint; if (gl.post && (paint || !world.th.own)) gl.post.render(world.scene, world.cam, { focus: world.dist * world.zoom, range: paint ? 999 : world.focus ?? 11, shaft: world.shaft, full: paint ? 0.35 : 1 }); else gl.r.render(world.scene, world.cam); }
 /** Пристрій не встигає: переходимо на простіший варіант, не втрачаючи пройденого. Дуже повільний одразу пропускає сходинку. */
 function slower(ms) {
-  const x = home, now = levelNow(); level = ms > SLOW[now] * 5 ? NEXT[NEXT[now]] ?? 'off' : NEXT[now]; write(sessionStorage, level);
+  const x = home, now = levelNow(); level = ms > SLOW[now] * 5 ? NEXT[NEXT[now]] ?? 'off' : NEXT[now]; write('sessionStorage', level);
   if (level === 'off') { drop(); x.fall(); return; }
   const kept = x.log.slice(); drop(); x.log = kept; x.start(kept);
 }
