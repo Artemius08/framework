@@ -12,7 +12,7 @@
 .aop:not(:disabled):hover .lab{translate:0 -4px;box-shadow:inset 0 0 0 3px var(--tone),0 9px 0 var(--dk),0 20px 26px #0b153a40}.aop:not(:disabled):active .lab{translate:0 3px;box-shadow:inset 0 0 0 3px var(--tone),0 1px 0 var(--dk)}
 .aop .lab .pic{width:112px;height:112px;font-size:112px}
 .kid .aop .lab{min-width:108px;min-height:74px;border-radius:24px;font-size:2.7rem;font-weight:850;line-height:1.05;color:var(--dk);box-shadow:inset 0 0 0 5px var(--tone),0 8px 0 var(--dk),0 18px 24px #0b153a40}
-.kid .aop:has(.many) .lab,.aop .lab.many{display:flex;flex-wrap:wrap;gap:4px}.aop .lab.many .pic{width:46px;height:46px;font-size:46px}
+.aop .lab.many{display:flex;flex-wrap:wrap;gap:4px}.kid .aop:has(.many) .lab{display:flex;flex-wrap:wrap;gap:4px}.aop .lab.many .pic{width:46px;height:46px;font-size:46px}
 .aop.gone-opt{visibility:hidden}.aop:disabled{cursor:default}
 .aop:disabled:not(.y,.n,.s) .prop{filter:saturate(.45) brightness(.96);opacity:.75}.aop:disabled:not(.y,.n,.s) .lab{--tone:#8a9ac4;--dk:#6a78a0;color:var(--soft)}
 .aop.y{--tone:#17734a!important;--dk:#0d5133!important;z-index:3}.aop.y .lab{background:var(--ok-tint);color:var(--ink)}
@@ -299,3 +299,7 @@
 @container (max-width:10.3125em){.arc .aop .lab.lab{padding-inline:7px;gap:5px}.arc .aop kbd{width:22px;height:22px;line-height:22px;font-size:.8rem;border-radius:7px}.a-field.bulky:not(.still) .aop{max-width:58%}.arc.a-claw.n2{padding-inline:6px}.arc.a-claw .aop .lab.lab{padding-inline:4px;letter-spacing:-.01em}.arc.wordy.n3:not(.long) .aop .lab{font-size:.84rem}.arc.a-goal:is(.n2,.broad) .aop .lab{font-size:.88rem}.arc.n3:is(.broad,.bulky):not(.long,.a-plane){--w:calc(50% - 10px)}}
 /* Висока контрастність Windows: картки й кошики мають рамку, значки на кнопках видно */
 @media(forced-colors:active){.stage :is(.opt,.tile,.lab,.face,.slots .p,.slot,.basket,.group,.l-opt,.pt-pot b){outline:2px solid CanvasText;outline-offset:-2px}.stage .tool svg,.stage .btn svg{color:ButtonText;stroke:currentColor}.tool svg [fill]:not([fill=none]){fill:ButtonText}}
+@media(max-width:350px){.playways.playways .way-open{flex:0 1 auto;min-width:0;max-width:100%}.way-open .kind-name{min-width:0;overflow:hidden;text-overflow:ellipsis}}
+/* Фото у варіанті відповіді — не значок: горизонтальне має право бути ширшим, ніж високим, інакше на телефоні його не роздивитися. У кульці місце кругле, там лишається як було. */
+.arc:not(.a-balloons.short) .aop .lab .pic.own:not(.photo){width:auto;min-width:0;max-width:152px;flex:0 1 auto;border-radius:10px}.arc:not(.a-balloons) .aop .lab .pic.own.photo{width:auto;border-radius:10px;margin:2px 4px;max-width:min(100% - 8px,152px)}
+@container (max-width:17.5em){.arc:not(.a-balloons.short) .aop .lab .pic.own:not(.photo){max-width:112px}.arc:not(.a-balloons) .aop .lab .pic.own.photo{max-width:min(100% - 8px,112px)}}

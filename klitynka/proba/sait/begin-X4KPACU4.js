@@ -1,0 +1,1 @@
+import{b as r}from"./chunk-TUO6LWEO.js";import"./chunk-WOT6VMZA.js";var t=r().then(()=>import("./main-ALSAE4H4.js"));t.catch(e=>{window.dispatchEvent(new ErrorEvent("error",{error:e,message:String(e?.message??e)})),document.querySelector("script[type=module]")?.dispatchEvent(new Event("error"))});export{t as begun};

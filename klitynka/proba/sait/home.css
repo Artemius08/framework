@@ -1,6 +1,6 @@
 /* Головна: аркуш у клітинку. Колір секцій іде від білого паперу через небо й траву до темної дошки. */
 .landing{background:#fff}
-:is(.landing,.h-foot) .in,body:has(.landing) .bar{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}
+:is(.landing,.h-foot) .in{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}body:has(.landing) .bar{max-width:none;margin:0;padding-inline:max(clamp(16px,4vw,56px),calc((100vw - 1480px)/2))}
 .landing h2{font-size:clamp(2rem,4.3vw,3.7rem);font-weight:830;letter-spacing:-.048em;line-height:1.03;text-wrap:balance}
 .landing h3{font-size:1.45rem;font-weight:760;letter-spacing:-.028em;line-height:1.2}
 .landing .lead{font-size:clamp(1.06rem,1.35vw,1.28rem);line-height:1.5;margin-top:18px;text-wrap:pretty}
@@ -74,7 +74,7 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
   .h-foot .in{grid-template-columns:1fr 1fr}.h-foot .in>div:first-child{grid-column:1/-1}
 }
 @media(max-width:560px){
-  .ways{grid-template-columns:1fr}.m-box{height:auto;min-height:0}.ways article:nth-child(2) .m-box{height:auto;padding-top:24px}.ways article:last-child .m-box{height:350px}.m-tv{border-width:9px;padding:14px}.m-tv li{padding:12px 10px;font-size:.98rem;gap:8px}.landing .row .btn.big{flex:1 1 auto}
+  .ways{grid-template-columns:minmax(0,1fr)}.m-tv ul{grid-template-columns:repeat(2,minmax(0,1fr))}.m-box{height:auto;min-height:0}.ways article:nth-child(2) .m-box{height:auto;padding-top:24px}.ways article:last-child .m-box{height:350px}.m-tv{border-width:9px;padding:14px}.m-tv li{padding:12px 10px;font-size:.98rem;gap:8px}.landing .row .btn.big{flex:1 1 auto}
   .m-book th,.m-book td{padding:5px 3px}.m-book td span{min-width:38px;padding:8px 2px}.landing .worldview{min-height:78svh}.landing .worldview.w3-soon{padding-bottom:168px}
   .m-book :is(th,td):nth-child(n+5){display:none}
 }
@@ -85,8 +85,8 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
 .h-langs .easy-b{display:inline-flex;gap:8px;align-items:center;margin-top:6px}
 
 /* ── Школа: класи клітинками й предмети ── */
-.h-school{background:#fff;background-image:linear-gradient(#dfe9fb 1px,#0000 1px),linear-gradient(90deg,#dfe9fb 1px,#0000 1px);background-size:44px 44px}.h-school .in{padding-block:clamp(64px,8vw,120px);display:grid;gap:34px}
-.sch-top{display:grid;gap:14px}.sch-top .lead{max-width:46ch}
+.h-school{background:#fff;background-image:linear-gradient(#dfe9fb 1px,#0000 1px),linear-gradient(90deg,#dfe9fb 1px,#0000 1px);background-size:44px 44px}.h-school .in{padding-block:clamp(64px,8vw,120px);display:grid;grid-template-columns:minmax(0,1fr);gap:34px}
+.sch-top{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.sch-top .lead{max-width:46ch}
 .sch-grades{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));border:2px solid var(--pen);border-width:2px 0 0 2px;background:#fff}
 .sch-grades a{display:grid;justify-items:center;align-content:center;gap:2px;aspect-ratio:1/1.12;border:2px solid var(--pen);border-width:0 2px 2px 0;color:var(--ink);text-decoration:none;transition:background .15s}
 .sch-grades b{font-size:clamp(2.2rem,4vw,3.3rem);font-weight:800;line-height:1;letter-spacing:-.05em;color:var(--pen);transition:translate .25s cubic-bezier(.3,1.7,.5,1)}.sch-grades span{font-size:.82rem;color:var(--soft);text-align:center;padding-inline:4px;line-height:1.25}
