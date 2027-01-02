@@ -181,3 +181,13 @@ test('оформлення зберігається й доходить до у�
   assert.match((await t('POST', '/api/draft/view', { type: 'sums', content: {} })).body.problem, /щонайменше/);
   assert.equal((await s('POST', '/api/draft/view', { type: 'sums', content })).status, 403);
 });
+test('українська клавіатура: код класу кирилицею, логін і пароль не в тій розкладці; класи стоять за номером', async () => {
+  const { latin, cyrillic } = await import('../public/js/layout.js'), { readCode } = await import('../server/auth.js');
+  assert.equal(latin('лщмфдсрглющ'), 'kovalchuk.o'); assert.equal(latin('ЕУФСРУК1'), 'TEACHER1'); assert.equal(latin('abc-7'), 'abc-7'); assert.ok(cyrillic('abс') && !cyrillic('abc'));
+  assert.equal(readCode(' кН7 mтх\n'), 'KH7MTX'); assert.equal(readCode(undefined), '');
+  const t = await person('teacher'), s = await person('student'), twins = { A: 'А', B: 'В', E: 'Е', K: 'К', M: 'М', H: 'Н', P: 'Р', C: 'С', T: 'Т', X: 'Х', Y: 'У' };
+  for (const name of ['10-А', 'Їжачки', '5-Б', 'Івасики', '11-А', '5-А']) await t('POST', '/api/classes', { name });
+  const list = (await t('GET', '/api/classes')).body, last = list.at(-1);
+  assert.deepEqual(list.map((c) => c.name), ['5-А', '5-Б', '10-А', '11-А', 'Івасики', 'Їжачки']);
+  assert.equal((await s('POST', '/api/join', { code: [...last.code].map((c) => twins[c] ?? c).join('').toLowerCase() })).body.name, 'Їжачки');
+});

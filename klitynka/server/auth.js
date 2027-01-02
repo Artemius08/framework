@@ -14,6 +14,9 @@ export const newToken = () => randomBytes(32).toString('base64url');
 export const tokenHash = (t) => createHash('sha256').update(t).digest('hex');
 // Без схожих символів: 0/O, 1/I/L.
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** Код із дошки набирають і українською клавіатурою: А, В, Е, І, К на вигляд такі самі, як латинські. */
+const TWINS = { А: 'A', В: 'B', Е: 'E', І: 'I', К: 'K', М: 'M', Н: 'H', О: 'O', Р: 'P', С: 'C', Т: 'T', Х: 'X', У: 'Y' };
+export const readCode = (v) => String(v ?? '').toUpperCase().replace(/[АВЕІКМНОРСТХУ]/g, (c) => TWINS[c]).replace(/[^A-Z\d]/g, '');
 export const randomCode = (n) => Array.from({ length: n }, () => ABC[randomInt(ABC.length)]).join('');
 
 /** Пароль демокабінетів із npm run seed. На хостингу з ним не ввійти. */

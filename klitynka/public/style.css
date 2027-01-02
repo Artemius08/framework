@@ -327,7 +327,7 @@ details summary{cursor:pointer;color:var(--pen);font-size:.9rem;margin-top:12px}
 .extras{margin-top:10px}.extras summary{margin:0}.epair .extras{grid-column:1/-1;margin:0}.extra-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;margin-top:10px}.extra-row .stack{gap:10px;align-content:start}
 .optpic{display:flex;gap:12px;align-items:center;min-height:44px}.optpic .pic{width:52px;height:52px}
 .eq .o{grid-template-columns:20px minmax(0,1fr) auto}
-.pickscroll{max-height:46vh;overflow-y:auto}.pickscroll .picker{max-height:none;overflow:visible}.mine{border-bottom:1px solid var(--cell);padding-bottom:12px;margin-bottom:8px}.mypic{position:relative}.mypic>button:first-child{width:100%}.mypic .cross{position:absolute;top:-6px;right:-6px;width:26px;height:26px;font-size:1rem;display:grid;place-items:center}
+.pickscroll{max-height:46vh;max-height:min(420px,calc(100dvh - 470px));overflow-y:auto}.pickscroll .picker{max-height:none;overflow:visible}.mine{border-bottom:1px solid var(--cell);padding-bottom:12px;margin-bottom:8px}.mypic{position:relative}.mypic>button:first-child{width:100%}.mypic .cross{position:absolute;top:-6px;right:-6px;width:26px;height:26px;font-size:1rem;display:grid;place-items:center}
 
 /* Конструктор */
 .maker{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
@@ -851,3 +851,9 @@ input{text-overflow:ellipsis}
 @media(max-width:380px){.teacher .sticky{gap:8px;padding-top:10px}.teacher .sticky .btn{flex:1 1 auto;padding-inline:8px;font-size:.92rem;min-width:0;white-space:nowrap}}
 /* Слово без пробілів (посилання чи довга назва) переноситься, а не розсовує сторінку. */
 .say-card h3,.meta>span,.paper :is(h1,h2,h3,p,li,b,td){overflow-wrap:anywhere;min-width:0}
+/* Вибір картинки на телефоні й низькому екрані: гортається все вікно, а «Закрити» завжди внизу. Окремий список у низькому вікні стискався до нуля. */
+@media(max-width:640px),(max-height:760px){.pickscroll{max-height:none;overflow:visible}.picks form>.row{position:sticky;bottom:-28px;z-index:2;margin:8px -28px -28px;padding:6px 28px;background:#fff;border-top:1px solid var(--line)}.picks .seg button{flex:1 1 auto;padding-inline:4px;font-size:.88rem;white-space:nowrap}}
+@media(max-width:374px){.picks .seg button{font-size:.8rem;padding-inline:2px}}
+.mypic .cross.cross{background:#fff;border:1.5px solid var(--line);border-radius:50%;padding:0}
+@media(pointer:coarse){.mypic .cross,.pf-pic .cross{width:32px;height:32px}.mypic .cross{top:-9px;right:-9px}}
+.nudge:empty{display:none}.nudge{display:block;margin-top:6px;color:var(--red);font-weight:600}

@@ -85,8 +85,10 @@ function trouble(rows, now) {
   return { avg, missed, done: done.length, reasons };
 }
 
+/** Назви класів і папок: 5-А перед 10-А, а «І» між «З» та «Ї». */
+export const byName = (a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true });
 export function overview(db, teacherId, classId, days, now = Date.now(), worst = 5) {
-  const classes = db.all('SELECT id, name FROM classes WHERE teacher_id = ? ORDER BY name', teacherId);
+  const classes = db.all('SELECT id, name FROM classes WHERE teacher_id = ?', teacherId).sort(byName);
   const ids = classes.map((c) => c.id).filter((id) => !classId || id === classId);
   const since = days ? now - days * DAY : 0;
   const students = ids.flatMap((id) => db.all(`SELECT u.id, u.name, m.class_id, m.joined FROM members m

@@ -164,9 +164,9 @@ function pickPicture(onpick, store, only) {
     if (kind === 'num') { grid.replaceChildren(...Array.from({ length: 21 }, (_, i) => sign(String(i))), ...['+', '−', '=', '>', '<', '?'].map(sign)); return; }
     if (kind === 'abc') { const abc = (all) => [...all].flatMap((x) => (x === 'Ь' ? ['ь'] : [x, x.toLowerCase()])).map(sign); grid.replaceChildren(...abc('АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ'), h('hr'), ...abc('ABCDEFGHIJKLMNOPQRSTUVWXYZ')); return; }
     if (kind === 'own') { const t = textPic(words.value); grid.replaceChildren(t ? h('div', { class: 'own-word' }, picture(t), btn($('Поставити'), () => { onpick(t); d.close(); }, 'main')) : h('p', { class: 'soft small' }, $`Впишіть слово, літеру або число, до ${TEXT_MAX} символів. Воно стане карткою замість картинки.`)); return; }
-    mine.replaceChildren(...own.map((f) => h('div', { class: 'mypic' }, one(`my:${f.id}`, f.name), h('button', { type: 'button', class: 'cross', 'aria-label': $`Видалити: ${f.name}`, onclick: async () => {
-      try { await api('DELETE', `/files/${f.id}`); store.files = store.files.filter((x) => x !== f); draw(); } catch (e) { toast(e.message); }
-    } }, '×'))));
+    mine.replaceChildren(...own.map((f) => h('div', { class: 'mypic' }, one(`my:${f.id}`, f.name), h('button', { type: 'button', class: 'cross', 'aria-label': $`Видалити: ${f.name}`, onclick: () => ask($('Видалити файл?'), f.name, $('Видалити'), async () => {
+      await api('DELETE', `/files/${f.id}`); store.files = store.files.filter((x) => x !== f); draw();
+    }) }, '×'))));
     // Одна літера чи цифра в пошуку — це сама літера чи цифра, а вже потім картинки.
     const typed = only || !q ? [] : [...new Set([...q].length === 1 ? [q.toUpperCase(), q] : /^\d+$/.test(q) || !found.length ? [search.value.trim()] : [])].map(sign);
     grid.replaceChildren(...typed, ...(found.length ? found.map(([p, n]) => one(p, n)) : own.length || typed.length ? [] : [h('p', { class: 'soft' }, $('Такої картинки немає'))]));
@@ -182,6 +182,7 @@ function pickPicture(onpick, store, only) {
   const adder = h('div', { class: 'row adder' }, h('label', { class: 'btn main' }, input, $('Завантажити фото')), h('span', { class: 'small soft' }, $('Назва файлу стане підписом для озвучення')), status), own = h('div', null, words);
   draw();
   const d = modal(only ? $('Оберіть картинку') : $('Картинка або текст'), h('div', { class: 'stack' }, !only && tabs, adder, search, own, h('div', { class: 'pickscroll' }, mine, grid)), { ok: $('Закрити'), cls: 'quiet', cancel: null });
+  d.classList.add('picks');
 }
 export async function editor(id, user, query) {
   const [{ enabled: aiOn }, samples, store] = await Promise.all([get('/ai'), get('/library'), get('/files')]);

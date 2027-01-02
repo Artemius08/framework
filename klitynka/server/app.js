@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
-import { hashPassword, checkPassword, newToken, tokenHash, randomCode, isWeak, DEMO_PASS } from './auth.js';
+import { hashPassword, checkPassword, newToken, tokenHash, randomCode, readCode, isWeak, DEMO_PASS } from './auth.js';
 import { keepFree } from './space.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, shuffle, seeded, KID_TYPES } from './content.js';
 import { BGS, GAMES, cleanLook, suit, isMine, canOrder } from '../public/js/looks.js';
@@ -28,7 +28,7 @@ import { award, earned, pathOf, calendarOf } from './path.js';
 import { warmupOf, knownOf, recalled, memoryOf, fadingOf, COIN } from './recall.js';
 import { mistakesOf, quizOf, canAsk, mixed, summary, drillItem, ENOUGH } from './drill.js';
 import { ROSTER, parseNames, loginBase } from '../public/js/roster.js';
-import { grade, overview, classReport, assignmentReport, answerSheet, hardItems, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS } from './stats.js';
+import { grade, overview, classReport, assignmentReport, answerSheet, hardItems, studentReport, parentReport, contentAt, levelOf, LEVEL_IDS, byName } from './stats.js';
 
 const SESSION_MS = 30 * 864e5;
 const COOKIE = 'klitynka';
@@ -154,7 +154,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'GET', '/api/classes', (ctx) => db.all(`SELECT c.id, c.name, c.code,
     (SELECT COUNT(*) FROM members WHERE class_id = c.id) students,
     (SELECT COUNT(*) FROM assignments WHERE class_id = c.id) assignments
-    FROM classes c WHERE teacher_id = ? ORDER BY c.name`, ctx.user.id).map((c) => ({ ...c, faces: db.all('SELECT u.hero, u.owned FROM members m JOIN users u ON u.id = m.user_id WHERE m.class_id = ? ORDER BY u.name LIMIT 7', c.id).map((u) => purse(u).hero) })));
+    FROM classes c WHERE teacher_id = ?`, ctx.user.id).sort(byName).map((c) => ({ ...c, faces: db.all('SELECT u.hero, u.owned FROM members m JOIN users u ON u.id = m.user_id WHERE m.class_id = ? ORDER BY u.name LIMIT 7', c.id).map((u) => purse(u).hero) })));
   on('teacher', 'POST', '/api/classes', (ctx) => {
     const name = cleanText(ctx.body.name, $('Назва класу'), 60);
     room(ctx, 'classes');
@@ -285,7 +285,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     if (db.all('SELECT id, name FROM folders WHERE teacher_id = ?', ctx.user.id).some((f) => f.id !== except && f.name.toLowerCase() === name.toLowerCase())) fail(409, $('Папка з такою назвою вже є'));
     return name;
   };
-  on('teacher', 'GET', '/api/folders', (ctx) => db.all('SELECT id, name, code FROM folders WHERE teacher_id = ?', ctx.user.id).sort((a, b) => a.name.localeCompare(b.name, 'uk', { numeric: true })));
+  on('teacher', 'GET', '/api/folders', (ctx) => db.all('SELECT id, name, code FROM folders WHERE teacher_id = ?', ctx.user.id).sort(byName));
   on('teacher', 'POST', '/api/folders', (ctx) => {
     if (db.get('SELECT COUNT(*) n FROM folders WHERE teacher_id = ?', ctx.user.id).n >= 100) fail(409, $('Можна створити не більше 100 папок'));
     const name = folderName(ctx);
@@ -773,7 +773,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
 
   // ── Звіт для батьків ──
   const monthOf = (userId, teacherId) => {
-    const u = db.get('SELECT name FROM users WHERE id = ?', userId), classes = db.all('SELECT c.name FROM classes c JOIN members m ON m.class_id = c.id WHERE m.user_id = ? AND c.teacher_id = ? ORDER BY c.name', userId, teacherId).map((c) => c.name);
+    const u = db.get('SELECT name FROM users WHERE id = ?', userId), classes = db.all('SELECT c.name FROM classes c JOIN members m ON m.class_id = c.id WHERE m.user_id = ? AND c.teacher_id = ?', userId, teacherId).sort(byName).map((c) => c.name);
     if (!u || !classes.length) fail(404, $('Цей звіт уже не діє. Попросіть у вчителя новий'));
     knowScale(teacherScale(teacherId));
     return { name: u.name, classes, teacher: db.get('SELECT name FROM users WHERE id = ?', teacherId).name, scale: scale(), memory: memoryOf(db, userId, new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10)), ...parentReport(db, userId, teacherId) };
@@ -818,7 +818,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   // ── Учень ──
   on('student', 'POST', '/api/join', (ctx) => {
     const miss = throttle(`join|${ctx.user.id}`, 15);
-    const c = db.get('SELECT * FROM classes WHERE code = ?', String(ctx.body.code ?? '').trim().toUpperCase());
+    const c = db.get('SELECT * FROM classes WHERE code = ?', readCode(ctx.body.code));
     if (!c) { miss(); fail(404, $('Класу з таким кодом немає. Перевірте код у вчителя')); }
     db.run('INSERT OR IGNORE INTO members VALUES (?,?,?)', c.id, ctx.user.id, Date.now());
     return { name: c.name };
@@ -827,7 +827,7 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
     const mine = db.all('SELECT * FROM attempts WHERE user_id = ? ORDER BY id', ctx.user.id);
     return {
       classes: db.all(`SELECT c.id, c.name, u.name teacher FROM members m JOIN classes c ON c.id = m.class_id
-        JOIN users u ON u.id = c.teacher_id WHERE m.user_id = ? ORDER BY c.name`, ctx.user.id),
+        JOIN users u ON u.id = c.teacher_id WHERE m.user_id = ?`, ctx.user.id).sort(byName),
       assignments: db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.variants, a.levels, a.look, a.due, a.opens, a.note, a.max_attempts, a.time_limit, c.name class_name,
           (SELECT text FROM comments WHERE assignment_id = a.id AND user_id = m.user_id) comment, (SELECT seen IS NULL FROM comments WHERE assignment_id = a.id AND user_id = m.user_id) fresh
         FROM assignments a JOIN classes c ON c.id = a.class_id JOIN members m ON m.class_id = c.id AND m.user_id = ?

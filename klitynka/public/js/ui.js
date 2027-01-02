@@ -248,6 +248,8 @@ export function modal(title, body, { ok = $('Зберегти'), cls = 'main', o
     cancel && h('button', { type: 'button', class: 'btn quiet', onclick: () => d.close() }, cancel), ok && submit)));
   document.body.append(d);
   d.showModal();
+  // Вікно без полів отримує фокус на кнопці внизу, і довгий текст на телефоні відкривався б з кінця.
+  if (!d.contains(document.activeElement) || !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { d.scrollTop = 0; requestAnimationFrame(() => { d.scrollTop = 0; }); }
   return d;
 }
 export const ask = (title, text, ok, fn) => modal(title, h('p', null, text), { ok, cls: 'danger', onok: fn });

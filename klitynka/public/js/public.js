@@ -3,21 +3,35 @@ import { $ } from './i18n.js';
 import { h, link, api, post, field, goHome, lazy, modal, toast, wanted } from './ui.js';
 import { slugOf } from './shelves.js';
 import { authForm } from './account.js';
+import { cyrillic, latin } from './layout.js';
 
 const start = lazy(() => import('./start.js')), give = async (id) => (await start()).give(id);
 
+/** Вхід. Набране не в тій розкладці читаємо за клавішами; пароль кирилицею справжній у багатьох дорослих, тож спершу пробуємо його як є. */
+const enter = async (name, password) => {
+  const login = cyrillic(name) ? latin(name) : name;
+  try { return await post('/login', { login, password }); } catch (e) {
+    if (e.status !== 401 || !cyrillic(name + password)) throw e;
+    if (cyrillic(password)) try { return await post('/login', { login, password: latin(password) }); } catch (x) { if (x.status !== 401) throw x; }
+    throw cyrillic(name) ? Error($('Логін пишуть латинськими літерами. Перемкніть клавіатуру на англійську й спробуйте ще раз')) : e;
+  }
+};
+/** Підказка біля поля: українські літери в логіні, увімкнений Caps Lock у паролі. */
+const nudge = (input, text, on, events) => { const el = h('span', { class: 'small nudge', role: 'status' }); for (const t of events) input.addEventListener(t, (e) => { const say = on(e) ? text : ''; if (el.textContent !== say) el.textContent = say; }); return el; };
+const loginField = (value = '') => { const input = h('input', { name: 'login', value, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' }); return h('div', null, field($('Логін'), input), nudge(input, $('Логін пишуть латинськими літерами'), () => cyrillic(input.value), ['input'])); };
+const passField = (props = {}) => { const input = h('input', { name: 'password', type: 'password', autocomplete: 'current-password', ...props }); return h('div', null, field($('Пароль'), input), nudge(input, $('Увімкнено Caps Lock'), (e) => e.getModifierState?.('CapsLock'), ['keydown', 'keyup'])); };
+
 /** Картка учня відкриває вхід уже заповненим. Пароль одразу прибираємо з адреси, щоб він не лишився в історії. */
 export const login = (setUser, q) => { const l = q?.get('l') ?? '', p = q?.get('p') ?? ''; if (p) history.replaceState(null, '', '/login'); return authForm($('Вхід'), [
-  field($('Логін'), h('input', { name: 'login', value: l, autocomplete: 'username', autocapitalize: 'none' })),
-  field($('Пароль'), h('input', { name: 'password', value: p, type: 'password', autocomplete: 'current-password' })),
-], $('Увійти'), async (d) => { setUser(await post('/login', d)); goHome(); },
+  loginField(l), passField({ value: p }),
+], $('Увійти'), async (d) => { setUser(await enter(d.login, d.password)); goHome(); },
 /^\/(activities|assignments|classes)\/\d/.test(wanted.page ?? '') && h('p', { class: 'small soft' }, $('Ця сторінка відкривається лише вчителеві. Якщо посилання надіслав учитель, попросіть його натиснути у вправі «Посилання»: тоді вона відкриється без входу.')), h('p', { class: 'small' }, link($('Забули пароль?'), '/forgot')), h('p', { class: 'small' }, $('Ще немає кабінету? '), link($('Зареєструватися'), '/register/student'))); };
 
 /** Вхід скінчився посеред роботи: пароль питаємо тут-таки, і відкрита сторінка лишається на місці. */
 export const again = (user, setUser) => {
-  const pass = h('input', { type: 'password', autocomplete: 'current-password' });
-  modal($('Увійдіть ще раз'), h('div', { class: 'stack' }, h('p', null, $`Вхід до кабінету «${user.name}» скінчився. Введіть пароль і продовжуйте з того самого місця.`), h('input', { value: user.login, autocomplete: 'username', hidden: true }), field($('Пароль'), pass)),
-    { ok: $('Увійти'), onok: async () => { setUser(await post('/login', { login: user.login, password: pass.value })); toast($('Готово, можна продовжувати')); } });
+  const box = passField(), pass = box.querySelector('input');
+  modal($('Увійдіть ще раз'), h('div', { class: 'stack' }, h('p', null, $`Вхід до кабінету «${user.name}» скінчився. Введіть пароль і продовжуйте з того самого місця.`), h('input', { value: user.login, autocomplete: 'username', hidden: true }), box),
+    { ok: $('Увійти'), onok: async () => { setUser(await enter(user.login, pass.value)); toast($('Готово, можна продовжувати')); } });
 };
 
 /** Логін пропонуємо з імені: «Олена Коваль» стає olena.koval. Своє слово людини не чіпаємо. */

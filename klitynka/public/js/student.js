@@ -13,7 +13,7 @@ import { mapCard } from './adventure.js';
 import { firstName } from './roster.js';
 
 function joinDialog() {
-  const input = h('input', { maxlength: 6, autocomplete: 'off', autocapitalize: 'characters', style: 'text-transform:uppercase;letter-spacing:.15em' });
+  const input = h('input', { maxlength: 12, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', style: 'text-transform:uppercase;letter-spacing:.15em' });
   modal($('Приєднатися до класу'), field($('Код класу'), input, $('Шість символів, які дав учитель')), {
     ok: $('Приєднатися'), onok: async () => { const c = await post('/join', { code: input.value }); toast($`Ти в класі «${c.name}»`); refresh(); },
   });

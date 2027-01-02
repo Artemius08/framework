@@ -93,7 +93,7 @@ export async function host(code) {
     if (g.phase === 'lobby') {
       inner.replaceChildren(h('div', { class: 'l-lobby' }, h('div', { class: 'l-join' }, qr(url), h('div', null, h('h1', null, g.title), h('p', null, $('Наведіть камеру на код або відкрийте '), h('b', null, `${base.replace(/^https?:\/\//, '')}/g`), $(' і введіть:')), h('div', { class: 'l-digits', role: 'img', 'aria-label': $`Код гри: ${code}` }, [...String(code)].map((d, i) => h('b', { style: `--i:${i}` }, d))), isLocal(base) && localNote())),
         h('div', { class: `l-who ${g.players.length ? 'has' : ''}` }, h('div', { class: 'l-crew', 'aria-hidden': 'true' }, ['bunny', 'fox', 'kozachka', 'dino', 'penguin', 'lion', 'robot'].map((k, i) => h('img', { src: `/game/big-${k}.webp`, alt: '', style: `--i:${i}` }))), h('h2', null, g.players.length ? $`У грі ${pl(g.players.length, $('учень'), $('учні'), $('учнів'))}` : $('Чекаємо на учнів')), h('ul', null, g.players.map((p) => h('li', null, h('button', { type: 'button', title: $('Прибрати з гри'), 'aria-label': $`Прибрати з гри: ${p.name}`, onclick: () => post(`/live/${code}/kick`, { player: p.id }).catch((e) => toast(e.message)) }, p.name)))))),
-      bar(quit(), g.players.length > 0 && next($('Почати гру'))));
+      bar(quit(), g.players.length > 0 && next([$('Почати гру'), h('span', { class: 'l-n num' }, ` · ${g.players.length}`)])));
       return;
     }
     if (g.phase === 'end') {

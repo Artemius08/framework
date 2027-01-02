@@ -38,9 +38,9 @@ export async function cardsPage(id) {
   const { cards } = ready; ready = null;
   let kept = false; setGuard(() => !kept);
   const local = isLocal(base), site = base.replace(/^https?:\/\//, '');
-  const card = (c) => h('li', null, h('div', null, h('b', { class: 'c-name' }, c.name), h('span', { class: 'c-class' }, cls.name), h('dl', null, h('dt', null, $('Логін')), h('dd', null, c.login), h('dt', null, $('Пароль')), h('dd', null, c.password)), !local && h('span', { class: 'c-site' }, site)),
+  const card = (c) => h('li', null, h('div', null, h('b', { class: 'c-name' }, c.name), h('span', { class: 'c-class' }, cls.name), h('dl', null, h('dt', null, $('Логін')), h('dd', { class: c.login.length > 12 ? 'tight' : null }, c.login), h('dt', null, $('Пароль')), h('dd', null, c.password)), !local && h('span', { class: 'c-site' }, site)),
     !local && qr(`${base}/#/login?l=${encodeURIComponent(c.login)}&p=${encodeURIComponent(c.password)}`));
   return h('div', { class: 'page printing' }, h('div', { class: 'no-print' }, back, head($('Картки для входу'), $`${pl(cards.length, $('картка'), $('картки'), $('карток'))}. Надрукуйте або збережіть як PDF зараз: удруге ці паролі сайт не покаже.`, btn($('Друкувати'), async () => { if (await printNow()) kept = true; }, 'main')),
     local ? localNote() : h('p', { class: 'small soft', style: 'margin-bottom:16px' }, $('QR-код відкриває вхід із заповненим логіном і паролем. Картка — це ключ до кабінету, тож віддавайте її лише самому учневі або батькам.'))),
-  h('section', { class: 'paper' }, h('ul', { class: 'login-cards' }, cards.map(card))));
+  h('section', { class: 'paper' }, /* Кожна пара карток — окремий рядок: суцільну сітку Firefox розриває між сторінками зарано. */ h('div', { class: 'login-cards' }, cards.map((_, i) => i % 2 === 0 && h('ul', { class: 'c-row' }, cards.slice(i, i + 2).map(card))))));
 }
