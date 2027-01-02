@@ -38,6 +38,8 @@ test('список учнів: номери й табуляція прибира
   assert.deepEqual(parseNames('Список учнів 5-А класу\nКласний керівник: Петренко Ольга Іванівна\n№\tПІБ\tДата народження\tМати\n1\tБондар Софія Петрівна\t12.05.2013\tБондар Ольга\n2\tГНАТЮК МАРКО\t01.02.2013\t+38 (050) 123-45-67\n3\tІванчук\tДарина\tж\t2013\nТкач Назар tkach@gmail.com\nРазом: 25 учнів'), ['Бондар Софія Петрівна', 'Гнатюк Марко', 'Іванчук Дарина', 'Ткач Назар']);
   assert.deepEqual([parseNames('Бондар Софія, Гнатюк Марко, Ткач Н.'), parseNames('Бондар;Софія;12.05.2013'), parseNames('Бондар, Софія'), parseNames('Оля, Петро'), parseNames('Учень 1, Учень 2')], [['Бондар Софія', 'Гнатюк Марко', 'Ткач Н.'], ['Бондар Софія'], ['Бондар Софія'], ['Оля', 'Петро'], ['Учень 1', 'Учень 2']]);
   const once = parseNames('О’КОННОР ШОН-ПАТРІК\nІваненко П.І.\nКотик 7'); assert.deepEqual(once, ['О’Коннор Шон-Патрік', 'Іваненко П.І.', 'Котик 7']); assert.deepEqual(parseNames(once.join('\n')), once);
+  // Випадково вставлена книжка одним рядком не займає сервер надовго.
+  const began = performance.now(); for (const long of ['x'.repeat(4e5), '('.repeat(4e5), 'а@'.repeat(2e5), `а${' '.repeat(4e5)}б`]) parseNames(long); assert.ok(performance.now() - began < 1500);
   assert.equal(loginBase('Згурський Юрій'), 'zghurskyi.y'); assert.equal(loginBase('Щербак-Їжак Ґалаґан'), 'shcherbakizhak.g'); assert.equal(loginBase('Лі'), 'li.uchen');
 });
 test('картки: логіни не повторюються, за карткою можна увійти, чужий клас закрито', async () => {

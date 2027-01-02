@@ -32,7 +32,7 @@ function inline(l) {
 const columns = (l) => l.split('\t').map(clean);
 // Нумерований список із Word копіюється як «1.», табуляція, текст: це не два стовпці.
 const ITEM = /^(\s*(?:№?\s*\d{1,3}\s*[.)]|[a-zа-яіїєґ]\s*[.)]|[-–—•·▪◦●○■□►o\uf0b7\uf0a7\uf0d8]))\t+\s*/i;
-const rowsOf = (text) => text.replace(/\r\n?|[\v\f\u2028\u2029]/g, '\n').split('\n').map((l) => l.replace(ITEM, '$1 '));
+const rowsOf = (text) => text.replace(/\r\n?|[\v\f\u2028\u2029]/g, '\n').split('\n').map((l) => l.slice(0, 2000).replace(ITEM, '$1 '));
 const numOf = (l) => { const m = /^\s*(?:№\s*(\d{1,3})|(\d{1,3})\s*(\)|\.(?!\d)))/.exec(l); return m && { n: Number(m[1] ?? m[2]), how: m[3] ?? '№' }; };
 
 /** Запитання з варіантами у звичайному тексті: [{ q, opts, extra }]. */

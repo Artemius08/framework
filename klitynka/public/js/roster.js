@@ -5,7 +5,8 @@ export const ROSTER = { once: 60, total: 200, name: 80 };
 const HEADER = new Set('п пп піб прізвище прізвища імя імена по батькові та і й дата народження рік учня учениці учень учениця учнів учні список клас класу стать телефон адреса пошта логін пароль примітка примітки номер разом всього усього хлопців дівчат name names full first last middle surname student students pupil pupils class list date of birth and email phone total login password'.split(' '));
 const BOSS = /^(?:клас\p{L}*\s+керівни\p{L}+|[ву]читель(?:ка)?|викладач(?:ка)?|(?:class\s+)?teacher)(?!\p{L})/iu;
 const EXTRA = /\S+@\S+|\+?\d[\d()\s-]{7,}\d|\d{1,4}[./-]\d{1,2}[./-]\d{1,4}| (?:19|20)\d\d(?=[\s,.)]|$)(?:\s*р\.?(?:\s*н\.?)?)?/g, GRADE = /^(?:\d{1,2}\s*[-–—]?\s*\p{L}?(?:\s+клас\p{L}?)?|[чж])$/u, SECOND = /(?:вна|вич|ьич|ліч|міч)$/i, TWO = /\S\s\S/;
-const tidy = (x) => x.replace(/\s+/g, ' ').replace(/^\s*\d+\s*[.)]?\s+|^\s*\d+[.)]/, '').replace(EXTRA, ' ').replace(/\(\s*[чж]?\s*\)/gi, '').replace(/^[\s•*–—-]+/, '').replace(/[,;\s–—-]+$/, '').replace(/\s+/g, ' ').trim();
+// Ім’я коротке. Довший уривок обрізаємо, щоб випадково вставлена книжка не зайняла сервер надовго.
+const tidy = (x) => x.slice(0, 400).replace(/\s+/g, ' ').replace(/^[\s•*–—-]+/, '').replace(/^\s*\d+\s*[.)]?\s+|^\s*\d+[.)](?!\d)/, '').replace(EXTRA, ' ').replace(/\(\s*[чж]?\s*\)/gi, '').replace(/^[\s•*–—-]+/, '').replace(/[,;\s–—-]+$/, '').replace(/\s+/g, ' ').trim();
 const title = (w) => w.toLowerCase().replace(/(^|-)([од]['’ʼ])?(\p{L})/gu, (_, a, b = '', c) => a + b.toUpperCase() + c.toUpperCase());
 /** Один рядок списку. Дату народження, телефон, пошту, клас і батьків із сусідніх стовпців не беремо: сайту вони не потрібні. */
 function rowNames(row) {

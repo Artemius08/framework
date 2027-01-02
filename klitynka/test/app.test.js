@@ -112,6 +112,10 @@ test('захист: підбір пароля, тип запиту, вихід �
   const many = await Promise.all(Array.from({ length: 40 }, (_, i) => fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'odnochasno', password: `x${i}` }) }).then((r) => r.status)));
   assert.equal(many.filter((s) => s === 401).length, 10); assert.equal(many.filter((s) => s === 429).length, 30);
   assert.equal((await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
+  // Завеликий запит отримує пояснення, а не обірване з’єднання; об’єкт замість числа це помилка того, хто надіслав, а не сайту.
+  const huge = await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ login: 'ї'.repeat(3e6) }) });
+  assert.equal(huge.status, 413); assert.match((await huge.json()).error, /завеликий/);
+  assert.equal((await fetch(`${base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"login":{"toString":1},"password":{"valueOf":2}}' })).status, 401);
   assert.equal((await fetch(`${base}/%2e%2e%2fserver%2fapp.js`)).status, 404);
   assert.equal((await fetch(`${base}/%zz`)).status, 404);
 });

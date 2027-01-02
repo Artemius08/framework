@@ -44,8 +44,9 @@ const missing = () => fail(404, $('Не знайдено'));
 async function readBody(req, max) {
   const chunks = [];
   let size = 0;
-  for await (const c of req) {
-    if ((size += c.length) > max) fail(413, $('Файл або запит завеликий'));
+  // Завеликий запит дочитуємо в порожнечу: якщо обірвати з’єднання, браузер покаже «немає зв’язку» замість справжньої причини. Понад 40 МБ не чекаємо.
+  for await (const c of req.iterator?.({ destroyOnReturn: false }) ?? req) {
+    if ((size += c.length) > max) { req.on?.('data', (x) => { if ((size += x.length) > 4e7) req.destroy(); }); fail(413, $('Файл або запит завеликий')); }
     chunks.push(c);
   }
   return Buffer.concat(chunks);
@@ -54,7 +55,8 @@ async function readJson(req) {
   if (!/^application\/json/i.test(req.headers['content-type'] ?? '')) fail(415, $('Очікується JSON'));
   const body = await readBody(req, 512 * 1024);
   try {
-    const v = JSON.parse(body.toString() || '{}');
+    // Об’єкт із власним toString ламає будь-яке перетворення на число чи рядок, а сайт таких не надсилає.
+    const v = JSON.parse(body.toString() || '{}', (k, x) => (k === 'toString' || k === 'valueOf' ? undefined : x));
     if (v && typeof v === 'object' && !Array.isArray(v)) return v;
   } catch { /* нижче */ }
   fail(400, $('Некоректний JSON'));
