@@ -499,7 +499,7 @@ const TYPES = {
     clean: (c) => spelled(cleanPairs(c, (p) => `${p.a}\n${p.b}`)),
     items: (c) => c.pairs.map((p) => ({ prompt: p.b, answer: p.a })),
     // Самі числа: телефон одразу показує цифри.
-    view: (c) => ({ items: c.pairs.map((p, i) => ({ i, prompt: p.b })), ...(c.pairs.every((p) => /^\d+([.,]\d+)?$/.test(p.a)) && { pad: c.pairs.some((p) => /\D/.test(p.a)) ? 'decimal' : 'numeric' }) }),
+    view: (c) => ({ items: c.pairs.map((p, i) => ({ i, prompt: p.b })), ...(c.pairs.every((p) => /^\d[\d ]*([.,]\d+)?$/.test(p.a)) && { pad: c.pairs.some((p) => /[.,]/.test(p.a)) ? 'decimal' : 'numeric' }) }),
     same: typed,
   },
   groups: {

@@ -207,5 +207,5 @@ test('набрана відповідь: інший запис числа, кр�
   assert.ok(isCorrect('crossword', 'лiс', 'ліс'));
   // Самі числа: телефон одразу показує цифри, але не там, де потрібен мінус.
   const pad = (...a) => viewOf('typing', { pairs: a.map((x, i) => ({ a: x, b: `${i}` })) }, 1).pad;
-  assert.deepEqual([pad('5', '12'), pad('5', '1,5'), pad('5', '-3'), pad('5', 'сім')], ['numeric', 'decimal', undefined, undefined]);
+  assert.deepEqual([pad('5', '12'), pad('5', '1 000'), pad('5', '1,5'), pad('5', '-3'), pad('5', 'сім')], ['numeric', 'numeric', 'decimal', undefined, undefined]);
 });

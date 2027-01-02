@@ -2463,6 +2463,7 @@ export default {
   "Це посилання вже не діє. Попросіть у вчителя нове": "This link no longer works. Ask the teacher for a new one",
   "Це сторінка вчителя. Твої завдання тут": "That page is for the teacher. Your tasks are here",
   "цей": "this week",
+  "Цей браузер застарий і таких файлів не відкриває. Скопіюйте текст із файлу й вставте його сюди": "This browser is too old to open such files. Copy the text from the file and paste it here",
   "Цей звіт уже не діє. Попросіть у вчителя новий": "This report is no longer available. Ask the teacher for a new one",
   "Цей кабінет створив учитель, тож і видалити його може вчитель": "Your teacher created this account, so only the teacher can delete it",
   "Цей навчальний рік": "This school year",

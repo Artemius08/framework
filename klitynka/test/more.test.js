@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { openDb } from '../server/db.js';
 import { createApp } from '../server/app.js';
-import { parseList, readCsv, IMPORTS } from '../public/js/import.js';
+import { parseList, readCsv, shown, IMPORTS } from '../public/js/import.js';
 import { cleanContent, viewOf, judge, itemsOf, isCorrect, hintFor } from '../server/content.js';
 import { canDrill, drillItem } from '../server/drill.js';
 import { BGS } from '../public/js/looks.js';
@@ -78,6 +78,28 @@ test('звіт для батьків відкривається за посил�
   assert.equal((await other('GET', `/api/classes/${cls.id}/reports`)).status, 404); assert.equal((await a('GET', `/api/classes/${cls.id}/reports`)).status, 403);
   assert.equal((await other('GET', `/api/students/${a.id}/month`)).status, 404); assert.equal((await other('POST', `/api/students/${a.id}/parent`, { on: true })).status, 404); assert.equal((await a('GET', `/api/students/${a.id}/month`)).status, 403);
   await t('POST', `/api/students/${a.id}/parent`, { on: false }); assert.equal((await guest('GET', `/api/parent/${key}`)).status, 404);
+});
+test('імпорт: списки й таблиці такі, якими їх копіюють із Word, Excel і сайтів', () => {
+  const quiz = (t) => parseList('quiz', t).content.questions.map((x) => `${x.q} → ${x.options.map((o, i) => (i === x.correct ? '*' : '') + o).join(' / ')}`), pairs = (t, k = 'match') => parseList(k, t).content.pairs.map((x) => `${x.a} | ${x.b}`);
+  for (const [text, want] of [
+    ['Скільки буде 1.2 + 2.3?\n3.6\n3.5*\n4.5', ['Скільки буде 1.2 + 2.3? → 3.6 / *3.5 / 4.5']],
+    ['2.5 · 2 = ?\n*5\n4.5\n\nКоли День Незалежності?\n24.08.1991*\n16.07.1990', ['2.5 · 2 = ? → *5 / 4.5', 'Коли День Незалежності? → *24.08.1991 / 16.07.1990']],
+    ['Хто написав «Кобзар»?\nТ. Шевченко*\nІ. Франко\nЛ. Українка', ['Хто написав «Кобзар»? → *Т. Шевченко / І. Франко / Л. Українка']],
+    ['1. Столиця Франції? а) Лондон б) Париж* в) Рим\n2. Автор «Мойсея»? а) Т. Шевченко б) І. Франко*', ['Столиця Франції? → Лондон / *Париж / Рим', 'Автор «Мойсея»? → Т. Шевченко / *І. Франко']],
+    ['1.\tСтолиця?\na)\tКиїв*\nb)\tЛьвів\n2.\tРічка?\na)\tДон\nb)\tДніпро*', ['Столиця? → *Київ / Львів', 'Річка? → Дон / *Дніпро']],
+    ['Контрольна робота\n1. Столиця України\nКиїв +\nЛьвів\n2. Столиця Польщі\nВаршава+\nКраків', ['Столиця України → *Київ / Львів', 'Столиця Польщі → *Варшава / Краків']],
+    ['1. Столиця України?\n\nКиїв*\n\nЛьвів\n\n2. Найдовша річка?\n\nДніпро*\n\nДон\n', ['Столиця України? → *Київ / Львів', 'Найдовша річка? → *Дніпро / Дон']],
+    ['Запитання 1\nСтолиця України?\nКиїв*\nЛьвів\nЗапитання 2\nСтолиця Польщі?\nВаршава*\nКраків', ['Столиця України? → *Київ / Львів', 'Столиця Польщі? → *Варшава / Краків']],
+    ['Протилежне до −5?\n* +5\n-5\n+10', ['Протилежне до −5? → *+5 / -5 / +10']], ['2+3?\n4\n+5\n6', ['2+3? → 4 / *5 / 6']],
+    ['Запитання\tВідповідь\tХибна\tХибна\n|-3|\t3\t-3\t+33', ['|-3| → *3 / -3 / +33']], ['Столиця?\n1) Львів\n2) Київ\n3) Одеса\nВідповідь: 2', ['Столиця? → Львів / *Київ / Одеса']],
+  ]) assert.deepEqual(quiz(text), want);
+  assert.deepEqual(parseList('multi', 'Парні числа?\nа) 2\nб) 3\nв) 4\nВідповідь: а, в').content.choices[0].right, [0, 2]);
+  assert.deepEqual(pairs('1.\tcat - кіт\n•\tsun — сонце\nice-cream - морозиво\ncow-корова\n3.5 - три з половиною\nS = a · b; площа\ndog      собака'), ['cat | кіт', 'sun | сонце', 'ice-cream | морозиво', 'cow | корова', '3.5 | три з половиною', 'S = a · b | площа', 'dog | собака']);
+  assert.deepEqual(pairs('7 - 2 = 5\n1.5 + 1 = 2.5', 'typing'), ['5 | 7 - 2 = ?', '2.5 | 1.5 + 1 = ?']); assert.deepEqual(pairs('7 - 2 = 5'), ['7 - 2 | 5']);
+  assert.deepEqual(parseList('groups', 'Менші: 0,5; 0,7\nБільші: 1,5, 2,7\nЦілі: 1,2,3').content.groups.map((g) => g.words), [['0,5', '0,7'], ['1,5', '2,7'], ['1', '2', '3']]);
+  assert.deepEqual(parseList('truefalse', '5 - 3 = 2 - правда\nКит це риба - не правда.\n1.5 більше за 2 (неправда)\n+ Сніг білий').content.statements, [{ q: '5 - 3 = 2', answer: true }, { q: 'Кит це риба', answer: false }, { q: '1.5 більше за 2', answer: false }, { q: 'Сніг білий', answer: true }]);
+  // Число з Excel таким, яким його видно в таблиці.
+  assert.deepEqual([shown('1.1000000000000001'), shown('45292', 'dd.mm.yyyy'), shown('0.25', '0%'), shown('1.5', '# ?/?'), shown('12.5', '0.0 "грн"'), shown('0.5', 'h:mm'), shown('7')], ['1,1', '01.01.2024', '25%', '1 1/2', '12,5', '12:00', '7']);
 });
 test('імпорт: приклади кожного шаблону стають готовим вмістом', () => {
   for (const [type, [, , sample]] of Object.entries(IMPORTS)) { if (type === 'crossword' || type === 'wordsearch') continue; const r = parseList(type, sample); assert.ok(r.n > 0, type); cleanContent(type, r.content); }
