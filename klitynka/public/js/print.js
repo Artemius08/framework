@@ -36,6 +36,8 @@ function mazeSvg({ size: n, cells, hero, goal }) {
   return s('svg', { viewBox: `-6 -6 ${n * U + 12} ${n * U + 12}`, class: 'p-maze' }, s('rect', { width: n * U, height: n * U, fill: '#fff', stroke: '#000', 'stroke-width': 6 }), s('path', { d: walls.join(''), stroke: '#000', 'stroke-width': 6, 'stroke-linecap': 'round', fill: 'none' }), img(hero, 0), img(goal, n - 1));
 }
 const cards = (list) => h('ul', { class: 'p-cards' }, list.map((x) => h('li', null, x)));
+/** Короткі рядки у три стовпчики, згори вниз. Не columns: під час друку Safari їх не робить. */
+const thirds = (cls, n) => ({ class: cls, style: `--r:${Math.ceil(n / 3)}` });
 const two = (a, b) => h('div', { class: 'p-two' }, h('ol', null, a.map((x) => h('li', null, x))), h('ul', null, b.map((x) => h('li', null, x))));
 
 /** Білий малюнок із номерами завдань або, для ключа, вже зафарбований. */
@@ -58,7 +60,7 @@ function body(v) {
     case 'match': return [h('p', { class: 'p-task' }, $('З’єднай лініями слово та пояснення.')), two(v.items.map((x) => rich(x.prompt)), v.pool.map(rich))];
     case 'groups': return [h('p', { class: 'p-task' }, $('Випиши слова у відповідні групи.')), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, rich(x.prompt)))), h('div', { class: 'p-groups' }, v.groups.map((g) => h('div', null, h('h3', null, rich(g)))))];
     case 'paint': return [h('p', { class: 'p-task' }, $('Розв’яжи завдання. Знайди частину з таким самим номером і зафарбуй її кольором відповіді.')), h('ul', { class: 'p-paints' }, v.groups.map((g, i) => h('li', null, s('svg', { viewBox: '0 0 20 20' }, s('circle', { cx: 10, cy: 10, r: 8.5, fill: PAINTS[v.paints[i]][1], stroke: '#000', 'stroke-width': 1.2 })), h('b', null, rich(g)), ` — ${PAINTS[v.paints[i]][0]}`))),
-      h('div', { class: 'p-art' }, numbered(v)), h('ol', { class: 'p-tasks' }, v.items.map((x) => h('li', { value: x.n }, rich(x.prompt), line('short'))))];
+      h('div', { class: 'p-art' }, numbered(v)), h('ol', thirds('p-tasks', v.items.length), v.items.map((x) => h('li', { value: x.n }, rich(x.prompt), line('short'))))];
     case 'gaps': return [h('p', { class: 'p-task' }, $('Встав пропущені слова.')), h('p', { class: 'p-bank' }, v.pool.map((x) => h('span', null, rich(x)))), h('p', { class: 'p-gaps' }, v.parts.map((p) => (typeof p === 'string' ? rich(p) : line())))];
     case 'anagram': return [h('p', { class: 'p-task' }, $('Склади слово з літер.')), seq((x) => [h('div', null, rich(x.prompt)), h('div', { class: 'p-letters' }, x.letters.map((c) => h('span', null, c.toUpperCase()))), h('div', { class: 'p-letters' }, x.letters.map(() => h('span', { class: 'void' })))])];
     case 'rank': return [h('p', { class: 'p-task' }, $('Постав номери по порядку.')), seq((x) => [rich(x.prompt), h('ul', { class: 'p-ranks' }, x.steps.map((t) => h('li', null, h('i', { class: 'p-box' }), rich(t))))])];
@@ -71,7 +73,11 @@ function body(v) {
     case 'crossword': {
       const on = new Map();
       for (const x of v.items) for (let k = 0; k < x.len; k++) { const id = `${x.y + (x.down ? k : 0) + 1}/${x.x + (x.down ? 0 : k) + 1}`; on.set(id, on.get(id) || (k ? 0 : x.n)); }
-      const clues = (down) => h('div', null, h('h3', null, down ? $('По вертикалі') : $('По горизонталі')), v.items.filter((x) => x.down === down).sort((a, b) => a.n - b.n).map((x) => h('p', null, h('b', null, `${x.n}. `), rich(x.prompt))));
+      const clues = (down) => {
+        const [first, ...rest] = v.items.filter((x) => x.down === down).sort((a, b) => a.n - b.n).map((x) => h('p', null, h('b', null, `${x.n}. `), rich(x.prompt)));
+        // Заголовок іде на сторінку разом із першою підказкою.
+        return first && h('div', null, h('div', { class: 'p-keep' }, h('h3', null, down ? $('По вертикалі') : $('По горизонталі')), first), rest);
+      };
       return [h('div', { class: 'p-cross', style: `--w:${v.w}` }, [...on].map(([id, n]) => h('i', { style: `grid-area:${id}` }, n || ''))), h('div', { class: 'p-two' }, clues(false), clues(true))];
     }
     case 'wordsearch': return [h('p', { class: 'p-task' }, $('Знайди слова: вони йдуть праворуч, вниз і навскіс.')), h('div', { class: 'p-search', style: `--n:${v.size}` }, [...v.grid].map((c) => h('span', null, c.toUpperCase()))), h('p', { class: 'p-bank' }, v.items.map((x) => h('span', null, rich(x.prompt))))];
@@ -99,7 +105,7 @@ function papers(r, online, want, later = false) {
   const letter = (x, q) => { const k = isKid(type) ? -1 : (q?.options ?? []).findIndex((o) => (o.v ?? o) === x.answer); return k < 0 ? '' : `${ABC[k]}) `; };
   const answer = (x, q) => h('li', null, !['maze', 'gaps', 'wordsearch'].includes(type) && [rich(x.prompt), /[?!.:]$/.test(x.prompt) ? ' ' : ': '], h('b', null, letter(x, q), rich(x.answer)), x.why && h('span', { class: 'soft' }, '. ', rich(x.why)));
   const sheet = (v, n) => h('section', { translate: 'no', class: `paper ${isKid(type) ? 'p-kid' : ''} ${n > 1 || later === true ? 'p-next' : ''} ${later === 'flow' ? 'p-flow' : ''}` }, want.code && online && h('div', { class: 'p-code' }, qr(online), $('Те саме на екрані')), h('div', { class: 'p-top' }, h('span', null, $('Ім’я '), line()), h('span', null, $('Дата '), line('short'))), h('h2', null, r.title, n > 0 && h('span', { class: 'p-var' }, $`Варіант ${n}`)), body(v), isKid(type) && !['memory', 'puzzle'].includes(type) && praise());
-  const key = want.key && [h('h2', null, $`Відповіді: ${r.title}`), type === 'wordsearch' && foundGrid(r.view), both && h('h3', null, $`Варіант ${1}`), type === 'paint' && h('div', { class: 'p-art key' }, numbered(r.view, r.items)), h('ol', null, type === 'paint' ? r.view.items.map((q) => answer(r.items[q.i], q)) : r.items.map((x, i) => answer(x, r.view.items?.find((q) => q.i === i)))), both && h('h3', null, $`Варіант ${2}`), both && h('ol', null, r.second.items.map((q) => answer(r.items[q.i], q)))].filter(Boolean);
+  const key = want.key && [h('h2', null, $`Відповіді: ${r.title}`), type === 'wordsearch' && foundGrid(r.view), both && h('h3', null, $`Варіант ${1}`), type === 'paint' && h('div', { class: 'p-art key' }, numbered(r.view, r.items)), h('ol', ['gaps', 'wordsearch'].includes(type) ? thirds('p-brief', r.items.length) : null, type === 'paint' ? r.view.items.map((q) => Object.assign(answer(r.items[q.i], q), { value: q.n })) : r.items.map((x, i) => answer(x, r.view.items?.find((q) => q.i === i)))), both && h('h3', null, $`Варіант ${2}`), both && h('ol', type === 'gaps' ? thirds('p-brief', r.second.items.length) : null, r.second.items.map((q) => answer(r.items[q.i], q)))].filter(Boolean);
   return { sheets: both ? [sheet(r.view, 1), sheet(r.second, 2)] : [sheet(r.view, 0)], key };
 }
 /** Вправи, для яких відповіді не потрібні: їх видно з самого аркуша. */

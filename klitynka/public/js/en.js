@@ -815,6 +815,7 @@ export default {
   "Закрити": "Close",
   "Закрити доступ за посиланням": "Turn off access by link",
   "Закрити доступ?": "Turn off access?",
+  "Замість тексту можна поставити фото: натисніть на камеру біля поля.": "You can use a photo instead of text: press the camera next to a field.",
   "Повернутися до гри": "Return to the game",
   "Посилання, яке ви вже надіслали, перестане працювати. Якщо відкриєте доступ знову, адреса буде інша. Результати учнів залишаться.": "The link you have already sent will stop working. If you turn access on again, the address will be different. Students’ results will stay.",
   "Закрити доступ": "Turn off access",

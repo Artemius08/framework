@@ -135,7 +135,7 @@ label.f,div.f{display:grid;gap:6px;font-weight:550;font-size:.94rem}
 label.f small{font-weight:400;color:var(--soft)}
 input:not([type=radio],[type=checkbox]),select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1.5px solid #8fa5c8;border-radius:10px;background:#fff;font-weight:400}
 textarea{min-height:110px;resize:vertical;line-height:1.5}
-input[type=radio],input[type=checkbox]{width:20px;height:20px;accent-color:var(--pen);margin:0;flex:none}
+input[type=radio],input[type=checkbox]{width:20px;height:20px;accent-color:var(--pen);margin:0;flex:none}@media(pointer:coarse){.extras summary{padding:10px 0;margin:-4px 0}.maker :is(input[type=radio],input[type=checkbox]){width:26px;height:26px}.eq .o.o{grid-template-columns:26px minmax(0,1fr) auto}.back{position:relative}.back::after{content:'';position:absolute;inset:-11px -14px}}
 .check{display:flex;gap:10px;align-items:flex-start}
 .roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .roles label{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #8fa5c8;border-radius:6px;cursor:pointer;font-weight:550}
@@ -453,6 +453,8 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
   .sheet{padding:18px}
   .kpis{grid-template-columns:1fr 1fr}.kpis>div{padding:14px 16px}
   .epair{grid-template-columns:minmax(0,1fr) auto}.epair>.pf:first-child{grid-column:1/-1}
+  /* Слово коротке, тож стрілки стоять біля нього, а довгому поясненню лишається вся ширина. */
+  .epair.two>.pf:first-child{grid-column:1}.epair.two>.minis{grid-area:1/2}.epair.two>:nth-child(2){grid-area:2/1/auto/-1}
   .epair{padding-bottom:12px;border-bottom:1px solid var(--cell)}
   .letters button,.letters span{width:40px;height:44px}
 }
@@ -775,8 +777,8 @@ input{text-overflow:ellipsis}
 /* Спільна бібліотека: чотири списки мають місце для своїх назв */
 @media(min-width:701px){.cat-top.many select{flex:1 1 150px;max-width:240px}.cat-top.many select:last-child{flex:1 0 200px}.cat-top.many input{flex:1 1 220px}}
 /* Найменші телефони (320 px): кроки редактора, рівні складності й назва вправи не стискаються */
-@media(max-width:374px){.tabs button{font-size:.76rem;padding-inline:2px;letter-spacing:-.01em}.levelbox .seg{flex-wrap:wrap}.levelbox .seg button{flex:1 1 auto}.lib .head{gap:6px}.lib .head .btn.main{font-size:.86rem;padding-inline:11px}.lib .head h1{font-size:.92rem}}
-@media(max-width:349px){.lib .head .btn.main{white-space:normal!important;width:88px;line-height:1.15;padding-block:4px}}
+@media(max-width:374px){.tabs button{font-size:.76rem;padding-inline:2px;letter-spacing:-.01em}.levelbox .seg button{flex:1 1 auto;padding-inline:4px;font-size:.84rem}.lib .head{gap:6px}.lib .head .btn.main{font-size:.86rem;padding-inline:11px}.lib .head h1{font-size:.92rem}}
+@media(max-width:349px){.levelbox .seg{flex-wrap:wrap}.lib .head .btn.main{white-space:normal!important;width:88px;line-height:1.15;padding-block:4px}}
 /* Шаблони */
 .tpl-top{margin-bottom:18px}.tpls{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(228px,1fr));gap:18px}
 .tpls li{display:grid;grid-template-rows:1fr auto;background:#fff;border-radius:20px;box-shadow:0 1px 2px #14204a1f,0 10px 24px -16px #14204a59;overflow:hidden;transition:transform .18s,box-shadow .18s}.tpls li:hover{transform:translateY(-3px);box-shadow:0 2px 4px #14204a1f,0 20px 34px -18px #14204a80}

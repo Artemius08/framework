@@ -71,7 +71,9 @@ export function crossword(view, { send, results, after, hint }) {
       onclick: () => { if (c.words.length > 1 && c.was) select(c.words.find(([q]) => q !== cur)[0]); c.was = true; }, onblur: () => { c.was = false; },
       oninput: (e) => {
         e.stopPropagation();
-        c.input.value = [...c.input.value].filter((t) => /[\p{L}\d]/u.test(t)).slice(-1).join('').toUpperCase();
+        // Safari після дотику знімає виділення, і нова літера стає перед старою: беремо саме ту, яку щойно набрали.
+        const last = (text) => [...(text ?? '')].filter((t) => /[\p{L}\d]/u.test(t)).slice(-1).join('');
+        c.input.value = (last(e.data) || last(c.input.value)).toUpperCase();
         const k = mine(), any = c.input.value;
         // Відгадана літера не змінюється, але слово можна писати поспіль, не перестрибуючи її.
         if (c.lock) c.input.value = c.lock;
@@ -99,6 +101,8 @@ export function crossword(view, { send, results, after, hint }) {
     busy = true;
     const x = cur, r = await send(x.i, typed(x));
     busy = false;
+    // Після запиту кнопка сама вмикається: повертаємо їй правильний стан, бо наступне слово ще порожнє.
+    setTimeout(draw, 0);
     if (!r) return;
     settle(x); after(r);
     cur = items.find((q) => !results.has(q.i)) ?? x; draw();
@@ -115,8 +119,6 @@ export function crossword(view, { send, results, after, hint }) {
     check.disabled = results.has(cur.i) || typed(cur).length < cur.len;
   };
   draw();
-  // Після запиту кнопка сама вмикається: повертаємо їй правильний стан.
-  check.addEventListener('click', () => setTimeout(draw, 0));
   return h('div', { class: 'crossbox' }, h('div', null, clue, h('div', { class: 'crossfit' }, grid), h('div', { class: 'row' }, check, hint && results.size < items.length && hint(() => cur))), clues);
 }
 
