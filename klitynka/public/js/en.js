@@ -2379,6 +2379,7 @@ export default {
   "Учитель має код із шести символів. Введи його, і завдання класу з’являться тут.": "Your teacher has a six-character code. Enter it and your class’s tasks will appear here.",
   "Учитель матиме до {0} власних вправ і {1} клас. Готові вправи не рахуються, а вже створене не зникає. Повний тариф вмикаєте ви в списку користувачів: оплати на сайті ще немає.": "A teacher gets up to {0} exercises of their own and {1} class. Ready-made exercises do not count, and nothing already created disappears. You turn on the full plan in the user list: the site does not take payments yet.",
   "Учитель побачить його повністю, інші учні в таблиці результатів — скорочено: Софія Б.": "Your teacher sees the full name; other students see a short one in the results table: Sofia B.",
+  "Учитель прибрав це завдання. Поверніться до списку": "The teacher has removed this task. Go back to the list",
   "Учитель створює вправи й задає їх класу, учні проходять, оцінки та аналіз з’являються одразу.": "Teachers make exercises and assign them to a class, students complete them, and grades and analysis appear at once.",
   "Учителю видно, кому потрібна допомога": "Teachers can see who needs help",
   "Учителям": "For teachers",

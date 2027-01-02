@@ -154,7 +154,7 @@ export function player(view, { check, finish, hint = null, left = null, fresh = 
       if (r.correct && look.fx !== 'none') burst(body);
       return r;
     } catch (e) {
-      if (e.status === 409) { toast($('Час вийшов')); end(); } else toast(e.message);
+      if (e.status === 409) { toast(left === null ? e.message : $('Час вийшов')); end(); } else toast(e.status === 404 ? $('Учитель прибрав це завдання. Поверніться до списку') : e.message);
       return null;
     }
   };
