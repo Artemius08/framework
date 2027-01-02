@@ -1,5 +1,5 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows, folded } from './ui.js';
 import { whatsNew } from './whatsnew.js';
 import { startPage } from './start.js';
 import { draftOf, draftBar, rowsOf } from './draft.js';
@@ -48,6 +48,11 @@ export async function overview(q, user) {
   if (live) page.querySelector('.head').after(h('div', { class: 'live-now' }, picture('🎮', '', ''), h('p', null, $`Гра з класом «${live.title}» ще триває`), link($('Повернутися до гри'), `/live/${live.code}`, 'btn main')));
   return page;
 }
+/** Кому потрібна увага. У вчителя з вісьмома класами тут десятки імен, тож спершу показуємо перших. */
+function troubled(list) {
+  const f = folded(h('ul', { class: 'list flagged' }), list.map((s) => h('li', null, h('div', null, link(s.name, `/students/${s.id}`, 't'), h('div', { class: 'small soft' }, s.class)), h('div', { class: 'row' }, s.reasons.map(reason)))));
+  return [f.into, f.more];
+}
 async function desk(q, user) {
   const cls = q.get('class') ?? '', days = q.get('days') ?? '30';
   const [r, given] = await Promise.all([get(`/overview?class=${encodeURIComponent(cls)}&days=${encodeURIComponent(days)}`), get('/assignments')]);
@@ -73,7 +78,7 @@ async function desk(q, user) {
         h('section', { class: 'sheet' }, h('h2', null, $('Рівні досягнень')), h('p', { class: 'soft small' }, $('Скільки робіт на кожному рівні, за найкращою спробою')), levelBars(r.levels))),
       h('div', { class: 'two' },
         h('section', { class: 'sheet' }, h('h2', null, $('Кому потрібна увага')), h('p', { class: 'soft small' }, $`Середня нижча за ${{ 12: fmt(5.5), 5: fmt(2.3) }[scale()] ?? '46%'}, два й більше пропусків або помітне зниження оцінок`), r.attention.length
-          ? h('ul', { class: 'list flagged' }, r.attention.map((s) => h('li', null, h('div', null, link(s.name, `/students/${s.id}`, 't'), h('div', { class: 'small soft' }, s.class)), h('div', { class: 'row' }, s.reasons.map(reason)))))
+          ? troubled(r.attention)
           : h('p', { class: 'soft' }, $('Усі учні встигають.'))),
         h('section', { class: 'sheet' }, h('h2', null, $('Найважчі запитання')), h('p', { class: 'soft small' }, $('Менше ніж 60% правильних відповідей з першої спроби')), r.hardest.length
           ? [itemList(r.hardest, true), r.collect.hardest && collect('hardest')] : h('p', { class: 'soft' }, $('Таких запитань немає.')))),

@@ -626,7 +626,7 @@ body:has(#main .stage):not(:has(.maker)) #toast{bottom:20px}
 @media(max-width:1360px){.page.mine.lib.lib>.head>.row>.btn.lg{display:none}}
 /* Вужчий екран: від посилання «назад» лишається стрілка, щоб назва вправи не ламалася посеред слова. */
 @media(max-width:1240px){.page.mine.mine:has(.stage)>.back{font-size:0;gap:0;padding:0 16px 0 20px}}
-@media(max-width:700px){.page.mine.mine:has(.stage)>.head .more .btn.btn.btn{display:flex}.page.mine>.head .more summary{padding-inline:12px}.page.mine.mine:has(.stage)>.head>.row{gap:4px;width:auto}.page.mine .pop{right:-60px}}
+@media(max-width:700px){.page.mine>.head .more summary{padding-inline:12px}.page.mine.mine:has(.stage)>.head>.row{gap:4px;width:auto}}
 /* П’ять варіантів малюкові: три зверху, два посередині під ними, а не один самотній. */
 .kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many)){grid-template-columns:repeat(6,minmax(0,74px))}.kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many))>*{grid-column:span 2}.kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many))>:nth-child(4){grid-column:2/span 2}
 @media(max-width:640px){.kid.airy .opts:has(>:nth-child(5):last-child):not(:has(.many)){gap:12px}}

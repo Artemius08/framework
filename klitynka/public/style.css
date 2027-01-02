@@ -389,7 +389,7 @@ details summary{cursor:pointer;color:var(--pen);font-size:.9rem;margin-top:12px}
 .under .row{margin-top:auto;padding-top:8px;flex-wrap:nowrap}
 .under .btn{padding-inline:14px}.wide{width:100%}
 .more{position:relative}.more summary{list-style:none;margin:0;font-size:1rem}.more summary::-webkit-details-marker{display:none}
-.pop{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border-radius:10px;box-shadow:0 10px 34px #16224f45;padding:6px;display:grid;z-index:5;width:220px}
+.pop{position:absolute;right:0;top:calc(100% + 4px);scroll-margin:12px 0 86px;background:#fff;border-radius:10px;box-shadow:0 10px 34px #16224f45;padding:6px;display:grid;z-index:5;width:220px}
 .pop .btn{justify-content:flex-start}
 .done-all{display:flex;gap:18px;align-items:center;background:#fff;border-radius:20px;padding:20px 24px}.done-all .pic{width:56px;height:56px}
 .jar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;background:var(--sun);border-radius:20px;padding:20px 28px;margin-bottom:20px;font-size:1.1rem}
@@ -499,6 +499,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 .list.tight>li{padding:8px 0}
 .bigmark.long{font-size:4.2rem}
 .more .btn{text-align:left;justify-content:flex-start}
+.menu-sheet{width:100%;max-width:760px;margin:auto auto 0;border-radius:22px 22px 0 0;padding:16px 14px calc(12px + env(safe-area-inset-bottom));max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;animation:sheet-up .2s ease-out}.menu-sheet p{margin:0 14px 6px;color:var(--soft);font-size:.92rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.menu-sheet>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.menu-sheet .btn{justify-content:flex-start;text-align:left;width:100%;min-height:42px;padding-block:8px}@keyframes sheet-up{from{translate:0 48px;opacity:0}}@media(prefers-reduced-motion:reduce){.menu-sheet{animation:none}}
 /* Шапка: на телефоні й планшеті все має вміщатися обома мовами */
 .logo{flex:none}
 @media(max-width:700px){.student .bar{gap:8px;padding:8px 8px 8px 14px}.student .who{gap:2px}}

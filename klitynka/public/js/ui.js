@@ -157,9 +157,19 @@ export function notebook(a, { href: to, note, actions } = {}) {
   return h('article', { class: 'nb', style: `--cov:${color}` }, art,
     h('div', { class: 'under' }, h('h3', null, to ? link(a.title, to) : a.title), h('p', { class: 'small soft' }, h('i', { class: 'dot' }), `${name}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`), note, actions && h('div', { class: 'row' }, actions)));
 }
+const phone = matchMedia('(max-width:700px),(max-height:500px)');
 /** Меню «Ще» для другорядних дій. */
 export const more = (label, ...items) => {
-  const d = h('details', { class: 'more', onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; } }, h('summary', { class: 'btn quiet', 'aria-label': `${$('Ще')}. ${label}` }, $('Ще')), h('div', { class: 'pop' }, items));
+  // На телефоні меню виїжджає знизу екрана: у полиці, яку гортають убік, його обрізало б.
+  const sheet = () => {
+    const list = h('div', null, ...pop.childNodes), up = h('dialog', { class: 'menu-sheet', 'aria-label': label, onclose: () => { pop.append(...list.childNodes); up.remove(); } }, h('p', null, label), list);
+    // Закриваємо ще до самої дії: вона може відкрити власне вікно. Дотик повз меню теж його закриває.
+    up.addEventListener('click', () => up.close(), true); document.body.append(up); up.showModal();
+  };
+  // На широкому екрані кнопка буває біля самого краю: тоді меню зсувається так, щоб його було видно цілком.
+  const place = () => { if (!d.open) return; pop.style.translate = ''; const b = pop.getBoundingClientRect(), W = document.documentElement.clientWidth; if (b.left < 8 || b.right > W - 8) pop.style.translate = `${Math.round(b.left < 8 ? 8 - b.left : W - 8 - b.right)}px`; pop.scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  const pop = h('div', { class: 'pop' }, items), sum = h('summary', { class: 'btn quiet', 'aria-label': `${$('Ще')}. ${label}`, onclick: (e) => { if (phone.matches) { e.preventDefault(); sheet(); } } }, $('Ще'));
+  const d = h('details', { class: 'more', ontoggle: place, onfocusout: (e) => { if (!d.contains(e.relatedTarget)) d.open = false; }, onkeydown: (e) => { if (e.key === 'Escape' && d.open) { d.open = false; sum.focus(); } } }, sum, pop);
   return d;
 };
 
