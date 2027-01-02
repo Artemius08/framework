@@ -6,7 +6,8 @@
 @property --vw{syntax:"<length>";inherits:true;initial-value:0px}@property --vh{syntax:"<length>";inherits:true;initial-value:0px}@property --svh{syntax:"<length>";inherits:true;initial-value:0px}@property --dvh{syntax:"<length>";inherits:true;initial-value:0px}
 :root{--vw:1vw;--vh:1vh;--svh:1vh;--dvh:1vh}@supports(height:1svh){:root{--svh:1svh;--dvh:1dvh}}
 :root{
-  color-scheme:light;
+  /* «Темна тема для всіх сайтів» у браузері робила білі картки чорними, і на них зникали тіні та контури із завдань. */
+  color-scheme:light;color-scheme:only light;
   --ink:#14204a;--soft:#53618a;--pen:#2447d8;--pen-dark:#1a35aa;--pen-tint:#e6ecfd;
   --desk:#f4f7fc;--paper:#fff;--cell:#dbe6f4;--line:#cfdbec;
   --red:#cf2338;--red-tint:#fdeaec;--ok:#17734a;--ok-tint:#e2f4ea;--marker:#ffe36e;--sun:#ffd84a;--deep:#1b2f9e;
@@ -864,3 +865,6 @@ input{text-overflow:ellipsis}
 /* Ноутбук зі збільшенням 300% і дуже низькі екрани: смуги внизу забрали б половину видимого, тож меню стоїть угорі, а кнопки збереження їдуть разом зі сторінкою. */
 @media(max-height:290px) and (max-width:700px){.bar{flex-wrap:wrap}.bar nav{position:static;order:9;flex:1 1 100%;border:0;background:none;padding:0}body:has(.bar nav a){padding-bottom:0}.sticky.sticky{position:static;padding-bottom:14px}}
 @media(max-height:290px) and (max-width:999.9px){:is(.student,.teacher) .bar{flex-wrap:wrap}:is(.student,.teacher) .bar nav{position:static;order:9;flex:1 1 100%;border:0;background:none;padding:0}body:is(.student,.teacher){padding-bottom:0}.teacher .sticky.sticky{position:static;padding-bottom:14px}}
+/* Перехід клавішею Tab: поле не ховається під нижнім меню й смугою «Зберегти». */
+@media(min-height:291px){html:has(.sticky){scroll-padding-bottom:96px}}
+@media(min-height:291px) and (max-width:999.9px){html:has(.bar nav a){scroll-padding-bottom:84px}html:has(.teacher .sticky){scroll-padding-bottom:172px}}
