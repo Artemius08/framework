@@ -1,6 +1,6 @@
 // «Скласти контрольну»: одна вікторина із запитань кількох вправ учителя.
 import { $ } from './i18n.js';
-import { h, get, post, modal, typeName, go, toast, pl, field } from './ui.js';
+import { h, get, post, modal, typeName, go, toast, pl, plain, field } from './ui.js';
 import { questionsOf, draw } from './convert.js';
 
 const FROM = new Set(['quiz', 'truefalse', 'wheel', 'match', 'twins', 'flash', 'groups', 'paint', 'gaps', 'typing', 'anagram', 'guess', 'crossword']);
@@ -11,11 +11,11 @@ export function examDialog(list, chosen = [], folder = null) {
   const on = new Set(chosen), rest = list.filter((a) => FROM.has(a.type)).sort((a, b) => on.has(b.id) - on.has(a.id));
   const rows = rest.map((a) => {
     const box = h('input', { type: 'checkbox', checked: on.has(a.id), onchange: () => count() });
-    return { a, box, text: `${a.title} ${a.subject} ${typeName(a.type)}`.toLowerCase(), el: h('label', { class: 'check' }, box, h('span', null, a.title, h('small', { class: 'soft' }, ` ${a.subject}, ${typeName(a.type).toLowerCase()}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`))) };
+    return { a, box, text: plain(`${a.title} ${a.subject} ${typeName(a.type)}`), el: h('label', { class: 'check' }, box, h('span', null, a.title, h('small', { class: 'soft' }, ` ${a.subject}, ${typeName(a.type).toLowerCase()}, ${pl(a.items, $('пункт'), $('пункти'), $('пунктів'))}`))) };
   });
   const title = h('input', { value: $('Контрольна робота'), maxlength: 120, required: true });
   const size = h('select', null, [10, 12, 15, 20, 24, 30].map((n) => h('option', { value: n, selected: n === 12 }, pl(n, $('запитання'), $('запитання'), $('запитань')))), h('option', { value: MOST }, $('Усі запитання')));
-  const search = h('input', { type: 'search', placeholder: $('Пошук'), 'aria-label': $('Пошук вправ'), oninput: () => { const q = search.value.trim().toLowerCase(); for (const r of rows) r.el.hidden = !!q && !r.text.includes(q); } });
+  const search = h('input', { type: 'search', placeholder: $('Пошук'), 'aria-label': $('Пошук вправ'), oninput: () => { const q = plain(search.value).trim(); for (const r of rows) r.el.hidden = !!q && !r.text.includes(q); } });
   const sum = h('p', { class: 'small soft', role: 'status' }), picked = () => rows.filter((r) => r.box.checked).map((r) => r.a);
   const count = () => { const p = picked(); sum.textContent = p.length ? $`Обрано: ${pl(p.length, $('вправа'), $('вправи'), $('вправ'))}. Запитання візьмемо порівну з кожної.` : $('Позначте вправи, з яких узяти запитання.'); };
   count();

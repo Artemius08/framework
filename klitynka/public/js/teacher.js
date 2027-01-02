@@ -1,5 +1,5 @@
 import { $, lang, LANGS, locale } from './i18n.js';
-import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows, folded, serverNow } from './ui.js';
+import { h, link, btn, get, post, api, field, modal, ask, toast, go, refresh, setGuard, head, vacant, mark, gradeText, pl, plain, fmt, day, dateTime, clock, typeName, TYPES, KID_TYPES, isKid, stars, picture, rich, more, SKILLS, skillOf, starsOf, kindOf, cell, s, saveCsv, lazy, rows, folded, serverNow } from './ui.js';
 import { whatsNew } from './whatsnew.js';
 import { startPage } from './start.js';
 import { draftOf, draftBar, rowsOf } from './draft.js';
@@ -156,7 +156,7 @@ function pickPicture(onpick, store, only) {
   const mine = h('div', { class: 'picker mine' }), grid = h('div', { class: 'picker' }), search = h('input', { type: 'search', placeholder: only ? $('Знайти: кіт, яблуко…') : $('Знайти: кіт, яблуко, А, 5…'), 'aria-label': $('Пошук картинки'), oninput: () => draw() });
   const one = (p, n) => h('button', { type: 'button', title: n, onclick: () => { onpick(p); d.close(); } }, picture(p));
   const draw = () => {
-    const q = search.value.trim().toLowerCase(), fits = (n) => n.toLowerCase().includes(q), found = (only ?? Object.keys(PICS)).filter((p) => fits(PICS[p]) || fits(PICS_EN[p] ?? '')).map((p) => [p, nameOf(p)]);
+    const q = plain(search.value).trim(), fits = (n) => plain(n).includes(q), found = (only ?? Object.keys(PICS)).filter((p) => fits(PICS[p]) || fits(PICS_EN[p] ?? '')).map((p) => [p, nameOf(p)]);
     const own = only ? [] : store.files.filter((f) => f.kind === 'pic' && fits(f.name));
     tabs.replaceChildren(...Object.entries(KINDS).map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(kind === k), onclick: () => { kind = k; draw(); (k === 'own' ? words : tabs.children[Object.keys(KINDS).indexOf(k)]).focus(); } }, n)));
     search.hidden = kind !== 'pic'; words.parentElement.hidden = kind !== 'own'; adder.hidden = !!only || kind !== 'pic'; mine.hidden = !own.length || kind !== 'pic';
@@ -770,7 +770,7 @@ function assignmentList(list) {
   let most = PAGE;
   const STATES = [['', $('Усі')], ['now', $('Тривають')], ['over', $('Завершені')]], seg = h('div', { class: 'seg', role: 'group', 'aria-label': $('Стан завдання') });
   const draw = () => {
-    const q = sift.q.trim().toLowerCase(), near = list.filter((a) => (!sift.cls || a.class_name === sift.cls) && (!q || `${a.title} ${a.subject ?? ''} ${typeName(a.type)}`.toLowerCase().includes(q))), found = near.filter((a) => !sift.state || over(a) === (sift.state === 'over'));
+    const q = plain(sift.q).trim(), near = list.filter((a) => (!sift.cls || a.class_name === sift.cls) && (!q || plain(`${a.title} ${a.subject ?? ''} ${typeName(a.type)}`).includes(q))), found = near.filter((a) => !sift.state || over(a) === (sift.state === 'over'));
     seg.replaceChildren(...STATES.map(([k, n]) => h('button', { type: 'button', 'aria-pressed': String(sift.state === k), onclick: (e) => { sift.state = k; most = PAGE; draw(); seg.children[STATES.findIndex(([x]) => x === k)].focus(); } }, n, ' ', h('span', { class: 'num' }, String(near.filter((a) => !k || over(a) === (k === 'over')).length)))));
     out.replaceChildren(found.length ? h('div', { class: 'sheet' }, h('ul', { class: 'list pictured' }, found.slice(0, most).map(row)), found.length > most && h('p', { class: 'more' }, btn($`Показати ще ${Math.min(PAGE, found.length - most)}`, () => { most += PAGE; draw(); })))
       : h('div', { class: 'empty' }, h('h2', null, $('Нічого не знайдено')), btn($('Показати всі завдання'), () => { Object.assign(sift, { cls: '', state: '', q: '' }); search.value = ''; pick.value = ''; draw(); }, 'main')));

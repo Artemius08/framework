@@ -6,6 +6,9 @@ import { dirname } from 'node:path';
 export const payPast = (raw) => raw.exec(`UPDATE users SET coins = COALESCE((SELECT SUM(b) FROM (SELECT MAX(score) * 5 + 10 b FROM attempts
   WHERE user_id = users.id AND score > 0 GROUP BY assignment_id)), 0) WHERE role = 'student'`);
 
+/** Для пошуку: великі літери, вигляд апострофа, ґ і ё значення не мають. Те саме робить plain у public/js/ui.js. */
+export const fold = (v) => String(v ?? '').normalize('NFC').toLowerCase().replace(/[’'ʼ‘`´′]/g, '').replace(/ґ/g, 'г').replace(/ё/g, 'е');
+
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
@@ -135,8 +138,8 @@ export function openDb(file) {
   // board — учні, які проходять вправу за посиланням, бачать таблицю результатів.
   for (const name of ['lib', 'vetted', 'banned', 'board']) add('activities', name, 'INTEGER NOT NULL DEFAULT 0');
   add('activities', 'lang', "TEXT NOT NULL DEFAULT 'uk'");
-  // LIKE у SQLite не знає великих і малих кириличних літер.
-  raw.function('fold', { deterministic: true }, (v) => String(v).toLowerCase());
+  // LIKE у SQLite не знає великих і малих кириличних літер, а апостроф пишуть по-різному.
+  raw.function('fold', { deterministic: true }, fold);
   if (add('users', 'coins', 'INTEGER NOT NULL DEFAULT 0')) payPast(raw);
   raw.exec('CREATE UNIQUE INDEX IF NOT EXISTS i_share ON activities(share); CREATE UNIQUE INDEX IF NOT EXISTS i_code ON folders(code); CREATE INDEX IF NOT EXISTS i_kit ON runs(kit, visit) WHERE kit IS NOT NULL; CREATE INDEX IF NOT EXISTS i_published ON activities(published) WHERE published IS NOT NULL');
   const cache = new Map();

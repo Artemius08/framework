@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { hashPassword, checkPassword, newToken, tokenHash, randomCode, readCode, isWeak, DEMO_PASS } from './auth.js';
 import { keepFree } from './space.js';
+import { fold } from './db.js';
 import { BadInput, cleanContent, cleanText, isType, itemsOf, viewOf, isCorrect, isKid, coverPic, judge, hintFor, onlyItems, partOf, shuffle, seeded, KID_TYPES } from './content.js';
 import { BGS, GAMES, cleanLook, suit, isMine, canOrder } from '../public/js/looks.js';
 import { cleanHero, priceOf, reward } from '../public/js/heroes.js';
@@ -381,11 +382,11 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'GET', '/api/shared', (ctx) => {
     const q = (k) => String(ctx.query.get(k) ?? '').trim().slice(0, 100), where = [`a.published IS NOT NULL AND u.blocked = 0 AND ${VISIBLE} AND NOT EXISTS (SELECT 1 FROM reports WHERE activity_id = a.id AND user_id = ?)`], args = [ctx.user.id];
     const and = (sql, ...v) => { where.push(sql); args.push(...v); };
-    for (const w of q('q').toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6)) and("fold(a.title || ' ' || a.subject || ' ' || u.name) LIKE ? ESCAPE '\\'", `%${w.replace(/[\\%_]/g, '\\$&')}%`);
+    for (const w of fold(q('q')).split(/\s+/).filter(Boolean).slice(0, 6)) and("fold(a.title || ' ' || a.subject || ' ' || u.name) LIKE ? ESCAPE '\\'", `%${w.replace(/[\\%_]/g, '\\$&')}%`);
     if (isType(q('type'))) and('a.type = ?', q('type'));
     if (['kid', 'school'].includes(q('who'))) and(`a.type ${q('who') === 'kid' ? '' : 'NOT '}IN (${KIDS})`);
     if (isLang(q('lang'))) and('a.lang = ?', q('lang'));
-    if (q('subject')) and('fold(a.subject) = ?', q('subject').toLowerCase());
+    if (q('subject')) and('fold(a.subject) = ?', fold(q('subject')));
     const from = `FROM activities a JOIN users u ON u.id = a.teacher_id WHERE ${where.join(' AND ')}`, total = db.get(`SELECT COUNT(*) n ${from}`, ...args).n, pages = Math.max(1, Math.ceil(total / PAGE));
     const page = Math.min(pages, Math.max(1, Math.floor(Number(q('page'))) || 1));
     const rows = db.all(`SELECT a.id, a.title, a.subject, a.type, a.content, a.look, a.variants, a.taken, a.lang, a.teacher_id, u.name author ${from} ORDER BY ${SORTS[q('sort')] ?? SORTS.popular} LIMIT ${PAGE} OFFSET ?`, ...args, (page - 1) * PAGE)

@@ -1,7 +1,7 @@
 // Сторінки про сам сайт: тарифи, довідка, приватність, умови. Тексти «Приватність» та «Умови» описують, як сайт працює насправді;
 // змінюєте роботу з даними — змініть і їх.
 import { $, lang } from './i18n.js';
-import { h, link, btn, get, post, toast, refresh, picture, day } from './ui.js';
+import { h, link, btn, get, post, toast, refresh, picture, plain, day } from './ui.js';
 import { foot } from './foot.js';
 
 /** Дата останньої зміни «Приватності» й «Умов». */
@@ -82,12 +82,12 @@ const HELP = () => [
 export async function help(user) {
   const a = await get('/about'), out = h('div', { class: 'faq' }), none = h('p', { class: 'sheet', hidden: true, role: 'status' }, $('Нічого не знайшлося. Спробуйте інше слово.'));
   const groups = HELP().map(([name, icon, items]) => {
-    const rows = items.map(([q, t]) => ({ el: h('details', { name: 'faq' }, h('summary', null, q), h('p', null, t)), text: `${q} ${t}`.toLowerCase() }));
+    const rows = items.map(([q, t]) => ({ el: h('details', { name: 'faq' }, h('summary', null, q), h('p', null, t)), text: plain(`${q} ${t}`) }));
     const el = h('section', { class: 'sheet' }, h('h2', null, picture(icon, '', ''), name), rows.map((r) => r.el)); out.append(el);
     return { el, rows };
   });
   const q = h('input', { type: 'search', placeholder: $('Наприклад: пароль'), 'aria-label': $('Пошук у довідці'), oninput: () => {
-    const want = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean); let left = 0;
+    const want = plain(q.value).trim().split(/\s+/).filter(Boolean); let left = 0;
     for (const g of groups) { let n = 0; for (const r of g.rows) { const on = want.every((w) => r.text.includes(w)); r.el.hidden = !on; if (on) n++; if (!want.length) r.el.open = false; } g.el.hidden = !n; left += n; }
     none.hidden = left > 0; if (left === 1) groups.flatMap((g) => g.rows).find((r) => !r.el.hidden).el.open = true;
   } });

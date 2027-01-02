@@ -1,6 +1,6 @@
 // Каталог завдань: категорія, вид вправи й пошук. Спільний для вчителя й учня.
 import { $, locale } from './i18n.js';
-import { h, s, btn, notebook, picture, categoryOf, typeName, isKid, pl, here, href, go } from './ui.js';
+import { h, s, btn, notebook, picture, categoryOf, typeName, isKid, pl, plain, here, href, go } from './ui.js';
 import { gradesIn } from './shelves.js';
 
 export { gradesIn };
@@ -11,7 +11,6 @@ const kept = new Map();
 let unfolded = false, last = null;
 
 /** Пошук за основами слів: «квадратне рівняння» знаходить «Квадратні рівняння», а порядок слів не важливий. */
-const plain = (t) => t.toLowerCase().replace(/[’'ʼ`]/g, '').replace(/ґ/g, 'г').replace(/ё/g, 'е');
 export const finder = (q) => { const roots = (plain(q).match(/[\p{L}\d]+/gu) ?? []).map((w) => (w.length > 4 ? w.slice(0, Math.max(4, w.length - 2)) : w)); return (text) => { const words = plain(text).match(/[\p{L}\d]+/gu) ?? []; return roots.every((x) => words.some((w) => (/^\d+$/.test(x) ? w === x : w.startsWith(x)))); }; };
 
 const CLEAR = { who: '', cat: '', type: '', q: '', grade: 0 };

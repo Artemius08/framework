@@ -78,11 +78,11 @@ export function saveCsv(name, rows) {
 const shut = () => navigator.standalone === true || (navigator.maxTouchPoints > 1 && /AppleWebKit\//.test(navigator.userAgent) && !/Safari\//.test(navigator.userAgent));
 export function saveFile(file, again) {
   // Safari спершу питає, чи завантажити, і лише тоді читає файл: посилання має дочекатися відповіді.
-  const plain = () => { const url = URL.createObjectURL(file); h('a', { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 300_000); };
+  const save = () => { const url = URL.createObjectURL(file); h('a', { href: url, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(url), 300_000); };
   if (shut() && navigator.canShare?.({ files: [file] })) navigator.share({ files: [file] }).catch((e) => {
     // Доки файл вантажився, дозвіл від натискання минув: просимо натиснути ще раз.
-    if (e.name === 'NotAllowedError' && !again) toast($('Файл готовий'), { label: $('Зберегти'), fn: async () => saveFile(file, true) }); else if (e.name !== 'AbortError') plain();
-  }); else plain();
+    if (e.name === 'NotAllowedError' && !again) toast($('Файл готовий'), { label: $('Зберегти'), fn: async () => saveFile(file, true) }); else if (e.name !== 'AbortError') save();
+  }); else save();
 }
 /** Те саме для файлу із сервера: onclick посилання з download. */
 export const fetched = async (e) => {
@@ -123,6 +123,8 @@ const SECRET = /^\/(p|r|gp|reset)(?=\/|\?|$)|^\/login\?/;
 export const href = (p) => (SECRET.test(p) ? `/#${p}` : p);
 export const link = (label, to, cls = '') => h('a', { class: cls, href: href(to) }, label);
 
+/** Для пошуку: великі літери, вигляд апострофа, ґ і ё значення не мають. */
+export const plain = (t) => String(t ?? '').normalize('NFC').toLowerCase().replace(/[’'ʼ‘`´′]/g, '').replace(/ґ/g, 'г').replace(/ё/g, 'е');
 export const pl = (n, one, few, many) => {
   if (lang() === 'en') return `${n} ${n === 1 ? one : many}`;
   const a = n % 10, b = n % 100;

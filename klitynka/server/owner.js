@@ -5,6 +5,7 @@ import { dropUser, newReset, setting, isPro, FREE } from './account.js';
 import { cleanText } from './content.js';
 import { isBackup } from './backup.js';
 import { keepFree } from './space.js';
+import { fold } from './db.js';
 import { viewOf, itemsOf, isKid } from './content.js';
 import { cleanLook } from '../public/js/looks.js';
 
@@ -45,7 +46,7 @@ export function mountOwner({ on, db, fail, free, backups, base, mail, voice, pro
 
   /** Учнів показуємо лише за точним логіном: власнику не потрібен перелік дітей. */
   owner('GET', '/api/owner/users', (ctx) => {
-    const q = String(ctx.query.get('q') ?? '').trim().slice(0, 80), like = `%${q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
+    const q = String(ctx.query.get('q') ?? '').trim().slice(0, 80), like = `%${fold(q).replace(/[\\%_]/g, '\\$&')}%`;
     return db.all(`SELECT u.id, u.name, u.login, u.email, u.role, u.created, u.plan, u.plan_until, u.blocked, u.owner, (SELECT COUNT(*) FROM activities WHERE teacher_id = u.id) activities,
       (SELECT COUNT(DISTINCT m.user_id) FROM members m JOIN classes c ON c.id = m.class_id WHERE c.teacher_id = u.id) students
       FROM users u WHERE (u.role = 'teacher' AND fold(u.name || ' ' || u.login || ' ' || COALESCE(u.email, '')) LIKE ? ESCAPE '\\') OR u.login = ? ORDER BY u.created DESC, u.id DESC LIMIT 50`, like, q.toLowerCase()).map((u) => ({ ...u, plan: isPro(u) ? 'pro' : null }));

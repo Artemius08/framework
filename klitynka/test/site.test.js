@@ -189,6 +189,7 @@ test('спільна бібліотека: пошук за назвою й ав�
   const a = await put({ title: 'Їжаки восени' }), b = await put({ title: 'Farm words', subject: 'English', lang: 'en', content: quiz(['A cow says', 'moo', 'baa']) }), c = await put({ title: 'Порахуй', type: 'count', subject: 'Лічба', content: { counts: [{ pic: '🍎', n: 3 }] } });
   const find = async (q) => { const r = await o('GET', `/api/shared?${new URLSearchParams(q)}`); assert.equal(r.status, 200, r.body.error); return r.body; }, ids = async (q) => (await find(q)).rows.map((x) => x.id);
   assert.deepEqual(await ids({ q: 'ЇЖАКИ' }), [a]); assert.equal((await ids({ q: 'ґанна' })).length, 3); assert.deepEqual(await ids({ lang: 'en' }), [b]); assert.deepEqual(await ids({ who: 'kid' }), [c]); assert.deepEqual(await ids({ type: 'quiz', lang: 'uk' }), [a]); assert.deepEqual(await ids({ subject: 'english' }), [b]);
+  const d = await put({ title: 'М’яч і п’ять воріт' }); for (const q of ["м'яч", 'МʼЯЧ', 'п`ять', 'мяч']) assert.deepEqual(await ids({ q }), [d], q); assert.equal((await ids({ q: 'ганна' })).length, 4); await t('DELETE', `/api/activities/${d}`);
   assert.deepEqual(await ids({ q: '%' }), []); assert.equal((await find({ q: "' OR 1=1 --" })).total, 0);
   await o('POST', `/api/shared/${a}/add`); assert.equal((await ids({ sort: 'popular' }))[0], a); assert.equal((await ids({ sort: 'fresh' }))[0], c);
   for (let i = 0; i < 30; i++) await put({ title: `Сторінка ${i}` });

@@ -1,7 +1,7 @@
 // Папки для вправ учителя: рядок папок над каталогом, переміщення однієї вправи або кількох одразу.
 import { examDialog, canExam } from './exam.js';
 import { $ } from './i18n.js';
-import { h, btn, link, post, api, field, modal, ask, refresh, toast, picture, pl, vacant, typeName, more } from './ui.js';
+import { h, btn, link, post, api, field, modal, ask, refresh, toast, picture, pl, plain, vacant, typeName, more } from './ui.js';
 import { assignDialog } from './assign.js';
 import { kitDialog } from './kit.js';
 import { catalog } from './catalog.js';
@@ -21,8 +21,8 @@ export function moveDialog(a, folders) {
 /** Кілька вправ одразу. Уже покладені в цю папку не показуємо. */
 function fillDialog(folder, list, folders) {
   const rest = list.filter((a) => a.folder !== folder.id), names = new Map(folders.map((f) => [f.id, f.name]));
-  const rows = rest.map((a) => { const box = h('input', { type: 'checkbox', value: a.id }); return { box, text: `${a.title} ${a.subject} ${typeName(a.type)}`.toLowerCase(), el: h('label', { class: 'check' }, box, h('span', null, a.title, h('small', { class: 'soft' }, ` ${a.subject}, ${typeName(a.type).toLowerCase()}${a.folder ? $`. Зараз у «${names.get(a.folder)}»` : ''}`))) }; });
-  const search = h('input', { type: 'search', placeholder: $('Пошук'), 'aria-label': $('Пошук вправ'), oninput: () => { const q = search.value.trim().toLowerCase(); for (const r of rows) r.el.hidden = !!q && !r.text.includes(q); } });
+  const rows = rest.map((a) => { const box = h('input', { type: 'checkbox', value: a.id }); return { box, text: plain(`${a.title} ${a.subject} ${typeName(a.type)}`), el: h('label', { class: 'check' }, box, h('span', null, a.title, h('small', { class: 'soft' }, ` ${a.subject}, ${typeName(a.type).toLowerCase()}${a.folder ? $`. Зараз у «${names.get(a.folder)}»` : ''}`))) }; });
+  const search = h('input', { type: 'search', placeholder: $('Пошук'), 'aria-label': $('Пошук вправ'), oninput: () => { const q = plain(search.value).trim(); for (const r of rows) r.el.hidden = !!q && !r.text.includes(q); } });
   modal($`Додати вправи в «${folder.name}»`, h('div', { class: 'stack' }, search, h('div', { class: 'pick-list' }, rows.map((r) => r.el))), {
     ok: $('Додати в папку'), onok: async () => { const ids = rows.filter((r) => r.box.checked).map((r) => Number(r.box.value)); await post('/activities/move', { ids, folder: folder.id }); toast($`Додано: ${pl(ids.length, $('вправа'), $('вправи'), $('вправ'))}`); refresh(); },
   });
