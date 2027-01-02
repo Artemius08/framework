@@ -85,8 +85,8 @@ html[lang=en] .h-pitch h1{font-size:clamp(2.6rem,4.7vw,5.3rem)}
 .h-langs .easy-b{display:inline-flex;gap:8px;align-items:center;margin-top:6px}
 
 /* ── Школа: класи клітинками й предмети ── */
-.h-school{background:#fff;background-image:linear-gradient(#dfe9fb 1px,#0000 1px),linear-gradient(90deg,#dfe9fb 1px,#0000 1px);background-size:44px 44px}.h-school .in{padding-block:clamp(64px,8vw,120px);display:grid;gap:34px}
-.sch-top{display:grid;gap:14px}.sch-top .lead{max-width:46ch}
+.h-school{background:#fff;background-image:linear-gradient(#dfe9fb 1px,#0000 1px),linear-gradient(90deg,#dfe9fb 1px,#0000 1px);background-size:44px 44px}.h-school .in{padding-block:clamp(64px,8vw,120px);display:grid;grid-template-columns:minmax(0,1fr);gap:34px}
+.sch-top{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}.sch-top .lead{max-width:46ch}
 .sch-grades{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));border:2px solid var(--pen);border-width:2px 0 0 2px;background:#fff}
 .sch-grades a{display:grid;justify-items:center;align-content:center;gap:2px;aspect-ratio:1/1.12;border:2px solid var(--pen);border-width:0 2px 2px 0;color:var(--ink);text-decoration:none;transition:background .15s}
 .sch-grades b{font-size:clamp(2.2rem,4vw,3.3rem);font-weight:800;line-height:1;letter-spacing:-.05em;color:var(--pen);transition:translate .25s cubic-bezier(.3,1.7,.5,1)}.sch-grades span{font-size:.82rem;color:var(--soft);text-align:center;padding-inline:4px;line-height:1.25}

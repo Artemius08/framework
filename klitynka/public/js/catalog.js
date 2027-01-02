@@ -75,7 +75,7 @@ export function catalog(name, list, card, { simple = false, url = false, l = '',
       narrow() && (!simple || f.grade || q) ? h('p', { class: 'found', role: 'status' }, $`Знайдено: ${pl(total, $('вправа'), $('вправи'), $('вправ'))}`, btn($('Прибрати фільтри'), reset, 'quiet')) : '',
       ...parts.map((c) => {
         const cut = !narrow() && !c.whole && c.items.length > ROW + 1;
-        return h('section', { class: 'cat-sec' }, h('h2', { class: 'part' }, picture(c.icon, '', ''), c.name, h('span', { class: 'count' }, String(c.items.length)),
+        return h('section', { class: 'cat-sec' }, h('h2', { class: 'part' }, picture(c.icon, '', ''), h('span', { class: 'part-t' }, c.name, '\u00a0', h('span', { class: 'count' }, String(c.items.length))),
           cut && h('button', { type: 'button', class: 'btn quiet', onclick: () => { f.cat = c.key; draw(); out.scrollIntoView({ block: 'start' }); } }, $('Показати всі'))), h('div', { class: `${cut ? 'cut' : ''} ${!narrow() && !c.whole && c.items.length > 2 ? 'aside' : ''}` }, shelf(cut ? c.items.slice(0, ROW) : c.items)));
       }));
   };
