@@ -234,6 +234,13 @@ test('добірка: ім’я один раз, наступна вправа, 
   assert.equal(await g.file(pic.id), 200, 'свій фон видно за посиланням на добірку');
   await t('POST', `/api/folders/${f.id}/share`, { on: false }); assert.equal((await g('GET', at)).status, 404); assert.equal(await g.file(pic.id), 404);
 });
+test('вправу, відкриту у двох вкладках, друга вкладка не затирає мовчки', async () => {
+  const t = await person('teacher'), x = await act(t, { title: 'Перша' }), id = x.id ?? x, was = (await t('GET', `/api/activities/${id}`)).body;
+  const put = (title, seen) => t('PUT', `/api/activities/${id}`, { title, subject: was.subject, type: was.type, content: was.content, look: was.look, seen });
+  await new Promise((ok) => setTimeout(ok, 5)); assert.equal((await put('З дому', was.updated)).status, 200);
+  const late = await put('Зі школи', was.updated); assert.equal(late.status, 409); assert.match(late.body.error, /іншій вкладці/); assert.equal((await t('GET', `/api/activities/${id}`)).body.title, 'З дому');
+  assert.equal((await put('Зі школи', null)).status, 200, 'учитель погодився замінити'); assert.equal((await t('GET', `/api/activities/${id}`)).body.title, 'Зі школи');
+});
 test('папку можна задати класу за один раз: кожна вправа стає окремим завданням', async () => {
   const t = await person('teacher'), s = await person('student'), other = await person('teacher'), c = (await t('POST', '/api/classes', { name: '4-Б' })).body, c2 = (await t('POST', '/api/classes', { name: '4-В' })).body;
   const ids = []; for (const title of ['А', 'Б', 'В']) { const x = await act(t, { title }); ids.push(x.id ?? x); }

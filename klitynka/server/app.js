@@ -306,6 +306,8 @@ export function createApp(db, { trustProxy = false, base = null, generator = cre
   on('teacher', 'GET', '/api/activities/:id', (ctx, id) => { const a = ownActivity(ctx, id); return { ...a, look: lookOf(a), content: JSON.parse(a.content), variants: a.variants ? JSON.parse(a.variants) : {} }; });
   on('teacher', 'PUT', '/api/activities/:id', (ctx, id) => {
     const a = ownActivity(ctx, id), next = activityInput(ctx);
+    // Конструктор був відкритий іще з учора, а вправу тим часом змінили вдома: не затираємо ті зміни мовчки.
+    if (a.updated > Number(ctx.body.seen || Infinity)) fail(409, $('Цю вправу вже зберегли в іншій вкладці або на іншому пристрої. Якщо зберегти вашу версію, ті зміни зникнуть.'));
     // Готова вправа стає власною, щойно змінено її вміст.
     const own = a.lib && (next[3] !== a.content || next[5] !== a.variants); if (own) room(ctx, 'activities');
     voice?.want(next);

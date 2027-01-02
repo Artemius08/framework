@@ -484,13 +484,13 @@ export async function editor(id, user, query) {
       at !== 'base' && RULED.includes(type) && h('div', { class: 'lev-rules' }, rule('timer', $('Час на запитання'), TIMER), rule('lives', $('Спроби'), LIVES), rule('hint', $('Підказки'), HINT)),
       at !== 'base' && h('div', null, btn($('Прибрати цей рівень'), () => { delete levels[at]; delete made[at]; at = 'base'; c = levels.base; dirty = true; drawLevels(); draw(); show(); }, 'quiet danger'))].filter(Boolean));
   }
-  const save = (then) => async () => {
+  const save = (then, over) => async () => {
     err.textContent = '';
     try {
       follow();
-      const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, lang: speech, voices, ...(!id && { folder: openFolder() }), content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
+      const r = await api(id ? 'PUT' : 'POST', id ? `/activities/${id}` : '/activities', { title: title.value, subject: subject.value, type, look, lang: speech, voices, ...(id ? { seen: over ? null : a.updated } : { folder: openFolder() }), content: payloadOf('base'), variants: Object.fromEntries(Object.keys(LEVELS).filter((l) => levels[l]).map((l) => [l, payloadOf(l)])) });
       dirty = false; clearTimeout(wait2); draft.drop(); toast($('Вправу збережено')); go(then(r.id));
-    } catch (e) { err.textContent = e.message; if (step !== 1) openStep(1); const l = e.message.startsWith($('Легший рівень')) ? 'easy' : e.message.startsWith($('Складніший рівень')) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
+    } catch (e) { if (e.status === 409) { ask($('Вправу змінено в іншому місці'), e.message, $('Зберегти мою версію'), save(then, true)); return; } err.textContent = e.message; if (step !== 1) openStep(1); const l = e.message.startsWith($('Легший рівень')) ? 'easy' : e.message.startsWith($('Складніший рівень')) ? 'hard' : 'base'; if (l !== at && levels[l]) { at = l; c = levels[l]; drawLevels(); draw(); } }
   };
   // ── Приклади з математики ──
   const mathBtn = btn($('Приклади з математики'), async () => (await maths()).mathDialog(type, speech, (content) => {
