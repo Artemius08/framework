@@ -503,7 +503,7 @@ footer{padding:20px clamp(16px,4vw,48px);font-size:.84rem;color:var(--soft);text
 /* Шапка: на телефоні й планшеті все має вміщатися обома мовами */
 .logo{flex:none}
 @media(max-width:700px){.student .bar{gap:8px;padding:8px 8px 8px 14px}.student .who{gap:2px}}
-@media(max-width:374px){.teacher:lang(en) .bar nav a{font-size:.73rem;letter-spacing:-.015em}}@media(max-width:345px){.student .logo{display:none}.student .who{justify-content:space-between}.bar nav a{font-size:.72rem;letter-spacing:-.02em}.teacher:lang(en) .bar nav a{font-size:.67rem;padding-inline:1px}}
+@media(max-width:374px){.teacher:lang(en) .bar nav a{font-size:.73rem;letter-spacing:-.015em}}@media(max-width:400px){.teacher:lang(en) .bar nav:has(>:nth-child(7)) a{font-size:.69rem;letter-spacing:-.02em;padding-inline:1px}}@media(max-width:345px){.student .logo{display:none}.student .who{justify-content:space-between}.bar nav a{font-size:.72rem;letter-spacing:-.02em}.teacher:lang(en) .bar nav a{font-size:.67rem;padding-inline:1px}}
 @media(min-width:701px) and (max-width:999.9px){
   :is(.student,.teacher) .bar nav{position:fixed;inset:auto 0 0;z-index:8;background:#fff;border-top:1px solid var(--line);justify-content:center;gap:4px;padding:6px 6px max(6px,env(safe-area-inset-bottom))}
   :is(.student,.teacher) .bar nav a{flex:0 1 150px;flex-direction:column;gap:2px;padding:6px 2px;font-size:.88rem}
