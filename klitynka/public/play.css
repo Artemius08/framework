@@ -755,3 +755,7 @@ html:not(.zen) .stage:has(.tray){overflow:clip}html:not(.zen) .stage:has(.slots)
 @supports not selector(:has(a)){.stage.stage{padding-top:84px}.airy .enter>div{text-align:center}}
 /* Android: рух пальцем донизу на початку сторінки перезавантажує її. Посеред вправи чи в редакторі це зайве. У чужій сторінці не чіпаємо: там прокрутка має йти далі. */
 html:has(body:not(.embed) #main :is(.stage,.maker)){overscroll-behavior-y:contain}
+/* Жива гра, фото і в запитанні, і у варіантах: усі варіанти мають бути на екрані одразу, без гортання. */
+.live-host .l-q h1:has(>.photo){display:flex;flex-wrap:wrap;align-items:center;gap:.2em .6em}
+@media(min-width:760px){.live-host:has(.l-opt .own) .l-q{padding-block:clamp(8px,1.6vh,24px);min-height:0}.live-host:has(.l-opt .own) .l-q h1 .photo{max-height:25vh}}
+@media(max-width:760px){.live-pad .l-opt:has(.own){flex-direction:row;gap:8px;padding:8px}.live-pad .l-opt:has(.own)>svg{width:38px}}
